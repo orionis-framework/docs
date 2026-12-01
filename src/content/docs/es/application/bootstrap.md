@@ -193,6 +193,7 @@ Todas estas firmas son síncronas y devuelven `Self`:
 | `withConfigMcp(**mcp_config: object) -> Self` | `mcp` |
 | `withConfigCache(**cache_config: object) -> Self` | `cache` |
 | `withConfigHttp(**http_config: object) -> Self` | `http` |
+| `withConfigHttpClient(**http_client_config) -> Self` | [`http_client`](/es/http/client) |
 | `withConfigDatabase(**database_config: object) -> Self` | `database` |
 | `withConfigFilesystems(**filesystems_config: object) -> Self` | `filesystems` |
 | `withConfigLogging(**logging_config: object) -> Self` | `logging` |
@@ -201,7 +202,7 @@ Todas estas firmas son síncronas y devuelven `Self`:
 | `withConfigSession(**session_config: object) -> Self` | `session` |
 | `withConfigTesting(**testing_config: object) -> Self` | `testing` |
 
-Otra llamada al mismo setter reemplaza su diccionario pendiente. Al cargar se combinan defaults nativos, overrides y dataclasses descubiertas de `config/`, en ese orden. Los archivos de proyecto pueden reemplazar lo pasado en bootstrap. El setter no construye inmediatamente una entidad ni garantiza validar cualquier keyword: usa los campos del subsistema.
+Una nueva llamada al mismo setter reemplaza su diccionario pendiente. Al crear la aplicación, los campos de los archivos descubiertos tienen prioridad sobre los programáticos. Después se construye cada sección nativa con los valores efectivos y su entidad aplica los valores predeterminados y la validación.
 
 ```python
 app.withConfigApp(name="Reports", debug=False)

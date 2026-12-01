@@ -270,6 +270,6 @@ These utilities require Python 3.14 or newer. Public names use Orionis's camelCa
 
 ## Reference and next steps
 
-[__init__.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/system/workers.py)
+[__init__.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/system/workers.py)
 
 [Return to the module index](/en/utilities).

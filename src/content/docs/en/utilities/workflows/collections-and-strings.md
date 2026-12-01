@@ -48,6 +48,6 @@ assert Stringable("  Ada   Lovelace  ").squish().value() == "Ada Lovelace"
 
 ## Reference and next steps
 
-[collection.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/types/stringable.py)
+[collection.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/types/stringable.py)
 
 [Return to the module index](/en/utilities).

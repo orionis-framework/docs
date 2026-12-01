@@ -70,9 +70,9 @@ python -B reactor serve --interface rsgi
 
 `--interface` tiene el alias `-i`; solo admite `asgi` o `rsgi`. `--port` tiene el alias `-p`. `--host` permite seleccionar la dirección de escucha. Las otras opciones específicas son `--log` y `--export`. Consulta sus efectos y las diferencias de plataforma en la [referencia completa de `serve`](/es/console/built-in-application#command-serve).
 
-`serve` prepara el servidor Granian y pasa `app.entryPoint` como target. En el lanzamiento normal, al omitir `--host` y `--port`, utiliza el puerto `8000`, enlaza `127.0.0.1` en desarrollo y `0.0.0.0` en producción. Los argumentos explícitos sustituyen esos valores. El modo de depuración integrado de Windows consulta `app.host` y `app.port` cuando se omiten sus argumentos. Abre siempre la dirección que indique la consola.
+`serve` inicia Granian con `app.entryPoint`. El host y el puerto indicados en la CLI tienen prioridad sobre `app.host` y `app.port`. Si faltan ambos niveles de configuración, el puerto es 8000 y la dirección de escucha es `127.0.0.1` en desarrollo o `0.0.0.0` en producción.
 
-La ejecución normal usa un proceso administrado en Windows y sustituye el proceso en sistemas Unix. Bajo un depurador en Windows se utiliza el servidor integrado. En ese caso, el lanzamiento RSGI espera explícitamente startup y shutdown desde el loop activo, sin llamar dentro de él a los hooks síncronos que ejecutan `run_until_complete()`.
+La ejecución normal usa un subproceso administrado en Windows y sustituye el proceso en Unix. El supervisor nativo gestiona la recarga en desarrollo, también cuando las rutas del proyecto o las observadas contienen espacios. Con un depurador conectado en Windows, `--no-reload` selecciona el worker integrado y ejecuta el inicio y cierre de RSGI en el bucle activo. [Opciones del comando serve](/es/console/built-in-application#command-serve)
 
 <a id="asgi"></a>
 

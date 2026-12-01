@@ -10,7 +10,7 @@ const groupedSections = new Set([...groupedBuildSections, 'database', 'orm', 'fa
 const flatSections = ['contribute'];
 const buildPageIds = {
   'getting-started': ['foundation-overview', 'foundation-installation', 'foundation-getting-started', 'foundation-architecture-and-lifecycle'],
-  http: ['http-overview', 'http-routing', 'http-middleware-and-security', 'http-request-lifecycle', 'http-requests-and-validation', 'http-forms-and-uploads', 'http-responses', 'http-exceptions'],
+  http: ['http-overview', 'http-routing', 'http-middleware-and-security', 'http-request-lifecycle', 'http-requests-and-validation', 'http-forms-and-uploads', 'http-responses', 'http-exceptions', 'http-outbound-client'],
   realtime: ['realtime-overview', 'realtime-routing-and-lifecycle', 'realtime-hubs-and-methods', 'realtime-javascript-client', 'realtime-chat', 'realtime-protocol-and-streaming', 'realtime-groups-and-deployment', 'http-websockets', 'http-streaming-and-sse'],
   mcp: ['mcp-overview', 'mcp-servers-and-tools', 'mcp-tools', 'mcp-resources-and-prompts', 'mcp-prompts', 'mcp-responses-and-content', 'mcp-http-and-clients', 'mcp-transports-and-configuration', 'mcp-advanced-workflows', 'test-mcp-testing'],
   views: ['view-overview', 'view-rendering-templates', 'view-template-language', 'view-filters', 'view-globals', 'view-configuration-and-extensions', 'view-providers-and-extensions'],

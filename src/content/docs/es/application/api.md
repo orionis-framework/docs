@@ -184,7 +184,7 @@ Estos módulos describen defaults del bootstrap; normalmente no necesitas llamar
 
 | Módulo de `orionis.foundation` | API y contenido |
 |---|---|
-| `core_config` | `get_core_config_mapping() -> MappingProxyType` construye defaults independientes de 16 secciones. `CORE_CONFIG` es el export de compatibilidad creado al accederlo; el arranque usa la función. |
+| `core_config` | `get_core_config_mapping(overrides=None) -> MappingProxyType` construye defaults independientes de 17 secciones. `CORE_CONFIG` es el export de compatibilidad creado al accederlo; el arranque usa la función. |
 | `core_kernels` | `get_core_kernels_mapping() -> MappingProxyType`, `CORE_KERNELS`: módulo y clase de los kernels HTTP/CLI. |
 | `core_providers` | `get_core_providers_mapping() -> tuple[type[IServiceProvider], ...]`, `CORE_PROVIDER_METADATA` y `CORE_PROVIDERS`: referencias y clases de proveedores nativos. |
 | `core_exception_handler` | `get_core_exception_handler_mapping() -> MappingProxyType`, `CORE_EXCEPTION_HANDLER`: handler predeterminado. |

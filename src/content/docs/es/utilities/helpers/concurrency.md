@@ -88,4 +88,6 @@ Estos valores predeterminados se comparten **por proceso**, no entre todos los w
 | Carga superior de plantillas y warmup | 2 | 64 | [Pool de plantillas](/es/views/configuration-and-cache#view-warmup) compartido. |
 | Lotes SMTP con `sendMany()` | 4 | 16 | [Pool de lotes](/es/mail/transports-and-extensions#smtp-batches) compartido; hasta 100 mensajes preparados por lote. |
 
+En los sistemas compatibles con `fork()`, cada proceso hijo crea sus propios hilos al enviar el primer callback síncrono de `@threaded`. El padre conserva su grupo de hilos y sus contadores de admisión.
+
 El `send()` individual de SMTP conserva su ejecutor habitual. Logging utiliza un listener independiente por handler con [`queue_capacity`](/es/logging/configuration#logging-queue-capacity), no uno de estos límites. El número de workers no limita la memoria retenida por argumentos, resultados, buffers del SDK o código de la aplicación. Multiplica cada límite por el número de procesos desplegados al dimensionar el host.

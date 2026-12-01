@@ -74,7 +74,7 @@ El intérprete y las bibliotecas del entorno se construyen sobre la misma imagen
 
 Los argumentos de imagen permiten sustituir las herramientas sin modificar la aplicación. En tu pipeline fija las imágenes base aprobadas por digest y conserva la etiqueta o digest de la imagen resultante de cada despliegue; un tag mutable no identifica por sí solo un artefacto inmutable.
 
-El `CMD` ejecuta Granian directamente, con el punto de entrada real `bootstrap.app:app`. Su proceso recibe las señales del contenedor y ejecuta el inicio y cierre ASGI de Orionis. El worker único es una elección explícita: `reactor serve` selecciona el número de CPU en Linux y no ofrece una opción `--workers`. La alternativa RSGI utiliza el mismo objeto y se describe en [la preparación común](/es/deployment). Consulta [los puntos de entrada](/es/application/server-entrypoints).
+La imagen ejecuta Granian con `bootstrap.app:app`. El servidor recibe las señales del contenedor y ejecuta el inicio y cierre de ASGI. Fijar el número de workers de producción lo hace independiente de las CPU disponibles para el contenedor. Consulta la [preparación común](/es/deployment) para la alternativa RSGI y los [puntos de entrada](/es/application/server-entrypoints) para el ciclo de vida.
 
 El montaje estático reproduce los valores predeterminados del disco público. Si cambias su ruta o URL en `config/filesystems.py`, cambia también estos argumentos. Esto no expone el disco privado.
 

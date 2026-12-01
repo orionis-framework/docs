@@ -74,7 +74,7 @@ The interpreter and environment libraries are built on the same base image that 
 
 Image arguments let you replace the tools without changing your application. In your pipeline, pin approved base images by digest and retain the resulting release image tag or digest; a mutable tag alone does not identify an immutable artifact.
 
-The `CMD` runs Granian directly against the real `bootstrap.app:app` entry point. Its process receives container signals and executes Orionis ASGI startup and shutdown. The single worker is deliberate: `reactor serve` selects the CPU count on Linux and exposes no `--workers` option. The RSGI alternative uses the same application object and is covered in [common preparation](/en/deployment). See [server entry points](/en/application/server-entrypoints).
+The image runs Granian against `bootstrap.app:app`. The server receives container signals and runs Orionis ASGI startup and shutdown. Setting the production worker count explicitly keeps it independent of the CPUs available to the container. See [common preparation](/en/deployment) for the RSGI alternative and [server entry points](/en/application/server-entrypoints) for lifecycle details.
 
 The static mount reproduces the public disk defaults. If you change its path or URL in `config/filesystems.py`, change these arguments too. This does not expose the private disk.
 

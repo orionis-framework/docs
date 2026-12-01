@@ -198,6 +198,22 @@
       }
     },
     {
+      "id": "http-outbound-client",
+      "kind": "doc",
+      "title": {
+        "es": "Cliente HTTP saliente",
+        "en": "Outbound HTTP client"
+      },
+      "label": {
+        "en": "Outbound HTTP client",
+        "es": "Cliente HTTP saliente"
+      },
+      "slug": {
+        "es": "/es/http/client",
+        "en": "/en/http/client"
+      }
+    },
+    {
       "id": "realtime-overview",
       "kind": "doc",
       "title": {

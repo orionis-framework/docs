@@ -15,18 +15,19 @@ La guía de [Entorno](/es/environment) explica `.env`, sus tipos y la persistenc
 
 ```mermaid
 flowchart TD
-    A["Entidades nativas: valores predeterminados"] --> D["Mezcla por sección"]
-    B["Opciones withConfig del bootstrap"] --> D
+    A["Valores predeterminados nativos"] --> V["Construir y validar cada sección nativa"]
+    B["Opciones withConfig del bootstrap"] --> D["Combinar por sección"]
     C["Dataclasses frozen descubiertas en config"] --> D
-    D --> E["Instantánea de bootstrap congelada"]
+    D --> V
+    V --> E["Instantánea de bootstrap congelada"]
     E --> F["Configuración disponible para app.config"]
 ```
 
 Sin una caché compilada válida, la aplicación:
 
-1. Construye diccionarios independientes con los valores predeterminados de las 16 secciones nativas.
-2. Incorpora los diccionarios guardados mediante `withConfig...()` en `bootstrap/app.py`.
-3. Descubre e instancia las dataclasses congeladas de `config/`; sus valores se aplican al final.
+1. Recoge los campos pendientes de los setters `withConfig...()`.
+2. Descubre e instancia las dataclasses congeladas de `config/` y aplica sus campos sobre los pendientes en cada sección.
+3. Construye cada una de las 17 entidades nativas con sus campos efectivos, aplicando sus valores predeterminados y su validación. Las secciones propias conservan los valores descubiertos.
 4. Congela la instantánea del bootstrap y prepara la configuración utilizada por la aplicación.
 
 La combinación se hace con `dict.update()` **por sección**, no mediante una mezcla recursiva universal. Si reemplazas un diccionario anidado, incluye su configuración completa. Además, una dataclass de `config/app.py` puede reemplazar un valor configurado antes con `withConfigApp(...)`.
@@ -52,7 +53,7 @@ except ValueError:
     print("The rounds setting is outside the supported range.")
 ```
 
-Los setters `withConfig...(**options)` guardan diccionarios para la mezcla; **no construyen automáticamente la entidad equivalente ni revalidan todas las opciones**. Que un constructor rechace un valor no implica que el setter del mismo nombre lo rechace en ese punto. Los consumidores pueden realizar comprobaciones adicionales al inicializarse, pero no existe una revalidación universal de toda la mezcla mediante `Configuration`.
+Los setters guardan los campos al invocarlos. Durante la creación de la aplicación, Orionis construye cada entidad nativa con los campos combinados. Por ejemplo, si `withConfigHttpClient()` aporta un `http_client.deadline` negativo y el proyecto conserva ese valor, la carga de configuración falla.
 
 Las dataclasses descubiertas se instancian realmente: si heredan de una entidad nativa y conservan su `__post_init__()`, ejecutan sus comprobaciones. Una excepción durante esa construcción se propaga como `RuntimeError` desde la carga de configuración, conservando la causa. Las anotaciones de una dataclass propia, por sí solas, no convierten ni validan todos sus campos.
 
@@ -60,7 +61,7 @@ Las dataclasses descubiertas se instancian realmente: si heredan de una entidad 
 
 <a id="configuration-sections"></a>
 
-## Las 16 secciones nativas
+## Las 17 secciones nativas
 
 Todas son opcionales al construir `Configuration`: cada una tiene una fábrica predeterminada de su entidad. Las opciones particulares, variables, drivers y restricciones se documentan en las guías del componente correspondiente.
 
@@ -73,6 +74,7 @@ Todas son opcionales al construir `Configuration`: cada una tiene una fábrica p
 | `filesystems` | `Filesystems` | [Discos y configuración de almacenamiento](/es/storage/configuration). |
 | `hashing` | `Hashing` | [Hashing y sus drivers](/es/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware y políticas HTTP](/es/http/middleware), [payloads](/es/http/requests) y [WebSocket](/es/realtime/websocket). |
+| `http_client` | `HttpClientConfig` | [Integraciones HTTPS salientes y límites](/es/http/client). |
 | `logging` | `Logging` | [Canales de logging](/es/logging/writing-logs) y [rotación](/es/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers y contenido de correo](/es/mail/configuration). |
 | `mcp` | `McpConfig` | [Transporte y configuración MCP](/es/mcp/stdio-and-configuration). |

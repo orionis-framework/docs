@@ -91,6 +91,6 @@ assert FreezeThaw.thaw(frozen) == source
 
 ## Referencia y próximos pasos
 
-[base.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/entities/base.py) · [dot_dict.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/types/dot_dict.py) · [std.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/types/std.py) · [freezer.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/support/structures/freezer.py)
+[base.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/entities/base.py) · [dot_dict.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/types/dot_dict.py) · [std.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/types/std.py) · [freezer.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/structures/freezer.py)
 
 [Volver al índice del módulo](/es/utilities).

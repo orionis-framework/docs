@@ -15,18 +15,19 @@ The [Environment](/en/environment) guide covers `.env`, typed values and bootstr
 
 ```mermaid
 flowchart TD
-    A["Native entities: defaults"] --> D["Merge by section"]
-    B["Bootstrap withConfig options"] --> D
+    A["Native entity defaults"] --> V["Construct and validate each built-in section"]
+    B["Bootstrap withConfig options"] --> D["Merge by section"]
     C["Frozen dataclasses discovered in config"] --> D
-    D --> E["Frozen bootstrap snapshot"]
+    D --> V
+    V --> E["Frozen bootstrap snapshot"]
     E --> F["Settings available through app.config"]
 ```
 
 Without a valid compiled cache, the application:
 
-1. Builds independent dictionaries containing defaults for all 16 native sections.
-2. Incorporates dictionaries stored through `withConfig...()` in `bootstrap/app.py`.
-3. Discovers and instantiates frozen dataclasses from `config/`; their values are applied last.
+1. Collects the pending fields from the `withConfig...()` setters.
+2. Discovers and instantiates frozen dataclasses in `config/` and applies their fields over the pending fields for each section.
+3. Constructs each of the 17 built-in entities with its effective fields, applying defaults and validation. Additional application sections keep their discovered values.
 4. Freezes the bootstrap snapshot and prepares the configuration used by the application.
 
 Merging uses `dict.update()` **per section**, rather than a universal recursive merge. Supply complete configuration when replacing a nested dictionary. A dataclass in `config/app.py` can also replace a value previously supplied through `withConfigApp(...)`.
@@ -52,7 +53,7 @@ except ValueError:
     print("The rounds setting is outside the supported range.")
 ```
 
-The `withConfig...(**options)` setters store dictionaries for merging; **they do not automatically construct the equivalent entity or revalidate every option**. A constructor rejecting a value does not mean the corresponding setter rejects it at that point. Consumers may perform additional checks during initialization, but the entire merge is not universally revalidated through `Configuration`.
+Setters record fields when called. During application creation, Orionis constructs each built-in entity with its merged fields. For instance, a negative `http_client.deadline` supplied through `withConfigHttpClient()` fails during configuration loading if the project has not overridden it.
 
 Discovered dataclasses are actually instantiated: when they inherit a native entity and preserve its `__post_init__()`, its checks run. An exception during that construction propagates from configuration loading as `RuntimeError`, retaining its cause. A custom dataclass's type annotations alone do not convert or validate every field.
 
@@ -60,7 +61,7 @@ Discovered dataclasses are actually instantiated: when they inherit a native ent
 
 <a id="configuration-sections"></a>
 
-## All 16 native sections
+## All 17 native sections
 
 Every section is optional when constructing `Configuration`: each has a default entity factory. Component-specific options, variables, drivers and restrictions are documented in their respective guides.
 
@@ -73,6 +74,7 @@ Every section is optional when constructing `Configuration`: each has a default 
 | `filesystems` | `Filesystems` | [Storage disks and configuration](/en/storage/configuration). |
 | `hashing` | `Hashing` | [Hashing and drivers](/en/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware and HTTP policies](/en/http/middleware), [payloads](/en/http/requests) and [WebSocket](/en/realtime/websocket). |
+| `http_client` | `HttpClientConfig` | [Outbound HTTPS integrations and budgets](/en/http/client). |
 | `logging` | `Logging` | [Logging channels](/en/logging/writing-logs) and [rotation](/en/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers and email content](/en/mail/configuration). |
 | `mcp` | `McpConfig` | [MCP transport and configuration](/en/mcp/stdio-and-configuration). |

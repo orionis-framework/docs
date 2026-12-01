@@ -228,7 +228,7 @@ uv run python -B -m granian --interface asgi --host 127.0.0.1 --port 8000 --work
 
 Si ya activaste el entorno virtual, puedes ejecutar el mismo comando sin `uv run`. Granian es el servidor instalado con Orionis; `bootstrap.app:app` apunta a la aplicación configurada en `bootstrap/app.py`.
 
-El comando habitual `orionis serve` también admite Realtime, pero actualmente selecciona un worker en Windows y una cantidad basada en CPU en Unix. Su interfaz no expone `--workers`. Por eso este ejemplo utiliza Granian directamente para fijar un único proceso. Consulta [Grupos y despliegue](/es/realtime/groups-and-deployment) antes de utilizar varios workers.
+Para desarrollo local, `python -B reactor serve` también inicia un solo worker en Windows y Unix. El comando Granian anterior fija el número de workers en cualquier entorno. Consulta [Grupos y despliegue](/es/realtime/groups-and-deployment) antes de usar varios workers.
 
 Abre dos pestañas de [http://127.0.0.1:8000/chat?room=lobby](http://127.0.0.1:8000/chat?room=lobby), asigna nombres distintos y envía mensajes. Ambas reciben los eventos de `lobby`. Una tercera pestaña en [http://127.0.0.1:8000/chat?room=python-help](http://127.0.0.1:8000/chat?room=python-help) solo recibe los de `python-help`.
 

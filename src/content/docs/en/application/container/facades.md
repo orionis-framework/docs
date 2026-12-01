@@ -15,6 +15,8 @@ from orionis.support.facades import Cache, Mail, Storage
 
 For your own services, you can choose dependency injection or a facade. Injection makes the contract visible in the consumer's constructor or method; a facade accesses the same binding without declaring that parameter. Neither approach changes the registered lifetime by itself.
 
+The built-in `Http` facade is pinned during provider boot. After startup, `Http.client("catalog")` returns a builder synchronously and sending the request requires `await`. [Outbound HTTP client](/en/http/client)
+
 ## Create a facade
 
 The generator requires a name and a service identifier:

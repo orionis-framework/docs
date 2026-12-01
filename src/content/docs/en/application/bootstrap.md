@@ -193,6 +193,7 @@ All these signatures are synchronous and return `Self`:
 | `withConfigMcp(**mcp_config: object) -> Self` | `mcp` |
 | `withConfigCache(**cache_config: object) -> Self` | `cache` |
 | `withConfigHttp(**http_config: object) -> Self` | `http` |
+| `withConfigHttpClient(**http_client_config) -> Self` | [`http_client`](/en/http/client) |
 | `withConfigDatabase(**database_config: object) -> Self` | `database` |
 | `withConfigFilesystems(**filesystems_config: object) -> Self` | `filesystems` |
 | `withConfigLogging(**logging_config: object) -> Self` | `logging` |
@@ -201,7 +202,7 @@ All these signatures are synchronous and return `Self`:
 | `withConfigSession(**session_config: object) -> Self` | `session` |
 | `withConfigTesting(**testing_config: object) -> Self` | `testing` |
 
-Another call to the same setter replaces its pending dictionary. Loading combines native defaults, overrides, and discovered `config/` dataclasses, in that order. Project files can replace values supplied in bootstrap. The setter does not immediately construct an entity or guarantee validation of arbitrary keywords: use the subsystem's fields.
+Calling a setter again replaces its pending dictionary. At application creation, discovered configuration fields override programmatic fields. Each built-in section is then constructed with its effective values and its entity applies defaults and validation.
 
 ```python
 app.withConfigApp(name="Reports", debug=False)

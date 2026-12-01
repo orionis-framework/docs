@@ -100,6 +100,8 @@ async def inspect_application(app: IApplication) -> dict[str, bool]:
 
 `boot()` does not run HTTP/CLI lifecycle callbacks, build kernels or start the scheduler. `aclose() -> None` releases headless runtime ownership; when it is the final owner, it cancels and drains supervised tasks before closing logging. It is safe to call when there is no active headless owner. Other runtime owners retain their resources. Close your own database clients, files and external resources explicitly; `aclose()` does not scan arbitrary container services or run `SHUTDOWN` callbacks.
 
+HTTP and CLI lifecycles own the outbound HTTP client while they run. A standalone script pairs `await app.boot()` with `await app.aclose()` in `finally` on the same event loop. The last owner releases pooled connections. [Outbound HTTP client](/en/http/client)
+
 Concurrent provider startup uses an asynchronous lock. Pending eager providers run in registration order and leave the queue only after successful completion. A failed or cancelled provider remains pending and can be retried by a later boot; make its initialization tolerate partial execution.
 
 <a id="lifespan-events"></a>

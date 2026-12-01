@@ -221,16 +221,17 @@ Start the application's Granian HTTP server.
 | Argument or option | Type and presence | Effective value when omitted | Purpose |
 |---|---|---|---|
 | `--interface` / `-i` | str, optional | `rsgi` | Server HTTP interface. Choices: `rsgi`, `asgi`. |
-| `--host` | str, optional | `127.0.0.1` in development; `0.0.0.0` in production | Bind address. |
-| `--port` / `-p` | int, optional | `8000` | TCP port; integer. |
+| `--host` | str | `app.host` | Bind address. Falls back to loopback in development and all interfaces in production. |
+| `--port` / `-p` | int | `app.port` | TCP port. Falls back to `8000`. |
 | `--log` | Flag, optional | `False` | Enable server logging at info level. |
-| `--export` | Flag, optional | `False` | Print the resolved Granian command without starting it. |
+| `--no-reload` | Flag | `False` | Disable automatic worker reload. |
+| `--export` | Flag | `False` | Print the resolved command for PowerShell on Windows or a POSIX shell on Linux. |
 
-`--interface` / `-i` accepts `rsgi` or `asgi`, with an effective default of `rsgi`. `--port` / `-p` is an integer; normal execution defaults to port `8000`. `--log` enables `info` logging; without it, production uses `error` and development disables server logging. `--export` prints the resolved Granian command and exits without starting the server.
+Granian runs one development worker and reloads it when watched files change. With bootstrap compilation enabled, the supervisor watches the configured invalidation files and directories. It falls back to the application root when none exist or compilation is disabled. The watcher ignores framework storage and logs. Application, watched and public-disk paths can contain spaces on Windows and Linux.
 
-`--host` selects the bind address. When omitted, normal execution binds to `127.0.0.1` outside production and `0.0.0.0` in production. Windows uses one worker and the `auto` loop; other systems use the CPU count and `uvloop`. Reload is enabled outside production when valid watch directories exist; paths containing spaces are excluded from that set. Static mounting comes from the `public` filesystem disk.
+Explicit CLI values override `app.host` and `app.port`. Production disables reload. Windows uses one worker with loop `auto`. On Linux the production worker count follows the CPU count available to the process and the loop is `uvloop`. `--log` enables info-level logs, otherwise production uses error-level logs and development disables them.
 
-Windows with an active debugger uses the embedded server: in that variant omitted host/port are read from `app.host` / `app.port` before falling back to defaults. These values do not replace the normal execution behavior.
+For in-process Windows debugging, specify `--no-reload` with the debugger attached. Use `--export` to inspect the native command without starting a server. The public disk is mounted when its directory exists.
 
 ```shell
 orionis serve --interface asgi --host 127.0.0.1 --port 8001

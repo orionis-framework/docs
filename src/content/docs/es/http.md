@@ -22,6 +22,7 @@ Comprueba la llamada existente `app.withRouting(...)` en `bootstrap/app.py`: deb
 5. [Request y payloads HTTP](/es/http/requests): lectura de la petición, formatos del cuerpo y archivos subidos.
 6. [Respuestas](/es/http/responses): JSON, schemas, vistas, redirecciones y descargas.
 7. [Excepciones HTTP](/es/http/exceptions): respuestas de error y página de diagnóstico.
+8. [Cliente HTTP saliente](/es/http/client) para consumir APIs externas, enviar HTTP QUERY y probar integraciones.
 
 Para otros flujos y servicios HTTP, consulta [streaming y SSE](/es/realtime/streaming-and-sse), [WebSocket](/es/realtime/websocket) y [páginas y rutas predeterminadas](/es/deployment/health-and-default-responses).
 

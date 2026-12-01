@@ -361,4 +361,4 @@ When modifying routes or configuration, apply the change to the running process.
 
 If an endpoint is missing, check its file in `withRouting`, its facade import, and `route:list`. If a WebSocket is rejected, also check origin, capacity, and socket middleware. A GET route on the same path does not replace the connection registration.
 
-To check the chat in two tabs, follow its [single-worker command](/en/realtime/chat). The `serve` CLI uses one worker on Windows and several according to CPU count on Unix; the default Realtime manager does not share connections between those processes.
+To check the chat in two tabs, follow its [single-worker command](/en/realtime/chat). The development server also runs one worker. If production uses multiple processes, each gets its own default Realtime connection registry.

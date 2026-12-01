@@ -228,7 +228,7 @@ El cierre de la aplicación cancela sus conexiones WebSocket y espera la limpiez
 
 El `ConnectionManager` predeterminado solo conoce conexiones del proceso/worker actual. Reiniciar el proceso pierde conexiones, grupos y resultados pendientes; no hay mensajes offline, replay ni reconexión automática del cliente.
 
-Para pruebas de chat con un solo registro utiliza el [comando de un worker](/es/realtime/chat#4-ejecutar-con-un-solo-worker). La selección habitual de `orionis serve` varía entre Windows y Unix; la documentación de una aplicación no debe asumir que todas las conexiones comparten proceso.
+Para probar el chat con un solo registro, usa el [comando de un worker](/es/realtime/chat#4-ejecutar-con-un-solo-worker) o el servidor de desarrollo. Fija el número de workers en producción si todas las conexiones deben compartir el mismo registro.
 
 La afinidad de sesión puede mantener una conexión en su worker. La entrega entre workers requiere un canal compartido y una implementación compatible de `IConnectionManager`. El registro nativo usa la memoria del proceso incluso si otros servicios utilizan Redis.
 

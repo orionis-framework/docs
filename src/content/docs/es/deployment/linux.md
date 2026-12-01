@@ -108,7 +108,7 @@ sudo -u orionis -H .venv/bin/python -B reactor route:list
 sudo -u orionis -H .venv/bin/python -B reactor serve --export
 ```
 
-`serve --export` muestra el comando generado sin iniciar el servidor. En Linux, `serve` selecciona tantos workers como CPU lógicas y, en producción, escucha en `0.0.0.0`. El servicio de esta guía usa explícitamente loopback y un worker; no copies esos valores del comando exportado sin revisar la topología. Aplica las [migraciones](/es/database/migrations) que tu entrega requiera como una operación controlada, antes de atender tráfico.
+`serve --export` muestra el comando generado sin iniciar el servidor. En Linux, `serve` usa un worker en desarrollo y las CPU disponibles para el proceso en producción. La dirección de escucha viene de `--host` o `app.host`, con `0.0.0.0` como valor de reserva en producción. El servicio de esta guía usa explícitamente loopback y un worker; no copies esos valores del comando exportado sin revisar la topología. Aplica las [migraciones](/es/database/migrations) que tu entrega requiera como una operación controlada, antes de atender tráfico.
 
 ## 4. Registrar el servicio systemd
 

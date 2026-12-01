@@ -51,13 +51,13 @@ Restore missing official configuration files.
 |---|---|---|---|
 | `file` | str, optional | `None` | Configuration name without .py; omission recovers all missing files. |
 
-`file` is an optional positional string (`None`): supply a name without `.py`, such as `queue`, or omit it to recover every missing resource under the official `config/` directory. Valid names come from the current `orionis-framework/skeleton` tree on `master`; the parser does not hard-code choices.
+Pass the filename without `.py`, such as `http_client`, or omit it to restore every missing configuration. Names come from the official skeleton manifest on `master` and the built-in templates shipped with the installed release. If a built-in file is absent from a valid manifest, Orionis uses its packaged template.
 
 HTTPS access to GitHub's API and raw files is required. Validate tree completeness, paths, sizes and Git blob hashes before writing. Existing local files are preserved byte for byte; existing configuration is neither updated nor merged. Individual modules are not registered by editing `bootstrap/app.py`. An unknown selection displays available names and fails; network failures, invalid metadata and unsafe paths also produce status `1`.
 
 ```shell
-orionis bootstrap:config queue
-python -B reactor bootstrap:config queue
+orionis bootstrap:config http_client
+python -B reactor bootstrap:config http_client
 ```
 
 <a id="command-bootstrap-console"></a>

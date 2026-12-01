@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-This reference covers 138 facade names in the Q-T range. The whole catalog contains **675 typed methods** (694 signatures including overloads) and **7 backend helpers accessible at runtime**, organized alphabetically. The locale counts and runtime defaults below apply to Faker 40.54.0, the version in the Orionis 1.9.0 lockfile. A provider may be specific to one locale.
+This reference covers 138 facade names in the Q-T range. The whole catalog contains **675 typed methods** (694 signatures including overloads) and **7 backend helpers accessible at runtime**, organized alphabetically. The locale counts and runtime defaults below apply to Faker 40.54.0, the version in the Orionis 1.10.0 lockfile. A provider may be specific to one locale.
 
 ## Preparing examples
 

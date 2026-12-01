@@ -1,13 +1,13 @@
 ---
 title: "Orionis foundations"
-description: "Install Orionis Framework 1.9.0, run your first HTTP endpoint and find the guides for configuration, services and testing."
+description: "Install Orionis Framework 1.10.0, run your first HTTP endpoint and find the guides for configuration, services and testing."
 editUrl: true
 lastUpdated: false
 ---
 
 Build your application from the official skeleton, then add the features your project needs. You do not need to implement `Application`, a kernel, or a container to start developing: the generated `bootstrap/app.py` connects those components.
 
-This manual covers **Orionis Framework 1.9.0** and requires Python 3.14 or newer. From the application root, check which framework your project runs:
+This manual covers **Orionis Framework 1.10.0** and requires Python 3.14 or newer. From the application root, check which framework your project runs:
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"

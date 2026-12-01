@@ -77,9 +77,9 @@ You can also use `orionis serve --interface asgi --port 8000 --log`. Reactor acc
 
 | Decision | `serve` | Services in these guides |
 | --- | --- | --- |
-| Address | `--host`; when omitted, loopback in development and `0.0.0.0` in production | Loopback on Windows/Linux; private network in Docker |
-| Workers | One on Windows; CPU count on Unix | Explicitly one |
-| Reload | Only outside production | Explicitly disabled |
+| Address | `--host`, then `app.host`, then loopback in development or `0.0.0.0` in production | Loopback on Windows/Linux; private network in Docker |
+| Workers | One in development and on Windows; available CPU count in Unix production | Explicitly one |
+| Reload | Enabled during development unless `--no-reload` is passed | Explicitly disabled |
 | Public files | Reads the `public` disk | Equivalent mount configured in Granian |
 
 The guides call `python -B -m granian` to pin those decisions. The target is `bootstrap.app:app`, without `--factory`. For RSGI, select `--interface rsgi` with the same object. Do not use `wsgi` or `asginl`: the first does not match Orionis's contract; the second omits ASGI lifespan. [Granian interfaces](https://github.com/emmett-framework/granian).

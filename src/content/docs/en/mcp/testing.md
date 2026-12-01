@@ -72,6 +72,6 @@ A browser network error can indicate CORS, DNS, TLS, or another connectivity pro
 
 ## Reference and next steps
 
-[mcp.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.9.0/orionis/test/cases/case.py)
+[mcp.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/test/cases/case.py)
 
 [MCP](/en/mcp) · [Testing applications](/en/testing)

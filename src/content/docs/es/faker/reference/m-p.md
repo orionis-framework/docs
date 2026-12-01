@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Esta referencia cubre 151 nombres de la fachada de Faker en el tramo M-P. El conjunto completo contiene **675 métodos tipados** (694 firmas con overloads) y **7 helpers de backend accesibles en runtime**, repartidos alfabéticamente. Los recuentos de locales y valores predeterminados corresponden a Faker 40.54.0, la versión fijada en el archivo de bloqueo de Orionis 1.9.0. Un proveedor puede ser específico de un locale.
+Esta referencia cubre 151 nombres de la fachada de Faker en el tramo M-P. El conjunto completo contiene **675 métodos tipados** (694 firmas con overloads) y **7 helpers de backend accesibles en runtime**, repartidos alfabéticamente. Los recuentos de locales y valores predeterminados corresponden a Faker 40.54.0, la versión fijada en el archivo de bloqueo de Orionis 1.10.0. Un proveedor puede ser específico de un locale.
 
 ## Preparar los ejemplos
 

@@ -51,13 +51,13 @@ Restaura archivos oficiales de configuración faltantes.
 |---|---|---|---|
 | `file` | str, opcional | `None` | Nombre de configuración sin .py; omitido recupera todas las faltantes. |
 
-`file` es una cadena posicional opcional (`None`): usa el nombre sin `.py`, por ejemplo `queue`, o no lo pases para recuperar todos los recursos faltantes del directorio oficial `config/`. La lista de nombres válidos procede del árbol actual de `orionis-framework/skeleton`, rama `master`; no se fija una lista de choices en el parser.
+Indica el nombre sin `.py`, por ejemplo `http_client`, u omítelo para recuperar todas las configuraciones que falten. Los nombres proceden del manifiesto oficial de la rama `master` del esqueleto y de las plantillas nativas incluidas en la versión instalada. Si un archivo nativo falta en un manifiesto válido, Orionis usa su plantilla empaquetada.
 
 Requiere acceso HTTPS a la API de GitHub y a los archivos raw. Valida el árbol completo, rutas, tamaño y hash Git de cada blob antes de escribirlo. Preserva byte por byte los archivos locales existentes; no actualiza ni mezcla configuraciones existentes. No registra cada módulo mediante cambios en `bootstrap/app.py`. Una selección desconocida muestra las opciones disponibles y falla; errores de red, metadatos o rutas inseguras también producen estado `1`.
 
 ```shell
-orionis bootstrap:config queue
-python -B reactor bootstrap:config queue
+orionis bootstrap:config http_client
+python -B reactor bootstrap:config http_client
 ```
 
 <a id="command-bootstrap-console"></a>

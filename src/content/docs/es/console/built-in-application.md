@@ -221,16 +221,17 @@ Inicia el servidor HTTP Granian de la aplicación.
 | Argumento u opción | Tipo y presencia | Valor efectivo al omitir | Propósito |
 |---|---|---|---|
 | `--interface` / `-i` | str, opcional | `rsgi` | Interfaz HTTP del servidor. Valores: `rsgi`, `asgi`. |
-| `--host` | str, opcional | `127.0.0.1` en desarrollo; `0.0.0.0` en producción | Dirección de escucha. |
-| `--port` / `-p` | int, opcional | `8000` | Puerto TCP; entero. |
+| `--host` | str | `app.host` | Dirección de escucha. El valor de reserva es loopback en desarrollo y todas las interfaces en producción. |
+| `--port` / `-p` | int | `app.port` | Puerto TCP. El valor de reserva es `8000`. |
 | `--log` | Bandera, opcional | `False` | Activar el logging del servidor a nivel info. |
-| `--export` | Bandera, opcional | `False` | Imprimir el comando Granian resuelto sin iniciarlo. |
+| `--no-reload` | Bandera | `False` | Desactiva la recarga automática del worker. |
+| `--export` | Bandera | `False` | Muestra el comando resuelto para PowerShell en Windows o un shell POSIX en Linux. |
 
-`--interface` / `-i` acepta `rsgi` o `asgi`, con `rsgi` como elección efectiva predeterminada. `--port` / `-p` es entero; en ejecución normal el puerto predeterminado es `8000`. `--log` activa nivel `info`; sin esa bandera se usa `error` en producción y se desactiva el log del servidor en desarrollo. `--export` imprime el comando Granian resuelto y termina sin iniciar el servidor.
+Granian inicia un worker de desarrollo y lo recarga al detectar cambios. Con la compilación del bootstrap habilitada, supervisa los archivos y directorios de invalidación configurados. Si ninguno existe o se desactiva la compilación, vigila la raíz de la aplicación. Excluye el almacenamiento interno del framework y los logs. La ruta del proyecto, las observadas y la del disco público pueden contener espacios en Windows y Linux.
 
-`--host` permite elegir la dirección de escucha. Al omitirlo, el modo normal escucha en `127.0.0.1` fuera de producción y `0.0.0.0` en producción. Windows usa un worker y loop `auto`; otros sistemas usan el número de CPU y `uvloop`. El reload se activa fuera de producción cuando hay directorios observables válidos; las rutas con espacios se excluyen de ese conjunto. El montaje estático procede del disco `public` de `filesystems`.
+Las opciones de la CLI tienen prioridad sobre `app.host` y `app.port`. En producción la recarga se desactiva. Windows usa un worker y loop `auto`. En Linux el número de workers en producción depende de las CPU disponibles para el proceso y el loop es `uvloop`. Con `--log` se registra desde el nivel info. Por defecto se usa error en producción y se desactiva el log en desarrollo.
 
-En Windows con depurador activo se utiliza el servidor embebido: en esa variante host y puerto omitidos se leen de `app.host` y `app.port` antes de los defaults. Estos valores no sustituyen el comportamiento de la ejecución normal.
+Para depurar en el mismo proceso en Windows, conecta el depurador y usa `--no-reload`. Con `--export` puedes inspeccionar el comando nativo sin iniciar un servidor. El disco público se monta cuando existe su directorio.
 
 ```shell
 orionis serve --interface asgi --host 127.0.0.1 --port 8001

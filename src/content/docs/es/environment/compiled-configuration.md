@@ -117,6 +117,8 @@ La restauración de tipos del JSON es distinta de la preparación de la configur
 
 Modificar valores mediante `app.config(...)` no reescribe `.env` ni la instantánea compilada. `app.resetRuntimeConfig()` restaura una copia de la configuración del bootstrap ya cargado; tampoco vuelve a evaluar `.env`. Los servicios que ya capturaron valores pueden requerir una nueva construcción o un nuevo proceso.
 
+Una instantánea compilada se reutiliza si contiene todas las secciones de configuración y los proveedores nativos de la versión instalada. Al actualizar desde 1.9.0, la falta de la sección `http_client` o de su proveedor hace que Orionis reconstruya la instantánea al arrancar.
+
 <a id="refresh-compiled-configuration"></a>
 
 ## Cambios de entorno e invalidación

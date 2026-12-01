@@ -361,4 +361,4 @@ Si modificas rutas o configuración, aplica el cambio al proceso activo. Con un 
 
 Si un endpoint no aparece, comprueba su archivo en `withRouting`, su importación de la fachada y `route:list`. Si un WebSocket se rechaza, revisa además origen, capacidad y middleware de socket. Una ruta GET con el mismo path no reemplaza el registro de conexión.
 
-Para comprobar el chat en dos pestañas, sigue su [comando de un solo worker](/es/realtime/chat). El CLI `serve` utiliza un worker en Windows y varios según CPU en Unix; el manager Realtime predeterminado no comparte conexiones entre esos procesos.
+Para comprobar el chat en dos pestañas, sigue su [comando de un solo worker](/es/realtime/chat). El servidor de desarrollo también inicia un solo worker. Si en producción hay varios procesos, cada uno usa su propio registro predeterminado de conexiones Realtime.

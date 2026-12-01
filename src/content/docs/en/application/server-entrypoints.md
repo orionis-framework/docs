@@ -70,9 +70,9 @@ python -B reactor serve --interface rsgi
 
 `--interface` has the `-i` alias and only accepts `asgi` or `rsgi`. `--port` has the `-p` alias. `--host` selects the bind address. The other command-specific options are `--log` and `--export`. See their effects and platform differences in the [complete `serve` reference](/en/console/built-in-application#command-serve).
 
-`serve` prepares the Granian server and passes `app.entryPoint` as its target. When `--host` and `--port` are omitted, normal launching uses port `8000`, binds `127.0.0.1` in development and `0.0.0.0` in production. Explicit arguments override these values. Windows embedded debugger mode reads `app.host` and `app.port` when their arguments are omitted. Always open the address shown in the console.
+`serve` launches Granian with `app.entryPoint`. Command-line host and port take priority over `app.host` and `app.port`. When neither supplies a value, the port is 8000 and the bind address is `127.0.0.1` in development or `0.0.0.0` in production.
 
-Normal execution uses a managed subprocess on Windows and replaces the process on Unix systems. Under a debugger on Windows, it uses the embedded server. In that case, RSGI launching explicitly awaits startup and shutdown from the active loop without invoking the synchronous hooks that call `run_until_complete()` within it.
+Normal execution uses a managed subprocess on Windows and replaces the process on Unix. Development reload runs in the native supervisor, including for project and watch paths containing spaces. With a Windows debugger attached, `--no-reload` selects the embedded worker, whose RSGI startup and shutdown run on the active loop. [Serve command options](/en/console/built-in-application#command-serve)
 
 <a id="asgi"></a>
 

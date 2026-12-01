@@ -88,4 +88,6 @@ These defaults are shared **per process**, not across all server workers:
 | Top-level template loading and warmup | 2 | 64 | Shared [template pool](/en/views/configuration-and-cache#view-warmup). |
 | SMTP `sendMany()` batches | 4 | 16 | Shared [batch pool](/en/mail/transports-and-extensions#smtp-batches); up to 100 prepared messages per batch. |
 
+On systems that support `fork()`, each child creates fresh workers when it first submits a synchronous `@threaded` callback. The parent keeps its own pool and admission counters.
+
 The framework's ordinary SMTP `send()` retains its existing executor path. Logging uses a separate listener per queued handler with [`queue_capacity`](/en/logging/configuration#logging-queue-capacity), not one of these executor budgets. Worker counts do not limit the memory retained by arguments, results, SDK buffers or application code. Multiply each process budget by the number of deployed worker processes when sizing the host.

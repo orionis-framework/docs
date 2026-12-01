@@ -228,7 +228,7 @@ Application shutdown cancels its WebSocket connections and waits up to five seco
 
 The default `ConnectionManager` only knows connections in the current process/worker. Restarting loses connections, groups, and pending results; there are no offline messages, replay, or automatic client reconnection.
 
-For chat tests using a shared registry, use the [one-worker command](/en/realtime/chat#4-run-with-one-worker). The usual `orionis serve` selection differs between Windows and Unix; an application guide must not assume every connection shares a process.
+For a chat test with one registry, use the [single-worker command](/en/realtime/chat#4-run-with-one-worker) or the development server. Select the production worker count explicitly if your deployment requires every connection to share a registry.
 
 Session affinity can keep a connection on its worker. Cross-worker delivery requires a shared backplane and a compatible `IConnectionManager` implementation. The native registry uses process memory even when other services use Redis.
 

@@ -92,7 +92,8 @@
         "http-requests-and-validation",
         "http-forms-and-uploads",
         "http-responses",
-        "http-exceptions"
+        "http-exceptions",
+        "http-outbound-client"
       ],
       "groups": [
         {
@@ -137,6 +138,16 @@
           "pageIds": [
             "http-responses",
             "http-exceptions"
+          ]
+        },
+        {
+          "id": "http-integrations",
+          "title": {
+            "es": "Integraciones externas",
+            "en": "External integrations"
+          },
+          "pageIds": [
+            "http-outbound-client"
           ]
         }
       ]

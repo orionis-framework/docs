@@ -117,6 +117,8 @@ Restoring types from JSON is separate from preparing configuration for use. Orio
 
 Changing values through `app.config(...)` does not rewrite `.env` or the compiled snapshot. `app.resetRuntimeConfig()` restores a copy of the already loaded bootstrap configuration; it does not reevaluate `.env` either. Services that captured values earlier may require reconstruction or a new process.
 
+A compiled snapshot is reused only if it includes every built-in configuration section and provider required by the installed framework. When upgrading from 1.9.0, the missing `http_client` section or provider causes Orionis to rebuild the snapshot on startup.
+
 <a id="refresh-compiled-configuration"></a>
 
 ## Environment changes and invalidation

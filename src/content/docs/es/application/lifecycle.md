@@ -100,6 +100,8 @@ async def inspect_application(app: IApplication) -> dict[str, bool]:
 
 `boot()` no ejecuta callbacks HTTP/CLI, construye kernels ni inicia el scheduler. `aclose() -> None` libera la propiedad del runtime sin servidor; cuando es el último propietario, cancela y espera las tareas supervisadas antes de cerrar logging. Puede llamarse sin un propietario headless activo. Otros propietarios conservan sus recursos. Cierra tus clientes de base de datos, archivos y recursos externos explícitamente: `aclose()` no recorre servicios arbitrarios del contenedor ni ejecuta callbacks `SHUTDOWN`.
 
+Los ciclos HTTP y CLI gestionan el cliente HTTP saliente mientras están activos. En un script independiente, ejecuta `await app.boot()` y llama a `await app.aclose()` en `finally` sobre el mismo bucle de eventos. El último propietario libera las conexiones reutilizables. [Cliente HTTP saliente](/es/http/client)
+
 El arranque concurrente de providers usa un bloqueo asíncrono. Los eager pendientes se ejecutan en orden de registro y salen de la cola solo tras completarse correctamente. Un provider fallido o cancelado permanece pendiente y puede reintentarse con otro boot; su inicialización debe tolerar una ejecución parcial.
 
 <a id="lifespan-events"></a>

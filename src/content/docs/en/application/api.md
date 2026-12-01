@@ -184,7 +184,7 @@ These modules describe bootstrap defaults; normally you do not need to call or m
 
 | `orionis.foundation` module | API and contents |
 |---|---|
-| `core_config` | `get_core_config_mapping() -> MappingProxyType` builds independent defaults for 16 sections. `CORE_CONFIG` is the compatibility export created on access; startup uses the function. |
+| `core_config` | `get_core_config_mapping(overrides=None) -> MappingProxyType` builds independent defaults for 17 sections. `CORE_CONFIG` is the compatibility export created on access; startup uses the function. |
 | `core_kernels` | `get_core_kernels_mapping() -> MappingProxyType`, `CORE_KERNELS`: modules and classes of the HTTP/CLI kernels. |
 | `core_providers` | `get_core_providers_mapping() -> tuple[type[IServiceProvider], ...]`, `CORE_PROVIDER_METADATA` and `CORE_PROVIDERS`: native provider references and classes. |
 | `core_exception_handler` | `get_core_exception_handler_mapping() -> MappingProxyType`, `CORE_EXCEPTION_HANDLER`: default handler. |
