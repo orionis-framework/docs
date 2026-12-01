@@ -18,7 +18,7 @@ Hereda de `orionis.test.TestCase` cuando el método de prueba necesite un servic
 | [Dependencias y aislamiento](/es/testing/dependency-injection) | Inyectar servicios, resolverlos en fixtures y controlar scopes y recursos persistentes. |
 | [Resultados y configuración](/es/testing/results-and-reference) | Configurar `config/testing.py`, elegir verbosidad, filtrar la suite y guardar resultados JSON. |
 
-Las [pruebas de Database y ORM](/es/orm/testing) y las [pruebas MCP](/es/mcp/testing) conservan sus guías específicas en los menús de esos componentes.
+Si un servicio llama a una API externa, [prueba las peticiones salientes con `Http.fake(fixtures)`](/es/http-client/testing). También puedes consultar las [pruebas de Database y ORM](/es/orm/testing) y las [pruebas MCP](/es/mcp/testing).
 
 ## Flujo de ejecución
 

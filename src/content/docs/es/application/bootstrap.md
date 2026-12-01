@@ -193,7 +193,7 @@ Todas estas firmas son síncronas y devuelven `Self`:
 | `withConfigMcp(**mcp_config: object) -> Self` | `mcp` |
 | `withConfigCache(**cache_config: object) -> Self` | `cache` |
 | `withConfigHttp(**http_config: object) -> Self` | `http` |
-| `withConfigHttpClient(**http_client_config) -> Self` | [`http_client`](/es/http/client) |
+| `withConfigHttpClient(**http_client_config) -> Self` | [`http_client`](/es/http-client/configuration) |
 | `withConfigDatabase(**database_config: object) -> Self` | `database` |
 | `withConfigFilesystems(**filesystems_config: object) -> Self` | `filesystems` |
 | `withConfigLogging(**logging_config: object) -> Self` | `logging` |

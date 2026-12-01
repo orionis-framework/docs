@@ -92,8 +92,7 @@
         "http-requests-and-validation",
         "http-forms-and-uploads",
         "http-responses",
-        "http-exceptions",
-        "http-outbound-client"
+        "http-exceptions"
       ],
       "groups": [
         {
@@ -139,15 +138,63 @@
             "http-responses",
             "http-exceptions"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "http-client",
+      "band": "build",
+      "icon": "http-client",
+      "title": {
+        "en": "HTTP Client",
+        "es": "Cliente HTTP"
+      },
+      "pageIds": [
+        "http-client-overview",
+        "http-client-configuration",
+        "http-client-requests",
+        "http-client-query",
+        "http-client-responses",
+        "http-client-integrations",
+        "http-client-recipes",
+        "http-client-testing",
+        "http-client-runtime"
+      ],
+      "groups": [
         {
-          "id": "http-integrations",
+          "id": "http-client-start",
           "title": {
-            "es": "Integraciones externas",
-            "en": "External integrations"
+            "es": "Primeros pasos",
+            "en": "Getting started"
           },
           "pageIds": [
-            "http-outbound-client"
+            "http-client-overview",
+            "http-client-configuration"
+          ]
+        },
+        {
+          "id": "http-client-exchange",
+          "title": {
+            "es": "Peticiones y respuestas",
+            "en": "Requests and responses"
+          },
+          "pageIds": [
+            "http-client-requests",
+            "http-client-query",
+            "http-client-responses"
+          ]
+        },
+        {
+          "id": "http-client-application",
+          "title": {
+            "es": "Desarrollo y pruebas",
+            "en": "Development and testing"
+          },
+          "pageIds": [
+            "http-client-integrations",
+            "http-client-recipes",
+            "http-client-testing",
+            "http-client-runtime"
           ]
         }
       ]

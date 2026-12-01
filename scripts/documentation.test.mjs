@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import remarkMermaid from '../src/plugins/remark-mermaid.mjs';
+import { sidebarSearchText } from '../src/utils/sidebar-search.mjs';
 import path from 'node:path';
 import { root, validateCatalog, within, stripFrontmatter, markdownLinks, headingIds, parser } from './documentation-lib.mjs';
-import { createSidebar, flattenSidebar, documentationCatalog, documentationNavigation, navigationSections, resolveNavigation, validateRouteOrganization, sitePages, documentationPages, getPageBySlug, getTranslations } from '../src/utils/documentation-menu.mjs';
+import { createSidebar, flattenSidebar, documentationCatalog, documentationNavigation, documentationRedirects, navigationSections, resolveNavigation, validateRouteOrganization, sitePages, documentationPages, getPageBySlug, getTranslations } from '../src/utils/documentation-menu.mjs';
 
-const groupedBuildSections = ['getting-started', 'http', 'realtime', 'mcp', 'views', 'localization', 'authentication', 'sessions', 'cryptography', 'validation'];
+const groupedBuildSections = ['getting-started', 'http', 'http-client', 'realtime', 'mcp', 'views', 'localization', 'authentication', 'sessions', 'cryptography', 'validation'];
 const groupedSections = new Set([...groupedBuildSections, 'database', 'orm', 'faker', 'storage', 'cache', 'mail', 'queues', 'console', 'environment', 'application', 'logging', 'exceptions', 'deployment', 'testing', 'utilities']);
 const flatSections = ['contribute'];
 const buildPageIds = {
   'getting-started': ['foundation-overview', 'foundation-installation', 'foundation-getting-started', 'foundation-architecture-and-lifecycle'],
-  http: ['http-overview', 'http-routing', 'http-middleware-and-security', 'http-request-lifecycle', 'http-requests-and-validation', 'http-forms-and-uploads', 'http-responses', 'http-exceptions', 'http-outbound-client'],
+  http: ['http-overview', 'http-routing', 'http-middleware-and-security', 'http-request-lifecycle', 'http-requests-and-validation', 'http-forms-and-uploads', 'http-responses', 'http-exceptions'],
+  'http-client': ['http-client-overview', 'http-client-configuration', 'http-client-requests', 'http-client-query', 'http-client-responses', 'http-client-integrations', 'http-client-recipes', 'http-client-testing', 'http-client-runtime'],
   realtime: ['realtime-overview', 'realtime-routing-and-lifecycle', 'realtime-hubs-and-methods', 'realtime-javascript-client', 'realtime-chat', 'realtime-protocol-and-streaming', 'realtime-groups-and-deployment', 'http-websockets', 'http-streaming-and-sse'],
   mcp: ['mcp-overview', 'mcp-servers-and-tools', 'mcp-tools', 'mcp-resources-and-prompts', 'mcp-prompts', 'mcp-responses-and-content', 'mcp-http-and-clients', 'mcp-transports-and-configuration', 'mcp-advanced-workflows', 'test-mcp-testing'],
   views: ['view-overview', 'view-rendering-templates', 'view-template-language', 'view-filters', 'view-globals', 'view-configuration-and-extensions', 'view-providers-and-extensions'],
@@ -258,14 +260,41 @@ test('utilities provide dedicated helper and metadata groups while retaining exi
     assert.equal(section.groups[1].pages[0].title[locale], 'Metadata');
   }
 });
-test('the menu makes realtime, MCP, and application services distinct visible capabilities', () => {
-  assert.deepEqual(navigationSections.slice(0, 4).map((section) => section.id), ['getting-started', 'http', 'realtime', 'mcp']);
+test('the menu makes the HTTP client, realtime, MCP and application services distinct visible capabilities', () => {
+  assert.deepEqual(navigationSections.slice(0, 5).map((section) => section.id), ['getting-started', 'http', 'http-client', 'realtime', 'mcp']);
   assert.deepEqual(navigationSections[0].pageIds, ['foundation-overview', 'foundation-installation', 'foundation-getting-started', 'foundation-architecture-and-lifecycle']);
   const sectionFor = (pageId) => navigationSections.find((section) => section.pageIds.includes(pageId));
   for (const id of ['realtime-overview', 'realtime-protocol-and-streaming', 'http-websockets', 'http-streaming-and-sse']) assert.equal(sectionFor(id).id, 'realtime');
   for (const id of ['mcp-overview', 'mcp-transports-and-configuration', 'test-mcp-testing']) assert.equal(sectionFor(id).id, 'mcp');
   for (const [pageId, sectionId] of [['storage-overview', 'storage'], ['cache-overview', 'cache'], ['mail-overview', 'mail'], ['queues-overview', 'queues'], ['auth-overview', 'authentication'], ['view-overview', 'views']]) assert.equal(sectionFor(pageId).id, sectionId);
   for (const section of navigationSections) for (const locale of documentationCatalog.locales) assert.ok(section.title[locale]);
+});
+
+test('the HTTP client owns its menu, translated chapters and previous entry points', () => {
+  const section = navigationSections.find(({ id }) => id === 'http-client');
+  assert.deepEqual(section.title, { en: 'HTTP Client', es: 'Cliente HTTP' });
+  const sidebar = sectionSidebar(createSidebar(), section.id);
+  assert.equal(sidebar.label, 'HTTP Client');
+  assert.equal(sidebar.translations.es, 'Cliente HTTP');
+  for (const locale of documentationCatalog.locales) {
+    const home = `/${locale}/http-client`;
+    assert.equal(documentationRedirects[`/${locale}/http/client`], home);
+    assert.equal(getPageBySlug(`/${locale}/http/client`), undefined);
+    const expected = ['', 'configuration', 'requests', 'query', 'responses', 'integrations', 'recipes', 'testing', 'runtime'];
+    assert.deepEqual(section.pages.map((page) => page.slug[locale]), expected.map((suffix) => suffix ? `${home}/${suffix}` : home));
+  }
+});
+
+test('the Spanish menu filter matches translated labels and canonical category aliases', () => {
+  const matches = (query) => navigationSections.filter(({ title, id }) =>
+    sidebarSearchText(title.es, id).includes(sidebarSearchText(query))
+  ).map(({ id }) => id);
+  for (const query of ['Cliente HTTP', 'HTTP Client', 'http-client']) {
+    assert.deepEqual(matches(query), ['http-client']);
+  }
+  assert.deepEqual(matches('autenticacion'), ['authentication']);
+  assert.deepEqual(matches('getting started'), ['getting-started']);
+  assert.deepEqual(matches('missing capability'), []);
 });
 
 test('introspection has a complete nine-guide subgroup under its canonical root', () => {

@@ -74,7 +74,7 @@ Todas son opcionales al construir `Configuration`: cada una tiene una fábrica p
 | `filesystems` | `Filesystems` | [Discos y configuración de almacenamiento](/es/storage/configuration). |
 | `hashing` | `Hashing` | [Hashing y sus drivers](/es/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware y políticas HTTP](/es/http/middleware), [payloads](/es/http/requests) y [WebSocket](/es/realtime/websocket). |
-| `http_client` | `HttpClientConfig` | [Integraciones HTTPS salientes y límites](/es/http/client). |
+| `http_client` | `HttpClientConfig` | [Integraciones HTTPS salientes y límites](/es/http-client/configuration). |
 | `logging` | `Logging` | [Canales de logging](/es/logging/writing-logs) y [rotación](/es/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers y contenido de correo](/es/mail/configuration). |
 | `mcp` | `McpConfig` | [Transporte y configuración MCP](/es/mcp/stdio-and-configuration). |

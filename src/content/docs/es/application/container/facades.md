@@ -15,7 +15,7 @@ from orionis.support.facades import Cache, Mail, Storage
 
 Para servicios propios, puedes elegir entre inyección de dependencias y una fachada. La inyección hace visible el contrato en el constructor o método del consumidor; la fachada permite acceder al mismo binding sin declarar ese parámetro. Ninguna de las dos alternativas cambia por sí sola el ciclo de vida registrado.
 
-El proveedor fija la fachada nativa `Http` durante el arranque. Después del inicio, `Http.client("catalog")` devuelve un cliente configurado de forma síncrona y su método de envío requiere `await`. [Cliente HTTP saliente](/es/http/client)
+El proveedor fija la fachada nativa `Http` durante el arranque. Después del inicio, `Http.client("catalog")` devuelve un cliente configurado de forma síncrona y su método de envío requiere `await`. [Cliente HTTP saliente](/es/http-client/integrations)
 
 ## Crear una fachada
 

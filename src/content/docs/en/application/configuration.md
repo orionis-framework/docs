@@ -74,7 +74,7 @@ Every section is optional when constructing `Configuration`: each has a default 
 | `filesystems` | `Filesystems` | [Storage disks and configuration](/en/storage/configuration). |
 | `hashing` | `Hashing` | [Hashing and drivers](/en/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware and HTTP policies](/en/http/middleware), [payloads](/en/http/requests) and [WebSocket](/en/realtime/websocket). |
-| `http_client` | `HttpClientConfig` | [Outbound HTTPS integrations and budgets](/en/http/client). |
+| `http_client` | `HttpClientConfig` | [Outbound HTTPS integrations and budgets](/en/http-client/configuration). |
 | `logging` | `Logging` | [Logging channels](/en/logging/writing-logs) and [rotation](/en/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers and email content](/en/mail/configuration). |
 | `mcp` | `McpConfig` | [MCP transport and configuration](/en/mcp/stdio-and-configuration). |

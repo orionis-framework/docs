@@ -198,19 +198,147 @@
       }
     },
     {
-      "id": "http-outbound-client",
+      "id": "http-client-overview",
       "kind": "doc",
       "title": {
-        "es": "Cliente HTTP saliente",
-        "en": "Outbound HTTP client"
+        "es": "Cliente HTTP de Orionis",
+        "en": "Orionis HTTP Client"
       },
       "label": {
-        "en": "Outbound HTTP client",
-        "es": "Cliente HTTP saliente"
+        "en": "Your first request",
+        "es": "Tu primera petición"
       },
       "slug": {
-        "es": "/es/http/client",
-        "en": "/en/http/client"
+        "es": "/es/http-client",
+        "en": "/en/http-client"
+      }
+    },
+    {
+      "id": "http-client-configuration",
+      "kind": "doc",
+      "title": {
+        "es": "Configurar integraciones",
+        "en": "Configure integrations"
+      },
+      "label": {
+        "en": "Configuration",
+        "es": "Configuración"
+      },
+      "slug": {
+        "es": "/es/http-client/configuration",
+        "en": "/en/http-client/configuration"
+      }
+    },
+    {
+      "id": "http-client-requests",
+      "kind": "doc",
+      "title": {
+        "es": "Enviar peticiones",
+        "en": "Send requests"
+      },
+      "label": {
+        "en": "Methods, headers and bodies",
+        "es": "Métodos, cabeceras y cuerpos"
+      },
+      "slug": {
+        "es": "/es/http-client/requests",
+        "en": "/en/http-client/requests"
+      }
+    },
+    {
+      "id": "http-client-query",
+      "kind": "doc",
+      "title": {
+        "es": "Buscar con HTTP QUERY",
+        "en": "Search with HTTP QUERY"
+      },
+      "label": {
+        "en": "HTTP QUERY",
+        "es": "HTTP QUERY"
+      },
+      "slug": {
+        "es": "/es/http-client/query",
+        "en": "/en/http-client/query"
+      }
+    },
+    {
+      "id": "http-client-responses",
+      "kind": "doc",
+      "title": {
+        "es": "Respuestas y errores",
+        "en": "Responses and errors"
+      },
+      "label": {
+        "en": "Responses and errors",
+        "es": "Respuestas y errores"
+      },
+      "slug": {
+        "es": "/es/http-client/responses",
+        "en": "/en/http-client/responses"
+      }
+    },
+    {
+      "id": "http-client-integrations",
+      "kind": "doc",
+      "title": {
+        "es": "Integrar el cliente HTTP en la aplicación",
+        "en": "Use the HTTP client in your application"
+      },
+      "label": {
+        "en": "Application integrations",
+        "es": "Integraciones en la aplicación"
+      },
+      "slug": {
+        "es": "/es/http-client/integrations",
+        "en": "/en/http-client/integrations"
+      }
+    },
+    {
+      "id": "http-client-recipes",
+      "kind": "doc",
+      "title": {
+        "es": "Recetas de integración con APIs",
+        "en": "API integration recipes"
+      },
+      "label": {
+        "en": "API recipes",
+        "es": "Recetas para APIs"
+      },
+      "slug": {
+        "es": "/es/http-client/recipes",
+        "en": "/en/http-client/recipes"
+      }
+    },
+    {
+      "id": "http-client-testing",
+      "kind": "doc",
+      "title": {
+        "es": "Probar peticiones salientes",
+        "en": "Test outbound requests"
+      },
+      "label": {
+        "en": "Testing with fakes",
+        "es": "Pruebas con fakes"
+      },
+      "slug": {
+        "es": "/es/http-client/testing",
+        "en": "/en/http-client/testing"
+      }
+    },
+    {
+      "id": "http-client-runtime",
+      "kind": "doc",
+      "title": {
+        "es": "Concurrencia y ciclo de vida",
+        "en": "Concurrency and lifecycle"
+      },
+      "label": {
+        "en": "Concurrency and lifecycle",
+        "es": "Concurrencia y ciclo de vida"
+      },
+      "slug": {
+        "es": "/es/http-client/runtime",
+        "en": "/en/http-client/runtime"
       }
     },
     {

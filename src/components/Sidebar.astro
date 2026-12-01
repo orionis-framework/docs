@@ -131,6 +131,8 @@ const entries = sidebar.map((entry) => {
 </orionis-sidebar>
 
 <script>
+  import { sidebarSearchText } from '../utils/sidebar-search.mjs';
+
   class OrionisSidebar extends HTMLElement {
     connectedCallback() {
       const filter = this.querySelector<HTMLElement>('.sidebar-filter')!;
@@ -141,14 +143,13 @@ const entries = sidebar.map((entry) => {
       const sections = [...tree.querySelectorAll<HTMLDetailsElement>('.sidebar-section')];
       const disclosures = [...tree.querySelectorAll<HTMLDetailsElement>('details')];
       const savedOpen = new Map<HTMLDetailsElement, boolean>();
-      const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
       const controller = new AbortController();
       this.cleanup = () => controller.abort();
       const options = { signal: controller.signal };
 
       filter.hidden = false;
       input.addEventListener('input', () => {
-        const query = normalize(input.value.trim());
+        const query = sidebarSearchText(input.value.trim());
         const filtering = this.hasAttribute('data-filtering');
         if (query && !filtering) disclosures.forEach((group) => savedOpen.set(group, group.open));
         this.toggleAttribute('data-filtering', Boolean(query));
@@ -163,13 +164,14 @@ const entries = sidebar.map((entry) => {
             let matches = 0;
             if (group) {
               const label = group.querySelector(':scope > summary')?.textContent || '';
-              const groupMatches = ancestorMatches || Boolean(query && normalize(label).includes(query));
+              const id = group.dataset.subgroupId ?? group.dataset.sectionId;
+              const groupMatches = ancestorMatches || Boolean(query && sidebarSearchText(label, id).includes(query));
               const children = group.querySelector<HTMLUListElement>(':scope > ul');
               if (children) matches = filterList(children, groupMatches);
               group.open = query ? matches > 0 : (savedOpen.get(group) ?? group.open);
             } else {
               const link = row.querySelector<HTMLAnchorElement>(':scope > a');
-              if (link && (!query || ancestorMatches || normalize(link.textContent || '').includes(query))) matches = 1;
+              if (link && (!query || ancestorMatches || sidebarSearchText(link.textContent || '').includes(query))) matches = 1;
             }
             row.hidden = matches === 0;
             count += matches;

@@ -6,8 +6,15 @@ export const sitePages = catalog.pages;
 export const supplementalPages = sitePages.filter((page) => ['contribution-guide', 'community-contributors'].includes(page.id));
 export const documentationPages = sitePages.filter((page) => !supplementalPages.includes(page));
 export const documentationNavigation = navigation;
+export const documentationRedirects = {
+  '/': '/en/getting-started',
+  '/en': '/en/getting-started',
+  '/es': '/es/getting-started',
+  '/en/http/client': '/en/http-client',
+  '/es/http/client': '/es/http-client',
+};
 const groupedSections = new Set([
-  'getting-started', 'http', 'realtime', 'mcp', 'views', 'localization',
+  'getting-started', 'http', 'http-client', 'realtime', 'mcp', 'views', 'localization',
   'authentication', 'sessions', 'cryptography', 'validation',
   'database', 'orm', 'faker', 'storage', 'cache', 'mail', 'queues', 'console', 'environment', 'application', 'logging', 'exceptions', 'deployment', 'testing', 'utilities',
 ]);

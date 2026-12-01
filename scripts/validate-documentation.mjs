@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'parse5';
 import { root, within, validateCatalog, contentPath, filesUnder, stripFrontmatter, markdownLinks, headingIds, parser, walk } from './documentation-lib.mjs';
-import { validateRouteOrganization, createSidebar, flattenSidebar, getTranslations, supplementalPages, documentationPages, sitePages, documentationCatalog, documentationNavigation, navigationSections } from '../src/utils/documentation-menu.mjs';
+import { validateRouteOrganization, createSidebar, flattenSidebar, getTranslations, supplementalPages, documentationPages, sitePages, documentationCatalog, documentationNavigation, documentationRedirects, navigationSections } from '../src/utils/documentation-menu.mjs';
 
 const catalog = documentationCatalog;
 const pages = validateCatalog(catalog);
@@ -11,7 +11,7 @@ const site = 'https://docs.orionis-framework.com';
 const errors = [], routeMap = new Map();
 const normalize = (pathname) => decodeURI(pathname).replace(/\/+$/, '') || '/';
 function check(condition, message) { if (!condition) errors.push(message); }
-const groupedBuildSectionIds = ['getting-started', 'http', 'realtime', 'mcp', 'views', 'localization', 'authentication', 'sessions', 'cryptography', 'validation'];
+const groupedBuildSectionIds = ['getting-started', 'http', 'http-client', 'realtime', 'mcp', 'views', 'localization', 'authentication', 'sessions', 'cryptography', 'validation'];
 const groupedSectionIds = new Set([...groupedBuildSectionIds, 'database', 'orm', 'faker', 'storage', 'cache', 'mail', 'queues', 'console', 'environment', 'application', 'logging', 'exceptions', 'deployment', 'testing', 'utilities']);
 const flatSectionIds = ['contribute'];
 
@@ -54,8 +54,8 @@ const expectedMenuIds = navigationSections.flatMap((section) => section.pageIds)
 const pageSections = new Map(navigationSections.flatMap((section) => section.pageIds.map((id) => [id, section])));
 check(JSON.stringify(menuIds) === JSON.stringify(expectedMenuIds), 'Sidebar misses pages or changes the capability navigation order.');
 check(menuIds.length === sitePages.length && new Set(menuIds).size === sitePages.length && sitePages.every((page) => menuIds.includes(page.id)), 'Every published page must occur exactly once in primary navigation.');
-check(JSON.stringify(navigationSections.filter((section) => section.band === 'build').map((section) => section.id)) === JSON.stringify(groupedBuildSectionIds), 'The ten application-build categories must retain their identities and order.');
-check(JSON.stringify(navigationSections.filter((section) => section.groups).map((section) => section.id)) === JSON.stringify([...groupedSectionIds]), 'All ten application-build categories and Database, ORM, Faker, Storage, Cache, Mail, Queues, Console, Environment, Application, Logs, Exceptions, Deployment, Testing and Utilities must use subgroups.');
+check(JSON.stringify(navigationSections.filter((section) => section.band === 'build').map((section) => section.id)) === JSON.stringify(groupedBuildSectionIds), 'The application-build categories must retain their identities and order.');
+check(JSON.stringify(navigationSections.filter((section) => section.groups).map((section) => section.id)) === JSON.stringify([...groupedSectionIds]), 'All application-build categories and Database, ORM, Faker, Storage, Cache, Mail, Queues, Console, Environment, Application, Logs, Exceptions, Deployment, Testing and Utilities must use subgroups.');
 check(JSON.stringify(navigationSections.filter((section) => !section.groups).map((section) => section.id)) === JSON.stringify(flatSectionIds), 'Unrelated navigation categories must retain their flat structure and order.');
 for (const section of navigationSections) {
   const group = sidebar.find((item) => item.items && flattenSidebar(item.items).some((child) => child.attrs?.['data-nav-group'] === section.id));
@@ -257,9 +257,9 @@ if (process.argv.includes('--built')) {
     check(!data.sidebarPersistence, `Old expanded sidebar state must not override current-route defaults: ${slug}`);
     check(data.apiLink && supplementalPages.every((resource) => data.links.includes(resource.slug[locale])), `Permanent API/contribution links missing from rendered navigation: ${slug}`);
     if (page.id === 'foundation-overview') {
-      const capabilityIds = ['http-routing', 'realtime-overview', 'mcp-overview', 'orm-overview', 'auth-overview', 'queues-overview', 'storage-overview', 'view-overview'];
+      const capabilityIds = ['http-routing', 'http-client-overview', 'realtime-overview', 'mcp-overview', 'orm-overview', 'auth-overview', 'queues-overview', 'storage-overview', 'view-overview'];
       const capabilitySlugs = capabilityIds.map((id) => sitePages.find((entry) => entry.id === id).slug[locale]);
-      check(data.capabilities.length === capabilitySlugs.length && new Set(data.capabilities).size === capabilitySlugs.length && capabilitySlugs.every((href) => data.capabilities.includes(href)), `Landing capability cards must expose all eight guides in the current locale: ${slug}`);
+      check(data.capabilities.length === capabilitySlugs.length && new Set(data.capabilities).size === capabilitySlugs.length && capabilitySlugs.every((href) => data.capabilities.includes(href)), `Landing capability cards must expose each featured guide in the current locale: ${slug}`);
     } else check(data.capabilities.length === 0, `Landing capability cards appear on an unrelated chapter: ${slug}`);
     for (const translation of getTranslations(page.id)) {
       check(data.alternates.some((attrs) => attrs.hreflang === translation.locale && normalize(new URL(attrs.href).pathname) === translation.slug), `Missing hreflang ${translation.locale}: ${slug}`);
@@ -280,10 +280,11 @@ if (process.argv.includes('--built')) {
       catch { errors.push(`Broken rendered link: ${slug} -> ${href}`); }
     }
   }
-  for (const [entry, locale] of [['/', catalog.defaultLocale], ...catalog.locales.map((locale) => [`/${locale}`, locale])]) {
+  for (const [entry, target] of Object.entries(documentationRedirects)) {
     try {
       const html = await htmlAt(entry);
-      check(html.includes(`content="0;url=${pages[0].slug[locale]}"`), `Language entry must lead to its introduction: ${entry}`);
+      check(htmlPages.has(target) && html.includes(`content="0;url=${target}"`), `Static redirect must lead to its canonical document: ${entry}`);
+      check(html.includes(`rel="canonical" href="${site}${target}"`) && html.includes('name="robots" content="noindex"'), `Redirect must expose the canonical URL and exclude itself from indexing: ${entry}`);
     } catch (error) { errors.push(error.message); }
   }
   const sitemapFiles = (await filesUnder(output)).filter((file) => /sitemap-\d+\.xml$/.test(file));
@@ -297,7 +298,7 @@ if (process.argv.includes('--built')) {
   const sitemapRoutes = sitemapPageURLs.map((url) => normalize(url.pathname));
   const sitemapSet = new Set(sitemapRoutes);
   check(sitemapRoutes.length === sitemapSet.size && sitemapSet.size === routeMap.size && [...routeMap.keys()].every((slug) => sitemapSet.has(slug)), `Sitemap must contain exactly ${routeMap.size} unique canonical documents, found ${sitemapRoutes.length}`);
-  const allowed = new Set([...routeMap.keys(), '/', ...catalog.locales.map((locale) => `/${locale}`), '/404']);
+  const allowed = new Set([...routeMap.keys(), ...Object.keys(documentationRedirects), '/404']);
   for (const file of (await filesUnder(output)).filter((file) => file.endsWith('.html'))) {
     const slug = normalize('/' + path.relative(output, file).replaceAll('\\', '/').replace(/(?:\/index)?\.html$/, '').replace(/^index$/, ''));
     check(allowed.has(slug), `Unexpected published HTML page: ${slug}`);

@@ -18,7 +18,7 @@ Extend `orionis.test.TestCase` when a test method needs a service from the appli
 | [Dependencies and isolation](/en/testing/dependency-injection) | Inject services, resolve them in fixtures and control scopes and persistent resources. |
 | [Results and configuration](/en/testing/results-and-reference) | Configure `config/testing.py`, choose verbosity, filter the suite and save JSON results. |
 
-[Database and ORM tests](/en/orm/testing) and [MCP tests](/en/mcp/testing) retain dedicated guides in their respective component menus.
+For a service that calls an external API, [test outgoing requests with `Http.fake(fixtures)`](/en/http-client/testing). Dedicated guides also cover [Database and ORM tests](/en/orm/testing) and [MCP tests](/en/mcp/testing).
 
 ## Execution flow
 

@@ -2,25 +2,20 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
-import { createSidebar } from './src/utils/documentation-menu.mjs';
+import { createSidebar, documentationRedirects } from './src/utils/documentation-menu.mjs';
 import remarkMermaid from './src/plugins/remark-mermaid.mjs';
 import rehypeResponsiveTables from './src/plugins/rehype-responsive-tables.mjs';
 
-const entryRedirects = {
-  '/': '/en/getting-started',
-  '/en': '/en/getting-started',
-  '/es': '/es/getting-started',
-};
 export default defineConfig({
   site: 'https://docs.orionis-framework.com',
   trailingSlash: 'never',
-  redirects: entryRedirects,
+  redirects: documentationRedirects,
   markdown: {
     remarkPlugins: [remarkMermaid],
     rehypePlugins: [rehypeResponsiveTables],
   },
   integrations: [
-    sitemap({ filter: (url) => !Object.hasOwn(entryRedirects, new URL(url).pathname.replace(/\/+$/, '') || '/') }),
+    sitemap({ filter: (url) => !Object.hasOwn(documentationRedirects, new URL(url).pathname.replace(/\/+$/, '') || '/') }),
     starlight({
       title: 'Orionis Framework',
       description: 'Documentation for Orionis: installation, application development, services, and API reference.',
