@@ -1,112 +1,160 @@
 ---
 title: "Send requests"
-description: "Choose a destination and HTTP method, append URL parameters, authenticate a request and encode JSON, forms or raw bytes."
+description: "Choose between GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS and QUERY. Copy an example request and see what each operation returns."
 editUrl: true
 lastUpdated: false
 ---
 
-The following examples use the `catalog` profile from [Configure integrations](/en/http-client/configuration). A controller, command or job calls these functions inside Orionis's running async application. Import `Http` from `orionis.support.facades.http`. Calling `client()` or a builder such as `acceptJson()` prepares a new chain synchronously. Use `await` on the method that sends the request.
+A request has an HTTP method, a destination and, when the operation needs it, data. For example, to read a product from a catalog, send `GET /products/42`. To create one, send `POST /products` with the product details.
 
-## Choose the destination
+The functions below are independent. First, configure the `catalog` profile with your API's origin as shown in [your first request](/en/http-client). For the example hostname `https://catalog.example.com`, use a test fixture. Copy the function for the method you need and call it with `await` from an Orionis controller, command or test. For example, `products = await list_products()` runs the GET example.
 
-| Starting point | Example | When to use it |
-| --- | --- | --- |
-| Named integration | `await Http.client("catalog").get("/products/42")` | Reuse its origin, headers and limits. |
-| Origin selected in code | `await Http.baseUrl("https://catalog.example.com").get("/products/42")` | Use application defaults and bind a trusted origin before adding credentials. |
-| Absolute URL | `await Http.get("https://catalog.example.com/products/42")` | Send a one-off request to an allowed origin without a profile. |
+`throw()` raises `HttpStatusException` for 4xx and 5xx responses. The success statuses and documents below are part of the example catalog's contract. To change the destination, authenticate, add headers, or send forms and small files, see [request data](/en/http-client/request-data). To handle a failure or redirect, see [Responses and errors](/en/http-client/responses).
 
-With a profile or `baseUrl()`, supply a path starting with a **single slash**, such as `/v2/products`. A bound client rejects a full URL, a path like `products` and a host-relative reference beginning with `//`. Without a bound origin, supply a full HTTPS URL. This rule also applies to URLs found in pagination or redirect responses. Before following one, verify its origin against the integration you intended to call. A named chain stays bound to its original origin.
+## GET
 
-## Read a list and pass URL parameters
-
-The catalog below returns `{"data":{"items":[{"name":"Notebook"}]}}`. It accepts more than one `tag` in its URL. This function returns `["Notebook"]`.
+Read one page of the catalog. Use `params=` for filters, sorting or a page number supported by the provider. To retrieve a single product, use its path, `/products/42`.
 
 ```python
 from orionis.support.facades.http import Http
 
 
-async def product_names() -> list[str]:
-    catalog = Http.client("catalog").acceptJson()
-    response = await catalog.get(
-        "/products?page=2",
-        params=[("tag", "books"), ("tag", "music")],
-    )
-    return [item["name"] for item in response.throw().json("data.items")]
+async def list_products():
+    result = await Http.client("catalog").get("/products", params={"page": "2"})
+    return result.throw().json("data")
 ```
 
-The final request is `GET /products?page=2&tag=books&tag=music`. For unique keys, `params={"page": "2", "sort": "name"}` is enough. For repeated keys or a specific order, use a list of string pairs. Orionis appends new parameters after any existing query. Give it the original text so it can escape spaces, accents and punctuation once. Convert numbers and booleans into the strings expected by the API. The final URL is limited to 8192 bytes. For a large structured filter, see [Search with HTTP QUERY](/en/http-client/query).
+This sends `GET /products?page=2` with no body. If the catalog responds with `200` and `{"data":[{"id":42,"name":"Notebook"}]}`, the function returns the list `[{"id":42,"name":"Notebook"}]`.
 
-## Choose the method the API expects
+## POST
 
-All calls below use an already selected `catalog = Http.client("catalog")` inside an async function. Substitute the path and payload from the upstream API's contract.
-
-| Intent | Example | How to use the result |
-| --- | --- | --- |
-| Read one product | `await catalog.get("/products/42")` | Read the representation with `throw().json()`. |
-| Check metadata without downloading a body | `await catalog.head("/products/42")` | Inspect `status()` and `header("ETag")`. |
-| Discover endpoint capabilities | `await catalog.options("/products")` | Look for response headers such as `Allow` or `Accept-Query` when the service supplies them. |
-| Search with a body | `await catalog.query("/products", json={"available": True})` | Read the search results from a compatible endpoint. |
-| Create a product | `await catalog.post("/products", json={"name": "Notebook"})` | The API may return `201` and a `Location` header. |
-| Replace a product | `await catalog.put("/products/42", json={"name": "Notebook", "quantity": 5})` | Send the complete representation required by the service. |
-| Update selected fields | `await catalog.patch("/products/42", json={"quantity": 6})` | Use the media type and patch format supported by the service. |
-| Delete a product | `await catalog.delete("/products/42")` | A successful `204` has no body. Read the status. |
-
-For code that chooses between supported methods at runtime, `await catalog.send("HEAD", "/products/42")` uses the same policy and response API. `send()` accepts the eight methods above. `GET` and `HEAD` reject an explicit body. For other methods, the upstream endpoint determines which payloads it accepts. Each awaited send makes one attempt. [Read responses and handle errors](/en/http-client/responses)
-
-## Select a body encoder
-
-Per-call options are `params=`, `headers=` and one of `json=`, `data=` or `content=`. You may omit the body when the method allows it. Pick the encoder from the service's documentation.
+Create a product in the collection. Pass the document with `json=` so Orionis encodes it and sends `Content-Type: application/json`.
 
 ```python
 from orionis.support.facades.http import Http
 
 
 async def create_product():
-    response = await Http.client("catalog").post(
-        "/products", json={"name": "Notebook", "quantity": 2}
+    result = await Http.client("catalog").post(
+        "/products", json={"sku": "NB-42", "name": "Notebook", "stock": 8}
     )
-    return response.throw().json()
-
-
-async def update_labels():
-    response = await Http.client("catalog").asForm().patch(
-        "/products/42", data=[("label", "new"), ("label", "paper")]
-    )
-    return response.throw().status()
-
-
-async def replace_document(document: bytes):
-    response = await Http.client("catalog").put(
-        "/products/42",
-        content=document,
-        headers={"Content-Type": "application/octet-stream"},
-    )
-    return response.throw().status()
+    return result.throw().json("data.id")
 ```
 
-- **JSON.** Pass dictionaries with string keys, lists, strings, finite numbers, booleans or `None`. For example, `json=None` sends the literal bytes `null`. Omitting `json` leaves the body absent. Convert dates, decimals and custom objects to the representation expected by the service. Orionis encodes UTF-8 JSON and supplies `application/json` by default. A compatible `application/*+json` format, such as the concrete type `application/merge-patch+json`, can be set explicitly.
-- **Forms.** `data=` chooses `application/x-www-form-urlencoded` automatically. `asForm()` also selects that format for a reusable chain. A form accepts a mapping of strings or a sequence of string pairs. The example sends `label=new&label=paper`. The JSON and form encoders reject a conflicting `Content-Type` or an explicitly declared charset other than UTF-8.
-- **Raw bytes.** Pass `bytes` to `content=` and choose `Content-Type` for the actual representation. For plain UTF-8 text, for example, use `content=message.encode("utf-8")` with `text/plain; charset=utf-8`. The v1 client accepts a bounded byte string. File objects, streaming iterators and a `files=` multipart option are outside this interface.
+`POST /products` carries the three fields in its body. If the API responds with `201 Created` and `{"data":{"id":42}}`, the function returns `42`. Some APIs supply the new URL in the `Location` header, which you can read with `result.header("Location")`.
 
-The byte ceiling applies to the encoded payload. Deep or very large JSON structures also have fixed limits of 64 nested levels and 65,536 visited values. Read the response using its reported format, for example, avoid `json()` on an empty `204`.
+## PUT
 
-## Authenticate and add headers
-
-Use a bound client for credentials. In this example the caller obtains a token at runtime, and the correlation ID applies only to a single GET.
+Replace the representation of product `42`. This API expects every writable field, including the ones you want to keep.
 
 ```python
 from orionis.support.facades.http import Http
 
 
-async def private_product(token: str, request_id: str):
-    catalog = Http.client("catalog").acceptJson()
-    private = catalog.withToken(token)
-    result = await private.get("/products/42", headers={"X-Request-ID": request_id})
-    return result.throw().json()
+async def replace_product():
+    product = {"sku": "NB-42", "name": "Large notebook", "stock": 12}
+    result = await Http.client("catalog").put("/products/42", json=product)
+    return result.throw().json("data.name")
 ```
 
-For Basic authentication, replace `catalog.withToken(token)` with `catalog.withBasicAuth(username, password)`. A bearer token must be printable ASCII without spaces. Basic credentials accept printable text, including Unicode. The username cannot contain a colon. For a service that uses its own API-key header, use `catalog.withHeaders({"X-API-Key": api_key})` on the bound client. Neither tokens nor API keys belong in a URL or the compiled profile.
+`PUT /products/42` sends the complete document. A `200` response with `{"data":{"id":42,"name":"Large notebook"}}` returns `"Large notebook"` from the function. If your provider confirms replacement with `204`, read `result.throw().status()`. That status carries no body.
 
-Profile headers provide defaults. `withHeaders({...})` and `acceptJson()` return new chains. Passing `headers={...}` on a send overrides the same name for that call. Matching is case-insensitive. The original `catalog` can be reused without the token from `private`. Before binding an origin, `withHeaders()` permits only `Accept` and `Content-Type`. Name headers using HTTP tokens and supply printable ASCII string values without surrounding spaces. The merged headers have a 16 KiB budget, including generated host and framing headers.
+## PATCH
 
-Orionis reserves the headers `Authorization`, `Cookie`, `Cookie2`, `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `Proxy-Authorization`, `Proxy-Authenticate`, `Proxy-Connection`, `TE`, `Trailer`, `Upgrade`, `Accept-Encoding`, `Expect`. Use the authentication builders for `Authorization`. A received `Set-Cookie` is available on the response. Each new request gets its own explicitly selected credentials.
+Update just the stock count. This catalog accepts JSON Merge Patch. Use the media type and patch format documented by your provider.
+
+```python
+from orionis.support.facades.http import Http
+
+
+async def update_stock():
+    result = await Http.client("catalog").patch(
+        "/products/42",
+        json={"stock": 5},
+        headers={"Content-Type": "application/merge-patch+json"},
+    )
+    return result.throw().json("data.stock")
+```
+
+`PATCH /products/42` sends `{"stock":5}`. The provider preserves the other fields. If it returns `200` with `{"data":{"stock":5}}`, the function returns the integer `5`.
+
+## DELETE
+
+Delete the product identified by the path. The catalog requires only the identifier for this operation.
+
+```python
+from orionis.support.facades.http import Http
+
+
+async def delete_product():
+    result = await Http.client("catalog").delete("/products/42")
+    return result.throw().status()
+```
+
+`DELETE /products/42` is sent without a body. For this catalog, `204 No Content` confirms deletion and the function returns `204`. If your application treats a `404` as “already removed,” check `result.status() == 404` before calling `throw()`.
+
+## HEAD
+
+Check the product's metadata without downloading its representation. An `ETag`, when the server provides one, identifies a version of that representation.
+
+```python
+from orionis.support.facades.http import Http
+
+
+async def product_etag():
+    result = await Http.client("catalog").head("/products/42")
+    return result.throw().header("ETag")
+```
+
+`HEAD /products/42` sends no body. A `200` with `ETag: "v3"` returns the tag, including its quotes. `header("ETag")` returns `None` if the header is missing. Read the headers and status for HEAD. Its `body()` is `b""`.
+
+## OPTIONS
+
+Ask which operations the server allows on a product. For example, an administration tool can inspect `Allow` to find out whether the resource supports updates.
+
+```python
+from orionis.support.facades.http import Http
+
+
+async def product_capabilities():
+    result = await Http.client("catalog").options("/products/42")
+    return result.throw().header("Allow")
+```
+
+If `OPTIONS /products/42` returns `204` and `Allow: GET, HEAD, PUT, PATCH, DELETE, OPTIONS`, the function returns that list of methods as a string. If the server omits the header, the result is `None`. Consult the provider’s contract to find out which operations are available.
+
+## QUERY
+
+Search with a document in the body when the provider supports the `QUERY` HTTP method. Orionis requires an explicit body. `params=` adds URL parameters and can be combined with `json=`, `data=` or `content=`. For bytes in `content=`, specify a concrete `Content-Type` accepted by the server. If the provider advertises search formats in the optional `Accept-Query` header, read them with `result.headerValues("Accept-Query")`.
+
+```python
+from orionis.support.facades.http import Http
+
+
+async def search_products():
+    result = await Http.client("catalog").query(
+        "/products", params={"page": "2"}, json={"available": True}
+    )
+    return result.throw().json("data")
+```
+
+The call sends `QUERY /products?page=2` with `{"available":true}` as its JSON body. A `200` and `{"data":[42,43]}` return `[42, 43]`. For `405`, check whether the endpoint supports `QUERY`. For `415`, check the media type. To test this call, register the `QUERY` method and final URL in the fixture. [Testing the client](/en/http-client/testing)
+
+## send
+
+Use `send(method, url, **options)` when the method is selected at runtime. It accepts the eight methods above and the same request options.
+
+```python
+from orionis.support.facades.http import Http
+
+
+async def inspect_product(metadata_only: bool = False):
+    method = "HEAD" if metadata_only else "GET"
+    result = await Http.client("catalog").send(method, "/products/42")
+    result.throw()
+    if metadata_only:
+        return result.header("ETag")
+    return result.json("data.name")
+```
+
+`await inspect_product()` sends `GET /products/42` and reads the name from a document such as `{"data":{"name":"Notebook"}}`. `await inspect_product(metadata_only=True)` sends `HEAD` to the same path and returns the advertised tag. Either call makes one attempt.

@@ -153,7 +153,7 @@
         "http-client-overview",
         "http-client-configuration",
         "http-client-requests",
-        "http-client-query",
+        "http-client-request-data",
         "http-client-responses",
         "http-client-integrations",
         "http-client-recipes",
@@ -180,7 +180,7 @@
           },
           "pageIds": [
             "http-client-requests",
-            "http-client-query",
+            "http-client-request-data",
             "http-client-responses"
           ]
         },

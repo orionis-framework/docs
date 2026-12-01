@@ -38,7 +38,7 @@ A request for `/products/42` using `catalog` now targets `https://catalog.exampl
 - `https://catalog.example.com:8443` is a separate origin. Include it explicitly if the service listens on that port. An explicit HTTPS port `443` is equivalent to the default.
 - Put version prefixes such as `/v2` in the endpoint path. Orionis accepts only the origin in `base_url` and `allowed_origins`. Subdomains also have their own origins.
 - Use `https://` and a specific host. A URL containing credentials, query parameters or a fragment does not belong in the origin list. If a host has multiple addresses, configure DNS and outbound network access for your deployment as well.
-- Store non-secret defaults in profile headers. Profiles enter the application's compiled configuration. Supply API keys and tokens on a bound request at runtime. [Headers and authentication](/en/http-client/requests)
+- Store non-secret defaults in profile headers. Profiles enter the application's compiled configuration. Supply API keys and tokens on a bound request at runtime. [Headers and authentication](/en/http-client/request-data)
 
 ## Give one integration a smaller budget
 

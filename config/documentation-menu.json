@@ -237,8 +237,8 @@
         "en": "Send requests"
       },
       "label": {
-        "en": "Methods, headers and bodies",
-        "es": "Métodos, cabeceras y cuerpos"
+        "en": "HTTP methods",
+        "es": "Métodos HTTP"
       },
       "slug": {
         "es": "/es/http-client/requests",
@@ -246,19 +246,15 @@
       }
     },
     {
-      "id": "http-client-query",
+      "id": "http-client-request-data",
       "kind": "doc",
       "title": {
-        "es": "Buscar con HTTP QUERY",
-        "en": "Search with HTTP QUERY"
-      },
-      "label": {
-        "en": "HTTP QUERY",
-        "es": "HTTP QUERY"
+        "es": "Parámetros, cuerpos y autenticación",
+        "en": "Parameters, request bodies and authentication"
       },
       "slug": {
-        "es": "/es/http-client/query",
-        "en": "/en/http-client/query"
+        "es": "/es/http-client/request-data",
+        "en": "/en/http-client/request-data"
       }
     },
     {

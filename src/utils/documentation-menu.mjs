@@ -12,6 +12,8 @@ export const documentationRedirects = {
   '/es': '/es/getting-started',
   '/en/http/client': '/en/http-client',
   '/es/http/client': '/es/http-client',
+  '/en/http-client/query': '/en/http-client/requests/#query',
+  '/es/http-client/query': '/es/http-client/requests/#query',
 };
 const groupedSections = new Set([
   'getting-started', 'http', 'http-client', 'realtime', 'mcp', 'views', 'localization',

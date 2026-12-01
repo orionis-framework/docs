@@ -283,7 +283,10 @@ if (process.argv.includes('--built')) {
   for (const [entry, target] of Object.entries(documentationRedirects)) {
     try {
       const html = await htmlAt(entry);
-      check(htmlPages.has(target) && html.includes(`content="0;url=${target}"`), `Static redirect must lead to its canonical document: ${entry}`);
+      const destination = new URL(target, site);
+      const page = htmlPages.get(normalize(destination.pathname));
+      check(page && html.includes(`content="0;url=${target}"`), `Static redirect must lead to its canonical document: ${entry}`);
+      if (destination.hash) check(page?.ids.has(decodeURIComponent(destination.hash.slice(1))), `Static redirect targets a missing heading: ${entry} -> ${target}`);
       check(html.includes(`rel="canonical" href="${site}${target}"`) && html.includes('name="robots" content="noindex"'), `Redirect must expose the canonical URL and exclude itself from indexing: ${entry}`);
     } catch (error) { errors.push(error.message); }
   }

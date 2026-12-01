@@ -94,7 +94,7 @@ async def upload_label(http: IHttpManager, path: Path) -> int:
     return result.status()
 ```
 
-For a small download, use `await http.client("catalog").get("/products/42/label")`, check the expected `200` and media type, then save `result.body()`. The response must fit within `max_response_bytes`. In v1.10.0 bodies are buffered, and the public API has no multipart `files=` argument or streaming download iterator. Raw `content=` is suitable when the provider accepts the file itself. [Body formats](/en/http-client/requests)
+For a small download, use `await http.client("catalog").get("/products/42/label")`, check the expected `200` and media type, then save `result.body()`. The response must fit within `max_response_bytes`. In v1.10.0 bodies are buffered, and the public API has no multipart `files=` argument or streaming download iterator. Raw `content=` is suitable when the provider accepts the file itself. [Body formats](/en/http-client/request-data)
 
 ## Handle rate limits and uncertain writes
 

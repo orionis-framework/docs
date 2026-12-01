@@ -38,7 +38,7 @@ Al usar `catalog`, la ruta `/products/42` se resuelve como `https://catalog.exam
 - `https://catalog.example.com:8443` es otro origen. Inclúyelo explícitamente si el servicio escucha en ese puerto. El puerto HTTPS `443` equivale al predeterminado.
 - Añade los prefijos de versión como `/v2` a la ruta de cada petición. Orionis solo acepta el origen en `base_url` y `allowed_origins`. Cada subdominio tiene su propio origen.
 - Usa `https://` y un servidor concreto. Omite las credenciales, los parámetros y los fragmentos en la lista de orígenes. Si el servidor tiene varias direcciones, configura también el DNS y las reglas de salida de tu despliegue.
-- Reserva las cabeceras del perfil para valores que puedan guardarse en la configuración compilada. Proporciona tokens y claves en tiempo de ejecución, después de vincular la petición a su origen. [Cabeceras y autenticación](/es/http-client/requests)
+- Reserva las cabeceras del perfil para valores que puedan guardarse en la configuración compilada. Proporciona tokens y claves en tiempo de ejecución, después de vincular la petición a su origen. [Cabeceras y autenticación](/es/http-client/request-data)
 
 ## Dar un plazo más corto a una integración
 

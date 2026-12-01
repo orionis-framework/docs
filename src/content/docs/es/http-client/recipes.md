@@ -94,7 +94,7 @@ async def upload_label(http: IHttpManager, path: Path) -> int:
     return result.status()
 ```
 
-Para descargar un archivo pequeño, usa `await http.client("catalog").get("/products/42/label")`, comprueba que recibiste el `200` y el tipo de medio esperados, y guarda `result.body()`. El contenido debe caber en `max_response_bytes`. La API pública de la versión 1.10.0 carga el cuerpo en memoria y carece del argumento multipart `files=` y de un iterador de descarga en streaming. Usa `content=` si el proveedor acepta el archivo como cuerpo. [Formatos de envío](/es/http-client/requests)
+Para descargar un archivo pequeño, usa `await http.client("catalog").get("/products/42/label")`, comprueba que recibiste el `200` y el tipo de medio esperados, y guarda `result.body()`. El contenido debe caber en `max_response_bytes`. La API pública de la versión 1.10.0 carga el cuerpo en memoria y carece del argumento multipart `files=` y de un iterador de descarga en streaming. Usa `content=` si el proveedor acepta el archivo como cuerpo. [Formatos de envío](/es/http-client/request-data)
 
 ## Gestionar un 429 y una escritura con resultado incierto
 

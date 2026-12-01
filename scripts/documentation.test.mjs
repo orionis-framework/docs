@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import remarkMermaid from '../src/plugins/remark-mermaid.mjs';
 import { sidebarSearchText } from '../src/utils/sidebar-search.mjs';
 import path from 'node:path';
-import { root, validateCatalog, within, stripFrontmatter, markdownLinks, headingIds, parser } from './documentation-lib.mjs';
+import { readFile } from 'node:fs/promises';
+import { toString } from 'mdast-util-to-string';
+import { root, validateCatalog, within, contentPath, stripFrontmatter, markdownLinks, headingIds, parser } from './documentation-lib.mjs';
 import { createSidebar, flattenSidebar, documentationCatalog, documentationNavigation, documentationRedirects, navigationSections, resolveNavigation, validateRouteOrganization, sitePages, documentationPages, getPageBySlug, getTranslations } from '../src/utils/documentation-menu.mjs';
 
 const groupedBuildSections = ['getting-started', 'http', 'http-client', 'realtime', 'mcp', 'views', 'localization', 'authentication', 'sessions', 'cryptography', 'validation'];
@@ -12,7 +14,7 @@ const flatSections = ['contribute'];
 const buildPageIds = {
   'getting-started': ['foundation-overview', 'foundation-installation', 'foundation-getting-started', 'foundation-architecture-and-lifecycle'],
   http: ['http-overview', 'http-routing', 'http-middleware-and-security', 'http-request-lifecycle', 'http-requests-and-validation', 'http-forms-and-uploads', 'http-responses', 'http-exceptions'],
-  'http-client': ['http-client-overview', 'http-client-configuration', 'http-client-requests', 'http-client-query', 'http-client-responses', 'http-client-integrations', 'http-client-recipes', 'http-client-testing', 'http-client-runtime'],
+  'http-client': ['http-client-overview', 'http-client-configuration', 'http-client-requests', 'http-client-request-data', 'http-client-responses', 'http-client-integrations', 'http-client-recipes', 'http-client-testing', 'http-client-runtime'],
   realtime: ['realtime-overview', 'realtime-routing-and-lifecycle', 'realtime-hubs-and-methods', 'realtime-javascript-client', 'realtime-chat', 'realtime-protocol-and-streaming', 'realtime-groups-and-deployment', 'http-websockets', 'http-streaming-and-sse'],
   mcp: ['mcp-overview', 'mcp-servers-and-tools', 'mcp-tools', 'mcp-resources-and-prompts', 'mcp-prompts', 'mcp-responses-and-content', 'mcp-http-and-clients', 'mcp-transports-and-configuration', 'mcp-advanced-workflows', 'test-mcp-testing'],
   views: ['view-overview', 'view-rendering-templates', 'view-template-language', 'view-filters', 'view-globals', 'view-configuration-and-extensions', 'view-providers-and-extensions'],
@@ -280,8 +282,32 @@ test('the HTTP client owns its menu, translated chapters and previous entry poin
     const home = `/${locale}/http-client`;
     assert.equal(documentationRedirects[`/${locale}/http/client`], home);
     assert.equal(getPageBySlug(`/${locale}/http/client`), undefined);
-    const expected = ['', 'configuration', 'requests', 'query', 'responses', 'integrations', 'recipes', 'testing', 'runtime'];
+    assert.equal(documentationRedirects[`${home}/query`], `${home}/requests/#query`);
+    assert.equal(getPageBySlug(`${home}/query`), undefined);
+    const expected = ['', 'configuration', 'requests', 'request-data', 'responses', 'integrations', 'recipes', 'testing', 'runtime'];
     assert.deepEqual(section.pages.map((page) => page.slug[locale]), expected.map((suffix) => suffix ? `${home}/${suffix}` : home));
+  }
+});
+
+test('each HTTP method has its own Python request example in both languages', async () => {
+  const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'QUERY', 'send'];
+  for (const locale of documentationCatalog.locales) {
+    const slug = `/${locale}/http-client/requests`;
+    const body = stripFrontmatter(await readFile(contentPath(slug), 'utf8'));
+    const examples = new Map();
+    let heading;
+    for (const node of parser.parse(body).children) {
+      if (node.type === 'heading' && node.depth === 2) {
+        heading = toString(node);
+        examples.set(heading, []);
+      } else if (heading && node.type === 'code' && node.lang === 'python') {
+        examples.get(heading).push(node.value);
+      }
+    }
+    for (const method of methods) {
+      const invocation = new RegExp(`\\.${method.toLowerCase()}\\s*\\(`);
+      assert.ok(examples.get(method)?.some((code) => /\bawait\b/.test(code) && invocation.test(code)), `${slug}: missing awaited Python example under ${method}`);
+    }
   }
 });
 

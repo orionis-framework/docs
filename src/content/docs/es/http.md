@@ -23,7 +23,7 @@ Comprueba la llamada existente `app.withRouting(...)` en `bootstrap/app.py`: deb
 6. [Respuestas](/es/http/responses): JSON, schemas, vistas, redirecciones y descargas.
 7. [Excepciones HTTP](/es/http/exceptions): respuestas de error y página de diagnóstico.
 
-Para llamar a otro servicio desde un controlador o un comando, empieza por [tu primera petición saliente](/es/http-client). La sección Cliente HTTP explica cómo usar credenciales, enviar HTTP QUERY y probar integraciones sin conexiones de red.
+Para llamar a otro servicio desde un controlador o un comando, empieza por [tu primera petición saliente](/es/http-client). La sección Cliente HTTP explica [cómo usar cada método HTTP](/es/http-client/requests), [cómo enviar parámetros y credenciales](/es/http-client/request-data) y cómo probar las llamadas sin acceso a la red.
 
 Para otros flujos y servicios HTTP, consulta [streaming y SSE](/es/realtime/streaming-and-sse), [WebSocket](/es/realtime/websocket) y [páginas y rutas predeterminadas](/es/deployment/health-and-default-responses).
 

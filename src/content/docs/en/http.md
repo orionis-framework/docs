@@ -23,7 +23,7 @@ Check the existing `app.withRouting(...)` call in `bootstrap/app.py`: it must re
 6. [Responses](/en/http/responses): JSON, schemas, views, redirects and downloads.
 7. [HTTP exceptions](/en/http/exceptions): error responses and the diagnostic page.
 
-To call another service from a controller or a command, start with [your first outbound request](/en/http-client). The HTTP Client section covers credentials, HTTP QUERY and network-free integration tests.
+To call another service from a controller or a command, start with [your first outbound request](/en/http-client). The HTTP Client section shows [how to send each HTTP method](/en/http-client/requests), [how to pass parameters and credentials](/en/http-client/request-data) and how to test calls without network access.
 
 For other HTTP flows and services, see [streaming and SSE](/en/realtime/streaming-and-sse), [WebSocket](/en/realtime/websocket) and [default pages and routes](/en/deployment/health-and-default-responses).
 

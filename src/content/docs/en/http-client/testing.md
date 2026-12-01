@@ -9,7 +9,7 @@ Use a fake when you want to run your own controller, command or service and cont
 
 ## Write a first integration test
 
-Save this in `tests/test_catalog.py` in your Orionis project. From the project root run `python -B reactor test` with the project environment active. The test sends a JSON search document with HTTP QUERY and uses a URL parameter to select page two. A successful run reports the test as passed without contacting the catalog.
+Save this in `tests/test_catalog.py`. From the project root run `python -B reactor test` with the project environment active. This test checks that creating a product sends the correct JSON to `/products` and that the application can read the ID from a `201 Created` response.
 
 ```python
 import json
@@ -19,26 +19,27 @@ from orionis.test import TestCase
 
 
 class TestCatalog(TestCase):
-    async def test_search(self) -> None:
+    async def test_create_product(self) -> None:
         catalog = Http.client("catalog").acceptJson()
-        url = "https://catalog.example.com/products?page=2"
-        fixtures = {("QUERY", url): Http.response({"items": [{"id": 42}]})}
+        url = "https://catalog.example.com/products"
+        product = {"sku": "NB-42", "name": "Notebook", "stock": 8}
+        fixtures = {("POST", url): Http.response({"data": {"id": 42}}, status=201)}
 
         async with Http.fake(fixtures) as fake:
-            result = await catalog.query(
-                "/products", params={"page": "2"}, json={"available": True}
-            )
-            self.assertEqual(result.throw().json("items"), [{"id": 42}])
+            result = await catalog.post("/products", json=product)
+
+            self.assertEqual(result.status(), 201)
+            self.assertEqual(result.throw().json("data.id"), 42)
             fake.assertSentCount(1)
             fake.assertSent(
-                lambda req: req.method == "QUERY"
+                lambda req: req.method == "POST"
                 and req.url == url
                 and req.client == "catalog"
-                and json.loads(req.body) == {"available": True}
+                and json.loads(req.body) == product
             )
 ```
 
-`Http.response(...)` creates a fixture synchronously. `async with Http.fake(fixtures)` activates it; the call to `await catalog.query(...)` still waits for an ordinary `ClientResponse`. A builder created before entering the block is intercepted when it sends. Code using an injected `IHttpManager` from the same application is intercepted too.
+`Http.response(...)` prepares the fixture and `async with Http.fake(fixtures)` activates it. `await catalog.post(...)` returns a `ClientResponse` that you read as you would in production. The block intercepts sends from a client built before entering it, including sends made through an `IHttpManager` injected by the same application.
 
 ## Match the exact request
 

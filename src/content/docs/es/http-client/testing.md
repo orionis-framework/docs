@@ -9,7 +9,7 @@ Usa una simulación cuando quieras ejecutar tu controlador, comando o servicio y
 
 ## Escribir la primera prueba de integración
 
-Guarda este código en `tests/test_catalog.py` en tu proyecto Orionis. Desde la raíz, con el entorno del proyecto activo, ejecuta `python -B reactor test`. La prueba envía un documento JSON de búsqueda con HTTP QUERY y pide la segunda página con un parámetro de URL. Si pasa, habrás comprobado el envío y leído el resultado sin conectarte al catálogo.
+Guarda este código en `tests/test_catalog.py`. Desde la raíz del proyecto, con el entorno activo, ejecuta `python -B reactor test`. La prueba verifica que al crear un producto se envía el JSON correcto a `/products` y que la aplicación puede leer el identificador de una respuesta `201 Created`.
 
 ```python
 import json
@@ -19,26 +19,27 @@ from orionis.test import TestCase
 
 
 class TestCatalog(TestCase):
-    async def test_search(self) -> None:
+    async def test_create_product(self) -> None:
         catalog = Http.client("catalog").acceptJson()
-        url = "https://catalog.example.com/products?page=2"
-        fixtures = {("QUERY", url): Http.response({"items": [{"id": 42}]})}
+        url = "https://catalog.example.com/products"
+        product = {"sku": "NB-42", "name": "Notebook", "stock": 8}
+        fixtures = {("POST", url): Http.response({"data": {"id": 42}}, status=201)}
 
         async with Http.fake(fixtures) as fake:
-            result = await catalog.query(
-                "/products", params={"page": "2"}, json={"available": True}
-            )
-            self.assertEqual(result.throw().json("items"), [{"id": 42}])
+            result = await catalog.post("/products", json=product)
+
+            self.assertEqual(result.status(), 201)
+            self.assertEqual(result.throw().json("data.id"), 42)
             fake.assertSentCount(1)
             fake.assertSent(
-                lambda req: req.method == "QUERY"
+                lambda req: req.method == "POST"
                 and req.url == url
                 and req.client == "catalog"
-                and json.loads(req.body) == {"available": True}
+                and json.loads(req.body) == product
             )
 ```
 
-`Http.response(...)` crea una respuesta simulada de forma síncrona. `async with Http.fake(fixtures)` activa la simulación y `await catalog.query(...)` devuelve un `ClientResponse` normal. También se interceptan los envíos de un cliente creado antes de entrar al bloque y los que haga un `IHttpManager` inyectado por la misma aplicación.
+`Http.response(...)` prepara la respuesta simulada y `async with Http.fake(fixtures)` la activa. `await catalog.post(...)` devuelve un `ClientResponse` que puedes leer como en producción. El bloque intercepta los envíos de un cliente creado antes de entrar y también los de un `IHttpManager` inyectado por la misma aplicación.
 
 ## Identificar la petición exacta
 
