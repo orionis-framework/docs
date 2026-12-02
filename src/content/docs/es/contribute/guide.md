@@ -78,7 +78,7 @@ Elige la rama destino de tu PR según el tipo de cambio:
 | Documentación de este sitio | Repositorio de documentación | `master` |
 
 :::note[Nota]
-Para modificar una guía, edita ambos idiomas y ejecuta `npm ci`, `npm run docs:test`, `npm run docs:validate` y `npm run build` desde la raíz del repositorio de documentación. El workflow despliega el sitio compilado después de que se acepte un push a la rama de publicación. [Instrucciones del repositorio](https://github.com/orionis-framework/docs#contributing)
+Para modificar una guía, edita ambos idiomas. Desde la raíz del repositorio de documentación, ejecuta `npm ci` y después `npm run build`. Inicia la vista previa con `npm run preview` y abre las páginas modificadas en ambos idiomas. GitHub Pages despliega el sitio compilado cuando se acepta un push a `master`. [Instrucciones del repositorio](https://github.com/orionis-framework/docs#contributing)
 :::
 
 ---

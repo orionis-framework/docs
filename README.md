@@ -28,8 +28,6 @@ Published at [docs.orionis-framework.com](https://docs.orionis-framework.com/) i
 
 The [API reference](https://api.orionis-framework.com/) is generated separately from the framework's Python docstrings.
 
-The [1.10.3 documentation audit](audit/1.10.3/README.md) lists the public modules, the evidence behind guide corrections, and the commands for reproducing the example checks.
-
 ## Local development
 
 Use **Node.js 22** and **npm**, matching the deployment environment. Install dependencies from the committed lockfile:
@@ -50,15 +48,14 @@ Corrections, clearer examples and translation improvements are welcome. Start wi
 1. Keep the English and Spanish guides synchronized, including API signatures, examples and links.
 2. When adding or moving a page, update the [page catalog](config/documentation-menu.json) and [navigation](config/documentation-navigation.json). Preserve existing page IDs and keep each page in a single navigation group.
 3. Match frontmatter titles to the catalog, keep `editUrl: true`, and use absolute documentation paths with the appropriate language prefix, such as `/en/http/routing`.
-4. Run the checks below and preview your changes on desktop and mobile before opening a pull request.
+4. Build the site and preview the affected pages in both languages on desktop and mobile before opening a pull request.
 
 ## Checks and preview
 
 | Command | Purpose |
 | --- | --- |
-| `npm run docs:test` | Test the catalog, navigation, translations and contributor data. |
-| `npm run docs:validate` | Validate source pages, titles, routes, internal links and heading fragments. |
-| `npm run build` | Generate the static site and validate the rendered HTML, links, translations, sitemap and search index. |
+| `npm ci` | Install the dependency versions recorded in the lockfile. |
+| `npm run build` | Generate the static site in `dist/`, including the sitemap and search index. |
 | `npm run preview` | Serve the generated site locally for review. |
 
 ## Repository layout
@@ -70,11 +67,10 @@ Corrections, clearer examples and translation improvements are welcome. Start wi
 | [src/components/](src/components/), [src/plugins/](src/plugins/), [src/styles/](src/styles/), [src/utils/](src/utils/) | Shared components, Markdown processing, styles and site utilities. |
 | [config/](config/) | Page catalog and navigation order. |
 | [public/](public/) | Logo, images, local fonts, scripts and crawler configuration. |
-| [scripts/](scripts/) | Tests and documentation validation tools. |
 
 ## Deployment
 
-The [GitHub Actions workflow](.github/workflows/deploy.yml) runs the tests, builds and validates the site, and publishes it to **GitHub Pages** when changes are pushed to `master`.
+After a push to `master`, the [GitHub Actions workflow](.github/workflows/deploy.yml) installs dependencies, builds the static site and publishes `dist/` to **GitHub Pages**.
 
 Generated output (`dist/`, `.astro/`), installed dependencies (`node_modules/`) and local environment files are excluded from version control through [.gitignore](.gitignore).
 

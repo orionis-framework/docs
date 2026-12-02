@@ -1,10 +1,7 @@
 import catalog from '../../config/documentation-menu.json' with { type: 'json' };
 import navigation from '../../config/documentation-navigation.json' with { type: 'json' };
 
-export const documentationCatalog = catalog;
-export const sitePages = catalog.pages;
-export const supplementalPages = sitePages.filter((page) => ['contribution-guide', 'community-contributors'].includes(page.id));
-export const documentationPages = sitePages.filter((page) => !supplementalPages.includes(page));
+const sitePages = catalog.pages;
 export const documentationNavigation = navigation;
 export const documentationRedirects = {
   '/': '/en/getting-started',
@@ -42,7 +39,7 @@ function distinctNames(items, locales, context, names = (item) => item.title) {
 }
 
 // Keep the editable catalog, physical Markdown routes, and visible menu in one order.
-export function validateRouteOrganization(catalogConfig = catalog, navigationConfig = navigation) {
+function validateRouteOrganization(catalogConfig, navigationConfig) {
   const locales = catalogConfig.locales;
   const pages = new Map(catalogConfig.pages.map((page) => [page.id, page]));
   const orderedIds = navigationConfig.sections.flatMap((section) => section.pageIds);
@@ -70,13 +67,8 @@ export function validateRouteOrganization(catalogConfig = catalog, navigationCon
   return catalogConfig.pages;
 }
 
-// Flatten configured sidebar groups without changing their leaf order.
-export function flattenSidebar(items) {
-  return items.flatMap((item) => item.items ? flattenSidebar(item.items) : [item]);
-}
-
 // Every published page has exactly one primary home in the capability menu.
-export function resolveNavigation(config = navigation) {
+function resolveNavigation(config) {
   const pages = new Map(sitePages.map((page) => [page.id, page]));
   const bands = new Map(config.bands.map((band) => [band.id, band]));
   if (bands.size !== config.bands.length) throw new Error('Duplicate navigation band.');
@@ -124,7 +116,7 @@ export function resolveNavigation(config = navigation) {
   validateRouteOrganization(catalog, config);
   return sections;
 }
-export const navigationSections = resolveNavigation();
+export const navigationSections = resolveNavigation(navigation);
 export function getPageBySlug(pathname) {
   const slug = decodeURI(pathname).replace(/\/+$/, '');
   return sitePages.find((page) => Object.values(page.slug).includes(slug));

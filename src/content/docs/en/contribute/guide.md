@@ -78,7 +78,7 @@ Choose the target branch for your PR based on the type of change:
 | Documentation for this site | Documentation repository | `master` |
 
 :::note[Note]
-For a guide change, edit both languages and run `npm ci`, `npm run docs:test`, `npm run docs:validate` and `npm run build` from the documentation root. The site workflow deploys the built artifact after an accepted push to its publication branch. [Documentation repository instructions](https://github.com/orionis-framework/docs#contributing)
+For a guide change, edit both languages. From the documentation root, run `npm ci`, then `npm run build`. Start `npm run preview` and open the changed pages in both languages. GitHub Pages deploys the built site after an accepted push to `master`. [Documentation repository instructions](https://github.com/orionis-framework/docs#contributing)
 :::
 
 ---
