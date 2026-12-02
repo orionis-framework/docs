@@ -1,13 +1,13 @@
 ---
 title: "Orionis foundations"
-description: "Install Orionis Framework 1.10.0, run your first HTTP endpoint and find the guides for configuration, services and testing."
+description: "Install Orionis Framework 1.10.3, run your first HTTP endpoint and find the guides for configuration, services and testing."
 editUrl: true
 lastUpdated: false
 ---
 
 Build your application from the official skeleton, then add the features your project needs. You do not need to implement `Application`, a kernel, or a container to start developing: the generated `bootstrap/app.py` connects those components.
 
-This manual covers **Orionis Framework 1.10.0** and requires Python 3.14 or newer. From the application root, check which framework your project runs:
+This manual covers **Orionis Framework 1.10.3** and requires Python 3.14 or newer. From the application root, check which framework your project runs:
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -21,7 +21,7 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 4. [Add your first HTTP route](/en/http/routing), then choose [templates](/en/views) or a JSON API.
 5. [Write and run a test](/en/testing/writing-and-running-tests) before adding persistence, authentication, background jobs, Realtime, or MCP.
 
-Commands in the application guides use `uv run python -B reactor ...` from the generated project root. This selects that project's environment. The separate `uvx --from orionis-installer ...` invocation creates a new project.
+Run the application commands below from the directory containing `reactor`. Use the [Blank skeleton installation](/en/getting-started/installation#obtain-a-stack-manually) to set up that directory and its Python environment.
 
 ## Overview
 

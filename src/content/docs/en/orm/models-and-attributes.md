@@ -236,6 +236,8 @@ Options are read when the class is created. Set them in the class body; changing
 
 ## How timestamp columns store an instant
 
+Here `from orionis.orm import DateTime` declares a database column. To create or format a date in application code, use Python’s `datetime` module or the [Orionis date and time facade](/en/utilities/extensions/runtime-utilities#date-and-time-api). Alias one import if a module uses both Orionis classes.
+
 For declared `DateTime` and `StrictTimestamp` columns, the model distinguishes two uses.
 
 | Column use | Value written | Value read through the model |

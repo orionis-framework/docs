@@ -23,6 +23,7 @@ Cada helper tiene una guía propia con importaciones, parámetros, retornos, eje
 
 | Utilidad | Uso principal |
 | --- | --- |
+| [DateTime](/es/utilities/extensions/runtime-utilities#api-de-fechas-y-horas) | Elegir entre Orionis y `datetime` de Python, convertir zonas horarias y comparar instantes. |
 | [Collection](/es/utilities/helpers/collection) | Transformar, filtrar, agrupar y serializar datos en memoria. |
 | [DotDict](/es/utilities/helpers/dot-dict) | Acceder por atributos a diccionarios anidados. |
 | [Sentinel](/es/utilities/helpers/sentinel) | Diferenciar un dato omitido mediante `MISSING`. |

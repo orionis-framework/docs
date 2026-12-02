@@ -22,6 +22,19 @@ La clave `APP_KEY` pertenece al cifrado. Los drivers de hashing utilizan sus pro
 
 ## Qué hace cada operación
 
+En un comando o controlador asíncrono de una aplicación arrancada, compara dos candidatos con el mismo hash:
+
+```python
+from orionis.support.facades import Hash
+
+
+async def check_candidates(password: str, candidate: str) -> tuple[bool, bool]:
+    stored = await Hash.make(password)
+    return await Hash.check(password, stored), await Hash.check(candidate, stored)
+```
+
+`await check_candidates("sample-password", "another-password")` devuelve `(True, False)`. En una aplicación real, genera y guarda el hash al registrar la contraseña. Al verificar, recupera el valor guardado.
+
 | Operación | Uso |
 | --- | --- |
 | `await Hash.make(password)` | Genera el hash que guardarás en el registro del usuario. |

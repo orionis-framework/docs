@@ -25,6 +25,8 @@ orionis test --help
 python -B reactor test --help
 ```
 
+Si rediriges la salida de Reactor a un archivo o a un log de CI en Windows, una codificación como cp1252 puede producir `UnicodeEncodeError` al mostrar los símbolos de estado. Activa UTF-8 en esa ejecución con `uv run python -X utf8 -B reactor test`.
+
 ### Opciones de ejecución
 
 El comando no tiene argumentos posicionales. Todas estas opciones son opcionales:
@@ -259,6 +261,8 @@ El proveedor registra `ITestingEngine → TestingEngine` como singleton diferido
 `TestingEngine(app: IApplication)` lee configuración y rutas al construirse. Los setters devuelven la misma instancia y conservan cambios: ejecuciones posteriores en el proceso heredan esos ajustes. `run()` mueve el runner a un hilo para no bloquear el loop del llamador; no ejecuta los casos en paralelo. Cada `TestCase` dispone de un loop aislado; la base de datos y los servicios requieren su propia estrategia de aislamiento.
 
 ## Runner y procesamiento de resultados
+
+Para las pruebas de una aplicación, utiliza `orionis.test.TestCase`, el comando Reactor anterior y el informe JSON si necesitas leer los resultados desde otro programa. El runner y el procesador que se describen a continuación explican cómo Orionis genera ese informe. Su estado interno es un detalle de implementación.
 
 Normalmente utiliza el CLI o `ITestingEngine`. Para una integración con la aplicación ya inicializada, el runner expone:
 

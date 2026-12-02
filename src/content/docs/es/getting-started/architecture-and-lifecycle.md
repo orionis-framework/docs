@@ -89,7 +89,6 @@ proyecto/
 ├── storage/
 │   └── app/public/
 ├── tests/test_example.py
-├── .env.example
 ├── .env.reference
 ├── .python-version
 ├── pyproject.toml
@@ -506,7 +505,7 @@ Guárdalo, por ejemplo, en `tests/test_project.py` y ejecuta `uv run python -B r
 
 ## Archivos de la raíz
 
-`.env` contiene valores concretos del entorno. `.env.example` ofrece la base mínima que se copia al instalar; `.env.reference` documenta opciones y ejemplos adicionales, sin cargarse automáticamente como configuración. Los archivos de `config/` determinan cómo se consumen esas variables. Consulta [Configuración](/es/application/configuration).
+En un clon manual nuevo, crea el archivo privado `.env` a partir de `.env.reference`. El framework lee `.env`; los archivos de `config/` seleccionan y validan los ajustes. [Configuración](/es/application/configuration).
 
 `pyproject.toml` declara metadatos y dependencias; `uv.lock` registra su resolución y `.python-version` orienta la selección del intérprete. `uv sync` prepara la `.venv` del proyecto según esos archivos.
 

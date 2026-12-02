@@ -240,6 +240,8 @@ python -B reactor serve --interface asgi --host 127.0.0.1 --port 8001
 
 Para escuchar en todas las interfaces de red, usa `--host 0.0.0.0`; accede desde el cliente mediante la IP o el dominio del servidor. La dirección de escucha y la política de [CORS HTTP](/es/http/middleware#cors-http) son opciones independientes.
 
+Pulsa Ctrl+C una vez para detener el servidor de desarrollo. El supervisor espera a que el worker activo termine los hooks de apagado configurados. Durante una recarga, el worker anterior se cierra antes de iniciar su reemplazo. Una segunda interrupción puede forzar la salida de un proceso hijo bloqueado e interrumpir la limpieza. Si el apagado tarda, revisa los [hooks del ciclo de vida](/es/application/lifecycle) y los recursos que cierran.
+
 <a id="command-test"></a>
 
 ## test

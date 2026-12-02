@@ -50,6 +50,17 @@ Para declarar la dependencia, importa `IEncrypter` desde `orionis.encrypter.cont
 
 Consulta [cifrar y descifrar valores](/es/cryptography/encryption/encrypting-values) para copiar ejemplos completos con controladores, schemas, rutas e inyección de dependencias.
 
+Con `APP_KEY` y `APP_CIPHER` configurados, llama a esta función desde la aplicación arrancada. `recover_note("private note")` devuelve `"private note"`. El valor intermedio es el que guardarías para recuperarlo en otra petición.
+
+```python
+from orionis.support.facades import Crypt
+
+
+def recover_note(note: str) -> str:
+    token = Crypt.encrypt(note)
+    return Crypt.decrypt(token)
+```
+
 ## Variantes disponibles
 
 | Cipher | Clave | Comprobación de integridad implementada |

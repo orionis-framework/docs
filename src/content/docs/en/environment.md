@@ -34,7 +34,7 @@ REPORTS_ENABLED=bool:on
 
 Names used with the API must match `[A-Z][A-Z0-9_]*`: an uppercase letter followed by uppercase letters, digits or underscores. `REPORTS_LIMIT` is valid; `reports_limit`, `1REPORT` and `REPORTS-LIMIT` are not.
 
-Maintain a `.env.example` listing the keys the project needs and sample values. The actual `.env` contains deployment-specific values. Prefixes such as `int:` and `bool:` are part of the value, not the variable name.
+The official skeletons ship `.env.reference`. For a new checkout, copy it to `.env` as described in [Installation](/en/getting-started/installation), then edit the values for your deployment. Keep project-specific sample settings in `.env.reference` and real credentials in the deployment environment. Prefixes such as `int:` and `bool:` belong to the value.
 
 ## 2. Read values from `config/`
 

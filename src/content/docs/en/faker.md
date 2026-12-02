@@ -9,6 +9,21 @@ lastUpdated: false
 
 Providers run synchronously and generate values; they do not insert records. Persist models through [factories](/en/orm/factories) and [seeders](/en/database/seeders).
 
+## Generate a sample without a database
+
+Run this in your project's Python environment. `Fake` wraps a Faker generator; the generator's locale and seed control the result. The assertion checks the shape of the generated product code.
+
+```python
+from faker import Faker
+from orionis.orm.factories import Fake
+
+backend = Faker("en_US")
+backend.seed_instance(7)
+fake = Fake(backend)
+code = fake.bothify(text="SKU-####")
+assert code.startswith("SKU-") and code[4:].isdigit()
+```
+
 ## Receive a factory in a controller
 
 After creating `ProductFactory` as shown in the factory guide, the container can build it as an ordinary dependency. Every instance owns an independent generator:

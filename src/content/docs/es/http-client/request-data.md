@@ -170,7 +170,7 @@ async def download_label() -> bytes:
     return result.body()
 ```
 
-Si tienes los bytes de un PDF, `upload_label` los envía como cuerpo completo. `download_label` comprueba el estado y el tipo de medio antes de devolver los bytes. Respeta los límites de petición y de respuesta del perfil. La versión 1.10.0 recibe el cuerpo completo en memoria y carece de un codificador multipart (`files=`) o un iterador de descarga en streaming. Para leer un archivo del disco con un límite de tamaño, consulta las [recetas de integración](/es/http-client/recipes).
+Si tienes los bytes de un PDF, `upload_label` los envía como cuerpo completo. `download_label` comprueba el estado y el tipo de medio antes de devolver los bytes. Respeta los límites de petición y de respuesta del perfil. La versión 1.10.3 recibe el cuerpo completo en memoria y carece de un codificador multipart (`files=`) o un iterador de descarga en streaming. Para leer un archivo del disco con un límite de tamaño, consulta las [recetas de integración](/es/http-client/recipes).
 
 ## Compartir cabeceras y cambiarlas en una sola petición
 

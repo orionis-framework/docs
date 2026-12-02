@@ -236,6 +236,8 @@ Las opciones se leen al crear la clase. Configúralas en el cuerpo de la clase; 
 
 ## Cómo se almacena un instante
 
+Aquí `from orionis.orm import DateTime` declara una columna de base de datos. Para crear o dar formato a una fecha en la aplicación, utiliza el módulo `datetime` de Python o la [fachada de fechas de Orionis](/es/utilities/extensions/runtime-utilities#api-de-fechas-y-horas). Si necesitas ambas clases de Orionis en un mismo módulo, asigna un alias a una de las importaciones.
+
 Para las columnas declaradas con `DateTime` o `StrictTimestamp`, el modelo distingue dos usos.
 
 | Uso de la columna | Valor que se escribe | Valor que se lee desde el modelo |

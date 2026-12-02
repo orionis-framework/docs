@@ -18,6 +18,7 @@ The Orionis Framework source code is managed on GitHub. Each component of the ec
 |---|---|
 | [Orionis Framework](https://github.com/orionis-framework/framework) | Framework core |
 | [Orionis Skeleton](https://github.com/orionis-framework/skeleton) | Base template for new projects |
+| [Orionis Docs](https://github.com/orionis-framework/docs) | English and Spanish manuals published by GitHub Pages |
 
 ---
 
@@ -73,10 +74,11 @@ Choose the target branch for your PR based on the type of change:
 |---|---|---|
 | Bug fixes | Latest stable version | `1.x` |
 | Minor backward-compatible improvements | Latest stable version | `1.x` |
-| New features or breaking changes | `master` | — |
+| Changes for another major release | Confirm the target with the maintainers | See the framework's [published branches](https://github.com/orionis-framework/framework/branches) |
+| Documentation for this site | Documentation repository | `master` |
 
 :::note[Note]
-Do not submit fixes to `master` unless the bug exclusively affects features in the next major version.
+For a guide change, edit both languages and run `npm ci`, `npm run docs:test`, `npm run docs:validate` and `npm run build` from the documentation root. The site workflow deploys the built artifact after an accepted push to its publication branch. [Documentation repository instructions](https://github.com/orionis-framework/docs#contributing)
 :::
 
 ---

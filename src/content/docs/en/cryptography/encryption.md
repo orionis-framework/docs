@@ -50,6 +50,17 @@ To declare the dependency, import `IEncrypter` from `orionis.encrypter.contracts
 
 See [encrypting and decrypting values](/en/cryptography/encryption/encrypting-values) for complete controller, schema, route and dependency injection examples.
 
+With `APP_KEY` and `APP_CIPHER` configured, call this function from a booted application. `recover_note("private note")` returns `"private note"`. Store the intermediate token to recover the note on another request.
+
+```python
+from orionis.support.facades import Crypt
+
+
+def recover_note(note: str) -> str:
+    token = Crypt.encrypt(note)
+    return Crypt.decrypt(token)
+```
+
 ## Available variants
 
 | Cipher | Key | Implemented integrity check |

@@ -23,6 +23,7 @@ Each helper has its own guide covering imports, parameters, returns, examples an
 
 | Utility | Main use |
 | --- | --- |
+| [DateTime](/en/utilities/extensions/runtime-utilities#date-and-time-api) | Choose between Orionis and Python's `datetime`, convert time zones and compare instants. |
 | [Collection](/en/utilities/helpers/collection) | Transform, filter, group and serialize in-memory data. |
 | [DotDict](/en/utilities/helpers/dot-dict) | Access nested dictionaries through attributes. |
 | [Sentinel](/en/utilities/helpers/sentinel) | Distinguish omitted data with `MISSING`. |

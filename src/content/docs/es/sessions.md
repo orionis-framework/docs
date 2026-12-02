@@ -112,6 +112,8 @@ Con el servidor iniciado, abre `/preferences/theme` y envía el formulario. El P
 
 ## Acceder a la sesión actual
 
+Si una función necesita la instancia del servicio, `Session.scopedInstance()` devuelve de forma síncrona el `ISession` del ámbito activo. `await Session.resolve()` devuelve la misma instancia. Ambas llamadas lanzan `RuntimeError` si el ámbito activo carece de sesión. En un controlador, declarar un parámetro `ISession` permite que el contenedor lo resuelva.
+
 La anotación `ISession` permite recibir la sesión activa por inyección de dependencias. También puedes utilizar `from orionis.support.facades import Session` o `request.state.session`: acceden a la misma sesión de esa petición.
 
 Los métodos de datos, como `get()`, `put()` y `flash()`, son síncronos, incluida su llamada a través de la fachada: no llevan `await`. El acceso al almacén es asíncrono y lo realiza el middleware. Consulta [datos y formularios flash](/es/sessions/state-and-flash) para los ejemplos por constructor, método, fachada y vistas.

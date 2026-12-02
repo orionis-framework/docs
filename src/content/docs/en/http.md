@@ -13,6 +13,23 @@ Create an Orionis project first using [installation](/en/getting-started/install
 
 Check the existing `app.withRouting(...)` call in `bootstrap/app.py`: it must register the route files you use, commonly `web="routes/web.py"` and `api="routes/api.py"`. Creating an unregistered route file does not expose its endpoints. Keep existing arguments when adding another file.
 
+## Return your first JSON response
+
+Add this handler and route to the API route file registered above, usually `routes/api.py`.
+
+```python
+from orionis.support.facades import Route
+
+
+async def greeting(name: str) -> dict[str, str]:
+    return {"message": f"Hello, {name}"}
+
+
+Route.get("/greetings/{name}", greeting)
+```
+
+Start the development server from the project root with `uv run python -B reactor serve`. In a second terminal, run `curl http://127.0.0.1:8000/greetings/Ada` (use the address printed by `serve` if different). Expect HTTP `200` and `{"message":"Hello, Ada"}`. The route supplies `name` from the path and Orionis serializes the returned dictionary as JSON. If you get `404`, check the file registered under `api` and the URL. Orionis adds no `/api` prefix automatically.
+
 ## Recommended path
 
 1. [Routes](/en/http/routing): methods, parameters, groups and endpoint registration.

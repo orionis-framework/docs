@@ -22,6 +22,19 @@ The `APP_KEY` key belongs to encryption. Hashing drivers use their own parameter
 
 ## What each operation does
 
+Call this function from an async command or controller in a booted application to check two candidates against one hash:
+
+```python
+from orionis.support.facades import Hash
+
+
+async def check_candidates(password: str, candidate: str) -> tuple[bool, bool]:
+    stored = await Hash.make(password)
+    return await Hash.check(password, stored), await Hash.check(candidate, stored)
+```
+
+`await check_candidates("sample-password", "another-password")` returns `(True, False)`. In an application, generate and store the hash at registration and retrieve that saved value during verification.
+
 | Operation | Use |
 | --- | --- |
 | `await Hash.make(password)` | Generates the hash to store in the user's record. |

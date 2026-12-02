@@ -44,7 +44,8 @@ from orionis.support.facades import Storage
 
 
 async def save_report(report_id: UUID, content: bytes) -> str:
-    file = await Storage.disk("local").put(
+    storage = await Storage.resolve()
+    file = await storage.disk("local").put(
         f"reports/{report_id}.txt", content, visibility="private",
     )
     return file.path()

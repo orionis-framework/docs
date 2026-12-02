@@ -112,6 +112,8 @@ With the server running, open `/preferences/theme` and submit the form. The POST
 
 ## Access the current session
 
+If a helper needs the underlying service instance, `Session.scopedInstance()` returns the bound `ISession` synchronously. `await Session.resolve()` returns the same instance. Both raise `RuntimeError` when the active scope has no session. Inside a controller, declaring an `ISession` parameter lets the container resolve it for you.
+
 The `ISession` annotation lets you receive the active session through dependency injection. You can also use `from orionis.support.facades import Session` or `request.state.session`: they access the same session for that request.
 
 Data methods such as `get()`, `put()` and `flash()` are synchronous, including calls through the facade: do not `await` them. Storage access is asynchronous and handled by middleware. See [data and form flash](/en/sessions/state-and-flash) for constructor, method, facade and view examples.

@@ -41,7 +41,9 @@ from orionis.support.facades import Route
 Route.get("/cache-example", CacheExampleController)
 ```
 
-Guarda el controlador en `app/http/controllers/cache_example_controller.py`. Tras expirar o eliminarse la entrada, `get()` devuelve `None`. Para calcular solo cuando falta el valor, utiliza `remember()` en la [guía de operaciones](/es/cache/caching-values#repository-remember).
+Guarda el controlador en `app/http/controllers/cache_example_controller.py`. Tras expirar o eliminarse la entrada, `get()` devuelve `None`.
+
+Haz un `GET /cache-example` para ver `{"products": 42}`. Cada petición vuelve a ejecutar `set()` y reinicia el plazo de cinco minutos. Para observar cómo un acierto evita la consulta a la base de datos, utiliza la función de cálculo del [ejemplo con `remember()`](/es/cache/caching-values#repository-remember).
 
 ## Cómo se organiza el servicio
 

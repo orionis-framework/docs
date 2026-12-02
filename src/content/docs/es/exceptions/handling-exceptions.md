@@ -140,19 +140,30 @@ Un fallo del logging no impide por sí solo la presentación. El runtime contien
 
 HTTP y CLI activan la recepción después del inicio exitoso; HTTP sin lifespan la activa después de inicializar su kernel de forma diferida. `create()` por sí solo no activa esta garantía. Para ejecución headless, completa `await app.boot()` y delimita una ejecución propia:
 
+Guarda este ejemplo como `report_failure.py` junto a `reactor` en una aplicación nueva. Ejecuta `uv run python report_failure.py`. El manejador predeterminado registra el error de conversión y el script imprime `True` cuando el hook lo recibe.
+
 ```python
+import asyncio
+
+from bootstrap.app import app
 from orionis.failure.runtime import capture, operation
 
-await app.boot()
-try:
-    with operation(app, flow="worker", operation="import", isolated=True):
-        try:
-            await service.run()
-        except Exception as error:
-            await capture(error, phase="execution")
-            raise
-finally:
-    await app.aclose()
+
+async def main() -> None:
+    await app.boot()
+    try:
+        with operation(app, flow="worker", operation="import", isolated=True):
+            try:
+                int("invalid-id")
+            except ValueError as error:
+                receipt = await capture(error, phase="execution")
+                print(receipt is not None and receipt.delivered)
+    finally:
+        await app.aclose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
 `operation()` establece contexto y deduplicación; no captura errores automáticamente. Su propietario notifica y conserva propagación, respuesta o recuperación. Incluye el consumo de streams dentro del límite. Las tareas creadas allí con `Loop.createTask` quedan supervisadas; las llamadas externas arbitrarias a `asyncio.create_task` necesitan su propio propietario explícito.

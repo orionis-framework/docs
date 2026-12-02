@@ -39,7 +39,9 @@ from orionis.support.facades import Route
 Route.get("/cache-example", CacheExampleController)
 ```
 
-The dictionary is cached for five minutes. Once expired or deleted, `get()` returns `None`. To calculate only on a miss, use `remember()` in the [operations guide](/en/cache/caching-values#repository-remember).
+After the entry expires or is deleted, `get()` returns `None`.
+
+Request `GET /cache-example` to see `{"products": 42}`. Each request runs `set()` again and restarts the five-minute TTL. To observe a cache hit that actually avoids the database query, use the resolver in the [read-through example](/en/cache/caching-values#repository-remember).
 
 ## Service architecture
 

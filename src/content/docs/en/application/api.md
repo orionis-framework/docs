@@ -43,6 +43,8 @@ The service and controller receive the same application. Use the route pattern i
 <a id="application-construction"></a>
 ## Application and current()
 
+In `bootstrap/app.py`, use `from orionis import Application` to construct the application. Inside a controller or command, use `from orionis import IApplication` for the injected instance. The separately exported `orionis.support.facades.Application` forwards calls to the application already registered in the container. [Facade resolution](/en/application/container/facades)
+
 ```text
 Application(base_path: Path = _CWD) -> None
 Application.current() -> Self | None

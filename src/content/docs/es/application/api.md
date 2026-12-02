@@ -43,6 +43,8 @@ La aplicación inyectada en el servicio y en el controlador es la misma. Para la
 <a id="application-construction"></a>
 ## Application y current()
 
+En `bootstrap/app.py`, usa `from orionis import Application` para construir la aplicación. Dentro de un controlador o comando, usa `from orionis import IApplication` para tipar la instancia inyectada. La clase `orionis.support.facades.Application` delega las llamadas a la aplicación que ya está registrada en el contenedor. [Resolución de fachadas](/es/application/container/facades)
+
 ```text
 Application(base_path: Path = _CWD) -> None
 Application.current() -> Self | None

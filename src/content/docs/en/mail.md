@@ -50,7 +50,7 @@ from orionis.support.facades import Route
 Route.post("/mail-preview", WelcomeMailController)
 ```
 
-The result has status `stored` and `file_path` points to the complete `.eml`. Open it in a mail client or inspect its content. This transport does not deliver to the recipient. Every message needs a sender and at least one recipient; configure the example's global sender before booting.
+Send a `POST /mail-preview` request with no body. The response contains `message_id` and `"status": "stored"`. Open the new `.eml` under `storage/mail` to inspect its recipient, subject and body. Inside the controller, `result.file_path` gives its filesystem path. The file transport stops after saving the message. Set the example's global sender before booting so the message has both a sender and a recipient.
 
 To deliver mail, configure [SMTP](/en/mail/transports-and-extensions) and change the chain to `.mailer("smtp")`. Alternatively, remove the explicit selection and use `MAIL_MAILER=smtp` as the default. Server acceptance does not confirm delivery to a mailbox.
 

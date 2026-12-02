@@ -346,6 +346,8 @@ See the [built-in routes and screens](/en/authentication/account-recovery) and [
 
 ## Change a signed-in user’s password
 
+For this example, check that your application provides `app.models.user.User` and the `resources/views/profile/index.html` template. The stock controller imports that model as soon as Python loads the routes. If your identity model lives elsewhere and your project has no module at that path, register your own controller before starting the server.
+
 The optional `ProfileController` reads the current identity from the session. Its `index` action passes `name` and `email` to `resources/views/profile/index.html`. Its `changePassword` action verifies the current password, hashes the new one and saves the account. These endpoints have their own routes. If your application already declares the profile routes, edit those declarations. Otherwise, add the following to `routes/web.py`:
 
 ```python

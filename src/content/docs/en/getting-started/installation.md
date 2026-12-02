@@ -1,25 +1,13 @@
 ---
 title: "Installation and your first project"
-description: "Create an Orionis application with the official installer: seven skeletons, interactive and automated setup, environment configuration, migrations, and startup."
+description: "Install Orionis 1.10.3 with Git, uv and the Blank skeleton, configure the environment and run your first test. Find the installer options for compatible templates."
 editUrl: true
 lastUpdated: false
 ---
 
-The official **`orionis-installer`** creates an application from your chosen skeleton, configures its environment, and installs its dependencies in a project-local `.venv`. It also generates an application key and a `uv.lock` file. Start the wizard from the directory where you want to create your project:
+Start with Git, uv and the official Blank application. The steps below pin Orionis to **1.10.3**, create its local environment and run a test before you write a controller.
 
-```bash
-uvx --python 3.14 --from orionis-installer orionis new blog
-```
-
-The installer creates an application from one of seven supported skeletons. Each skeleton declares its Orionis requirement in `pyproject.toml`; the installer preserves that requirement and resolves it into the project lockfile.
-
-The package is `orionis-installer`; its executable is `orionis`. Application commands in this guide use `uv run python -B reactor ...` from the generated project's root, so they run in that application's environment.
-
-To follow this edition, check the resolved version from the generated project. If you are starting a project specifically on 1.10.0, declare `orionis==1.10.0` in its dependencies, retain any selected driver extras (for example, `orionis[pgsql]==1.10.0`), run `uv sync`, and keep `uv.lock` in version control.
-
-```bash
-uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
-```
+The published `orionis-installer` 1.1.0 expects `.env.example` or `env.example`. The seven official skeleton branches currently ship `.env.reference`. With those branches the wizard stops during configuration. Use the [manual installation below](#obtain-a-stack-manually) for this edition. The wizard options further down describe the installer when used with compatible templates.
 
 ## Prerequisites
 
@@ -31,7 +19,43 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to native executables. The skeletons do not require Node.js or a frontend build for their initial startup. Use your preferred editor; the installer does not launch one.
 
+## Obtain a stack manually
+
+Open a terminal in a writable parent directory. Choose a new directory name. This example creates `blog` with the Blank stack, which already registers `routes/web.py` and the health endpoint.
+
+```bash
+git clone --depth 1 --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
+cd blog
+```
+
+In this fresh checkout, create the local `.env` once from the tracked reference. On macOS or Linux:
+
+```bash
+cp .env.reference .env
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.reference .env
+```
+
+Install the release in the project environment, generate the application's key and run the two sample tests:
+
+```bash
+uv add --python 3.14 "orionis==1.10.3"
+uv run python -B reactor key:generate
+uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
+uv run python -B reactor test
+```
+
+Expect `1.10.3` and two passing tests. Keep `pyproject.toml` and `uv.lock` in version control. Keep `.env` private. Continue to [your first HTTP endpoint](/en/getting-started/quick-start). The Blank example uses local services and needs no migrations.
+
+For a different stack, use its branch from the [stack table](#available-stacks), preserve any driver extras when pinning the package (for example, `orionis[pgsql]==1.10.3`), and [prepare its tables](#migrations-and-initial-data) if needed. A manual clone retains the skeleton's Git history and remote. A branch ZIP from GitHub contains the same files without Git metadata.
+
 ## Installation and execution
+
+The commands here describe installer 1.1.0 with a compatible template. For the current official skeletons, use the [manual steps](#obtain-a-stack-manually).
 
 ### Run with uvx
 
@@ -180,6 +204,8 @@ Storage and database values are lowercase. A default driver cannot be `all`; wit
 
 ### Non-interactive examples
 
+These examples document wizard flags for automation. For the skeletons shipped with this edition, follow the [tested installation](#obtain-a-stack-manually).
+
 Create a JSON API and initialize Git:
 
 ```bash
@@ -252,38 +278,6 @@ Quoted values use double quotes by default, or single quotes when they avoid esc
 Selecting cloud storage installs the SDK and sets the active disk. Add the provider settings you need from `.env.reference`; the installer does not fill in cloud credentials. External database selections also require reviewing connection values. For SQLite, the installer creates the configured path's parent directory without truncating an existing database.
 
 Cache, queue, session, mail, and other defaults come from the chosen skeleton and framework configuration. They differ across variants: Slim Worker uses a database queue, while Master and SSR use a synchronous queue and file-based sessions by default. Review `.env` and `config/` before enabling additional services.
-
-### Obtain a stack manually
-
-You can clone a branch from the [stack table](#available-stacks). For example, to obtain SSR:
-
-```bash
-git clone --branch ssr_1.x --single-branch https://github.com/orionis-framework/skeleton.git portal
-cd portal
-```
-
-For a ZIP download, open the branch and choose **Code → Download ZIP**. A manual clone retains the skeleton's Git history and remote; a ZIP does not include them.
-
-Only for a fresh manual checkout without `.env`, copy the example:
-
-```bash
-# macOS / Linux
-cp .env.example .env
-```
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-Review `.env`, project metadata, and any extra drivers needed in `pyproject.toml`, then run:
-
-```bash
-uv sync --python 3.14
-uv run python -B reactor key:generate
-```
-
-For SQLite, ensure the parent directory of `DB_DATABASE` exists if you change its path. Prepare the tables required by your stack using the commands below. Manual setup does not perform the installer's configuration, example cleanup, or verification automatically.
 
 ## First steps after installation
 

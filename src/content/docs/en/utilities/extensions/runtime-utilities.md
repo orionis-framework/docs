@@ -44,6 +44,7 @@ Import facades from `orionis.support.facades`:
 | `DB` | Database query builder. |
 | [`Debug`](/en/utilities/helpers/debug) | Value inspection through `dump()` and `dd()`. |
 | `Hash` | Password and value hashing. |
+| [`Http`](/en/http-client/integrations) | Build an outbound request for a named HTTPS integration and await its response. |
 | `Lang` | Translation. |
 | `Log` | Text event logging with severity filtering. |
 | `Mail` | Mail construction and delivery. |
@@ -96,7 +97,7 @@ assert counter.getMilliseconds() >= 0
 ```python
 from orionis.support.facades import DateTime
 
-instant = DateTime.parse("2026-10-06T12:30:00Z")
+instant = DateTime.parse("2026-10-06T12:30:00Z", tz="UTC")
 later = DateTime.addDays(instant, 2)
 
 assert instant.timezone_name == "UTC"
@@ -119,6 +120,82 @@ async def completed_import() -> None:
 
 
 ## Date and time API
+
+### Choose between Orionis and the Python standard library
+
+Import `DateTime` from `orionis.support.facades`. Its synchronous class methods work in a standalone script. A fresh process starts with timezone `UTC` and locale `en`. Creating an Orionis application applies `app.timezone` and `app.locale`, normally read from `APP_TIMEZONE` and `APP_LOCALE`. Supplying `tz=` makes an operation independent of the application timezone.
+
+| When you need to… | Use | Result |
+| --- | --- | --- |
+| Parse an ISO timestamp or format a value in a library shared with other Python projects | `datetime.fromisoformat()`, `astimezone()`, `strftime()` and `zoneinfo.ZoneInfo` from the standard library | A standard `datetime.datetime` or a string. Choose the timezone and formatting pattern explicitly. |
+| Interpret user input in the application timezone or calculate a local calendar boundary | `DateTime.fromDatetime()`, `parse()` or `startOfDay()` | A `pendulum.DateTime`, a subclass of `datetime.datetime` with calendar arithmetic and formatting methods. |
+| Measure a fixed elapsed span or work with an interval between two dates | `datetime.timedelta` for a standard duration, or `DateTime.duration()` and `DateTime.interval()` for Pendulum operations | Respectively `timedelta`, `pendulum.Duration` and `pendulum.Interval`. |
+
+Run this comparison in a Python script. Both paths preserve the instant when converting it from UTC to Bogotá. The Python format string uses `%` directives. Pendulum's `format()` uses tokens on the returned object.
+
+```python
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+import pendulum
+from orionis.support.facades import DateTime
+
+source = datetime.fromisoformat("2026-01-15T14:30:00+00:00")
+standard = source.astimezone(ZoneInfo("America/Bogota"))
+local = DateTime.fromDatetime(source, tz="America/Bogota")
+
+assert isinstance(local, pendulum.DateTime) and isinstance(local, datetime)
+assert standard.strftime("%Y-%m-%d %H:%M") == local.format("YYYY-MM-DD HH:mm")
+assert local.format("HH:mm Z") == "09:30 -05:00"
+assert DateTime.fromTimestamp(local.timestamp(), tz="UTC") == source
+assert datetime.fromisoformat(local.isoformat()).astimezone(UTC) == source
+```
+
+In an application using the stock configuration, set the following values in the project’s `.env`, then start the application from its root. Run the Python block from a controller or command after startup. The same input instant now uses the application’s zone and Spanish month name. [Configuration loading](/en/environment/compiled-configuration)
+
+```dotenv
+APP_TIMEZONE=America/Bogota
+APP_LOCALE=es
+```
+
+```python
+from orionis.support.facades import DateTime
+
+assert DateTime.getTimezone() == "America/Bogota"
+assert DateTime.getLocale() == "es"
+assert DateTime.formatLocal("2026-01-15T14:30:00Z", "DD MMMM YYYY HH:mm") == "15 enero 2026 09:30"
+```
+
+### Interpret a wall time and compare instants
+
+A naive datetime contains a calendar date and clock time without a usable UTC offset. Python raises `TypeError` when ordering a naive datetime against an aware one. Equality between the two returns `False`. Supply the zone that the input actually represents before comparing or serializing. A date-only `datetime.date` also requires an explicit clock time before passing it to `fromDatetime()`.
+
+```python
+from datetime import UTC, datetime
+
+from orionis.support.facades import DateTime
+
+appointment = datetime(2026, 1, 15, 9, 30)
+local = DateTime.fromDatetime(appointment, tz="America/Bogota")
+closing = datetime(2026, 1, 15, 15, 0, tzinfo=UTC)
+assert local < closing
+assert local == DateTime.parse("2026-01-15T14:30:00Z", tz="UTC")
+assert local != appointment
+assert DateTime.addMinutes(local, 30) == closing
+assert local.minute == 30
+```
+
+At a daylight-saving transition a calendar day can have fewer or more than 24 hours. If two occurrences of the same local clock time must remain distinct, keep the incoming offset. These ISO timestamps identify different instants even though both render as 01:30 in New York.
+
+```python
+from orionis.support.facades import DateTime
+
+earlier = DateTime.parse("2025-11-02T01:30:00-04:00", tz="UTC")
+later = DateTime.parse("2025-11-02T01:30:00-05:00", tz="UTC")
+assert earlier < later
+assert DateTime.diffInHours(earlier, later) == 1
+assert DateTime.interval(earlier, later).total_seconds() == 3600
+```
 
 Before application creation, `DateTime` uses UTC by default. During `create()`, Orionis applies the configured timezone and locale before registering eager providers. Read them with `getTimezone()` and `getLocale()`. Calendar boundaries such as `startOfMonth(dt, tz)` first convert the supplied instant into the selected zone. `parse()` and `fromDatetime()` interpret a naive input as wall time in that zone and convert an offset-aware input to it. `local()` uses the system zone and `naive()` produces a value without a zone.
 
@@ -270,6 +347,6 @@ These utilities require Python 3.14 or newer. Public names use Orionis's camelCa
 
 ## Reference and next steps
 
-[__init__.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.10.0/orionis/support/system/workers.py)
+[__init__.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/system/workers.py)
 
 [Return to the module index](/en/utilities).

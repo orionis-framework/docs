@@ -7,6 +7,29 @@ lastUpdated: false
 
 The ORM implements Active Record: a class describes a table and an instance represents a row. It combines attributes, casts, queries, relationships and events. [Database](/en/database) manages connections, drivers, SQL and transactions; the ORM builds plans on that same infrastructure.
 
+## Read your first model
+
+Use the SQLite `notes` table from the [raw SQL example](/en/database/raw-queries). In a new database, run its `prepare_demo()` once to create the table and insert the first note. Save this model in `app/models/note.py`. Its columns map to the existing table. The table has no timestamp columns, so this model disables automatic timestamps.
+
+```python
+from orionis.orm import Integer, Model, String
+
+
+class Note(Model):
+    table = "notes"
+    timestamps = False
+    id = Integer().primary().autoIncrement()
+    body = String(200)
+    fillable = ("body",)
+
+
+async def read_note(note_id: int) -> str | None:
+    note = await Note.find(note_id)
+    return note.body if note is not None else None
+```
+
+From an async application action, import `read_note` from `app.models.note` and call `await read_note(1)`. For that fresh database the result is `"First note"`; an unknown ID returns `None`. For application tables, put the schema changes in a [migration](/en/database/migrations).
+
 ## Architecture and lifecycle
 
 ```mermaid

@@ -89,7 +89,6 @@ project/
 ├── storage/
 │   └── app/public/
 ├── tests/test_example.py
-├── .env.example
 ├── .env.reference
 ├── .python-version
 ├── pyproject.toml
@@ -506,7 +505,7 @@ Save it, for example, as `tests/test_project.py` and run `uv run python -B react
 
 ## Root files
 
-`.env` contains concrete environment values. `.env.example` provides the minimal base copied during installation; `.env.reference` documents additional options and examples without being loaded automatically as configuration. Files in `config/` determine how these variables are consumed. See [Configuration](/en/application/configuration).
+Create the application's private `.env` from `.env.reference` in a fresh manual checkout. The framework reads `.env`; the files under `config/` select and validate its settings. [Configuration](/en/application/configuration).
 
 `pyproject.toml` declares metadata and dependencies; `uv.lock` records their resolution and `.python-version` guides interpreter selection. `uv sync` prepares the project's `.venv` from these files.
 

@@ -283,6 +283,21 @@ class ReportCache:
         return await Cache.remember(f"report:{report_id}", 60, resolve)
 ```
 
+Para probarlo con datos persistidos, crea la tabla SQLite `notes` con el [ejemplo de SQL directo](/es/database/raw-queries). Desde una acción asíncrona, guarda el número de filas en caché durante 60 segundos.
+
+```python
+from orionis.support.facades import Cache, DB
+
+
+async def count_notes() -> int:
+    async def load_count() -> int:
+        return await DB.table("notes").count()
+
+    return await Cache.remember("notes:count", 60, load_count)
+```
+
+Con la fila del ejemplo, `await count_notes()` devuelve `1`. La segunda llamada omite la consulta SQL mientras la entrada siga vigente. Tras confirmar una escritura que cambie el total, ejecuta `await Cache.delete("notes:count")` para que la siguiente lectura consulte de nuevo la base de datos.
+
 No se agrupan automáticamente los fallos de caché concurrentes. Varias peticiones pueden calcular y sobrescribir la misma clave. Consulta [locks](/es/cache/locks) para los mecanismos de coordinación disponibles y sus límites según el backend.
 
 Una excepción del resolver se propaga antes de la escritura. Una excepción del backend también se propaga. El método espera `set`, pero no revisa su resultado booleano: si el backend devuelve `False` sin generar una excepción, `remember` igualmente devuelve el valor recién calculado.

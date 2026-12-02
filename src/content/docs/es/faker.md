@@ -9,6 +9,21 @@ lastUpdated: false
 
 Los proveedores se ejecutan de forma síncrona y generan valores; no insertan registros. Para persistir modelos utiliza [factories](/es/orm/factories) y [seeders](/es/database/seeders).
 
+## Generar un dato de prueba sin base de datos
+
+Ejecuta este ejemplo en el entorno Python del proyecto. `Fake` envuelve un generador de Faker; el idioma y la semilla del generador determinan el resultado. La aserción comprueba el formato del código de producto.
+
+```python
+from faker import Faker
+from orionis.orm.factories import Fake
+
+backend = Faker("en_US")
+backend.seed_instance(7)
+fake = Fake(backend)
+code = fake.bothify(text="SKU-####")
+assert code.startswith("SKU-") and code[4:].isdigit()
+```
+
 ## Recibir una factory en un controlador
 
 Después de crear `ProductFactory` como se muestra en la guía de factories, el contenedor puede construirla como una dependencia normal. Cada instancia obtiene un generador independiente:

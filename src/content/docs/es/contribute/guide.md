@@ -18,6 +18,7 @@ El código fuente de Orionis Framework se gestiona en GitHub. Cada componente de
 |---|---|
 | [Orionis Framework](https://github.com/orionis-framework/framework) | Núcleo del framework |
 | [Orionis Skeleton](https://github.com/orionis-framework/skeleton) | Plantilla base para nuevos proyectos |
+| [Orionis Docs](https://github.com/orionis-framework/docs) | Manuales en español e inglés publicados en GitHub Pages |
 
 ---
 
@@ -73,10 +74,11 @@ Elige la rama destino de tu PR según el tipo de cambio:
 |---|---|---|
 | Corrección de errores | Última versión estable | `1.x` |
 | Mejoras menores y compatibles | Última versión estable | `1.x` |
-| Nuevas características o cambios incompatibles | `master` | — |
+| Cambios para otra versión principal | Confirma el destino con los mantenedores | Consulta las [ramas publicadas del framework](https://github.com/orionis-framework/framework/branches) |
+| Documentación de este sitio | Repositorio de documentación | `master` |
 
 :::note[Nota]
-No envíes correcciones a `master` salvo que el error afecte exclusivamente a funcionalidades de la próxima versión principal.
+Para modificar una guía, edita ambos idiomas y ejecuta `npm ci`, `npm run docs:test`, `npm run docs:validate` y `npm run build` desde la raíz del repositorio de documentación. El workflow despliega el sitio compilado después de que se acepte un push a la rama de publicación. [Instrucciones del repositorio](https://github.com/orionis-framework/docs#contributing)
 :::
 
 ---

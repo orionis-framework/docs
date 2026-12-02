@@ -11,6 +11,17 @@ La fachada `Lang`, el contrato `ITranslator` y los helpers de las vistas utiliza
 
 Crea estos dos archivos JSON UTF-8. Si ya existen, incorpora las claves sin eliminar las demás. La ubicación parte de `app.language_path`; los ejemplos utilizan su valor predeterminado, `resources/lang/`.
 
+Si partiste del esqueleto Blank, los archivos `resources/lang/en.json` y `es.json` pueden estar vacíos. Un archivo vacío no es JSON válido y provoca `TranslationSyntaxException` en la primera consulta. Ejecuta este fragmento una vez desde la raíz del proyecto o escribe `{}` en cada archivo vacío. Se conservan las traducciones existentes.
+
+```python
+from pathlib import Path
+
+for name in ("en", "es"):
+    path = Path("resources/lang") / f"{name}.json"
+    if path.is_file() and path.stat().st_size == 0:
+        path.write_text("{}\n", encoding="utf-8")
+```
+
 `resources/lang/en/dashboard.json`:
 
 ```json

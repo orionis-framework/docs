@@ -34,7 +34,7 @@ REPORTS_ENABLED=bool:on
 
 Los nombres utilizados con la API deben cumplir `[A-Z][A-Z0-9_]*`: empiezan por una letra mayúscula y continúan con mayúsculas, números o guiones bajos. `REPORTS_LIMIT` es válido; `reports_limit`, `1REPORT` y `REPORTS-LIMIT` no lo son.
 
-Mantén un `.env.example` con las claves que necesita el proyecto y valores de ejemplo. El `.env` real contiene los valores de cada despliegue. Los prefijos como `int:` y `bool:` pertenecen al valor; no forman parte del nombre de la variable.
+Los esqueletos oficiales distribuyen `.env.reference`. Al crear un proyecto desde un esqueleto, copia ese archivo a `.env` como indica la guía de [instalación](/es/getting-started/installation) y ajusta los valores del despliegue. Mantén los ejemplos en `.env.reference` y las credenciales reales en el entorno del despliegue. Los prefijos como `int:` y `bool:` pertenecen al valor.
 
 ## 2. Lee los valores desde `config/`
 

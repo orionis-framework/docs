@@ -240,6 +240,8 @@ python -B reactor serve --interface asgi --host 127.0.0.1 --port 8001
 
 Use `--host 0.0.0.0` to listen on every network interface; clients connect through the server's IP address or domain. The bind address and [HTTP CORS policy](/en/http/middleware#http-cors) are independent settings.
 
+Press Ctrl+C once to stop the development server. The supervisor lets the active worker finish the configured shutdown hooks before exiting. During a reload the current worker shuts down before its replacement starts. A second interrupt can force a stuck child process to exit, which can interrupt cleanup. To diagnose a slow stop, check your [application lifecycle hooks](/en/application/lifecycle) and the resources they close.
+
 <a id="command-test"></a>
 
 ## test

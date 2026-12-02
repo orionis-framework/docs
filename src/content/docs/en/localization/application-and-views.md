@@ -11,6 +11,17 @@ The `Lang` facade, the `ITranslator` contract, and view helpers use the same tra
 
 Create these two UTF-8 JSON files. If they already exist, merge the keys without removing existing ones. Their location starts at `app.language_path`; these examples use its default, `resources/lang/`.
 
+If you started with the Blank skeleton, its `resources/lang/en.json` and `es.json` files may be empty. An empty file is invalid JSON and causes `TranslationSyntaxException` on the first lookup. Run this once from the project root (or enter `{}` in each empty file). Existing translations are preserved.
+
+```python
+from pathlib import Path
+
+for name in ("en", "es"):
+    path = Path("resources/lang") / f"{name}.json"
+    if path.is_file() and path.stat().st_size == 0:
+        path.write_text("{}\n", encoding="utf-8")
+```
+
 `resources/lang/en/dashboard.json`:
 
 ```json

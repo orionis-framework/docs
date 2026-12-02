@@ -133,6 +133,8 @@ Cuando se invoque la ruta, el worker ejecutará el job y Storage escribirá `rec
 
 Un worker reserva mensajes por un plazo; una interrupción puede permitir su recuperación por otro consumidor. La persistencia no garantiza que un efecto externo ocurra exactamente una vez. Los [reintentos y fallos](/es/queues/failures-and-retries) explican qué sucede con excepciones, timeouts y reservas vencidas.
 
+Para comprobar una entrega en desarrollo, envía una petición a `POST /records/17/process` y ejecuta `orionis queue:work database --queue default --stop-when-empty` con la misma configuración. En el disco `local`, `records/17.txt` debe contener el número `17`. El ID de la respuesta confirma el despacho. El archivo confirma que se ejecutó `handle()`.
+
 ## Recorrido de la documentación
 
 | Necesidad | Guía |

@@ -9,6 +9,21 @@ Database administra conexiones SQL con nombre y proporciona la infraestructura d
 
 Las operaciones de E/S se esperan con `await`. Elegir una conexión, construir una consulta o definir una tabla son operaciones síncronas; una operación terminal como `get()` o `insert()` sí ejecuta SQL.
 
+## Comprobar la primera conexión SQLite
+
+Configura `DB_CONNECTION=sqlite` y una ubicación SQLite con permiso de escritura en la [configuración de la base de datos](/es/database/configuration). Llama a esta función desde un controlador o comando asíncrono después de arrancar la aplicación. Puedes hacerlo antes de crear tablas o ejecutar migraciones.
+
+```python
+from orionis.support.facades import DB
+
+
+async def check_sqlite() -> int:
+    rows = await DB.select("SELECT :number AS total", {"number": 3})
+    return rows[0]["total"]
+```
+
+`await check_sqlite()` devuelve el entero `3`. El SQL da nombre al parámetro y a la columna del resultado. `DB.select()` devuelve una lista de diccionarios, uno por fila, o una lista vacía cuando la consulta no encuentra filas.
+
 ## Arquitectura
 
 ```mermaid

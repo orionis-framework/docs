@@ -1,31 +1,13 @@
 ---
 title: "Instalación y primer proyecto"
-description: "Crea aplicaciones con el instalador oficial: siete esqueletos, asistente, opciones, entorno, migraciones y primer arranque."
+description: "Instala Orionis 1.10.3 con Git, uv y el esqueleto Blank, configura el entorno y ejecuta tu primera prueba. Consulta las opciones del instalador para plantillas compatibles."
 editUrl: true
 lastUpdated: false
 ---
 
-El instalador oficial crea una aplicación desde el esqueleto que elijas, configura sus servicios e instala sus dependencias en una `.venv` propia. Ejecuta desde el directorio donde quieras crear el proyecto:
+Empieza con Git, uv y el esqueleto oficial Blank. Los pasos de esta página fijan Orionis en **1.10.3**, crean el entorno local y ejecutan una prueba antes de escribir un controlador.
 
-```bash
-uvx --python 3.14 --from orionis-installer orionis new blog
-```
-
-Sigue el asistente para elegir el stack y los servicios. Si quieres crear directamente una aplicación web SSR con SQLite y sus tablas preparadas:
-
-```bash
-uvx --python 3.14 --from orionis-installer orionis new portal --stack ssr --no-interaction --migrate
-cd portal
-uv run python -B reactor serve
-```
-
-El instalador crea una aplicación desde uno de siete skeletons disponibles. Cada skeleton declara el requisito de Orionis en `pyproject.toml`; el instalador lo conserva y resuelve en el lockfile del proyecto.
-
-Para seguir esta edición, comprueba la versión resuelta dentro del proyecto generado. Si creas un proyecto específicamente para 1.10.0, declara `orionis==1.10.0` en las dependencias, conserva los extras de tus drivers (por ejemplo, `orionis[pgsql]==1.10.0`), ejecuta `uv sync` y guarda `uv.lock` en el control de versiones.
-
-```bash
-uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
-```
+El paquete publicado `orionis-installer` 1.1.0 busca `.env.example` o `env.example`. Las siete ramas oficiales de esqueletos distribuyen actualmente `.env.reference`. Con esas ramas el asistente se detiene al configurar el proyecto. Para esta edición, sigue la [instalación manual](#obtener-un-stack-manualmente). Las opciones del asistente que aparecen más adelante describen su uso con plantillas compatibles.
 
 ## Requisitos previos
 
@@ -37,7 +19,43 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 Puedes trabajar en Windows, macOS o Linux y elegir tu editor. El instalador no abre editores al terminar. Los comandos de esta guía no requieren activar manualmente un entorno virtual. En Windows, uv y Git deben resolverse como ejecutables nativos, no mediante envoltorios `.cmd` o `.bat`.
 
+## Obtener un stack manualmente
+
+Abre una terminal en una carpeta donde puedas escribir y elige un nombre de directorio nuevo. Este ejemplo crea `blog` con el stack Blank. El esqueleto ya registra `routes/web.py` y la ruta de salud.
+
+```bash
+git clone --depth 1 --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
+cd blog
+```
+
+En este clon nuevo, crea una sola vez el archivo local `.env` a partir de la referencia. En macOS o Linux:
+
+```bash
+cp .env.reference .env
+```
+
+En Windows PowerShell:
+
+```powershell
+Copy-Item .env.reference .env
+```
+
+Instala la versión en el entorno del proyecto, genera la clave de la aplicación y ejecuta las dos pruebas de ejemplo:
+
+```bash
+uv add --python 3.14 "orionis==1.10.3"
+uv run python -B reactor key:generate
+uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
+uv run python -B reactor test
+```
+
+Debes ver `1.10.3` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
+
+Para otro stack, elige su rama en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.10.3`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
+
 ## Instalación y ejecución
+
+Estos comandos describen el instalador 1.1.0 con una plantilla compatible. Para los esqueletos oficiales actuales, sigue la [instalación manual](#obtener-un-stack-manualmente).
 
 ### Ejecutar con uvx
 
@@ -183,6 +201,8 @@ Escribe los valores de almacenamiento y base de datos en minúsculas. Un driver 
 
 ### Ejemplos sin interacción
 
+Estos ejemplos muestran las opciones del asistente para automatización. Con los esqueletos de esta edición, usa la [instalación verificada](#obtener-un-stack-manualmente).
+
 API con almacenamiento local, SQLite e inicialización de Git:
 
 ```bash
@@ -252,42 +272,6 @@ Los valores literales de conexión pueden utilizar el prefijo `base64:` para con
 `APP_KEY` se genera con el Python de la aplicación y sin forzar su sustitución. SQLite utiliza una ruta local persistente; se prepara su directorio padre y el archivo se crea cuando la base de datos se utiliza. Para proveedores cloud o bases externas, completa las opciones correspondientes en `.env` usando `.env.reference` y las guías de [almacenamiento](/es/storage/configuration) y [base de datos](/es/database/configuration).
 
 Los archivos de configuración distribuidos dependen del stack. Si no existe un override de base de datos o filesystem, se utilizan los valores del framework; el instalador verifica igualmente los drivers efectivos.
-
-### Obtener un stack manualmente
-
-También puedes clonar una rama de la tabla de stacks. Este ejemplo utiliza SSR:
-
-```bash
-git clone --branch ssr_1.x --single-branch https://github.com/orionis-framework/skeleton.git portal
-cd portal
-```
-
-Para obtener un ZIP, abre el enlace de la rama y utiliza **Code → Download ZIP**. Sitúate en la carpeta que contiene `pyproject.toml` y `reactor`. En un clon o ZIP nuevo, prepara `.env` según tu terminal:
-
-```bash
-# macOS / Linux
-cp .env.example .env
-```
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-Revisa `APP_NAME`, los servicios de `.env` y los metadatos de `pyproject.toml`. Después instala las dependencias y genera la clave:
-
-```bash
-uv sync --python 3.14
-uv run python -B reactor key:generate
-```
-
-Si usas SQLite, comprueba que exista el directorio padre del archivo configurado antes de migrar. Para la ruta habitual `database/database.sqlite`:
-
-```bash
-uv run python -c "from pathlib import Path; Path('database').mkdir(exist_ok=True)"
-```
-
-Continúa con las migraciones y el arranque que correspondan a tu variante. La descarga manual conserva los archivos del esqueleto, incluidos los ejemplos de entorno; el clon también conserva su remoto e historial. Las operaciones de configuración y limpieza descritas para el instalador no se ejecutan automáticamente en este procedimiento.
 
 ## Primeros pasos después de la instalación
 

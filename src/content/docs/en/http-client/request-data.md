@@ -170,7 +170,7 @@ async def download_label() -> bytes:
     return result.body()
 ```
 
-If you have a PDF as bytes, `upload_label` sends it as the entire body. `download_label` checks the status and media type before returning the bytes. Keep uploads and downloads within the profile’s request and response budgets. Version 1.10.0 buffers the full body in memory. Its public API has no multipart encoder (`files=`) or streaming download iterator. For a size-limited read from disk, see [integration recipes](/en/http-client/recipes).
+If you have a PDF as bytes, `upload_label` sends it as the entire body. `download_label` checks the status and media type before returning the bytes. Keep uploads and downloads within the profile’s request and response budgets. Version 1.10.3 buffers the full body in memory. Its public API has no multipart encoder (`files=`) or streaming download iterator. For a size-limited read from disk, see [integration recipes](/en/http-client/recipes).
 
 ## Share headers and override them for one request
 

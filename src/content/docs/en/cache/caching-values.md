@@ -283,6 +283,21 @@ class ReportCache:
         return await Cache.remember(f"report:{report_id}", 60, resolve)
 ```
 
+For a database-backed example, create the SQLite `notes` table with [the raw SQL example](/en/database/raw-queries). In an async application action, cache its row count for 60 seconds.
+
+```python
+from orionis.support.facades import Cache, DB
+
+
+async def count_notes() -> int:
+    async def load_count() -> int:
+        return await DB.table("notes").count()
+
+    return await Cache.remember("notes:count", 60, load_count)
+```
+
+With the one seeded row, `await count_notes()` returns `1`. A second call with a live entry skips the SQL query. After committing a write that changes the count, use `await Cache.delete("notes:count")` to refresh it on the next read.
+
 There is no automatic coalescing of concurrent misses. Several requests can compute and overwrite the same key. See [locks](/en/cache/locks) for the available coordination mechanisms and their backend-specific limits.
 
 A resolver exception propagates before the write. A backend exception also propagates. The method awaits `set` but does not inspect its boolean result: if the backend reports `False` without raising, `remember` still returns the freshly computed value.

@@ -11,6 +11,8 @@ The `orionis/localization` component is the translation engine. Views use it thr
 
 ## Your first translation
 
+Before your first lookup on the Blank skeleton, initialize empty locale files as JSON objects. [Prepare the translation files](/en/localization/application-and-views#prepare-the-messages).
+
 Create `resources/lang/en/quickstart.json`:
 
 ```json

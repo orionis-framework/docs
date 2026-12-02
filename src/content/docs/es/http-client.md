@@ -54,7 +54,7 @@ Usa `params=` para los valores de la URL, como filtros o números de página. Pa
 
 ## Configurar el destino
 
-Abre una terminal en la raíz de una aplicación Orionis 1.10.0 con Python 3.14 o superior. Si te falta `config/http_client.py`, créalo con el siguiente comando. Si ya existe, edita los campos correspondientes. [Instalar Orionis](/es/getting-started/installation)
+Abre una terminal en la raíz de una aplicación Orionis 1.10.3 con Python 3.14 o superior. Si te falta `config/http_client.py`, créalo con el siguiente comando. Si ya existe, edita los campos correspondientes. [Instalar Orionis](/es/getting-started/installation)
 
 ```shell
 uv run python -B reactor bootstrap:config http_client
@@ -63,14 +63,16 @@ uv run python -B reactor bootstrap:config http_client
 ```python
 from dataclasses import dataclass, field
 
-from orionis.foundation.config.http_client import HttpClientConfig
+from orionis.foundation.config.http_client import HttpClientConfig, HttpClientProfile
 
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapHttpClient(HttpClientConfig):
     allowed_origins: tuple[str, ...] = ("https://catalog.example.com",)
-    clients: dict[str, dict] = field(
-        default_factory=lambda: {"catalog": {"base_url": "https://catalog.example.com"}}
+    clients: dict[str, HttpClientProfile | dict[str, object]] = field(
+        default_factory=lambda: {
+            "catalog": HttpClientProfile(base_url="https://catalog.example.com"),
+        },
     )
 ```
 

@@ -23,6 +23,8 @@ If the project environment is already active, the installed `orionis serve` comm
 
 Open the URL shown in the console. The default address is [http://localhost:8000](http://localhost:8000); if the server reports a different address, use that one.
 
+On the Blank stack, open `/up` for the built-in health response. The first route you add below is `/greeting`. A 404 at `/` is expected until you register a homepage.
+
 :::note[Migrations and seeders]
 Migrations prepare the database schema; seeders insert initial data. Run migrations when the application's features require database tables, and seeders when you need their initial data. Review [Migrations and initial data](/en/getting-started/installation#migrations-and-initial-data) before running them.
 :::
@@ -51,3 +53,11 @@ Route.get("/greeting", [GreetingController, "show"])
 ```
 
 Open `/greeting` on the local server. The JSON object contains `"message": "Hello"` and the application name from `config/app.py`. The container supplies `IApplication` when it invokes the action. Continue with [route parameters and named routes](/en/http/routing) or [validating request data](/en/validation/controllers-and-http).
+
+With the server still running, open a second terminal in the project root and check the response without a browser:
+
+```bash
+uv run python -c "import json; from urllib.request import urlopen; print(json.load(urlopen('http://127.0.0.1:8000/greeting'))['message'])"
+```
+
+Expect `Hello`. If you selected a different port for `serve`, use it in the URL.

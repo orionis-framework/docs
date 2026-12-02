@@ -60,6 +60,8 @@ orionis bootstrap:config http_client
 python -B reactor bootstrap:config http_client
 ```
 
+La plantilla del esqueleto puede mostrar `http_client.clients` anotado como diccionario. Orionis 1.10.3 también acepta valores `HttpClientProfile`. Para declarar un perfil tipado, añade el import público y la declaración del campo que aparecen en [Configuración del cliente HTTP](/es/http-client/configuration).
+
 <a id="command-bootstrap-console"></a>
 
 ## bootstrap:console

@@ -346,6 +346,8 @@ Consulta el [catálogo de rutas y pantallas integradas](/es/authentication/accou
 
 ## Cambiar la contraseña de un usuario autenticado
 
+Para este ejemplo, comprueba que tu aplicación incluye `app.models.user.User` y la plantilla `resources/views/profile/index.html`. El controlador incluido importa ese modelo en cuanto Python carga las rutas. Si tu modelo de identidad está en otra ubicación y tu proyecto carece de ese módulo, registra tu propio controlador antes de iniciar el servidor.
+
 El `ProfileController` opcional obtiene la identidad de la sesión. La acción `index` pasa `name` y `email` a `resources/views/profile/index.html`. La acción `changePassword` comprueba la contraseña actual, calcula el hash de la nueva y guarda la cuenta. Estos endpoints tienen sus propias rutas. Si tu aplicación ya declara las rutas de perfil, edita esas declaraciones. En caso contrario, añade lo siguiente a `routes/web.py`:
 
 ```python

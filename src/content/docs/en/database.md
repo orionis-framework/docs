@@ -9,6 +9,21 @@ Database manages named SQL connections and provides query, transaction, schema, 
 
 Await I/O operations with `await`. Selecting a connection, building a query and defining a table are synchronous operations; terminal operations such as `get()` or `insert()` execute SQL.
 
+## Check your first SQLite connection
+
+With `DB_CONNECTION=sqlite` and a writable SQLite location in [database configuration](/en/database/configuration), call this function from an async controller or command after application boot. It needs no tables or migrations.
+
+```python
+from orionis.support.facades import DB
+
+
+async def check_sqlite() -> int:
+    rows = await DB.select("SELECT :number AS total", {"number": 3})
+    return rows[0]["total"]
+```
+
+`await check_sqlite()` returns the integer `3`. The SQL names a bound parameter and a result column. `DB.select()` returns a list of row dictionaries, including an empty list when a query matches no rows.
+
 ## Architecture
 
 ```mermaid
