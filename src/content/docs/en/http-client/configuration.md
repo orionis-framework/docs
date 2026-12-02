@@ -110,4 +110,6 @@ app.withConfigHttpClient(
 
 During a cold configuration load, discovered configuration files take precedence over fields supplied through the setters. Choose one place to own the policy. For example, a discovered `BootstrapHttpClient` with an empty `allowed_origins` can override the list supplied in bootstrap code. Restart a running process after changing its configuration. If your application uses a compiled snapshot, check its configured invalidation paths. [How configuration loads](/en/application/configuration)
 
-An invalid profile or a misspelled profile name raises `HttpConfigurationException`. For a startup error, check the origin, field names and limits before investigating the network. If an individual send raises `HttpDestinationException`, check the destination selected by that call. [Send requests](/en/http-client/requests)
+If you omit `base_url` or misspell a keyword when constructing an `HttpClientProfile`, Python raises `TypeError`. If the profile uses an unauthorized origin or exceeds a global limit, Orionis raises `HttpConfigurationException` when it validates the configuration. If the error occurs while Orionis loads `config/http_client.py`, it may appear as a `RuntimeError`. Check the original cause in the traceback to see which setting to fix.
+
+If `Http.client("catalog")` raises `HttpConfigurationException`, check that `clients` contains `catalog`. If a request raises `HttpDestinationException`, check the destination for that call. [Send requests](/en/http-client/requests)
