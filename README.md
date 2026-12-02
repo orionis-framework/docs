@@ -28,6 +28,8 @@ Published at [docs.orionis-framework.com](https://docs.orionis-framework.com/) i
 
 The [API reference](https://api.orionis-framework.com/) is generated separately from the framework's Python docstrings.
 
+The [1.10.3 documentation audit](audit/1.10.3/README.md) lists the public modules, the evidence behind guide corrections, and the commands for reproducing the example checks.
+
 ## Local development
 
 Use **Node.js 22** and **npm**, matching the deployment environment. Install dependencies from the committed lockfile:
