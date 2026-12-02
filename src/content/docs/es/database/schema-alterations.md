@@ -9,7 +9,15 @@ lastUpdated: false
 
 ## Añadir y eliminar columnas
 
-El ejemplo se comprobó con SQLite. Debe existir users antes de ejecutarlo. ADD COLUMN admite una columna nullable; no se asume que el framework traduzca este SQL para otros motores. La reversión DROP COLUMN requiere una versión del SQLite instalado que soporte esa sintaxis y una columna que no participe en índices/restricciones incompatibles.
+La migración presupone una tabla SQLite llamada `users`. Para probar las dos migraciones en una base SQLite vacía y desechable, prepara estas tablas y una fila antes de ejecutar los ejemplos:
+
+```sql
+CREATE TABLE users (id INTEGER PRIMARY KEY);
+CREATE TABLE flags (id INTEGER PRIMARY KEY, name VARCHAR(80));
+INSERT INTO flags (id, name) VALUES (1, NULL);
+```
+
+`up()` añade una columna que admite valores nulos. Para revertirla con `DROP COLUMN`, la versión instalada de SQLite debe admitir esa instrucción y la columna debe estar libre de índices o restricciones incompatibles.
 
 ```python
 from orionis.database import Migration
@@ -70,4 +78,4 @@ El SQL de creación usa tipos del [catálogo](/es/database/column-types); tipos 
 
 Añade una migración nueva por cambio. Una tabla existente no es evidencia de que su estructura coincida con `TableDefinition`, y no hay reflexión pública desde `Schema` para comparar ambas. Cada archivo y su historial se ejecutan en una transacción; la atomicidad real de DDL y los bloqueos dependen del motor. Una excepción posterior a un DDL con commit implícito puede requerir reparación manual aunque el registro de migración no se haya confirmado.
 
-Consulta [migraciones](/es/database/migrations) para lotes, selección de conexión y errores, y [testing](/es/orm/factories) para probar la evolución sin tocar bases de uso real.
+Consulta [migraciones](/es/database/migrations) para conocer los números de lote, la selección de conexión y los fallos de migración. Sigue las [pruebas de migraciones con SQLite aislado](/es/orm/testing#migration-test-fixtures) para ejecutar tus migraciones y comprobar el esquema tras la reversión.

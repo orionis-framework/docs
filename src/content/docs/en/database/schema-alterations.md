@@ -9,7 +9,15 @@ lastUpdated: false
 
 ## Adding and removing columns
 
-The example was checked with SQLite. users must already exist. ADD COLUMN adds a nullable column; the framework does not translate this SQL for other engines. Reversing with DROP COLUMN requires an installed SQLite version supporting that syntax and a column free of incompatible indexes or constraints.
+The migration assumes a SQLite table called `users`. To try both migrations on a fresh, disposable SQLite database, prepare these tables and one row before running the examples:
+
+```sql
+CREATE TABLE users (id INTEGER PRIMARY KEY);
+CREATE TABLE flags (id INTEGER PRIMARY KEY, name VARCHAR(80));
+INSERT INTO flags (id, name) VALUES (1, NULL);
+```
+
+`up()` adds a nullable column. Reversing with `DROP COLUMN` requires a SQLite version that supports it and a column free of incompatible indexes or constraints.
 
 ```python
 from orionis.database import Migration
@@ -70,4 +78,4 @@ Creation SQL uses types from the [catalog](/en/database/column-types); types wit
 
 Add a new migration for every change. An existing table does not prove that its structure matches `TableDefinition`, and `Schema` exposes no reflection to compare them. Each file and its history share a transaction; actual DDL atomicity and locking depend on the backend. An exception following DDL with implicit commit may require manual repair even though the migration record was never committed.
 
-See [migrations](/en/database/migrations) for batches, connection selection, and failures, and [testing](/en/orm/factories) to verify evolution without touching real application databases.
+See [migrations](/en/database/migrations) for batch numbers, connection selection and failed migrations. Follow the [isolated SQLite migration tests](/en/orm/testing#migration-test-fixtures) to run your migrations and check the schema after rollback.

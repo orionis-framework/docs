@@ -173,12 +173,12 @@ Por ejemplo, si un servicio propio define:
 
 ```python
 from contextlib import asynccontextmanager
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 
 class CatalogSession:
     @asynccontextmanager
-    async def open(self) -> AsyncIterator[dict[str, bool]]:
+    async def open(self) -> AsyncGenerator[dict[str, bool]]:
         state = {"active": True}
         try:
             yield state

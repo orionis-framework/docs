@@ -185,21 +185,40 @@ assert DateTime.addMinutes(local, 30) == closing
 assert local.minute == 30
 ```
 
-At a daylight-saving transition a calendar day can have fewer or more than 24 hours. If two occurrences of the same local clock time must remain distinct, keep the incoming offset. These ISO timestamps identify different instants even though both render as 01:30 in New York.
+When New York sets its clocks back, 01:30 occurs twice. An ISO timestamp with an offset identifies which occurrence the sender means. After conversion to New York, the two values share the same `tzinfo`. Python then compares their local date and time and ignores `fold`, the flag that distinguishes the second occurrence. Convert to UTC to order events by instant.
 
 ```python
+from datetime import UTC
 from orionis.support.facades import DateTime
 
-earlier = DateTime.parse("2025-11-02T01:30:00-04:00", tz="UTC")
-later = DateTime.parse("2025-11-02T01:30:00-05:00", tz="UTC")
-assert earlier < later
+zone = "America/New_York"
+earlier = DateTime.parse("2025-11-02T01:30:00-04:00", tz=zone)
+later = DateTime.parse("2025-11-02T01:30:00-05:00", tz=zone)
+assert (earlier.fold, later.fold) == (0, 1)
+assert earlier == later
+assert earlier.astimezone(UTC) < later.astimezone(UTC)
 assert DateTime.diffInHours(earlier, later) == 1
 assert DateTime.interval(earlier, later).total_seconds() == 3600
 ```
 
+When New York moves its clocks forward, 02:30 on March 9, 2025 never occurs. In Orionis 1.10.3, parsing this local input produces 01:30. If a booking must preserve the entered time, format the result with the input pattern and reject a mismatch. For a repeated time, ask for an explicit offset because both occurrences have the same clock reading.
+
+```python
+from orionis.support.facades import DateTime
+
+entered = "2025-03-09 02:30"
+pattern = "YYYY-MM-DD HH:mm"
+result = DateTime.fromFormat(entered, pattern, tz="America/New_York")
+assert result.format(pattern) == "2025-03-09 01:30"
+```
+
 Before application creation, `DateTime` uses UTC by default. During `create()`, Orionis applies the configured timezone and locale before registering eager providers. Read them with `getTimezone()` and `getLocale()`. Calendar boundaries such as `startOfMonth(dt, tz)` first convert the supplied instant into the selected zone. `parse()` and `fromDatetime()` interpret a naive input as wall time in that zone and convert an offset-aware input to it. `local()` uses the system zone and `naive()` produces a value without a zone.
 
-`formatLocal()` converts the instant before formatting and applies the configured locale. `isToday()` compares local calendar dates. `diffInDays()` and `diffInHours()` return absolute truncated elapsed-time differences, so a calendar day crossing a daylight-saving transition need not be 24 hours. `fromFormat()` and `formatLocal()` use Pendulum tokens; `Stringable.toDate()` uses Python strptime tokens. Invalid dates, units, locales and zones propagate their validation errors.
+`formatLocal()` converts the instant to the application timezone and applies the configured locale. `isToday()` compares local calendar dates. `diffInDays()` and `diffInHours()` return absolute differences in whole elapsed days (24 hours) and hours. A calendar day crossing a daylight-saving transition can contain 23 or 25 hours.
+
+Use `parse()` for ISO input. A date alone gives midnight, a time alone uses today in the selected zone, and `"now"` returns the current instant. The default `strict=True` raises `ValueError` for unrecognized text. `strict=False` also accepts text such as `"January 15, 2026 at 9:30 AM"`. A duration such as `"P1D"` raises `TypeError`. If the input format is known, use `fromFormat()` with an explicit Pendulum pattern to disambiguate the month and day.
+
+`fromFormat()` and `formatLocal()` use Pendulum tokens. `Stringable.toDate()` returns a standard `datetime.datetime`. Its default pattern is `%Y-%m-%d` and it accepts Python `strptime()` directives. Passing `None` selects `datetime.fromisoformat()`, which preserves an explicit offset. Orionis attaches the application zone when the input has none.
 
 ```python
 from orionis.support.facades import DateTime
@@ -210,6 +229,9 @@ deadline = DateTime.add(instant, days=2, hours=3)
 assert month_start.to_iso8601_string() == "2026-10-01T00:00:00Z"
 assert DateTime.diffInHours(instant, deadline) == 51
 assert DateTime.fromFormat("06/10/2026", "DD/MM/YYYY", tz="UTC").day == 6
+assert DateTime.parse("January 15, 2026 at 9:30 AM", tz="UTC", strict=False) == (
+    DateTime.fromFormat("15/01/2026 09:30", "DD/MM/YYYY HH:mm", tz="UTC")
+)
 ```
 
 | Signature | Result |

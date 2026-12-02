@@ -283,6 +283,57 @@ Usa el constructor para servicios utilizados por varias acciones de la clase y l
 
 El ejemplo no necesita bindings porque ambos servicios son concretos y autoconstruibles. Si necesitas compartir la misma instancia entre resoluciones, configura su [ciclo de vida](/es/application/container/bindings-and-invocation). La inyección ocurre cuando Orionis construye e invoca el controlador; una llamada Python directa como `controller.show(...)` requiere que proporciones tú sus argumentos.
 
+## Definir un protocolo para un endpoint estático
+
+Un cliente que consume un catálogo versionado puede necesitar el mismo formato de respuesta al recibir los datos, enviar una petición inválida o encontrar un fallo del controlador. Para ello, el controlador puede declarar una `IHttpEndpointPolicy`. Dedica una ruta HTTP estática al protocolo: el kernel elige la política por ruta antes de comparar el método o ejecutar middleware. Una ruta parametrizada con política provoca `TypeError` durante el arranque. Conserva los datos de cada petición fuera de la política, ya que el kernel reutiliza una instancia por clase de política.
+
+Guarda el controlador y su política en `app/http/controllers/feed_controller.py`. El catálogo exige una cabecera de versión e incluye la versión admitida en cada respuesta.
+
+```python
+from typing import ClassVar
+
+from orionis.http import Request, Response, response
+from orionis.http.adapters.request.contracts.transport import TransportAdapter
+from orionis.http.contracts.endpoint_policy import IHttpEndpointPolicy
+
+
+class FeedPolicy(IHttpEndpointPolicy):
+    def before(self, adapter: TransportAdapter) -> Response | None:
+        if adapter.headers().get("x-feed-version") == "1":
+            return None
+        return response.json({"error": "version_required"}, status_code=400)
+
+    async def response(self, response: Response) -> Response:
+        return response.withHeaders({"X-Feed-Version": "1"})
+
+    async def exception(
+        self, exception: Exception, request: Request | TransportAdapter
+    ) -> Response:
+        return response.json({"error": "feed_failed"}, status_code=500)
+
+
+class FeedController:
+    http_protocol_policy: ClassVar[type[FeedPolicy]] = FeedPolicy
+
+    async def __call__(self) -> Response:
+        return response.json({"revision": 1})
+```
+
+Registra el controlador en `routes/api.py`:
+
+```python
+from app.http.controllers.feed_controller import FeedController
+from orionis.support.facades import Route
+
+Route.get("/feed", FeedController)
+```
+
+Con el servidor de desarrollo en ejecución y el prefijo de API vacío por defecto, envía `GET /feed` con `X-Feed-Version: 1`. Recibirás HTTP 200 y `{"revision":1}`. Omite la cabecera para recibir HTTP 400 y `{"error":"version_required"}`. Ambas respuestas incluyen `X-Feed-Version: 1`.
+
+- `before(adapter)` se ejecuta de forma síncrona antes de la admisión y del middleware. Devuelve `None` para continuar o una respuesta para terminar en ese punto. El adaptador proporciona los metadatos de conexión en esta fase.
+- `async response(response)` adapta las respuestas salientes, incluidos los rechazos anticipados. Conserva las cabeceras y el código de estado al agregar metadatos del protocolo.
+- `async exception(exception, request)` proporciona la respuesta del protocolo para los fallos de ejecución una vez que Orionis los ha registrado. En este ejemplo esos fallos devuelven un error 500 con un cuerpo fijo. Un protocolo que distinga fallos de autorización, validación u otros debe asignarles sus respectivos códigos de estado. El método opcional `isExpectedFailure(exception)` devuelve `False` por defecto y permite clasificar los rechazos esperados del protocolo al reportarlos. [Manejo de excepciones HTTP](/es/http/exceptions)
+
 ## Organización y consideraciones
 
 Agrupa los controladores en `app/http/controllers` por responsabilidad o dominio cuando el proyecto crezca; por ejemplo, `admin/user` permite generar una clase dentro de `admin`. Utiliza nombres consistentes, Resource para acciones de un recurso e Invokable para operaciones concretas. Son recomendaciones de organización, no restricciones del router.

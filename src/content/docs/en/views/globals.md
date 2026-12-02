@@ -256,7 +256,9 @@ See [Rendering views](/en/views/rendering-templates) for the complete flow that 
 
 `trans` translates a key and replaces `:name` placeholders using named arguments. `__` is exactly the same callable registered under another name. If both the requested language and the fallback lack the message, the default text is the key. An application can supply its own text through `Lang.missing(handler)`. Template arguments also fill placeholders in that text. See [translation lookup](/en/localization/translating-content).
 
-For a reproducible example, create `resources/lang/en/messages.json`:
+If your project contains an empty `resources/lang/en.json`, put `{}` in that file before rendering the template. Orionis loads the root English file alongside the message groups. An empty file raises `TranslationSyntaxException` even when the group contains the requested key. See [Prepare the messages](/en/localization/application-and-views#prepare-the-messages) for the Blank skeleton setup.
+
+Create `resources/lang/en/messages.json` with the following messages. If the group already exists, add the keys to its JSON object.
 
 ```json
 {

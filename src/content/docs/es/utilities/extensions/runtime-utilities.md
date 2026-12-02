@@ -185,21 +185,40 @@ assert DateTime.addMinutes(local, 30) == closing
 assert local.minute == 30
 ```
 
-Durante un cambio de horario, un día de calendario puede tener más o menos de 24 horas. Si debes distinguir dos apariciones de la misma hora local, conserva el desplazamiento recibido. Estas cadenas ISO representan instantes distintos, aunque ambas se muestran como la 01:30 en Nueva York.
+Cuando Nueva York atrasa el reloj, la 01:30 ocurre dos veces. El desplazamiento de una marca ISO identifica a cuál de las dos se refiere el emisor. Al convertirlas a Nueva York, ambas fechas comparten el mismo objeto `tzinfo`. Python compara entonces su fecha y hora locales e ignora `fold`, el indicador que distingue la segunda aparición. Convierte las fechas a UTC para ordenar los eventos por instante.
 
 ```python
+from datetime import UTC
 from orionis.support.facades import DateTime
 
-earlier = DateTime.parse("2025-11-02T01:30:00-04:00", tz="UTC")
-later = DateTime.parse("2025-11-02T01:30:00-05:00", tz="UTC")
-assert earlier < later
+zone = "America/New_York"
+earlier = DateTime.parse("2025-11-02T01:30:00-04:00", tz=zone)
+later = DateTime.parse("2025-11-02T01:30:00-05:00", tz=zone)
+assert (earlier.fold, later.fold) == (0, 1)
+assert earlier == later
+assert earlier.astimezone(UTC) < later.astimezone(UTC)
 assert DateTime.diffInHours(earlier, later) == 1
 assert DateTime.interval(earlier, later).total_seconds() == 3600
 ```
 
+Cuando Nueva York adelanta el reloj, las 02:30 del 9 de marzo de 2025 nunca llegan a ocurrir. Al interpretar esa hora local, Orionis 1.10.3 devuelve la 01:30. Si una reserva debe conservar la hora introducida, aplica al resultado el mismo patrón de entrada y rechaza el valor si difiere. Para una hora repetida, pide el desplazamiento explícito porque ambas apariciones muestran la misma hora.
+
+```python
+from orionis.support.facades import DateTime
+
+entered = "2025-03-09 02:30"
+pattern = "YYYY-MM-DD HH:mm"
+result = DateTime.fromFormat(entered, pattern, tz="America/New_York")
+assert result.format(pattern) == "2025-03-09 01:30"
+```
+
 Antes de crear la aplicación, `DateTime` usa UTC por defecto. Durante `create()`, Orionis aplica la zona horaria y el idioma configurados antes de registrar los providers eager. Consúltalos con `getTimezone()` y `getLocale()`. Operaciones como `startOfMonth(dt, tz)` convierten primero el instante a la zona elegida y calculan allí el límite del calendario. `parse()` y `fromDatetime()` interpretan una fecha sin zona como hora local en la zona elegida y convierten a ella una fecha con desplazamiento. `local()` usa la zona del sistema y `naive()` devuelve un valor sin zona.
 
-`formatLocal()` convierte el instante antes de formatear y aplica el locale configurado. `isToday()` compara fechas locales. `diffInDays()` y `diffInHours()` devuelven diferencias absolutas truncadas de tiempo transcurrido; un día de calendario que cruza un cambio horario no necesariamente dura 24 horas. `fromFormat()` y `formatLocal()` usan tokens Pendulum; `Stringable.toDate()` usa tokens strptime de Python. Fechas, unidades, locales o zonas inválidas propagan sus errores de validación.
+`formatLocal()` convierte el instante a la zona de la aplicación y aplica el idioma configurado. `isToday()` compara fechas locales. `diffInDays()` y `diffInHours()` devuelven diferencias absolutas en días completos de 24 horas y en horas completas, respectivamente. Un día de calendario en el que cambia el horario puede durar 23 o 25 horas.
+
+Usa `parse()` para entradas ISO. Una fecha sola se interpreta a medianoche, una hora sola toma la fecha de hoy en la zona elegida y `"now"` devuelve el instante actual. El valor predeterminado `strict=True` lanza `ValueError` si el texto es irreconocible. Con `strict=False` también se aceptan entradas como `"January 15, 2026 at 9:30 AM"`. Una duración como `"P1D"` lanza `TypeError`. Si conoces el formato de entrada, usa `fromFormat()` con un patrón explícito de Pendulum para distinguir el día y el mes.
+
+`fromFormat()` y `formatLocal()` usan los patrones de Pendulum. `Stringable.toDate()` devuelve un `datetime.datetime` de la biblioteca estándar. Su patrón predeterminado es `%Y-%m-%d` y acepta las directivas de `strptime()` de Python. Con `None` se usa `datetime.fromisoformat()`, que conserva cualquier desplazamiento explícito. Si la entrada carece de zona, Orionis aplica la de la aplicación.
 
 ```python
 from orionis.support.facades import DateTime
@@ -210,6 +229,9 @@ deadline = DateTime.add(instant, days=2, hours=3)
 assert month_start.to_iso8601_string() == "2026-10-01T00:00:00Z"
 assert DateTime.diffInHours(instant, deadline) == 51
 assert DateTime.fromFormat("06/10/2026", "DD/MM/YYYY", tz="UTC").day == 6
+assert DateTime.parse("January 15, 2026 at 9:30 AM", tz="UTC", strict=False) == (
+    DateTime.fromFormat("15/01/2026 09:30", "DD/MM/YYYY HH:mm", tz="UTC")
+)
 ```
 
 | Firma | Resultado |

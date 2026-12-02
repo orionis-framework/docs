@@ -283,6 +283,57 @@ Use the constructor for services shared by several actions of a class and method
 
 This example needs no bindings because both services are concrete and auto-constructible. To share the same instance between resolutions, configure its [lifetime](/en/application/container/bindings-and-invocation). Injection happens when Orionis constructs and invokes the controller; a direct Python call such as `controller.show(...)` requires you to supply its arguments.
 
+## Set a wire protocol for a static endpoint
+
+A client that consumes a versioned feed may need the same response format for a successful read, a rejected request and a controller failure. A controller can declare an `IHttpEndpointPolicy` for that purpose. Use a dedicated static HTTP path: the kernel selects its policy by path before matching the method or running middleware. A parameterized path with a policy raises `TypeError` at boot. Keep request-specific state out of the policy because the kernel reuses one instance per policy class.
+
+Save this controller and its policy in `app/http/controllers/feed_controller.py`. The feed requires a version header and includes the supported version on every response.
+
+```python
+from typing import ClassVar
+
+from orionis.http import Request, Response, response
+from orionis.http.adapters.request.contracts.transport import TransportAdapter
+from orionis.http.contracts.endpoint_policy import IHttpEndpointPolicy
+
+
+class FeedPolicy(IHttpEndpointPolicy):
+    def before(self, adapter: TransportAdapter) -> Response | None:
+        if adapter.headers().get("x-feed-version") == "1":
+            return None
+        return response.json({"error": "version_required"}, status_code=400)
+
+    async def response(self, response: Response) -> Response:
+        return response.withHeaders({"X-Feed-Version": "1"})
+
+    async def exception(
+        self, exception: Exception, request: Request | TransportAdapter
+    ) -> Response:
+        return response.json({"error": "feed_failed"}, status_code=500)
+
+
+class FeedController:
+    http_protocol_policy: ClassVar[type[FeedPolicy]] = FeedPolicy
+
+    async def __call__(self) -> Response:
+        return response.json({"revision": 1})
+```
+
+Register the controller in `routes/api.py`:
+
+```python
+from app.http.controllers.feed_controller import FeedController
+from orionis.support.facades import Route
+
+Route.get("/feed", FeedController)
+```
+
+With the development server running and the default API prefix empty, send `GET /feed` with `X-Feed-Version: 1`. Expect HTTP 200 and `{"revision":1}`. Omit the header to receive HTTP 400 and `{"error":"version_required"}`. Both responses include `X-Feed-Version: 1`.
+
+- `before(adapter)` runs synchronously, before admission and middleware. Return `None` to continue or a response to finish early. The adapter provides connection metadata at this stage.
+- `async response(response)` adapts outgoing responses, including early rejections. Preserve headers and status when adding protocol metadata.
+- `async exception(exception, request)` supplies the protocol response for execution failures after Orionis reports them. Here every such failure returns a fixed 500 envelope. A protocol that distinguishes authorization, validation or other failures must map those exceptions to its own statuses. The optional `isExpectedFailure(exception)` hook returns `False` by default and can classify expected protocol rejections for reporting. [HTTP exception handling](/en/http/exceptions)
+
 ## Organization and considerations
 
 Group controllers within `app/http/controllers` by responsibility or domain as the project grows; for example, `admin/user` generates a class inside `admin`. Use consistent names, Resource for a resource's actions and Invokable for specific operations. These are organizational recommendations, rather than router restrictions.

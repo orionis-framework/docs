@@ -16,9 +16,9 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ## Your first development session
 
 1. [Install and create a project](/en/getting-started/installation): prepare uv and Git, choose a stack, and create the application's environment.
-2. [Start the application](/en/getting-started/quick-start): run the server from the project root and open the URL shown in the console.
+2. [Start the application and return JSON](/en/getting-started/quick-start). Open `/up` on the local server to check its health, then add `/greeting` and verify that it returns `Hello`.
 3. [Configure the application](/en/application/configuration): use `.env` for deployment values and `config/` for typed settings.
-4. [Add your first HTTP route](/en/http/routing), then choose [templates](/en/views) or a JSON API.
+4. [Add route parameters or name a route](/en/http/routing). Use [templates](/en/views) to serve HTML alongside your JSON endpoint.
 5. [Write and run a test](/en/testing/writing-and-running-tests) before adding persistence, authentication, background jobs, Realtime, or MCP.
 
 Run the application commands below from the directory containing `reactor`. Use the [Blank skeleton installation](/en/getting-started/installation#obtain-a-stack-manually) to set up that directory and its Python environment.

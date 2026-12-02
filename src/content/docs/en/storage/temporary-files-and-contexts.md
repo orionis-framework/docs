@@ -98,7 +98,7 @@ async def read_report_signature() -> bytes:
 This is an application helper, not a framework-provided function. Save it in `app/services/temporary_files.py`. It uses a random name beneath `work/`, a private local disk, and public Storage operations:
 
 ```python
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterable
 from contextlib import asynccontextmanager
 from uuid import uuid4
 from orionis.storage.contracts.file import IFile
@@ -106,7 +106,7 @@ from orionis.support.facades import Storage
 
 
 @asynccontextmanager
-async def temporary_csv(chunks: AsyncIterable[bytes]) -> AsyncIterator[IFile]:
+async def temporary_csv(chunks: AsyncIterable[bytes]) -> AsyncGenerator[IFile]:
     file = Storage.disk("local").file(f"work/export-{uuid4().hex}.csv")
     try:
         await file.writeStream(chunks, visibility="private")
@@ -134,7 +134,7 @@ async def inspect_temporary_export() -> dict[str, int | str]:
         return {"header": header.decode("utf-8"), "bytes": await file.size()}
 ```
 
-Returning the result first closes the handle, then removes the file. Do not return this `IFile` for later use: its context will already have ended. This pattern deletes the logical path chosen by your application; driver staging cleanup remains the driver's responsibility.
+With these rows, the service returns `{"header": "product,quantity", "bytes": 28}`. Leaving the nested contexts first closes the handle, then removes the file. Return the data you need while the `IFile` is still available.
 
 ### Keep a temporary file throughout an HTTP download
 

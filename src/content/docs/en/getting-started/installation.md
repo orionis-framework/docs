@@ -105,12 +105,12 @@ All seven variants come from the [official skeleton repository](https://github.c
 
 | Stack | `--stack` | Starting point | Branch |
 | --- | --- | --- | --- |
-| **Full application** | `master` | Full reference application with web authentication and an API example, plus extension points for console commands, WebSocket, and MCP. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
+| **Full application** | `master` | Web authentication, dashboard and profile. Register your own endpoints in `routes/api.py`, or choose Slim API to start with a working JSON endpoint. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
 | **Blank** | `blank` | Foundation for building from scratch, with route files and application directories ready for your own code. No initial application tables or homepage. | [blank_1.x](https://github.com/orionis-framework/skeleton/tree/blank_1.x) |
 | **Server-rendered web** | `ssr` | Jinja2 web application with a welcome page, authentication, dashboard, profile, and user model. | [ssr_1.x](https://github.com/orionis-framework/skeleton/tree/ssr_1.x) |
 | **Slim API** | `slim_api` | HTTP API with a JSON controller and `/api/example` endpoint. | [slim_api_1.x](https://github.com/orionis-framework/skeleton/tree/slim_api_1.x) |
 | **Slim MCP** | `slim_mcp` | HTTP MCP server at `/mcp`, including an `echo` tool, `docs://example/guide` resource, and `greeting` prompt. | [slim_mcp_1.x](https://github.com/orionis-framework/skeleton/tree/slim_mcp_1.x) |
-| **Queue worker** | `slim_worker` | Background jobs, console commands, and scheduled tasks; its queue uses database storage by default. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
+| **Queue worker** | `slim_worker` | Background jobs, console commands, and scheduled tasks. Select a persistent queue to process jobs in a separate worker. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
 | **Realtime** | `slim_realtime` | WebSocket application with `/ws/echo` and the `/realtime/echo` hub. | [slim_realtime_1.x](https://github.com/orionis-framework/skeleton/tree/slim_realtime_1.x) |
 
 Master and Blank register web, API, console, WebSocket, and AI route files. SSR registers web and console; Slim API registers API; Slim MCP registers AI; Slim Realtime registers WebSocket; Slim Worker registers console. Use `/up` to check the HTTP variants. Slim Worker is intended for command-line processes; framework routes such as `/up` can still appear in its route inventory.
@@ -218,7 +218,7 @@ Create an SSR application and prepare its application and authentication tables:
 uvx --python 3.14 --from orionis-installer orionis new portal --stack ssr --no-interaction --migrate
 ```
 
-Create a worker with its database queue tables:
+Request schema preparation for a worker project. The installer includes queue tables when the template selects `QUEUE_CONNECTION=database`:
 
 ```bash
 uvx --python 3.14 --from orionis-installer orionis new jobs --stack slim_worker --no-interaction --migrate
@@ -277,7 +277,7 @@ Quoted values use double quotes by default, or single quotes when they avoid esc
 
 Selecting cloud storage installs the SDK and sets the active disk. Add the provider settings you need from `.env.reference`; the installer does not fill in cloud credentials. External database selections also require reviewing connection values. For SQLite, the installer creates the configured path's parent directory without truncating an existing database.
 
-Cache, queue, session, mail, and other defaults come from the chosen skeleton and framework configuration. They differ across variants: Slim Worker uses a database queue, while Master and SSR use a synchronous queue and file-based sessions by default. Review `.env` and `config/` before enabling additional services.
+In a manual installation, all seven skeletons start with `QUEUE_CONNECTION=sync` and `SESSION_DRIVER=memory` when you copy `.env.reference`. A dispatched job runs in the calling process, including on Slim Worker. In-memory sessions are local to one process and disappear when it stops. To keep sessions across restarts, select a [persistent session driver](/en/sessions/stores-and-concurrency) in `.env`.
 
 ## First steps after installation
 
@@ -290,8 +290,7 @@ Accepting database preparation in the wizard or using `--migrate` runs **schema 
 | Stack or enabled service | Preparation performed by the installer |
 | --- | --- |
 | Master or SSR | `migrate`, then `auth:migrate` |
-| Blank, Slim API, or Slim MCP | `migrate`; initial application migration directories are empty |
-| Slim Worker | `migrate`, then `queue:migrate` with its default database queue |
+| Blank, Slim API, Slim MCP, or Slim Worker | `migrate`; additional tables depend on the services selected below |
 | Slim Realtime | Skipped unless application migrations or database-backed services are present |
 | `CACHE_STORE=database` | Also `cache:migrate` |
 | `QUEUE_CONNECTION=database` | Also `queue:migrate` |
@@ -332,13 +331,20 @@ The server defaults to [http://127.0.0.1:8000](http://127.0.0.1:8000). Check `/u
 
 For **Blank**, begin with `uv run python -B reactor list` and add your own routes. You can run `serve` and check `/up`, but no homepage is initially registered at `/`.
 
-For **Slim Worker**, prepare the queue if you skipped `--migrate`, then run the worker:
+To try **Slim Worker** with its local SQLite database, edit the existing setting in the project's `.env`:
+
+```dotenv
+QUEUE_CONNECTION=database
+```
+
+Create the queue tables and check that a worker can connect and exit when the queue is empty:
 
 ```bash
-uv run python -B reactor migrate
 uv run python -B reactor queue:migrate
-uv run python -B reactor queue:work
+uv run python -B reactor queue:work --stop-when-empty
 ```
+
+On a fresh database the worker reports zero attempts. Run `uv run python -B reactor queue:work` to keep listening while another process [dispatches a job](/en/queues).
 
 Run scheduled tasks in a separate terminal with `uv run python -B reactor schedule:work` when needed. These processes do not require starting `serve`.
 

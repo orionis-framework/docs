@@ -256,7 +256,9 @@ El flujo de guardado de entrada, errores y mensajes se muestra completo en [Rend
 
 `trans` traduce una clave y sustituye placeholders `:name` con argumentos nombrados. `__` es exactamente el mismo callable registrado con otro nombre. Si ni el idioma solicitado ni el de respaldo contienen el mensaje, el texto predeterminado es la clave. La aplicación puede proporcionar otro texto mediante `Lang.missing(handler)`. Los argumentos de la plantilla también sustituyen los marcadores de ese texto. Consulta la [guía de traducción](/es/localization/translating-content).
 
-Para un ejemplo reproducible, crea `resources/lang/en/messages.json`:
+Si el proyecto contiene un archivo `resources/lang/en.json` vacío, escribe `{}` en ese archivo antes de renderizar la plantilla. Orionis carga el archivo raíz del inglés junto con los grupos de mensajes. Un archivo vacío provoca `TranslationSyntaxException` incluso si el grupo contiene la clave solicitada. Consulta [Preparar los mensajes](/es/localization/application-and-views#preparar-los-mensajes) para configurar el esqueleto Blank.
+
+Crea `resources/lang/en/messages.json` con los siguientes mensajes. Si el grupo ya existe, agrega las claves al objeto JSON.
 
 ```json
 {

@@ -108,12 +108,12 @@ Los **siete stacks** proceden del [repositorio oficial de esqueletos](https://gi
 
 | Valor de `--stack` | Nombre en el asistente | Punto de partida | Rama |
 | --- | --- | --- | --- |
-| `master` | Full application | Aplicación de referencia con autenticación web y ejemplo de API, más puntos de extensión para consola, WebSocket y MCP. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
+| `master` | Full application | Autenticación web, panel y perfil. Registra tus endpoints en `routes/api.py` o elige Slim API para empezar con un endpoint JSON funcional. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
 | `blank` | Blank | Base mínima para construir desde cero, con archivos de rutas preparados y sin funcionalidades de negocio iniciales. **Es el valor predeterminado.** | [blank_1.x](https://github.com/orionis-framework/skeleton/tree/blank_1.x) |
 | `ssr` | Server-rendered web | Aplicación web con renderizado de vistas, autenticación y rutas de consola. | [ssr_1.x](https://github.com/orionis-framework/skeleton/tree/ssr_1.x) |
 | `slim_api` | Slim API | API HTTP con endpoint JSON de ejemplo y configuración de base de datos. | [slim_api_1.x](https://github.com/orionis-framework/skeleton/tree/slim_api_1.x) |
 | `slim_mcp` | Slim MCP | Servidor MCP HTTP con ejemplos de herramienta, recurso y prompt. | [slim_mcp_1.x](https://github.com/orionis-framework/skeleton/tree/slim_mcp_1.x) |
-| `slim_worker` | Queue worker | Jobs, tareas programadas y comandos de consola; la cola utiliza base de datos por defecto. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
+| `slim_worker` | Queue worker | Jobs, tareas programadas y comandos de consola. Selecciona una cola persistente para procesar los jobs en un worker separado. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
 | `slim_realtime` | Realtime | Conexiones WebSocket y hub de ejemplo. | [slim_realtime_1.x](https://github.com/orionis-framework/skeleton/tree/slim_realtime_1.x) |
 
 El bootstrap de cada variante determina qué rutas se registran. Master y Blank incluyen archivos para web, API, consola, WebSocket y AI; SSR registra web y consola; Slim API registra API; Slim MCP registra AI; Slim Worker registra consola; Slim Realtime registra WebSocket. Utiliza `/up` para comprobar las variantes HTTP. Slim Worker está orientado a procesos de consola; las rutas internas del framework, como `/up`, pueden aparecer también en su inventario de rutas.
@@ -209,7 +209,7 @@ API con almacenamiento local, SQLite e inicialización de Git:
 uvx --python 3.14 --from orionis-installer orionis new service --stack slim_api --no-interaction --git
 ```
 
-Worker con su cola SQL preparada:
+Solicita la preparación del esquema para un proyecto de workers. El instalador incluye las tablas de colas cuando la plantilla selecciona `QUEUE_CONNECTION=database`:
 
 ```bash
 uvx --python 3.14 --from orionis-installer orionis new jobs --stack slim_worker --no-interaction --migrate
@@ -271,7 +271,7 @@ Los valores literales de conexión pueden utilizar el prefijo `base64:` para con
 
 `APP_KEY` se genera con el Python de la aplicación y sin forzar su sustitución. SQLite utiliza una ruta local persistente; se prepara su directorio padre y el archivo se crea cuando la base de datos se utiliza. Para proveedores cloud o bases externas, completa las opciones correspondientes en `.env` usando `.env.reference` y las guías de [almacenamiento](/es/storage/configuration) y [base de datos](/es/database/configuration).
 
-Los archivos de configuración distribuidos dependen del stack. Si no existe un override de base de datos o filesystem, se utilizan los valores del framework; el instalador verifica igualmente los drivers efectivos.
+En la instalación manual, los siete esqueletos arrancan con `QUEUE_CONNECTION=sync` y `SESSION_DRIVER=memory` al copiar `.env.reference`. Un job se ejecuta en el proceso que lo despacha, incluso en Slim Worker. Las sesiones en memoria pertenecen a un solo proceso y se pierden al detenerlo. Para conservarlas entre reinicios, selecciona un [driver de sesiones persistente](/es/sessions/stores-and-concurrency) en `.env`.
 
 ## Primeros pasos después de la instalación
 
@@ -285,7 +285,7 @@ El instalador prepara las tablas sólo cuando aceptas esa acción o proporcionas
 | --- | --- |
 | Master o SSR, para sus tablas de autenticación | `auth:migrate` |
 | `CACHE_STORE=database` | `cache:migrate` |
-| `QUEUE_CONNECTION=database`, incluido el valor inicial de Slim Worker | `queue:migrate` |
+| `QUEUE_CONNECTION=database` | `queue:migrate` |
 | `TASKS_STORE=database` | `schedule:migrate` |
 | `SESSION_DRIVER=database` | `session:migrate` |
 
@@ -296,13 +296,6 @@ Si omitiste esta fase en Master o SSR, prepara la aplicación y la autenticació
 ```bash
 uv run python -B reactor migrate
 uv run python -B reactor auth:migrate
-```
-
-Para Slim Worker, el almacenamiento inicial de la cola necesita:
-
-```bash
-uv run python -B reactor migrate
-uv run python -B reactor queue:migrate
 ```
 
 **El instalador no ejecuta seeders ni crea usuarios administrativos de ejemplo.** Para cargar datos iniciales, revisa primero los seeders de la aplicación y adapta sus credenciales; solicita su ejecución explícitamente después de preparar las tablas:
@@ -340,11 +333,20 @@ uv run python -B reactor list
 
 También puedes ejecutar `reactor serve` en Blank y comprobar `/up`; la plantilla no incluye una página de negocio en `/`.
 
-Slim Worker trabaja mediante procesos de consola. Después de preparar la cola:
+Para probar **Slim Worker** con su base de datos SQLite local, edita el valor existente en el `.env` del proyecto:
+
+```dotenv
+QUEUE_CONNECTION=database
+```
+
+Crea las tablas de colas y comprueba que el worker se conecta y termina al encontrar la cola vacía:
 
 ```bash
-uv run python -B reactor queue:work
+uv run python -B reactor queue:migrate
+uv run python -B reactor queue:work --stop-when-empty
 ```
+
+Con una base de datos nueva, el worker informa de cero intentos. Ejecuta `uv run python -B reactor queue:work` para seguir escuchando mientras otro proceso [despacha un job](/es/queues).
 
 Si utilizas tareas programadas, ejecuta en otra terminal:
 

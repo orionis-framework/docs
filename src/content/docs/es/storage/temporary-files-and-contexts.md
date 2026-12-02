@@ -98,7 +98,7 @@ async def read_report_signature() -> bytes:
 Este es un helper de tu aplicación, no una función incorporada por el framework. Guárdalo en `app/services/temporary_files.py`. Usa un nombre aleatorio bajo `work/`, un disco local privado y las operaciones públicas de Storage:
 
 ```python
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterable
 from contextlib import asynccontextmanager
 from uuid import uuid4
 from orionis.storage.contracts.file import IFile
@@ -106,7 +106,7 @@ from orionis.support.facades import Storage
 
 
 @asynccontextmanager
-async def temporary_csv(chunks: AsyncIterable[bytes]) -> AsyncIterator[IFile]:
+async def temporary_csv(chunks: AsyncIterable[bytes]) -> AsyncGenerator[IFile]:
     file = Storage.disk("local").file(f"work/export-{uuid4().hex}.csv")
     try:
         await file.writeStream(chunks, visibility="private")
@@ -134,7 +134,7 @@ async def inspect_temporary_export() -> dict[str, int | str]:
         return {"header": header.decode("utf-8"), "bytes": await file.size()}
 ```
 
-Al devolver el resultado, primero se cierra el handle y después se elimina el archivo. No devuelvas ese `IFile` para usarlo más tarde: su contexto ya habrá terminado. Este patrón elimina la ruta lógica elegida por tu aplicación; la limpieza del staging corresponde al driver.
+Con estas filas, el servicio devuelve `{"header": "product,quantity", "bytes": 28}`. Al salir de los contextos anidados, primero se cierra el archivo abierto y después se elimina del disco. Devuelve los datos que necesites mientras el `IFile` siga disponible.
 
 ### Mantener el temporal durante una descarga HTTP
 
