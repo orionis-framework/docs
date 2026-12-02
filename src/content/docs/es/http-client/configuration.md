@@ -20,16 +20,16 @@ En `config/http_client.py`, define `allowed_origins` y `clients` dentro de `Boot
 ```python
 from dataclasses import dataclass, field
 
-from orionis.foundation.config.http_client import HttpClientConfig
+from orionis.foundation.config.http_client import HttpClientConfig, HttpClientProfile
 
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapHttpClient(HttpClientConfig):
     allowed_origins: tuple[str, ...] = ("https://catalog.example.com",)
-    clients: dict[str, dict[str, object]] = field(
+    clients: dict[str, HttpClientProfile | dict[str, object]] = field(
         default_factory=lambda: {
-            "catalog": {"base_url": "https://catalog.example.com"},
-        }
+            "catalog": HttpClientProfile(base_url="https://catalog.example.com"),
+        },
     )
 ```
 
@@ -45,21 +45,32 @@ Al usar `catalog`, la ruta `/products/42` se resuelve como `https://catalog.exam
 Supón que la búsqueda de productos es opcional y la página puede esperar como máximo cuatro segundos. Sustituye **solo el campo `clients`** de la clase anterior por el siguiente. Los consumidores de `catalog` conservan sus valores. Para buscar, usa `Http.client("catalog_search")`. Este perfil utiliza el mismo origen, reduce el plazo de conexión, limita la operación a cuatro segundos y acepta respuestas de hasta 256 KiB.
 
 ```python
-clients: dict[str, dict[str, object]] = field(
+clients: dict[str, HttpClientProfile | dict[str, object]] = field(
     default_factory=lambda: {
-        "catalog": {"base_url": "https://catalog.example.com"},
-        "catalog_search": {
-            "base_url": "https://catalog.example.com",
-            "headers": {"Accept": "application/json"},
-            "connect_timeout": 1.0,
-            "deadline": 4.0,
-            "max_response_bytes": 262_144,
-        },
-    }
+        "catalog": HttpClientProfile(base_url="https://catalog.example.com"),
+        "catalog_search": HttpClientProfile(
+            base_url="https://catalog.example.com",
+            headers={"Accept": "application/json"},
+            connect_timeout=1.0,
+            deadline=4.0,
+            max_response_bytes=262_144,
+        ),
+    },
 )
 ```
 
-Cada perfil requiere `base_url`. Las claves opcionales son `headers`, `connect_timeout`, `read_timeout`, `write_timeout`, `pool_timeout`, `deadline`, `max_request_bytes` y `max_response_bytes`. Cada valor puede igualar o reducir el límite global. El número de conexiones, el tiempo de conservación de conexiones inactivas y los límites de admisión se definen para toda la aplicación. Elige un identificador como `catalog_search` y pasa ese nombre exacto a `client()`.
+`HttpClientProfile` solo requiere `base_url`. Pasa los campos por nombre. También puedes indicar `headers`, `connect_timeout`, `read_timeout`, `write_timeout`, `pool_timeout`, `deadline`, `max_request_bytes` y `max_response_bytes`. Omite un tiempo o tamaño para heredar el valor de la aplicación. Cada ajuste puede igualar o reducir ese límite. El número de conexiones, el tiempo de conservación de conexiones inactivas y los límites de admisión se definen para toda la aplicación. Elige un identificador como `catalog_search` y pasa ese nombre exacto a `client()`.
+
+## Configurar perfiles en .env
+
+El archivo generado `config/http_client.py` lee `allowed_origins` y `clients` del entorno. Conserva esos campos de la plantilla para administrar los perfiles desde `.env`. Estas dos líneas configuran los mismos perfiles de catálogo y búsqueda que los ejemplos anteriores.
+
+```dotenv
+HTTP_CLIENT_ALLOWED_ORIGINS="list:['https://catalog.example.com']"
+HTTP_CLIENT_CLIENTS="dict:{'catalog': {'base_url': 'https://catalog.example.com'}, 'catalog_search': {'base_url': 'https://catalog.example.com', 'headers': {'Accept': 'application/json'}, 'connect_timeout': 1.0, 'deadline': 4.0, 'max_response_bytes': 262144}}"
+```
+
+Usa en un diccionario los mismos nombres de campo que en `HttpClientProfile`. Los diccionarios de Python existentes pueden convivir con perfiles tipados en `clients`. Orionis valida los orígenes, las cabeceras y los límites en ambos formatos.
 
 ## Valores predeterminados de la aplicación
 
@@ -89,9 +100,11 @@ Los dos límites de bytes, `max_connections` y `max_in_flight` deben ser al meno
 Si el proyecto define su política en `bootstrap/app.py`, pasa los mismos campos a la instancia de aplicación **antes** de `app.create()`.
 
 ```python
+from orionis.foundation.config.http_client import HttpClientProfile
+
 app.withConfigHttpClient(
     allowed_origins=["https://catalog.example.com"],
-    clients={"catalog": {"base_url": "https://catalog.example.com"}},
+    clients={"catalog": HttpClientProfile(base_url="https://catalog.example.com")},
 )
 ```
 
