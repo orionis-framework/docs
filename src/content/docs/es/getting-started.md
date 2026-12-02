@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Construye tu aplicación a partir del esqueleto oficial y añade las funciones que necesite tu proyecto. Para empezar a desarrollar, no necesitas implementar `Application`, un kernel ni un contenedor: el archivo generado `bootstrap/app.py` conecta esos componentes.
+Crea tu aplicación con el instalador oficial de Orionis y elige el stack que necesite tu proyecto. El archivo generado `bootstrap/app.py` conecta la aplicación, el kernel y el contenedor de servicios.
 
 Este manual cubre **Orionis Framework 1.10.3** y requiere Python 3.14 o posterior. Desde la raíz de la aplicación puedes comprobar qué versión ejecuta tu proyecto.
 
@@ -15,13 +15,13 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Tu primera sesión de desarrollo
 
-1. [Instala y crea un proyecto](/es/getting-started/installation): prepara uv y Git, elige un stack y crea el entorno de la aplicación.
+1. [Crea un proyecto con el instalador](/es/getting-started/installation#ejecutar-con-uvx). Ejecuta el instalador con `uvx` y elige el stack Blank para esta guía.
 2. [Arranca la aplicación y devuelve JSON](/es/getting-started/quick-start). Abre `/up` en el servidor local para comprobar su estado, añade `/greeting` y verifica que devuelve `Hello`.
 3. [Configura la aplicación](/es/application/configuration): utiliza `.env` para los valores de cada entorno y `config/` para los ajustes tipados.
 4. [Añade parámetros a una ruta o asígnale un nombre](/es/http/routing). Usa [plantillas](/es/views) para servir HTML junto a tu endpoint JSON.
 5. [Escribe y ejecuta una prueba](/es/testing/writing-and-running-tests) antes de incorporar persistencia, autenticación, trabajos en segundo plano, Realtime o MCP.
 
-Ejecuta los comandos de la aplicación desde la carpeta que contiene `reactor`. Sigue la [instalación del esqueleto Blank](/es/getting-started/installation#obtener-un-stack-manualmente) para preparar esa carpeta y su entorno Python.
+Ejecuta los comandos de la aplicación desde la carpeta generada que contiene `reactor` y `pyproject.toml`. En la guía de instalación, esa carpeta se llama `blog`.
 
 ## Descripción general
 

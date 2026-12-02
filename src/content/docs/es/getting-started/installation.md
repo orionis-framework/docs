@@ -1,13 +1,11 @@
 ---
 title: "Instalación y primer proyecto"
-description: "Instala Orionis 1.10.3 con Git, uv y el esqueleto Blank, configura el entorno y ejecuta tu primera prueba. Consulta las opciones del instalador para plantillas compatibles."
+description: "Crea tu primer proyecto de Orionis con el instalador oficial, ejecuta las pruebas de ejemplo y elige entre los siete stacks de aplicación."
 editUrl: true
 lastUpdated: false
 ---
 
-Empieza con Git, uv y el esqueleto oficial Blank. Los pasos de esta página fijan Orionis en **1.10.3**, crean el entorno local y ejecutan una prueba antes de escribir un controlador.
-
-El paquete publicado `orionis-installer` 1.1.0 busca `.env.example` o `env.example`. Las siete ramas oficiales de esqueletos distribuyen actualmente `.env.reference`. Con esas ramas el asistente se detiene al configurar el proyecto. Para esta edición, sigue la [instalación manual](#obtener-un-stack-manualmente). Las opciones del asistente que aparecen más adelante describen su uso con plantillas compatibles.
+Usa el **instalador oficial de Orionis** para crear un proyecto. Descarga el stack que elijas, crea un entorno Python propio, configura `.env` y genera la clave de la aplicación. Esta guía utiliza el instalador **1.1.1** con Orionis Framework **1.10.3**.
 
 ## Requisitos previos
 
@@ -19,70 +17,38 @@ El paquete publicado `orionis-installer` 1.1.0 busca `.env.example` o `env.examp
 
 Puedes trabajar en Windows, macOS o Linux y elegir tu editor. El instalador no abre editores al terminar. Los comandos de esta guía no requieren activar manualmente un entorno virtual. En Windows, uv y Git deben resolverse como ejecutables nativos, no mediante envoltorios `.cmd` o `.bat`.
 
-## Obtener un stack manualmente
-
-Abre una terminal en una carpeta donde puedas escribir y elige un nombre de directorio nuevo. Este ejemplo crea `blog` con el stack Blank. El esqueleto ya registra `routes/web.py` y la ruta de salud.
-
-```bash
-git clone --depth 1 --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
-cd blog
-```
-
-En este clon nuevo, crea una sola vez el archivo local `.env` a partir de la referencia. En macOS o Linux:
-
-```bash
-cp .env.reference .env
-```
-
-En Windows PowerShell:
-
-```powershell
-Copy-Item .env.reference .env
-```
-
-Instala la versión en el entorno del proyecto, genera la clave de la aplicación y ejecuta las dos pruebas de ejemplo:
-
-```bash
-uv add --python 3.14 "orionis==1.10.3"
-uv run python -B reactor key:generate
-uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run python -B reactor test
-```
-
-Debes ver `1.10.3` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
-
-Para otro stack, elige su rama en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.10.3`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
-
 ## Instalación y ejecución
-
-Estos comandos describen el instalador 1.1.0 con una plantilla compatible. Para los esqueletos oficiales actuales, sigue la [instalación manual](#obtener-un-stack-manualmente).
 
 ### Ejecutar con uvx
 
-La forma explícita identifica el paquete que proporciona el comando:
+En una carpeta con permisos de escritura y fuera de un workspace de uv existente, ejecuta el instalador de PyPI:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new
-uvx --python 3.14 --from orionis-installer orionis new blog
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog
 ```
 
-Sin nombre, el asistente también lo pregunta; propone `orionis-app`. Con `new blog`, la carpeta predeterminada es `blog` dentro del directorio actual. Para elegir otra ubicación, proporciona `--path` con la ruta final del proyecto.
-
-Consulta las opciones y comprueba la versión que estás ejecutando:
+Para tu primer proyecto, acepta **Blank**, almacenamiento **local** y **SQLite**. Confirma la creación. Puedes omitir la inicialización de Git y las migraciones para este ejemplo. Al finalizar, comprueba el proyecto desde su nueva carpeta:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis --version
-uvx --python 3.14 --from orionis-installer orionis --help
-uvx --python 3.14 --from orionis-installer orionis new --help
+cd blog
+uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"
+uv run --locked python -B reactor test
 ```
 
-Si uvx reutiliza una versión anterior desde su caché, actualízala y comprueba su identidad con:
+El primer comando dentro de `blog` muestra la versión instalada del framework. El esqueleto Blank actual incluye dos pruebas de ejemplo y ambas deben pasar. Continúa con [tu primer endpoint](/es/getting-started/quick-start) para iniciar el servidor y abrir `/up`.
+
+La versión de `--from` selecciona el instalador. El esqueleto declara en `pyproject.toml` el requisito de versión del framework y `uv.lock` registra la versión resuelta para esa aplicación. Guarda ambos archivos en el control de versiones y mantén `.env` privado. Si prefieres gestionar el entorno y las dependencias por tu cuenta, sigue la [instalación manual](#obtener-un-stack-manualmente).
+
+En CI, utiliza `uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog --stack blank --no-interaction` en una carpeta nueva. En modo interactivo puedes omitir `blog` para que el asistente te pregunte el nombre.
+
+Para comprobar el propio instalador o consultar las opciones de creación, ejecuta:
 
 ```bash
-uvx --refresh --python 3.14 --from orionis-installer orionis --version
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis --version
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new --help
 ```
 
-Para automatizar instalaciones reproducibles, selecciona una versión publicada del instalador en uv y conserva el lockfile generado. Fijar el instalador no fija por sí solo el commit del skeleton. Consulta la [guía de herramientas de uv](https://docs.astral.sh/uv/guides/tools/).
+El comando de versión muestra `orionis-installer 1.1.1`.
 
 ### Instalar como herramienta de uv
 
@@ -116,7 +82,7 @@ Los **siete stacks** proceden del [repositorio oficial de esqueletos](https://gi
 | `slim_worker` | Queue worker | Jobs, tareas programadas y comandos de consola. Selecciona una cola persistente para procesar los jobs en un worker separado. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
 | `slim_realtime` | Realtime | Conexiones WebSocket y hub de ejemplo. | [slim_realtime_1.x](https://github.com/orionis-framework/skeleton/tree/slim_realtime_1.x) |
 
-El bootstrap de cada variante determina qué rutas se registran. Master y Blank incluyen archivos para web, API, consola, WebSocket y AI; SSR registra web y consola; Slim API registra API; Slim MCP registra AI; Slim Worker registra consola; Slim Realtime registra WebSocket. Utiliza `/up` para comprobar las variantes HTTP. Slim Worker está orientado a procesos de consola; las rutas internas del framework, como `/up`, pueden aparecer también en su inventario de rutas.
+El bootstrap de cada variante determina qué rutas se registran. Master y Blank incluyen archivos para web, API, consola, WebSocket y AI; SSR registra web, API y consola; Slim API registra API; Slim MCP registra AI; Slim Worker registra consola; Slim Realtime registra WebSocket. Utiliza `/up` para comprobar las variantes HTTP. Slim Worker está orientado a procesos de consola; las rutas internas del framework, como `/up`, pueden aparecer también en su inventario de rutas.
 
 ## Proceso de instalación paso a paso
 
@@ -151,9 +117,9 @@ El plan muestra los metadatos, la ruta completa, el stack, la rama, el Python ob
 La consola muestra las etapas **Source**, **Configuration**, **Dependencies** y **Verification**, con sus estados y tiempos. Durante ellas, el instalador:
 
 1. Descarga la rama seleccionada en un directorio temporal junto al destino, verifica su origen y retira el `.git` de esa copia.
-2. Actualiza los metadatos y extras de `pyproject.toml`, conservando la restricción de Orionis, la versión de la aplicación y sus grupos de dependencias. Escribe `.python-version` para Python 3.14 y mantiene la aplicación sin empaquetar mediante `tool.uv.package = false`.
-3. Genera el `.env` con variables agrupadas, consume los archivos de ejemplo y conserva `.env.reference`. Ajusta `.gitignore` para los secretos y archivos locales, manteniendo `uv.lock` versionable.
-4. Coloca los archivos en el destino definitivo y ejecuta allí `uv sync --python 3.14`; la `.venv` se crea en su ubicación final.
+2. Actualiza los metadatos y extras de `pyproject.toml`, conservando la restricción de Orionis, la versión de la aplicación y sus grupos de dependencias. Escribe `.python-version` para Python 3.14 y mantiene la aplicación sin empaquetar mediante `tool.uv.package = false`. Si una dependencia utiliza el nombre solicitado, añade `-app` al nombre de distribución hasta obtener uno disponible. `APP_NAME` conserva el nombre que introdujiste.
+3. Genera `.env` a partir de la plantilla del stack con las opciones elegidas y conserva `.env.reference`. Ajusta `.gitignore` para los secretos y archivos locales, manteniendo `uv.lock` versionable.
+4. Resuelve las dependencias en el directorio temporal y coloca `uv.lock` en el proyecto. En el destino definitivo ejecuta `uv sync --locked` con el intérprete Python 3.14 verificado para crear allí la `.venv`.
 5. Verifica el intérprete, Orionis, sus dependencias, el lockfile y los drivers efectivos. Genera `APP_KEY` con el framework si falta y conserva una clave existente.
 
 La creación no inicia el servidor. La pantalla inicial utiliza información local del instalador; la versión de Orionis se presenta después de instalarla y verificarla.
@@ -201,37 +167,37 @@ Escribe los valores de almacenamiento y base de datos en minúsculas. Un driver 
 
 ### Ejemplos sin interacción
 
-Estos ejemplos muestran las opciones del asistente para automatización. Con los esqueletos de esta edición, usa la [instalación verificada](#obtener-un-stack-manualmente).
+Ejecuta cada ejemplo desde una carpeta con permisos de escritura. Cada comando crea un proyecto independiente.
 
 API con almacenamiento local, SQLite e inicialización de Git:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new service --stack slim_api --no-interaction --git
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new service --stack slim_api --no-interaction --git
 ```
 
 Solicita la preparación del esquema para un proyecto de workers. El instalador incluye las tablas de colas cuando la plantilla selecciona `QUEUE_CONNECTION=database`:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new jobs --stack slim_worker --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new jobs --stack slim_worker --no-interaction --migrate
 ```
 
 Servidor MCP y aplicación realtime, en directorios distintos:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new tools --stack slim_mcp --no-interaction
-uvx --python 3.14 --from orionis-installer orionis new live --stack slim_realtime --no-interaction
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new tools --stack slim_mcp --no-interaction
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new live --stack slim_realtime --no-interaction
 ```
 
 Todos los drivers, con disco local y SQLite activos:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new team --no-interaction --storage all --default-storage local --database all --default-database sqlite
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
 ```
 
 Destino personalizado y servicios externos pendientes de credenciales:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new analytics --no-interaction --path "./Proyecto con espacios" --description "Servicio de informes" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new analytics --no-interaction --path "./Proyecto con espacios" --description "Servicio de informes" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
 ```
 
 En este modo, Git y las migraciones se omiten salvo que pases `--git` y `--migrate`, respectivamente.
@@ -250,9 +216,7 @@ Los extras se combinan con los del stack y se deduplican: S3 y Redshift añaden 
 
 ## Configuración del entorno
 
-El instalador utiliza el ejemplo mínimo del stack para generar `.env`, con las variables de cada servicio en su bloque y los bloques separados por una línea vacía. Las variables adicionales de conexión se insertan en el bloque correspondiente, incluidas las que se solicitan al preparar una base externa.
-
-Después de escribir `.env` correctamente, elimina `.env.example` y el nombre heredado `env.example` si existe. **`.env.reference` permanece como referencia completa de las variables disponibles.** Trabaja sobre `.env` para configurar la aplicación; no necesitas copiar de nuevo un archivo de ejemplo.
+Los siete esqueletos oficiales incluyen **`.env.reference`**. El instalador lo utiliza para crear el **`.env`** del proyecto y conserva intacta la referencia. Las plantillas anteriores pueden incluir el ejemplo mínimo `.env.example` o `env.example`, que tiene prioridad sobre la referencia y se elimina después de configurar el entorno. Edita el `.env` generado para cambiar la configuración de tu aplicación. Las variables de cada servicio se agrupan en su bloque, incluidas las que introduces al preparar una base de datos externa.
 
 Algunos valores generados para una aplicación local son:
 
@@ -271,7 +235,7 @@ Los valores literales de conexión pueden utilizar el prefijo `base64:` para con
 
 `APP_KEY` se genera con el Python de la aplicación y sin forzar su sustitución. SQLite utiliza una ruta local persistente; se prepara su directorio padre y el archivo se crea cuando la base de datos se utiliza. Para proveedores cloud o bases externas, completa las opciones correspondientes en `.env` usando `.env.reference` y las guías de [almacenamiento](/es/storage/configuration) y [base de datos](/es/database/configuration).
 
-En la instalación manual, los siete esqueletos arrancan con `QUEUE_CONNECTION=sync` y `SESSION_DRIVER=memory` al copiar `.env.reference`. Un job se ejecuta en el proceso que lo despacha, incluso en Slim Worker. Las sesiones en memoria pertenecen a un solo proceso y se pierden al detenerlo. Para conservarlas entre reinicios, selecciona un [driver de sesiones persistente](/es/sessions/stores-and-concurrency) en `.env`.
+La referencia que distribuyen los siete esqueletos selecciona `QUEUE_CONNECTION=sync` y `SESSION_DRIVER=memory`. Un job se ejecuta en el proceso que lo despacha, incluso en Slim Worker. Las sesiones en memoria pertenecen a un solo proceso y se pierden al detenerlo. Para conservarlas entre reinicios, selecciona un [driver de sesiones persistente](/es/sessions/stores-and-concurrency) en `.env`.
 
 ## Primeros pasos después de la instalación
 
@@ -364,6 +328,40 @@ uv run python -B reactor serve --host 127.0.0.1 --port 8001
 
 Consulta las [opciones de `serve`](/es/console/built-in-application#command-serve), [Crear y arrancar una aplicación](/es/getting-started/quick-start) y el [ciclo de vida](/es/application/lifecycle) para continuar.
 
+## Obtener un stack manualmente
+
+Elige esta alternativa si prefieres clonar el esqueleto y gestionar el entorno por tu cuenta. Abre una terminal en una carpeta donde puedas escribir y elige un destino nuevo. Este ejemplo crea `blog` con el stack Blank. El esqueleto ya registra `routes/web.py` y la ruta de salud.
+
+```bash
+git clone --depth 1 --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
+cd blog
+```
+
+En este clon nuevo, crea una sola vez el archivo local `.env` a partir de la referencia. En macOS o Linux:
+
+```bash
+cp .env.reference .env
+```
+
+En Windows PowerShell:
+
+```powershell
+Copy-Item .env.reference .env
+```
+
+Instala la versión en el entorno del proyecto, genera la clave de la aplicación y ejecuta las dos pruebas de ejemplo:
+
+```bash
+uv add --python 3.14 "orionis==1.10.3"
+uv run python -B reactor key:generate
+uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
+uv run python -B reactor test
+```
+
+Debes ver `1.10.3` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
+
+Para otro stack, elige su rama en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.10.3`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
+
 ## Consideraciones y recuperación
 
 - **Destinos existentes:** `new` no sobrescribe carpetas y no ofrece `--force`. Utiliza otra ruta o continúa configurando el proyecto existente. Se rechazan enlaces simbólicos, junctions, rutas con `..` y destinos dentro de un workspace de uv heredado.
@@ -377,7 +375,7 @@ Para recuperar un proyecto conservado, corrige primero la causa indicada y ejecu
 
 ```bash
 uv sync --python 3.14
-uv run python -B reactor key:generate
+uv run --locked python -B reactor key:generate
 ```
 
 La generación de clave conserva una existente; no necesita `--force`. Revisa las migraciones pendientes antes de iniciar la aplicación. Para problemas de configuración o caché, consulta [Configuración](/es/application/configuration) y [Directorios y caché de arranque](/es/application/paths-and-caching).

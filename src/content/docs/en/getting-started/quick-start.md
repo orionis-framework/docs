@@ -7,7 +7,14 @@ lastUpdated: false
 
 ## 1. Install the project
 
-Follow [Installation and your first project](/en/getting-started/installation) and complete the installation before continuing.
+This tutorial starts with a Blank application. If you already created `blog`, open a terminal in that directory. To create it now, install uv and Git, then run the official installer.
+
+```bash
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog --stack blank --no-interaction
+cd blog
+```
+
+The installer creates the project environment and its `.env`. For prerequisites and the interactive setup, see [Run with uvx](/en/getting-started/installation#run-with-uvx).
 
 ## 2. Start the development server
 

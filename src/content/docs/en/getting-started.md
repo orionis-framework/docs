@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Build your application from the official skeleton, then add the features your project needs. You do not need to implement `Application`, a kernel, or a container to start developing: the generated `bootstrap/app.py` connects those components.
+Create your application with the official Orionis installer and select the stack your project needs. The generated `bootstrap/app.py` connects the application, kernel, and service container.
 
 This manual covers **Orionis Framework 1.10.3** and requires Python 3.14 or newer. From the application root, check which framework your project runs:
 
@@ -15,13 +15,13 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Your first development session
 
-1. [Install and create a project](/en/getting-started/installation): prepare uv and Git, choose a stack, and create the application's environment.
+1. [Create a project with the installer](/en/getting-started/installation#run-with-uvx). Run the installer with `uvx` and select the Blank stack for this guide.
 2. [Start the application and return JSON](/en/getting-started/quick-start). Open `/up` on the local server to check its health, then add `/greeting` and verify that it returns `Hello`.
 3. [Configure the application](/en/application/configuration): use `.env` for deployment values and `config/` for typed settings.
 4. [Add route parameters or name a route](/en/http/routing). Use [templates](/en/views) to serve HTML alongside your JSON endpoint.
 5. [Write and run a test](/en/testing/writing-and-running-tests) before adding persistence, authentication, background jobs, Realtime, or MCP.
 
-Run the application commands below from the directory containing `reactor`. Use the [Blank skeleton installation](/en/getting-started/installation#obtain-a-stack-manually) to set up that directory and its Python environment.
+Run the application commands below from the generated directory containing `reactor` and `pyproject.toml`. In the installation guide, that directory is `blog`.
 
 ## Overview
 

@@ -7,7 +7,14 @@ lastUpdated: false
 
 ## 1. Instalar el proyecto
 
-Completa primero el [manual de instalación](/es/getting-started/installation) para crear tu proyecto de Orionis Framework. Una vez finalizado el proceso, continúa con los pasos siguientes.
+Este tutorial parte de una aplicación Blank. Si ya creaste `blog`, abre una terminal en esa carpeta. Para crearla ahora, instala uv y Git y ejecuta el instalador oficial.
+
+```bash
+uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog --stack blank --no-interaction
+cd blog
+```
+
+El instalador crea el entorno del proyecto y su archivo `.env`. Consulta los requisitos y el recorrido interactivo en [Ejecutar con uvx](/es/getting-started/installation#ejecutar-con-uvx).
 
 ## 2. Iniciar el servidor de desarrollo
 
