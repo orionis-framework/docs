@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Usa el **instalador oficial de Orionis** para crear un proyecto. Descarga el stack que elijas, crea un entorno Python propio, configura `.env` y genera la clave de la aplicación. Esta guía utiliza el instalador **1.1.1** con Orionis Framework **1.10.3**.
+Usa el **instalador oficial de Orionis** para crear un proyecto. Descarga el stack que elijas, crea un entorno Python propio, escribe un `.env` mínimo y genera la clave de la aplicación. Esta guía utiliza el instalador **1.2.0** con Orionis Framework **1.10.3**.
 
 ## Requisitos previos
 
@@ -24,7 +24,7 @@ Puedes trabajar en Windows, macOS o Linux y elegir tu editor. El instalador no a
 En una carpeta con permisos de escritura y fuera de un workspace de uv existente, ejecuta el instalador de PyPI:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog
 ```
 
 Para tu primer proyecto, acepta **Blank**, almacenamiento **local** y **SQLite**. Confirma la creación. Puedes omitir la inicialización de Git y las migraciones para este ejemplo. Al finalizar, comprueba el proyecto desde su nueva carpeta:
@@ -39,16 +39,16 @@ El primer comando dentro de `blog` muestra la versión instalada del framework. 
 
 La versión de `--from` selecciona el instalador. El esqueleto declara en `pyproject.toml` el requisito de versión del framework y `uv.lock` registra la versión resuelta para esa aplicación. Guarda ambos archivos en el control de versiones y mantén `.env` privado. Si prefieres gestionar el entorno y las dependencias por tu cuenta, sigue la [instalación manual](#obtener-un-stack-manualmente).
 
-En CI, utiliza `uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog --stack blank --no-interaction` en una carpeta nueva. En modo interactivo puedes omitir `blog` para que el asistente te pregunte el nombre.
+En CI, utiliza `uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog --stack blank --no-interaction` en una carpeta nueva. En modo interactivo puedes omitir `blog` para que el asistente te pregunte el nombre.
 
 Para comprobar el propio instalador o consultar las opciones de creación, ejecuta:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis --version
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new --help
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis --version
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new --help
 ```
 
-El comando de versión muestra `orionis-installer 1.1.1`.
+El comando de versión muestra `orionis-installer 1.2.0`.
 
 ### Instalar como herramienta de uv
 
@@ -118,7 +118,7 @@ La consola muestra las etapas **Source**, **Configuration**, **Dependencies** y 
 
 1. Descarga la rama seleccionada en un directorio temporal junto al destino, verifica su origen y retira el `.git` de esa copia.
 2. Actualiza los metadatos y extras de `pyproject.toml`, conservando la restricción de Orionis, la versión de la aplicación y sus grupos de dependencias. Escribe `.python-version` para Python 3.14 y mantiene la aplicación sin empaquetar mediante `tool.uv.package = false`. Si una dependencia utiliza el nombre solicitado, añade `-app` al nombre de distribución hasta obtener uno disponible. `APP_NAME` conserva el nombre que introdujiste.
-3. Genera `.env` a partir de la plantilla del stack con las opciones elegidas y conserva `.env.reference`. Ajusta `.gitignore` para los secretos y archivos locales, manteniendo `uv.lock` versionable.
+3. Escribe el `.env` privado con las opciones de aplicación, base de datos y almacenamiento que elegiste. Conserva la referencia completa en `.env.reference`. Ajusta `.gitignore` para los secretos y archivos locales, manteniendo `uv.lock` versionable.
 4. Resuelve las dependencias en el directorio temporal y coloca `uv.lock` en el proyecto. En el destino definitivo ejecuta `uv sync --locked` con el intérprete Python 3.14 verificado para crear allí la `.venv`.
 5. Verifica el intérprete, Orionis, sus dependencias, el lockfile y los drivers efectivos. Genera `APP_KEY` con el framework si falta y conserva una clave existente.
 
@@ -172,32 +172,32 @@ Ejecuta cada ejemplo desde una carpeta con permisos de escritura. Cada comando c
 API con almacenamiento local, SQLite e inicialización de Git:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new service --stack slim_api --no-interaction --git
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new service --stack slim_api --no-interaction --git
 ```
 
 Solicita la preparación del esquema para un proyecto de workers. El instalador incluye las tablas de colas cuando la plantilla selecciona `QUEUE_CONNECTION=database`:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new jobs --stack slim_worker --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new jobs --stack slim_worker --no-interaction --migrate
 ```
 
 Servidor MCP y aplicación realtime, en directorios distintos:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new tools --stack slim_mcp --no-interaction
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new live --stack slim_realtime --no-interaction
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new tools --stack slim_mcp --no-interaction
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new live --stack slim_realtime --no-interaction
 ```
 
 Todos los drivers, con disco local y SQLite activos:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
 ```
 
 Destino personalizado y servicios externos pendientes de credenciales:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new analytics --no-interaction --path "./Proyecto con espacios" --description "Servicio de informes" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new analytics --no-interaction --path "./Proyecto con espacios" --description "Servicio de informes" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
 ```
 
 En este modo, Git y las migraciones se omiten salvo que pases `--git` y `--migrate`, respectivamente.
@@ -216,26 +216,35 @@ Los extras se combinan con los del stack y se deduplican: S3 y Redshift añaden 
 
 ## Configuración del entorno
 
-Los siete esqueletos oficiales incluyen **`.env.reference`**. El instalador lo utiliza para crear el **`.env`** del proyecto y conserva intacta la referencia. Las plantillas anteriores pueden incluir el ejemplo mínimo `.env.example` o `env.example`, que tiene prioridad sobre la referencia y se elimina después de configurar el entorno. Edita el `.env` generado para cambiar la configuración de tu aplicación. Las variables de cada servicio se agrupan en su bloque, incluidas las que introduces al preparar una base de datos externa.
+El instalador crea **`.env`** con las opciones que elegiste y conserva intacta la **`.env.reference`** completa del esqueleto oficial. Orionis lee `.env` al arrancar. Cuando necesites configurar otra funcionalidad, busca sus variables en la referencia y añade a `.env` las que necesite tu aplicación. Si un esqueleto antiguo solo proporciona `.env.example` o `env.example`, el instalador conserva ese ejemplo como `.env.reference`.
 
-Algunos valores generados para una aplicación local son:
+Con almacenamiento local y SQLite, los siete stacks oficiales utilizan los siguientes cinco ajustes. El proyecto del ejemplo se llama `blog`.
 
-```dotenv
-APP_NAME="blog"
+| Variable | Valor en el proyecto nuevo |
+| --- | --- |
+| `APP_NAME` | `blog`, el nombre que introdujiste. |
+| `APP_KEY` | Una clave que la aplicación genera para esta instalación. |
+| `DB_CONNECTION` | `sqlite`. |
+| `DB_DATABASE` | `database/database.sqlite`, relativa a la raíz del proyecto. |
+| `FILESYSTEM_DISK` | `local`. |
 
-DB_CONNECTION="sqlite"
-DB_DATABASE="database/database.sqlite"
+**Blank, aplicación completa (Master) y Slim MCP** también incluyen `CORS_ALLOW_ORIGINS="list:[]"`. Su archivo `config/mcp.py` define un origen de respaldo para el inspector MCP. La lista vacía explícita deja sin orígenes de navegador de confianza la configuración inicial de MCP. Añade los orígenes exactos de los clientes de confianza cuando habilites el acceso desde el navegador. [Configuración de orígenes de MCP](/es/mcp/stdio-and-configuration#orígenes-http-permitidos).
 
-FILESYSTEM_DISK="local"
+Puedes comprobar el archivo desde la raíz del proyecto sin mostrar la clave.
+
+```bash
+uv run --locked python -c "from dotenv import dotenv_values; env = dotenv_values('.env'); print(sorted(env)); print(bool(env['APP_KEY']))"
 ```
 
-`APP_NAME` se escribe como texto legible. Si el nombre parece un número, booleano o valor nulo, se utiliza `str:` para conservar su tipo de texto, por ejemplo `APP_NAME="str:123"`. Los valores entrecomillados utilizan comillas dobles por defecto y comillas simples cuando evitan escapar comillas dobles interiores. Los valores tipados sin comillas conservan su representación.
+Con Blank verás seis nombres en orden alfabético y, en la línea siguiente, `True`. Con SSR, Slim API, Slim Worker o Slim Realtime verás los cinco nombres de la tabla. Mantén privado el archivo `.env`. Cada instalación recibe su propia `APP_KEY`, incluso si la referencia contiene una clave de muestra.
 
-Los valores literales de conexión pueden utilizar el prefijo `base64:` para conservar exactamente caracteres especiales frente a la interpolación de dotenv. Esa codificación no cifra las credenciales; `.env` contiene los secretos locales y se excluye de Git.
+**Bases de datos externas.** Si eliges un servidor, el instalador añade `DB_HOST`, `DB_PORT` y `DB_USERNAME` junto a `DB_CONNECTION`. Utiliza `DB_DATABASE` para el nombre de la base o `DB_SERVICE_NAME` para el servicio de Oracle. El instalador escribe `DB_PASSWORD` cuando introduces una contraseña al preparar las migraciones interactivas. En una instalación sin interacción, configura la conexión antes de ejecutar las migraciones. [Configuración de bases de datos](/es/database/configuration).
 
-`APP_KEY` se genera con el Python de la aplicación y sin forzar su sustitución. SQLite utiliza una ruta local persistente; se prepara su directorio padre y el archivo se crea cuando la base de datos se utiliza. Para proveedores cloud o bases externas, completa las opciones correspondientes en `.env` usando `.env.reference` y las guías de [almacenamiento](/es/storage/configuration) y [base de datos](/es/database/configuration).
+**Almacenamiento en la nube.** Al elegir un disco de nube, el instalador instala el driver y establece `FILESYSTEM_DISK`. Proporciona las credenciales del servicio en el entorno de despliegue o añade las variables correspondientes de `.env.reference` a tu `.env` privado. Aunque instales todos los drivers, seleccionas un único disco y una única conexión activos. [Configuración del almacenamiento](/es/storage/configuration).
 
-La referencia que distribuyen los siete esqueletos selecciona `QUEUE_CONNECTION=sync` y `SESSION_DRIVER=memory`. Un job se ejecuta en el proceso que lo despacha, incluso en Slim Worker. Las sesiones en memoria pertenecen a un solo proceso y se pierden al detenerlo. Para conservarlas entre reinicios, selecciona un [driver de sesiones persistente](/es/sessions/stores-and-concurrency) en `.env`.
+**Otras opciones.** Cuando omites una variable, se aplica el valor predeterminado de la configuración de la aplicación. Por defecto, los trabajos se ejecutan en el proceso que los despacha (`QUEUE_CONNECTION=sync`) y las sesiones se guardan en la memoria del proceso (`SESSION_DRIVER=memory`). Para conservar sesiones entre reinicios, configura un [driver de sesiones persistente](/es/sessions/stores-and-concurrency).
+
+Orionis conserva un nombre como `123` en forma de texto escribiendo `APP_NAME="str:123"`. Los valores de conexión que activarían la interpolación de dotenv pueden llevar el prefijo `base64:` para conservar su texto literal. Protege esos valores como credenciales dondequiera que los guardes. [Configuración tipada del entorno](/es/environment/typed-configuration).
 
 ## Primeros pasos después de la instalación
 

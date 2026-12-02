@@ -34,7 +34,7 @@ REPORTS_ENABLED=bool:on
 
 Names used with the API must match `[A-Z][A-Z0-9_]*`: an uppercase letter followed by uppercase letters, digits or underscores. `REPORTS_LIMIT` is valid; `reports_limit`, `1REPORT` and `REPORTS-LIMIT` are not.
 
-The official skeletons ship `.env.reference`. For a new checkout, copy it to `.env` as described in [Installation](/en/getting-started/installation), then edit the values for your deployment. Keep project-specific sample settings in `.env.reference` and real credentials in the deployment environment. Prefixes such as `int:` and `bool:` belong to the value.
+The official installer writes a minimal private `.env` for your selected services. The skeleton's `.env.reference` lists additional options. To override a setting such as `APP_DEBUG`, add its entry to your existing `.env` and keep your generated `APP_KEY`. Keep reference values suitable for sharing and credentials private. [Generated environment](/en/getting-started/installation#generated-environment). Prefixes such as `int:` and `bool:` belong to the value.
 
 ## 2. Read values from `config/`
 

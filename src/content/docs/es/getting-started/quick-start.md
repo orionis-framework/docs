@@ -10,11 +10,11 @@ lastUpdated: false
 Este tutorial parte de una aplicación Blank. Si ya creaste `blog`, abre una terminal en esa carpeta. Para crearla ahora, instala uv y Git y ejecuta el instalador oficial.
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.1.1 orionis new blog --stack blank --no-interaction
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog --stack blank --no-interaction
 cd blog
 ```
 
-El instalador crea el entorno del proyecto y su archivo `.env`. Consulta los requisitos y el recorrido interactivo en [Ejecutar con uvx](/es/getting-started/installation#ejecutar-con-uvx).
+El instalador crea `.venv` y un `.env` privado con seis entradas para este proyecto Blank, entre ellas la clave generada y los orígenes de navegador de MCP. Conserva la referencia completa en `.env.reference` para consultar otras opciones. Consulta los requisitos y el recorrido interactivo en [Ejecutar con uvx](/es/getting-started/installation#ejecutar-con-uvx).
 
 ## 2. Iniciar el servidor de desarrollo
 

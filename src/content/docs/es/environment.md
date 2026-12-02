@@ -34,7 +34,7 @@ REPORTS_ENABLED=bool:on
 
 Los nombres utilizados con la API deben cumplir `[A-Z][A-Z0-9_]*`: empiezan por una letra mayúscula y continúan con mayúsculas, números o guiones bajos. `REPORTS_LIMIT` es válido; `reports_limit`, `1REPORT` y `REPORTS-LIMIT` no lo son.
 
-Los esqueletos oficiales distribuyen `.env.reference`. Al crear un proyecto desde un esqueleto, copia ese archivo a `.env` como indica la guía de [instalación](/es/getting-started/installation) y ajusta los valores del despliegue. Mantén los ejemplos en `.env.reference` y las credenciales reales en el entorno del despliegue. Los prefijos como `int:` y `bool:` pertenecen al valor.
+El instalador oficial escribe un `.env` privado y mínimo para los servicios que elegiste. La referencia `.env.reference` del esqueleto enumera las opciones adicionales. Para cambiar un ajuste como `APP_DEBUG`, añade su entrada al `.env` existente y conserva la `APP_KEY` generada. Usa valores de ejemplo en la referencia y mantén privadas las credenciales. [Configuración del entorno generado](/es/getting-started/installation#configuración-del-entorno). Los prefijos como `int:` y `bool:` pertenecen al valor.
 
 ## 2. Lee los valores desde `config/`
 
