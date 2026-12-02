@@ -125,6 +125,8 @@ DB_SERVICE_NAME=ORCL
 
 ## SQL Server
 
+Before using this example, create the `orionis` database in SQL Server and map the `app_user` login to a user in that database. Grant that user the read and write permissions your queries require. The `.env` settings select an existing database and credentials.
+
 The system ODBC driver must be installed under the configured name in addition to the Python extra. The template uses ODBC Driver 18. `DB_TRUST_SERVER_CERTIFICATE=true` accepts certificates without validating the chain: set `false` with suitable certificates when validation is required. `charset` is validated but not forwarded as an ODBC parameter.
 
 ```dotenv

@@ -30,6 +30,7 @@ El [inventario de la distribución](inventory.md) identifica los 27 paquetes de 
 - **Instalador 1.1.0 y esqueletos actuales.** La creación no interactiva de Blank salió con código 2 al buscar `.env.example` o `env.example`. Los siete árboles remotos proporcionaban `.env.reference`. La instalación manual publicada en la guía se comprobó con el esqueleto Blank y el paquete estable de PyPI.
 - **Archivos de idioma vacíos del esqueleto Blank.** `resources/lang/en.json` y `es.json` eran archivos de cero bytes. El cargador falló con `TranslationSyntaxException` en una petición real. Inicializar los archivos vacíos con `{}` permitió utilizar las traducciones de los subdirectorios sin cambiar el código del framework.
 - **Salida de Reactor en Windows.** En una salida redirigida que utiliza cp1252, la representación de símbolos de estado puede lanzar `UnicodeEncodeError`. El mismo test pasó con UTF-8.
+- **Configuración SMTP desde `.env`.** Se reprodujo un `TypeError` al declarar por separado una URL, un usuario o una contraseña como `""`, y al escribir `MAIL_ENCRYPTION=none`. El lector de entorno convierte esas entradas en `None`. La [guía de configuración](../../src/content/docs/es/mail/configuration.md) explica cómo omitir las credenciales opcionales y cómo forzar el tipo cadena cuando el servidor acepta correo local sin cifrar.
 
 ## Resultados de la validación
 
@@ -38,12 +39,14 @@ El [inventario de la distribución](inventory.md) identifica los 27 paquetes de 
 | Ejemplos Python del manual completo | 5.718 fragmentos analizados, 5.652 imports explícitos y 3.760 firmas de llamadas comprobadas contra el tag, sin errores detectados por el verificador. |
 | Primera aplicación | Instalación de Blank desde cero en Windows, clave de aplicación, pruebas nativas y de la guía, rutas HTTP, respuestas JSON/HTML, archivos de log, traducciones e informe de excepción. Se ejecutaron los ejemplos EN y ES. El contenedor Linux del manual respondió con HTTP 200 en `/up`. |
 | Fechas y plataforma | Se comprobaron las 51 firmas de `DateTime`, las 24 exportaciones de fachadas y los 72 comandos de Reactor en ambos idiomas. Pasaron 203 pruebas seleccionadas del tag en Windows. El [detalle de plataforma](platform.md) identifica los bloques ejecutados. |
-| HTTP, validación y servicios | El [detalle web](web.md) registra las peticiones ASGI, los ocho métodos del cliente saliente probados con transporte simulado, sesiones, vistas, tiempo real y MCP. El [detalle de datos](data.md) incluye SQLite y las instancias temporales de PostgreSQL, MySQL, Oracle y Redis. |
+| HTTP, validación y servicios | El [detalle web](web.md) registra las peticiones ASGI, los ocho métodos del cliente saliente probados con transporte simulado, sesiones, vistas, tiempo real y MCP. El [detalle de datos](data.md) incluye SQLite y las instancias temporales de PostgreSQL, MySQL, Oracle, SQL Server, Redis, Memcached y SMTP/TLS local. |
 | Datos de ejemplo | Se ejecutaron los 682 ejemplos de los proveedores de Faker en cada idioma, con las versiones de la distribución documentada. |
 | Sitio | Pasaron las 31 pruebas del repositorio. Astro generó 471 páginas. La validación posterior comprobó 470 páginas localizadas, 3.844 enlaces internos, traducciones, anclas, sitemap e índice de búsqueda. |
 | Navegación | Con Chromium se abrió la instalación desde el inicio y se encontró la guía de fechas mediante el menú en ambos idiomas, a 390 y 1.440 píxeles. Se comprobaron el selector de idioma, el menú móvil, las metadescripciones y la ausencia de errores de página y desbordamiento horizontal. |
 
-Las cifras por área pueden incluir los mismos fragmentos examinados por el verificador global. La columna de estado de cada matriz indica cuáles se ejecutaron.
+Los verificadores de datos, web, plataforma y Faker pasaron también en Linux con Python 3.14.6, el paquete de PyPI 1.10.3 y las dependencias de su lockfile. Las cifras por área pueden incluir los mismos fragmentos examinados por el verificador global. La columna de estado de cada matriz indica cuáles se ejecutaron.
+
+Durante la instalación limpia del sitio, npm informó de 24 alertas en el árbol de dependencias fijado por el repositorio, incluidas 16 de gravedad alta y una crítica. El lockfile utilizado es el de la rama de publicación. La evaluación y actualización de esas dependencias queda pendiente.
 
 ## Estado de publicación al 1 de diciembre de 2026
 

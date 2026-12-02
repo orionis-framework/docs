@@ -123,6 +123,18 @@ The `Smtp` entity checks types: it accepts empty strings and requires actual int
 
 An unused SMTP entry can therefore remain incomplete while using file. A valid URL can also replace a port or mode that will not be used. The URL does not override `timeout`: nonpositive timeouts remain invalid. Entity field types are checked even if the URL later replaces those fields.
 
+When the server accepts unauthenticated mail, omit `MAIL_USERNAME` and `MAIL_PASSWORD`. Also omit `MAIL_URL` when setting the host and port separately. In Orionis 1.10.3, writing `MAIL_USERNAME=""`, `MAIL_PASSWORD=""` or `MAIL_URL=""` in `.env` makes `Env` return `None`, and constructing `Smtp` raises `TypeError`. If you need to set an empty string explicitly, use `"str:"`.
+
+For a local test server listening on port 1025 without encryption, use the following settings. The `str:` prefix preserves the `none` mode as text when Orionis reads `.env`.
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_FROM_ADDRESS=notifications@example.com
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_ENCRYPTION="str:none"
+```
+
 ### Configure individual fields
 
 ```dotenv

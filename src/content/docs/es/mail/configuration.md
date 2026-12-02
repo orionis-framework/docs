@@ -123,6 +123,18 @@ La entidad `Smtp` valida tipos: permite cadenas vacías y exige enteros reales p
 
 Esto permite que una entrada SMTP no utilizada permanezca incompleta cuando envías mediante file. También permite que una URL válida sustituya un puerto o modo que no se utilizarían. La URL no sustituye `timeout`: un timeout no positivo sigue siendo inválido. Los tipos de los campos de una entidad `Smtp` se validan aunque posteriormente la URL los sustituya.
 
+Cuando el servidor admite envíos sin autenticación, omite `MAIL_USERNAME` y `MAIL_PASSWORD`. Omite también `MAIL_URL` si configuras el host y el puerto por separado. En Orionis 1.10.3, escribir `MAIL_USERNAME=""`, `MAIL_PASSWORD=""` o `MAIL_URL=""` en `.env` hace que `Env` devuelva `None`, y la construcción de `Smtp` falla con `TypeError`. Si necesitas definir una cadena vacía de forma explícita, usa `"str:"`.
+
+Para un servidor de pruebas en tu equipo que escucha sin cifrado en el puerto 1025, configura estos campos. El prefijo `str:` conserva el modo `none` como texto al leer `.env`.
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_FROM_ADDRESS=notifications@example.com
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_ENCRYPTION="str:none"
+```
+
 ### Configuración por campos
 
 ```dotenv

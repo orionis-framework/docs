@@ -125,6 +125,8 @@ DB_SERVICE_NAME=ORCL
 
 ## SQL Server
 
+Antes de usar este ejemplo, crea la base `orionis` en SQL Server y asocia el inicio de sesión `app_user` a un usuario de esa base. Concédele los permisos de lectura y escritura que necesiten tus consultas. Los valores de `.env` seleccionan una base y unas credenciales existentes.
+
 Además del extra Python, debe estar instalado el driver ODBC del sistema con el nombre configurado. La plantilla usa ODBC Driver 18. `DB_TRUST_SERVER_CERTIFICATE=true` acepta el certificado sin verificar su cadena: configura `false` y certificados adecuados cuando necesites validación. `charset` se valida pero no se transmite como parámetro ODBC.
 
 ```dotenv
