@@ -225,7 +225,7 @@ El loader usa `allow_abbrev=False`: debes escribir `--limit`, no `--lim`. Puedes
 getArgument(key: str, default: Any | None = None) -> Any | None
 ```
 
-Busca la clave exacta asignada por el parser, que depende de `dest` o del nombre de la opción. Una clave ausente devuelve `default`; un `None` presente se conserva. Una clave que no sea `str` produce `TypeError`. No uses el texto del flag con sus guiones: para `--row-limit`, la clave habitual es `row_limit`.
+Busca la clave exacta asignada por el parser, que depende de `dest` o del nombre de la opción. Una clave ausente devuelve `default`; un `None` presente se conserva. Una clave que no sea `str` produce `TypeError`. En `orionis app:sync_users --row-limit 50`, un comando que declare `--row-limit` normalmente leerá el valor con `getArgument("row_limit")`. El parser convierte los guiones en guiones bajos al crear la clave de la opción. La [firma del comando](/es/console/creating-commands#base-command) conserva la grafía `app:sync_users`.
 
 <a id="base-getarguments"></a>
 

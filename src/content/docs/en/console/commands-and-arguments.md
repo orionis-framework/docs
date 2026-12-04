@@ -225,7 +225,7 @@ The loader uses `allow_abbrev=False`: write `--limit`, not `--lim`. You can pass
 getArgument(key: str, default: Any | None = None) -> Any | None
 ```
 
-Looks up the exact parser key, determined by `dest` or the option name. A missing key returns `default`; a present `None` is preserved. A non-string key raises `TypeError`. Do not use flag text with its hyphens: the usual key for `--row-limit` is `row_limit`.
+Looks up the exact parser key, determined by `dest` or the option name. A missing key returns `default`; a present `None` is preserved. A non-string key raises `TypeError`. In `orionis app:sync_users --row-limit 50`, a command that declares `--row-limit` normally reads its value with `getArgument("row_limit")`. The parser converts hyphens to underscores in the option key. The [command signature](/en/console/creating-commands#base-command) keeps the spelling `app:sync_users`.
 
 <a id="base-getarguments"></a>
 

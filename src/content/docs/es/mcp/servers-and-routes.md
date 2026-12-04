@@ -175,7 +175,7 @@ orionis route:list
 python -B reactor route:list
 ```
 
-`mcp:list` muestra transporte, endpoint o handle y clase del servidor; no inicia transportes ni lista las herramientas internas. `route:list` permite revisar las rutas HTTP, incluidos los POST MCP. Los handles STDIO solo aparecen en el inventario MCP. También puedes consultar `--help` en cada comando.
+`mcp:list` muestra el transporte, el endpoint o el identificador y la clase del servidor. En la tabla de rutas HTTP y WebSocket de `route:list`, busca `POST` y la ruta de tu endpoint MCP. Para encontrar un identificador STDIO, usa `mcp:list`. Ambos comandos aceptan `--help`.
 
 Cuando separes el ejemplo, coloca cada clase en el archivo del componente indicado por su generador y actualiza la declaración:
 

@@ -99,7 +99,7 @@ Cada enlace lleva a las opciones y ejemplos completos de ese comando.
 | [`queue:migrate`](/es/console/built-in-workers#command-queue-migrate) | Crea las tablas SQL de colas y fallos que faltan, conservando los datos. |
 | [`queue:retry`](/es/console/built-in-workers#command-queue-retry) | Reenvía un job fallido identificado. |
 | [`queue:work`](/es/console/built-in-workers#command-queue-work) | Consume jobs persistidos en una conexión de colas. |
-| [`route:list`](/es/console/built-in-application#command-route-list) | Inspecciona las rutas HTTP registradas. |
+| [`route:list`](/es/console/built-in-application#command-route-list) | Inspecciona las rutas HTTP y WebSocket registradas. |
 | [`schedule:list`](/es/console/built-in-workers#command-schedule-list) | Inspecciona las tareas definidas por el scheduler. |
 | [`schedule:migrate`](/es/database/commands#schedule-migrate) | Crea la tabla nativa del scheduler sin arrancar tareas. |
 | [`schedule:work`](/es/console/built-in-workers#command-schedule-work) | Inicia el proceso del scheduler. |

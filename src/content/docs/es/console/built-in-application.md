@@ -137,7 +137,7 @@ Lista el registro de comandos cargado por Reactor.
 
 No recibe argumentos ni opciones específicas; solo la ayuda automática.
 
-Muestra las firmas y descripciones de comandos nativos, comandos descubiertos en la aplicación y comandos definidos por rutas. No recibe filtros ni nombres de comando como argumentos. Para opciones de una firma, ejecuta esa firma con `--help`.
+Muestra las firmas y descripciones de los comandos nativos, los comandos descubiertos en la aplicación y las rutas de consola. Por ejemplo, el archivo `routes/console.py` del repositorio del framework registra `example:command` con la descripción `Print a random inspirational quote.` El panel de uso incluye `python reactor make:http-controller --help` como ejemplo para consultar las opciones de un comando.
 
 ```shell
 orionis list
@@ -201,11 +201,11 @@ python -B reactor packages --list
 
 ## route:list
 
-Inspecciona las rutas HTTP registradas.
+Inspecciona las rutas HTTP y WebSocket registradas.
 
 No recibe argumentos ni opciones específicas; solo la ayuda automática.
 
-Carga las rutas con `RouteLoader` y muestra método, URI, nombre, acción y middleware compilados, ordenadas por ruta. No admite filtros `--path`, `--method` ni formato JSON. Si no hay rutas, informa el problema y devuelve `1`; con rutas devuelve `0`.
+La tabla ordena las rutas por URI y muestra el método, la URI, el nombre, la acción y el middleware compilado de cada una. Las rutas WebSocket muestran `WEBSOCKET` en la columna `Method`. No admite filtros `--path`, `--method` ni formato JSON. Si no hay rutas, informa el problema y devuelve `1`; con rutas devuelve `0`.
 
 ```shell
 orionis route:list

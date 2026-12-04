@@ -104,6 +104,8 @@ Reactor construye `ReportRunner` por el contenedor e invoca `run(report_id=42, .
 
 `Reactor.command(signature, handler)` devuelve `ICommand`, implementado por `orionis.console.fluent.command.Command`. Las opciones mutan el mismo builder y devuelven `Self`, salvo `get()`.
 
+En la versión 1.13.1, la API fluida conserva la firma que registras. Una ruta existente llamada `legacy.sync` sigue ejecutándose con `orionis legacy.sync`. Para rutas nuevas, sigue las [reglas para nombrar comandos de clase](/es/console/creating-commands#base-command) si prevés trasladar el manejador a una clase. Retira el registro anterior antes de pasar su firma a `make:console-command`, que comprueba si hay duplicados. Registrar `app:sync_users` habilita esa grafía exacta. `app:sync-users` requiere su propio registro.
+
 ```text
 Command(signature: str, concrete: Callable[..., Any], method: str = "handle")
 ```
@@ -120,7 +122,7 @@ Habilita o deshabilita los mensajes del ejecutor para el comando. El builder emp
 
 ### description(desc: str) -> Self
 
-Sustituye el texto de ayuda; inicialmente es `No description provided.`. Rechaza tipos distintos de `str`. No aplica las mismas comprobaciones de firma y descripción que el descubrimiento de subclases de `BaseCommand`: conserva nombres coherentes y descripciones útiles.
+Sustituye el texto de ayuda predeterminado, `No description provided.`. Pasar un valor de un tipo distinto de `str` produce un `TypeError`.
 
 <a id="fluent-arguments"></a>
 

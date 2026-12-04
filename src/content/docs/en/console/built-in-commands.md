@@ -99,7 +99,7 @@ Each link opens the complete options and examples for that command.
 | [`queue:migrate`](/en/console/built-in-workers#command-queue-migrate) | Create missing SQL queue and failure tables while preserving data. |
 | [`queue:retry`](/en/console/built-in-workers#command-queue-retry) | Requeue one identified failed job. |
 | [`queue:work`](/en/console/built-in-workers#command-queue-work) | Consume persisted jobs from a queue connection. |
-| [`route:list`](/en/console/built-in-application#command-route-list) | Inspect registered HTTP routes. |
+| [`route:list`](/en/console/built-in-application#command-route-list) | Inspect registered HTTP and WebSocket routes. |
 | [`schedule:list`](/en/console/built-in-workers#command-schedule-list) | Inspect tasks defined by the scheduler. |
 | [`schedule:migrate`](/en/database/commands#schedule-migrate) | Create the native scheduler table without starting tasks. |
 | [`schedule:work`](/en/console/built-in-workers#command-schedule-work) | Start the scheduler process. |
