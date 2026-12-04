@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-El instalador oficial descarga la rama del stack elegido, prepara el entorno Python del proyecto y genera la clave de la aplicación. El instalador **1.2.0** puede resolver una versión posterior del framework según el rango de dependencias del stack. Para seguir este manual con **Orionis 1.10.3**, empieza con el [proyecto Blank de esta edición](#obtener-un-stack-manualmente).
+El instalador oficial descarga la rama del stack elegido, prepara el entorno Python del proyecto y genera la clave de la aplicación. El instalador **1.2.0** puede resolver una versión posterior del framework según el rango de dependencias del stack. Para seguir este manual con **Orionis 1.13.1**, empieza con el [proyecto Blank de esta edición](#obtener-un-stack-manualmente).
 
 ## Requisitos previos
 
@@ -357,15 +357,15 @@ CORS_ALLOW_ORIGINS="list:[]"
 Instala la versión en el entorno del proyecto, genera la clave de la aplicación y ejecuta las dos pruebas de ejemplo:
 
 ```bash
-uv add --python 3.14 "orionis==1.10.3"
+uv add --refresh-package orionis --python 3.14 "orionis==1.13.1"
 uv run python -B reactor key:generate
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 uv run --locked python -X utf8 -B reactor test
 ```
 
-El bootstrap puede generar `APP_KEY` antes de ejecutar `key:generate`. Si el comando indica que la clave ya existe, puedes continuar. Debes ver `1.10.3` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
+El bootstrap puede generar `APP_KEY` antes de ejecutar `key:generate`. Si el comando indica que la clave ya existe, puedes continuar. Debes ver `1.13.1` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
 
-Para otro stack, elige una revisión compatible con tu versión del framework en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.10.3`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
+Para otro stack, elige una revisión compatible con tu versión del framework en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.13.1`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
 
 ## Consideraciones y recuperación
 

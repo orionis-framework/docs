@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los generadores crean archivos a partir de los stubs incluidos en Orionis. Se ejecutan desde la raíz de la aplicación y usan sus rutas efectivas; los directorios de esta guía son los valores predeterminados del framework.
+Los generadores crean archivos a partir de los stubs incluidos en Orionis. Se ejecutan desde la raíz de la aplicación y usan sus rutas efectivas; los directorios de esta guía son los valores predeterminados del framework. Cuando un ejemplo muestra la misma operación con `orionis` y `python -B reactor`, elige uno de los dos lanzadores.
 
 Todos reciben `name` como cadena posicional obligatoria y `-h` / `--help` para consultar ayuda. Solo los comandos que lo indican tienen opciones adicionales. **Ninguno ofrece sobrescritura ni `--force`**: se crea el archivo de manera exclusiva y un destino existente produce un error.
 
@@ -25,13 +25,13 @@ Crea un comando con firma única y descripción.
 | `--signature` / `-s` | str, obligatorio | — | Firma única de registro del comando. |
 | `--description` / `-d` | str, opcional | `A custom console command.` | Descripción breve incluida en la ayuda. |
 
-`--signature` / `-s` es obligatorio y debe cumplir el formato de firma del CLI; también se comprueba que Reactor no tenga ya esa firma. `--description` / `-d` es opcional; al omitirlo se escribe `A custom console command.`. El archivo deriva de `console_command.stub`; su método `handle()` es el punto de entrada.
+Reactor comprueba el formato de la firma y rechaza los nombres que ya figuran en su registro. La firma admite un espacio de nombres opcional y las palabras del nombre del comando pueden separarse con `_` o `-`, como en `reports:export_daily` o `export-daily`. La clase generada escribe `signature` y `description` como cadenas de Python con comillas dobles. Implementa su método `handle()` antes de ejecutar el comando. Consulta [Crear comandos](/es/console/creating-commands).
 
-**Destino predeterminado:** `app/console/commands`. Sufijo de clase/archivo: `Command`.
+**Destino predeterminado:** `app/console/commands`. El ejemplo crea `reports/export_daily_command.py` dentro de ese directorio con la clase `ExportDailyCommand`.
 
 ```shell
-orionis make:console-command reports/export --signature reports:export --description "Export reports"
-python -B reactor make:console-command reports/export --signature reports:export --description "Export reports"
+orionis make:console-command reports/export_daily --signature reports:export_daily --description "Export daily reports"
+python -B reactor reports:export_daily --help
 ```
 
 <a id="command-make-console-listener"></a>
@@ -141,7 +141,7 @@ Genera una fachada y su interfaz de tipos.
 | `--accessor` / `-a` | str, obligatorio | — | Identificador de servicio del contenedor. |
 | `--contract` | str, opcional | `None` | Clase cualificada del servicio que define la interfaz de tipos. |
 
-La fachada `.py` resuelve el servicio identificado por `--accessor`. Vincula ese identificador en tu provider. Al indicar `--contract modulo.Clase` o `--contract modulo:Clase`, el generador lee el código Python y escribe las firmas en un archivo `.pyi` del mismo nombre, incluidas las de métodos heredados y sobrecargas. Si omites la opción, la clase de la interfaz queda vacía. Si la escritura de la interfaz produce un error de archivo, tipo o valor, el generador elimina el archivo de implementación recién creado.
+La fachada `.py` usa `getFacadeAccessor()` para devolver el identificador del contenedor como una cadena de Python con comillas dobles. Con `--accessor app.catalog`, el método generado contiene `return "app.catalog"`. Vincula ese identificador al servicio en tu proveedor. Al indicar `--contract modulo.Clase` o `--contract modulo:Clase`, el generador lee el código Python y escribe las firmas en un archivo `.pyi` del mismo nombre, incluidas las de métodos heredados y sobrecargas. Si omites la opción, la clase de la interfaz queda vacía. Si la escritura de la interfaz produce un error de archivo, tipo o valor, el generador elimina el archivo de implementación recién creado.
 
 **Destino predeterminado:** `app/facades`. Sufijo de clase/archivo: ninguno.
 

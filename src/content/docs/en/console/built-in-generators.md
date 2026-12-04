@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Generators create files from Orionis's packaged stubs. Run them from the application root; configured application paths take precedence over the framework defaults shown in this guide.
+Generators create files from Orionis's packaged stubs. Run them from the application root; configured application paths take precedence over the framework defaults shown in this guide. When an example shows the same generator invocation with both `orionis` and `python -B reactor`, choose either launcher.
 
 Every generator takes a required positional string `name` and supports `-h` / `--help`. Only the commands listed with additional flags provide them. **None supports overwriting or `--force`**: exclusive creation reports an error if the destination exists.
 
@@ -25,13 +25,13 @@ Create a command with a unique signature and description.
 | `--signature` / `-s` | str, required | — | Unique registered command signature. |
 | `--description` / `-d` | str, optional | `A custom console command.` | Short help description. |
 
-`--signature` / `-s` is required and must match the CLI signature format; Reactor is also checked for an existing signature. `--description` / `-d` is optional and defaults to `A custom console command.` in the generated source. The file uses `console_command.stub`; `handle()` is its entry point.
+Reactor checks the signature format and rejects a name already in its registry. A signature can have an optional namespace, and words in the command name can be separated by `_` or `-`, as in `reports:export_daily` or `export-daily`. The generated class writes `signature` and `description` as double-quoted Python strings. Implement its `handle()` method before running the command. See [Creating commands](/en/console/creating-commands).
 
-**Default destination:** `app/console/commands`. Class/file suffix: `Command`.
+**Default destination:** `app/console/commands`. The example creates `reports/export_daily_command.py` under that directory with the class `ExportDailyCommand`.
 
 ```shell
-orionis make:console-command reports/export --signature reports:export --description "Export reports"
-python -B reactor make:console-command reports/export --signature reports:export --description "Export reports"
+orionis make:console-command reports/export_daily --signature reports:export_daily --description "Export daily reports"
+python -B reactor reports:export_daily --help
 ```
 
 <a id="command-make-console-listener"></a>
@@ -141,7 +141,7 @@ Generate a facade and its typing interface.
 | `--accessor` / `-a` | str, required | — | Container service identifier. |
 | `--contract` | str, optional | `None` | Qualified service class used to generate the typing interface. |
 
-The `.py` facade resolves the service identified by `--accessor`. Bind that identifier in your provider. Supplying `--contract module.Class` or `--contract module:Class` reads the Python source and generates method signatures in a matching `.pyi` file, including inherited methods and overloads. Without it the interface contains an empty class body. If writing the interface raises a file, type or value error, the generator removes the implementation file it just created.
+The `.py` facade uses `getFacadeAccessor()` to return the container identifier as a double-quoted Python string. With `--accessor app.catalog` the generated method contains `return "app.catalog"`. Bind that identifier to the service in your provider. Supplying `--contract module.Class` or `--contract module:Class` reads the Python source and generates method signatures in a matching `.pyi` file, including inherited methods and overloads. Without it the interface contains an empty class body. If writing the interface raises a file, type or value error, the generator removes the implementation file it just created.
 
 **Default destination:** `app/facades`. Class/file suffix: none.
 

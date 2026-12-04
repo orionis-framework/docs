@@ -11,25 +11,27 @@ Un comando expone una operación mediante una firma CLI, sus argumentos y un mé
 
 ## Generar el archivo
 
-Desde la raíz del proyecto utiliza una de estas alternativas:
+Desde la raíz del proyecto en Orionis 1.13.1, ejecuta una de estas órdenes para generar `app:sync_users`.
 
 ```shell
-orionis make:console-command greet --signature app:greet --description "Print a greeting."
+orionis make:console-command sync_users --signature app:sync_users --description "Sincroniza usuarios."
 ```
 
 ```shell
-python -B reactor make:console-command greet --signature app:greet --description "Print a greeting."
+python -B reactor make:console-command sync_users --signature app:sync_users --description "Sincroniza usuarios."
 ```
 
-`name` es obligatorio; `--signature` / `-s` también. `--description` / `-d` es opcional y, si se omite, la plantilla recibe `A custom console command.`. El generador comprueba el formato y que la firma no esté registrada.
+`name` determina el archivo y la clase. `--signature` (forma corta `-s`) define el nombre que escribes en la CLI. Ambos son obligatorios. `--description` (`-d`) usa `A custom console command.` por defecto. Ejecuta `orionis make:console-command --help` para ver las opciones y el ejemplo `app:sync_users`.
 
-Por defecto crea `app/console/commands/greet_command.py` con la clase `GreetCommand`. La ruta depende de `app_console_commands`; admite subdirectorios, por ejemplo `reports/export`. Prefiere nombres `snake_case`: `BuildReport` se convierte en `buildreport_command.py`, mientras que `build_report` produce `build_report_command.py`. Añade los sufijos `Command` y `_command` si faltan, crea directorios y no sobrescribe archivos existentes. Consulta [todos los generadores](/es/console/built-in-generators).
+Por defecto, `sync_users` crea `app/console/commands/sync_users_command.py` con la clase `SyncUsersCommand`. El generador escribe las cadenas de Python entre comillas dobles como `signature: str = "app:sync_users"` y `description: str = "Sincroniza usuarios."`. Las secuencias de escape del literal de Python conservan la descripción introducida. Al cargarla para la ayuda, Reactor elimina los espacios en blanco de los extremos y exige que quede texto. Ejecuta `python -B reactor app:sync_users --help` para ver esa descripción antes de implementar el comando.
 
-La plantilla importa `ClassVar`, `Argument` y `BaseCommand`, declara firma, descripción y una lista vacía de argumentos. Su `async handle(self) -> None` lanza `NotImplementedError("Implement the command logic.")`: debes reemplazar ese cuerpo antes de utilizarla.
+El generador utiliza el directorio configurado en `app_console_commands` y admite subdirectorios como `reports/export`. Usa nombres en `snake_case` para conservar la separación de palabras. Por ejemplo, `BuildReport` se convierte en `buildreport_command.py` y `build_report` produce `build_report_command.py`. El generador añade los sufijos `_command` y `Command` si faltan, crea los directorios necesarios y rechaza los archivos existentes o las firmas ya registradas. Consulta [todos los generadores](/es/console/built-in-generators).
+
+La plantilla importa `ClassVar`, `Argument` y `BaseCommand` e incluye una lista de argumentos vacía. Sustituye el `NotImplementedError` de `async handle(self) -> None` por la operación que debe realizar el comando.
 
 ## Completar y ejecutar el comando
 
-Este módulo completo puede sustituir el archivo generado:
+Para probar un ejemplo ejecutable con argumentos, guarda este otro comando en `app/console/commands/greet_command.py`.
 
 ```python
 from typing import ClassVar
@@ -81,7 +83,9 @@ La primera ejecución imprime dos saludos. `--times 0` devuelve `2`; un envío v
 
 El loader descubre módulos de `app_console_commands` y clases derivadas de `BaseCommand` **definidas en cada módulo**. Importar una clase desde otro archivo no la registra otra vez. El directorio debe ser importable dentro de la aplicación; no necesitas editar un registro central por cada comando.
 
-Las firmas de clases se recortan y se validan con el patrón `[a-z][a-z0-9]*(?::[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?`. Son válidas `greet`, `app:greet` y `reports:build-daily`; `my-command`, `reports:daily:build` o `App:Greet` no lo son. Los argumentos se declaran con `Argument`, no dentro de `signature`.
+En la versión 1.13.1, el generador y el cargador de clases admiten `sync_users`, `sync-users`, `app:sync_users` y `app:sync-users`. Cada grafía identifica un comando distinto. Si registras solo `app:sync_users`, invócalo con el guion bajo.
+
+Tanto el espacio de nombres opcional como el nombre del comando empiezan con una letra ASCII minúscula. El espacio de nombres puede continuar con letras ASCII minúsculas y dígitos y termina con un único signo de dos puntos. En el nombre del comando también puedes escribir un guion bajo o un guion entre grupos de letras y dígitos. El patrón completo es `(?:[a-z][a-z0-9]*:)?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*`. El generador rechaza, por ejemplo, `my_app:sync`, `my-app:sync`, `app:sync__users`, `app:sync-`, `reports:daily:build` y `App:Greet`. El cargador de clases elimina los espacios de los extremos antes de validar la firma.
 
 Las fuentes se cargan en orden: comandos nativos, clases de aplicación y registros de rutas. El registro final es un diccionario por firma: una definición posterior puede sustituir la anterior. Asigna firmas propias y únicas; el generador rechaza las que ya conoce. Consulta [caché y descubrimiento](/es/console/command-cache) si una modificación no aparece.
 

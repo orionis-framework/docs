@@ -322,7 +322,7 @@ O el comando directo del framework instalado en ese entorno:
 orionis route:list
 ```
 
-Ambos muestran las rutas HTTP registradas, ordenadas por URI, y su total. La tabla incluye `Method` (método HTTP), `URI` (path), `Name` (nombre), `Action` (manejador) y `Middleware`. Utilízala para comprobar los prefijos, parámetros, acciones y middleware heredados de los grupos.
+Ambos muestran las rutas HTTP y WebSocket registradas, ordenadas por URI, y su total. La columna `Method` contiene un verbo HTTP o `WEBSOCKET`. Las demás columnas son `URI`, `Name`, `Action` y `Middleware`. Utilízala para comprobar los prefijos, parámetros, acciones y middleware heredados de los grupos.
 
 :::note
 La columna `Middleware` muestra los middleware explícitos de aplicación, grupos y rutas. Las capas automáticas de API y WEB representadas en los gráficos no aparecen en esa columna.

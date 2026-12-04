@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-The official installer downloads the selected branch, prepares a project-local Python environment and generates its application key. Installer **1.2.0** can resolve a newer framework from the stack’s dependency range. To follow this manual on **Orionis 1.10.3**, start with the [pinned Blank project](#obtain-a-stack-manually).
+The official installer downloads the selected branch, prepares a project-local Python environment and generates its application key. Installer **1.2.0** can resolve a newer framework from the stack’s dependency range. To follow this manual on **Orionis 1.13.1**, start with the [pinned Blank project](#obtain-a-stack-manually).
 
 ## Prerequisites
 
@@ -355,15 +355,15 @@ CORS_ALLOW_ORIGINS="list:[]"
 Install the release in the project environment, generate the application's key and run the two sample tests:
 
 ```bash
-uv add --python 3.14 "orionis==1.10.3"
+uv add --refresh-package orionis --python 3.14 "orionis==1.13.1"
 uv run python -B reactor key:generate
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 uv run --locked python -X utf8 -B reactor test
 ```
 
-Bootstrap can generate `APP_KEY` before `key:generate` runs. A message that the key is already set means you can continue. Expect `1.10.3` and two passing tests. Keep `pyproject.toml` and `uv.lock` in version control. Keep `.env` private. Continue to [your first HTTP endpoint](/en/getting-started/quick-start). The Blank example uses local services and needs no migrations.
+Bootstrap can generate `APP_KEY` before `key:generate` runs. A message that the key is already set means you can continue. Expect `1.13.1` and two passing tests. Keep `pyproject.toml` and `uv.lock` in version control. Keep `.env` private. Continue to [your first HTTP endpoint](/en/getting-started/quick-start). The Blank example uses local services and needs no migrations.
 
-For a different stack, select a revision compatible with your target framework from the [stack table](#available-stacks), preserve any driver extras when pinning the package (for example, `orionis[pgsql]==1.10.3`), and [prepare its tables](#migrations-and-initial-data) if needed. A manual clone retains the skeleton's Git history and remote. A branch ZIP from GitHub contains the same files without Git metadata.
+For a different stack, select a revision compatible with your target framework from the [stack table](#available-stacks), preserve any driver extras when pinning the package (for example, `orionis[pgsql]==1.13.1`), and [prepare its tables](#migrations-and-initial-data) if needed. A manual clone retains the skeleton's Git history and remote. A branch ZIP from GitHub contains the same files without Git metadata.
 
 ## Considerations and recovery
 

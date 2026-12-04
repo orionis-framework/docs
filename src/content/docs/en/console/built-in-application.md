@@ -137,7 +137,7 @@ List Reactor's loaded command registry.
 
 Takes no arguments or command-specific options; automatic help remains available.
 
-Display signatures and descriptions for native commands, discovered application commands and route-defined commands. It takes no filters or command names as arguments. To inspect a signature's options, run that signature with `--help`.
+Lists signatures and descriptions for native commands, discovered application commands and console routes. For example, the framework repository's `routes/console.py` registers `example:command` with the description `Print a random inspirational quote.` The usage panel includes `python reactor make:http-controller --help` as an example of how to inspect a command's options.
 
 ```shell
 orionis list
@@ -201,11 +201,11 @@ python -B reactor packages --list
 
 ## route:list
 
-Inspect registered HTTP routes.
+Inspect registered HTTP and WebSocket routes.
 
 Takes no arguments or command-specific options; automatic help remains available.
 
-Load routes through `RouteLoader` and display method, URI, name, action and compiled middleware, ordered by path. It has no `--path`, `--method` or JSON-format flags. An empty registry reports the problem and returns `1`; a populated registry returns `0`.
+The table shows the method, URI, name, action and compiled middleware for each route, sorted by URI. WebSocket registrations show `WEBSOCKET` in the `Method` column. It has no `--path`, `--method` or JSON-format flags. An empty registry reports the problem and returns `1`; a populated registry returns `0`.
 
 ```shell
 orionis route:list

@@ -11,25 +11,27 @@ A command exposes an operation through a CLI signature, its arguments and a `han
 
 ## Generate the file
 
-From the project root, use either alternative:
+From the project root in Orionis 1.13.1, run one of these commands to generate `app:sync_users`.
 
 ```shell
-orionis make:console-command greet --signature app:greet --description "Print a greeting."
+orionis make:console-command sync_users --signature app:sync_users --description "Synchronize users."
 ```
 
 ```shell
-python -B reactor make:console-command greet --signature app:greet --description "Print a greeting."
+python -B reactor make:console-command sync_users --signature app:sync_users --description "Synchronize users."
 ```
 
-`name` is required, as is `--signature` / `-s`. `--description` / `-d` is optional; when omitted, the template receives `A custom console command.`. The generator checks the signature format and whether it is already registered.
+`name` determines the file and class. `--signature` (short form `-s`) sets the name you type in the CLI. Both are required. `--description` (`-d`) defaults to `A custom console command.`. Run `orionis make:console-command --help` to see the options and the `app:sync_users` example.
 
-By default, it creates `app/console/commands/greet_command.py` with class `GreetCommand`. The location depends on `app_console_commands`; subdirectories such as `reports/export` are supported. Prefer `snake_case` names: `BuildReport` becomes `buildreport_command.py`, whereas `build_report` produces `build_report_command.py`. It adds `Command` and `_command` suffixes when absent, creates directories and does not overwrite existing files. See [all generators](/en/console/built-in-generators).
+By default, `sync_users` creates `app/console/commands/sync_users_command.py` with the class `SyncUsersCommand`. The generator writes the Python strings in double quotes as `signature: str = "app:sync_users"` and `description: str = "Synchronize users."`. Escapes in the Python literal preserve the supplied description. When loading it for help, Reactor trims surrounding whitespace and requires a nonempty result. Run `python -B reactor app:sync_users --help` to see that description before implementing the command.
 
-The template imports `ClassVar`, `Argument` and `BaseCommand`, and declares the signature, description and an empty argument list. Its `async handle(self) -> None` raises `NotImplementedError("Implement the command logic.")`: replace this body before using the command.
+The generator uses the configured `app_console_commands` directory and accepts subdirectories such as `reports/export`. Use `snake_case` names to preserve word boundaries. For example, `BuildReport` becomes `buildreport_command.py` while `build_report` produces `build_report_command.py`. The generator adds the `_command` and `Command` suffixes when absent, creates missing directories and rejects existing files or registered signatures. See [all generators](/en/console/built-in-generators).
+
+The template imports `ClassVar`, `Argument` and `BaseCommand` and includes an empty argument list. Replace the `NotImplementedError` in `async handle(self) -> None` with the operation the command should perform.
 
 ## Complete and run the command
 
-This complete module can replace the generated file:
+For a runnable example with arguments, save this separate command as `app/console/commands/greet_command.py`.
 
 ```python
 from typing import ClassVar
@@ -81,7 +83,9 @@ Import `BaseCommand` from `orionis.console.base`. It extends `Console` and the `
 
 The loader discovers modules in `app_console_commands` and subclasses of `BaseCommand` **defined in each module**. Importing a class from another file does not register it again. The directory must be importable within the application; there is no central registry to edit for every command.
 
-Class signatures are stripped and validated against `[a-z][a-z0-9]*(?::[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?`. `greet`, `app:greet` and `reports:build-daily` are valid; `my-command`, `reports:daily:build` and `App:Greet` are not. Declare arguments with `Argument`, not inside `signature`.
+In 1.13.1, the generator and class loader accept `sync_users`, `sync-users`, `app:sync_users` and `app:sync-users`. Each spelling is a distinct command. If you register only `app:sync_users`, invoke it with the underscore.
+
+The optional namespace and the command name each start with a lowercase ASCII letter. The namespace can then contain lowercase ASCII letters and digits, followed by a single colon. The command name can also use single underscores or hyphens between groups of letters and digits. The full pattern is `(?:[a-z][a-z0-9]*:)?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*`. Examples rejected by the generator include `my_app:sync`, `my-app:sync`, `app:sync__users`, `app:sync-`, `reports:daily:build` and `App:Greet`. The class loader trims surrounding whitespace before validation.
 
 Sources load in order: native commands, application classes and route registrations. The final registry is a dictionary keyed by signature: a later definition can replace an earlier one. Choose distinct application signatures; the generator rejects those it already knows. See [cache and discovery](/en/console/command-cache) when a change does not appear.
 

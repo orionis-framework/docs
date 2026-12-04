@@ -322,7 +322,7 @@ Or the framework's direct command installed in that environment:
 orionis route:list
 ```
 
-Both show the registered HTTP routes sorted by URI, along with their total. The table includes `Method` (HTTP method), `URI` (path), `Name` (route name), `Action` (handler) and `Middleware`. Use it to check prefixes, parameters, actions and middleware inherited from groups.
+Both list registered HTTP and WebSocket routes in URI order and report the total. The `Method` column shows an HTTP verb or `WEBSOCKET`. The remaining columns are `URI`, `Name`, `Action` and `Middleware`. Use it to check prefixes, parameters, actions and middleware inherited from groups.
 
 :::note
 The `Middleware` column shows explicit application, group and route middleware. The automatic API and WEB layers shown in the diagrams do not appear in this column.
