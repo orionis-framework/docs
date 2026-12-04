@@ -545,7 +545,11 @@ column.name = "title"
 
 ### Estado público adicional de `ColumnDefinition`
 
-Además de las opciones anteriores, están disponibles name (string inicialmente vacío), column_type (`ColumnType` obligatorio), is_primary/is_nullable/is_unique/has_index/is_auto_increment (False), comment_text (None), foreign_ref (None o `ForeignReference`) y default_value (sentinela privado de ausencia). Consulta hasDefault en lugar de comparar la sentinela. Los métodos fluidos son la forma de configurar esas propiedades. No se ofrece conversión, validación de datos de negocio ni acceso al motor desde estos metadatos.
+Además de las opciones anteriores, están disponibles name (string inicialmente vacío), column_type (`ColumnType` obligatorio), is_primary/is_nullable/is_unique/has_index/is_auto_increment (False), comment_text (None) y foreign_ref (None o `ForeignReference`).
+
+`default_value` guarda el valor o la función que se pasó a `default()` y comienza con un marcador privado de ausencia. `default_sql` guarda la expresión SQL que se pasó a `defaultRaw()` y comienza en `None`. Usa `hasDefault()` para consultar si se declaró cualquiera de los dos. [Modificadores de columna](/es/database/schema-modifiers#columndefinition-defaultraw)
+
+Los métodos fluidos son la forma de configurar esas propiedades. No se ofrece conversión, validación de datos de negocio ni acceso al motor desde estos metadatos.
 
 ## `ColumnType`
 

@@ -7,7 +7,7 @@ lastUpdated: false
 
 ## 1. Install the project
 
-Use the [Blank project for Orionis 1.13.1](/en/getting-started/installation#obtain-a-stack-manually). It includes the route file and uses local services. After the two sample tests pass, keep your terminal in the directory containing `reactor` and `pyproject.toml`. If you used the installer, check `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"` to see which framework it resolved.
+Use the [Blank project for Orionis 1.13.2](/en/getting-started/installation#obtain-a-stack-manually). It includes the route file and uses local services. After the two sample tests pass, keep your terminal in the directory containing `reactor` and `pyproject.toml`. If you used the installer, check `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"` to see which framework it resolved.
 
 ## 2. Start the development server
 

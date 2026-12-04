@@ -543,7 +543,11 @@ column.name = "title"
 
 ### Additional public `ColumnDefinition` state
 
-In addition to the options above, available properties are name (initially empty string), column_type (required `ColumnType`), is_primary/is_nullable/is_unique/has_index/is_auto_increment (False), comment_text (None), foreign_ref (None or `ForeignReference`), and default_value (a private absence sentinel). Use hasDefault rather than comparing that sentinel. Configure these properties through fluent methods. These metadata expose neither business data validation nor direct backend access.
+In addition to the options above, available properties are name (initially empty string), column_type (required `ColumnType`), is_primary/is_nullable/is_unique/has_index/is_auto_increment (False), comment_text (None), and foreign_ref (None or `ForeignReference`).
+
+`default_value` holds the value or callable set by `default()` and initially contains a private sentinel. `default_sql` holds the SQL expression set by `defaultRaw()` and initially contains `None`. Use `hasDefault()` to check for either form. [Column modifiers](/en/database/schema-modifiers#columndefinition-defaultraw)
+
+Configure these properties through fluent methods. These metadata expose neither business data validation nor direct backend access.
 
 ## `ColumnType`
 

@@ -11,7 +11,7 @@ A command exposes an operation through a CLI signature, its arguments and a `han
 
 ## Generate the file
 
-From the project root in Orionis 1.13.1, run one of these commands to generate `app:sync_users`.
+From the project root, run one of these commands to generate `app:sync_users`.
 
 ```shell
 orionis make:console-command sync_users --signature app:sync_users --description "Synchronize users."
@@ -83,7 +83,7 @@ Import `BaseCommand` from `orionis.console.base`. It extends `Console` and the `
 
 The loader discovers modules in `app_console_commands` and subclasses of `BaseCommand` **defined in each module**. Importing a class from another file does not register it again. The directory must be importable within the application; there is no central registry to edit for every command.
 
-In 1.13.1, the generator and class loader accept `sync_users`, `sync-users`, `app:sync_users` and `app:sync-users`. Each spelling is a distinct command. If you register only `app:sync_users`, invoke it with the underscore.
+Since 1.13.1, the generator and class loader accept `sync_users`, `sync-users`, `app:sync_users` and `app:sync-users`. Each spelling is a distinct command. If you register only `app:sync_users`, invoke it with the underscore.
 
 The optional namespace and the command name each start with a lowercase ASCII letter. The namespace can then contain lowercase ASCII letters and digits, followed by a single colon. The command name can also use single underscores or hyphens between groups of letters and digits. The full pattern is `(?:[a-z][a-z0-9]*:)?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*`. Examples rejected by the generator include `my_app:sync`, `my-app:sync`, `app:sync__users`, `app:sync-`, `reports:daily:build` and `App:Greet`. The class loader trims surrounding whitespace before validation.
 

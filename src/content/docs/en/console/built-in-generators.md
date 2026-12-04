@@ -205,6 +205,8 @@ orionis make:http-controller user --invoke --api
 python -B reactor make:http-controller user --invoke --api
 ```
 
+[See the generated files for all four controller variants](/en/http/controllers#resource-controllers).
+
 <a id="command-make-http-middleware"></a>
 
 ## make:http-middleware
