@@ -133,7 +133,7 @@ When the route is invoked, the worker executes the job and Storage writes `recor
 
 A worker reserves messages for a limited time; an interruption can let another consumer recover them. Persistence does not guarantee that an external effect happens exactly once. [Retries and failures](/en/queues/failures-and-retries) explain exceptions, timeouts, and expired reservations.
 
-For a development check, submit `POST /records/17/process` and run `orionis queue:work database --queue default --stop-when-empty` with the same configuration. The file `records/17.txt` on the `local` disk should contain `17`. The response ID confirms dispatch. The file confirms that `handle()` ran.
+To observe both stages in development, start with no worker and a record ID whose file does not exist. For ID `17`, submit `POST /records/17/process`. Expect HTTP `202` and a `job_id`. Then run `orionis queue:work database --queue default --stop-when-empty` from the same project. After the worker exits, `records/17.txt` on the `local` disk contains the line `Processed record 17`.
 
 ## Documentation guide
 

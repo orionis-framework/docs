@@ -141,7 +141,7 @@ Mantén `autoescape=True` para páginas HTML. Escapa el contenido insertado, sin
 
 El entorno utiliza `jinja2.Undefined`: una variable ausente puede imprimirse vacía, mientras otras operaciones sobre ella sí pueden fallar. Pasa un contexto explícito y comprueba las páginas con datos completos y vacíos. Las plantillas son código confiable de tu aplicación; este entorno no utiliza el sandbox de Jinja.
 
-Una plantilla ausente produce `ViewTemplateNotFoundException`; los errores de sintaxis o renderizado se convierten en `ViewRenderException` con su causa original. Un `ViewRenderException` nativo no se envuelve otra vez. La saturación de workers conserva `WorkQueueFullError`, sin convertirlo en un error de plantilla. Revisa el nombre, rutas y causa antes de limpiar cachés. Consulta [excepciones HTTP](/es/http/exceptions).
+Si falta la plantilla indicada en `View.make()`, esperar la vista lanza `ViewTemplateNotFoundException`. Si esa plantilla existe pero falta un `include` obligatorio o una plantilla padre, el renderizado lanza `ViewRenderException` con `TemplateNotFound` de Jinja como causa. Los errores de sintaxis también generan `ViewRenderException`. La saturación de workers propaga `WorkQueueFullError`. Comprueba el nombre, las rutas y la causa original antes de limpiar las cachés. Consulta [excepciones HTTP](/es/http/exceptions).
 
 Para añadir filtros, globals, tests o etiquetas, utiliza un [provider de vistas](/es/views/providers-and-extensions). La configuración anterior controla carga y caché; el provider amplía el entorno compartido antes de atender peticiones.
 

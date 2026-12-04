@@ -1,0 +1,89 @@
+ruta	ordinal	fuentes	contraste
+application	1	orionis/foundation/application.py, orionis/container/container.py	La aplicación prepara el contenedor antes de despachar HTTP o consola
+application/configuration	1	orionis/foundation/core_config.py, orionis/foundation/application.py	Las secciones se construyen y validan antes de publicar la configuración
+application/container	1	orionis/container/container.py	La resolución conserva los argumentos explícitos y construye las dependencias restantes
+application/container/facades	3	orionis/container/facades/facade.py	La fachada distingue la instancia fijada de la llamada diferida
+application/container/providers	4	orionis/foundation/core_providers.py	El registro síncrono precede al arranque asíncrono pendiente
+application/container/scopes-and-concurrency	3	orionis/http/kernel.py, orionis/container/container.py	La petición obtiene su contexto y lo libera al terminar
+application/container/scopes-and-concurrency	4	orionis/console/core/reactor.py, orionis/container/container.py	La ejecución de consola abre y cierra su ámbito
+application/lifecycle	1	orionis/foundation/application.py, orionis/foundation/core_providers.py	create prepara configuración, registros y boot inicial
+application/lifecycle	2	orionis/foundation/lifespan/startup.py, orionis/foundation/lifespan/shutdown.py	Se distinguen inicio, manejo de peticiones y cierre
+application/lifecycle	3	orionis/console/cli.py, orionis/console/kernel.py	El arranque de consola importa bootstrap y devuelve el código de salida
+application/paths-and-caching	2	orionis/foundation/application.py, orionis/foundation/directory.py	El directorio de compilación pertenece al proyecto y las instancias al proceso
+application/server-entrypoints	4	orionis/foundation/application.py, orionis/http/kernel.py	El tipo de scope determina el despacho
+authentication	3	orionis/auth/manager.py, orionis/auth/authorization/authorizer.py	Resolver credenciales y autorizar el recurso son operaciones distintas
+authentication/account-recovery	4	orionis/auth/passwords/broker.py	El broker aplica validez temporal del token y cambio de contraseña
+authentication/middleware	1	orionis/auth/manager.py, orionis/http/kernel.py	Se restaura la sesión antes de autorizar la petición protegida
+authentication/policies	3	orionis/auth/authorization/authorizer.py, orionis/auth/authorization/policy.py	Se resuelve la política antes de ejecutar la decisión
+authentication/session-authentication	3	orionis/auth/guards/session_guard.py	El guard usa el identificador de sesión al resolver el usuario
+cache	2	orionis/cache/cache_manager.py, orionis/cache/repository.py	El gestor elige el almacén que respalda el repositorio
+cache/locks	4	orionis/cache/locks/lock.py, orionis/cache/repository.py	La segunda lectura se sitúa dentro del bloqueo
+cache/source-artifacts	3	orionis/cache/file_based_cache.py	La reutilización exige metadatos válidos para los archivos fuente
+console	9	orionis/console/core/reactor.py, orionis/console/tasks/schedule.py	La agenda delega la ejecución del comando en Reactor
+console/command-cache	1	orionis/console/core/loader.py	El registro distingue la carga en memoria y la caché persistida
+console/reactor-and-injection	3	orionis/console/core/reactor.py, orionis/container/container.py	Reactor analiza argumentos e invoca el manejador con el contenedor
+console/scheduler-listeners	2	orionis/console/tasks/schedule.py, orionis/console/core/reactor.py	Un estado de salida del comando se distingue de una excepción propagada a la tarea
+console/task-scheduling	1	orionis/console/tasks/schedule.py, orionis/foundation/core_scheduler.py	El scheduler usa la agenda y el backend configurado
+cryptography/encryption	1	orionis/encrypter/encrypter.py	El cifrado y descifrado comparten el cifrador configurado
+cryptography/encryption/encrypting-values	6	orionis/encrypter/encrypter.py	Se codifica el texto antes de construir el token
+cryptography/hashing	1	orionis/hashing/hash_manager.py	La verificación usa el algoritmo del hash y admite evaluar rehash
+database	1	orionis/database/connection_manager.py, orionis/database/connection.py	La conexión selecciona el driver para ejecutar la operación compilada
+database/migrations	5	orionis/database/migrations/migrator.py	El migrador registra las migraciones y controla las transacciones
+database/query-plans	1	orionis/database/compiler.py, orionis/database/connection.py	Planes, compilador, argumentos y driver son etapas distintas
+database/schema	1	orionis/database/schema/schema.py, orionis/database/migrations/migrator.py	Schema materializa la definición dentro de la migración
+database/seeders	3	orionis/database/seeders/runner.py	El runner registra la identidad aplicada y revierte fallos
+database/transactions	1	orionis/database/transaction.py	La salida del contexto confirma o revierte según la excepción
+deployment	1	orionis/foundation/application.py, orionis/http/layer/shared/proxies.py	La topología propone un proxy delante del punto de entrada HTTP
+deployment/docker	1	orionis/console/commands/serve/launch.py, orionis/http/layer/shared/proxies.py	Caddy conecta al puerto ASGI del servicio app
+deployment/linux	1	orionis/console/commands/serve/launch.py, orionis/http/layer/shared/proxies.py	Nginx y systemd se muestran como componentes externos al proceso ASGI
+deployment/reverse-proxies	2	orionis/http/layer/shared/proxies.py, orionis/http/request.py	El esquema y la IP dependen del salto de proxy autorizado
+deployment/windows-server	1	orionis/console/commands/serve/launch.py, orionis/foundation/application.py	WinSW supervisa el proceso que sirve el bootstrap ASGI
+environment	1	orionis/environment/core/dot_env.py, orionis/environment/facade.py	Env resuelve los valores tipados del entorno
+environment/compiled-configuration	2	orionis/foundation/core_config.py, orionis/environment/core/dot_env.py	El snapshot de configuración tiene un ciclo distinto de la lectura de variables
+getting-started/architecture-and-lifecycle	1	orionis/http/kernel.py, orionis/foundation/application.py	La aplicación delega el procesamiento HTTP al kernel
+getting-started/architecture-and-lifecycle	3	orionis/foundation/lifespan/startup.py, orionis/foundation/lifespan/shutdown.py	La vida del servidor incluye callbacks de arranque y apagado
+http/middleware	5	orionis/http/kernel.py, orionis/http/middleware.py	La respuesta retorna por la cadena de middleware en orden inverso
+http/routing	1	orionis/http/kernel.py	Las capas compartidas preceden al contexto y la ruta API
+http/routing	2	orionis/http/kernel.py	El contexto WEB agrega sus capas de sesión y CSRF
+localization	3	orionis/localization/repository.py, orionis/localization/translator.py	Se resuelve el mensaje en el idioma seleccionado con fallback
+logging	3	orionis/logging/logger.py	El nivel y el canal determinan si el registro alcanza el archivo
+logging/rotation-and-lifecycle	3	orionis/logging/logger.py	El canal aplica sufijo y política de retención al archivo
+mail	3	orionis/mail/manager.py, orionis/mail/composer.py	La composición precede al transporte y su resultado
+mail/content-and-views	5	orionis/mail/composer.py, orionis/view/engine.py	Las vistas de texto y HTML se resuelven antes de entregar
+mail/sending-and-results	16	orionis/mail/manager.py, orionis/mail/composer.py	Await materializa el envío y el resultado del transporte
+mcp	1	orionis/mcp/manager.py, orionis/mcp/dispatcher.py	Registro, selección de operación y respuesta JSON-RPC
+mcp/advanced-workflows	2	orionis/mcp/dispatcher.py, orionis/mcp/streams.py	El progreso se emite antes del resultado correlacionado
+mcp/http-and-clients	9	orionis/mcp/transport/http.py	El transporte admite respuesta JSON o flujo SSE
+mcp/servers-and-routes	3	orionis/mcp/manager.py, orionis/mcp/dispatcher.py	El servidor registrado resuelve la petición y su ámbito
+mcp/stdio-and-configuration	5	orionis/mcp/transport/stdio.py, orionis/mcp/transport/standard_io.py	STDIO enmarca los mensajes mediante saltos de línea
+orm	1	orionis/orm/model.py, orionis/orm/query_builder.py	El modelo delega consultas y rehidrata sus atributos
+orm/eager-loading	1	orionis/orm/query_builder.py, orionis/orm/relations/mixin.py	La carga anticipada agrupa la consulta de la relación
+orm/events	1	orionis/orm/model.py, orionis/orm/events.py	Los eventos previos pueden cancelar la persistencia
+orm/querying	1	orionis/orm/query_builder.py	El terminal determina la forma del resultado hidratado
+orm/relationships	1	orionis/orm/relations/has_one.py	La clave foránea está en el perfil y enlaza al equipo
+orm/relationships	3	orionis/orm/relations/has_many.py	Varios jugadores pueden apuntar al mismo equipo
+orm/relationships	5	orionis/orm/relations/belongs_to.py	El jugador contiene la clave foránea del equipo
+orm/relationships	7	orionis/orm/relations/belongs_to_many.py	La relación usa dos claves de la tabla pivote
+queues	1	orionis/queues/manager.py, orionis/queues/worker.py	El gestor despacha y el worker reserva el trabajo persistido
+queues/drivers-and-configuration	5	orionis/queues/worker.py, orionis/queues/manager.py	La reserva, la confirmación y la expiración son transiciones diferentes
+queues/execution-modes	1	orionis/queues/manager.py, orionis/queues/worker.py	Despacho y consumo persistentes pueden ocurrir en procesos separados
+queues/failures-and-retries	5	orionis/queues/worker.py, orionis/queues/failed/repository.py	El fallo terminal se registra antes de completar su transición
+queues/workers	10	orionis/queues/worker.py	La reserva inicia la ejecución en un ámbito y termina según su resultado
+realtime	1	orionis/realtime/runtime.py, orionis/http/sse.py	WebSocket y el flujo HTTP SSE tienen entradas distintas
+realtime/chat	6	orionis/realtime/runtime.py, orionis/realtime/groups.py	El runtime separa la difusión de la resolución de la invocación
+realtime/groups-and-deployment	3	orionis/realtime/runtime.py, orionis/realtime/groups.py	Límites y cierre afectan a las invocaciones pendientes de la conexión
+realtime/hubs-and-methods	10	orionis/realtime/runtime.py, orionis/realtime/hub.py	El runtime gestiona instancias de hub y cierre de la conexión
+realtime/javascript-client	6	orionis/realtime/protocol.py, orionis/realtime/runtime.py	La negociación y las invocaciones preceden al cierre del cliente
+realtime/protocol-and-streaming	9	orionis/realtime/protocol.py, orionis/realtime/runtime.py	La finalización porta el identificador de la invocación
+realtime/routing-and-lifecycle	4	orionis/foundation/application.py, orionis/realtime/runtime.py	El enrutamiento enlaza el manejador antes de ejecutar la conexión
+realtime/streaming-and-sse	3	orionis/http/sse.py, orionis/http/kernel.py	El flujo HTTP produce eventos y libera el ámbito al terminar
+realtime/websocket	6	orionis/http/kernel.py, orionis/http/websocket.py	El kernel comprueba capacidad y ejecuta las capas de WebSocket
+sessions	1	orionis/session/manager.py, orionis/session/session.py	La petición restaura o crea la sesión y la respuesta persiste los cambios
+sessions/configuration-and-security	3	orionis/session/manager.py, orionis/session/session.py	La política de cookie y la persistencia siguen el estado de sesión
+storage	1	orionis/storage/manager.py, orionis/storage/stream.py	El gestor selecciona el disco y el stream controla el descriptor abierto
+storage/temporary-files-and-contexts	1	orionis/storage/stream.py	El contexto asíncrono controla apertura y limpieza
+testing	1	orionis/test/core/engine.py, orionis/console/core/reactor.py	El motor ejecuta los casos y devuelve el resultado agregado
+testing/cases-and-decorators	1	orionis/test/cases/case.py, orionis/test/core/engine.py	Los hooks se organizan por método y clase
+utilities/introspection	1	orionis/introspection/reflection.py, orionis/introspection/dependencies/reflection.py	La fachada deriva la inspección al reflector especializado
+views	3	orionis/view/engine.py, orionis/http/responses.py	La salida renderizada se entrega al consumidor HTTP o directamente como texto
+

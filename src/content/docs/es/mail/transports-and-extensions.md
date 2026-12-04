@@ -80,7 +80,7 @@ async def deliver_prepared(
     )
 ```
 
-Proporciona opciones validadas mediante `SmtpSettings.fromConfig()`, con timeout de socket finito, y mensajes ya preparados. El transporte abre una conexión, negocia TLS y autentica una vez, envía los sobres en orden y cierra la conexión. No comparte conexiones entre lotes ni credenciales. Un iterable vacío retorna `()`; superar 100 mensajes produce `ValueError` antes de enviar. La comprobación consume como máximo el límite más un elemento del iterable.
+Proporciona opciones validadas mediante `SmtpSettings.fromConfig()`, con timeout de socket finito, y mensajes ya preparados. El transporte abre una conexión por lote no vacío, aplica el modo de cifrado configurado y se autentica una vez si se proporcionan credenciales. Envía los sobres en orden y cierra la conexión. No comparte conexiones entre lotes ni credenciales. Un iterable vacío retorna `()`; superar 100 mensajes produce `ValueError` antes de enviar. La comprobación consume como máximo el límite más un elemento del iterable.
 
 El pool dedicado admite **4 lotes activos y 16 pendientes por proceso**; la saturación produce `WorkQueueFullError`. La aceptación parcial de destinatarios sigue generando su `MailResult` habitual. Si falla una transacción, `MailBatchException.completed` conserva los resultados confirmados anteriores y `failed_index` identifica la primera transacción fallida o incierta; no se intentan mensajes posteriores. Importa la excepción desde `orionis.mail.exceptions`.
 

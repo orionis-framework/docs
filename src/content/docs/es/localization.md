@@ -11,7 +11,7 @@ El componente `orionis/localization` es el motor de traducciones. Las vistas lo 
 
 ## Tu primera traducción
 
-Antes de la primera consulta en el esqueleto Blank, inicializa los archivos de idioma vacíos como objetos JSON. [Preparar los archivos de traducción](/es/localization/application-and-views).
+Antes de la primera consulta en el esqueleto Blank, inicializa los archivos de idioma vacíos como objetos JSON. [Preparar los archivos de traducción](/es/localization/application-and-views#preparar-los-mensajes).
 
 Crea `resources/lang/en/quickstart.json`:
 

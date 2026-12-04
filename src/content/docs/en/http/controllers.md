@@ -334,6 +334,10 @@ With the development server running and the default API prefix empty, send `GET 
 - `async response(response)` adapts outgoing responses, including early rejections. Preserve headers and status when adding protocol metadata.
 - `async exception(exception, request)` supplies the protocol response for execution failures after Orionis reports them. Here every such failure returns a fixed 500 envelope. A protocol that distinguishes authorization, validation or other failures must map those exceptions to its own statuses. The optional `isExpectedFailure(exception)` hook returns `False` by default and can classify expected protocol rejections for reporting. [HTTP exception handling](/en/http/exceptions)
 
+A policy can set the class attribute `monitor_disconnects = True` to enable proactive cancellation for its static path when the client disconnects. The default is `False`. The application reads the paths from the compiled policies at startup. [HTTP disconnection handling](/en/http/middleware)
+
+The `TransportAdapter` passed to `before` exposes synchronous methods on ASGI and RSGI. Read the remote address with `client()`, the URL scheme with `scheme()`, and the method and path with `method()` and `path()`. These four can return `None`. Use `headers()` to read request headers and `wantsJson()` to check the Accept header. `setClient(ip)`, `setScheme(value)` and `setState(key, value)` record overrides on the adapter. `getScope()` returns a dictionary with those overrides applied and preserves the original server scope.
+
 ## Organization and considerations
 
 Group controllers within `app/http/controllers` by responsibility or domain as the project grows; for example, `admin/user` generates a class inside `admin`. Use consistent names, Resource for a resource's actions and Invokable for specific operations. These are organizational recommendations, rather than router restrictions.

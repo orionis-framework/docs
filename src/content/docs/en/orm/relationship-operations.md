@@ -51,7 +51,7 @@ async def recruit(team: Team):
 ### `setRelation`
 
 ```text
-def setRelation(self, name: str, value: Any) -> Model
+def setRelation(self, name: str, value: Any) -> Self
 ```
 
 Stores a resolved result under `name` and returns the same model. Does not query or validate `value` type. Replaces any earlier value, including with `None`.
@@ -109,7 +109,7 @@ Persist parents and related records before linking them. SQL, FK and UNIQUE erro
 ### `getResults`
 
 ```text
-async def getResults(self) -> Collection
+async def getResults(self) -> Collection[TRelated]
 ```
 
 Equivalent to `get`: returns a `Collection` of related models. Parents without a key or links produce an empty collection.
@@ -139,7 +139,7 @@ copy = relation.clone()
 ### `get`
 
 ```text
-async def get(self) -> Collection
+async def get(self) -> Collection[TRelated]
 ```
 
 Resolves the pivot then selects models, returning `Collection`. First pivot resolution is reused by that builder until its pivot filters or links change through it. Use a new relationship to observe external changes.
@@ -229,7 +229,7 @@ async def has_tags(team: Team) -> bool:
 ### `wherePivot`
 
 ```text
-def wherePivot(self, column: str, *args: Any) -> BelongsToManyRelation[TRelated]
+def wherePivot(self, column: str, *args: Any) -> Self
 ```
 
 Adds a pivot-column filter: `(column, value)` or `(column, operator, value)`. Returns the same relation and invalidates previous resolution. Affects reads/membership, **not** `attach`, `detach`, `sync` or `toggle`; those mutate by parent and ids.
@@ -342,7 +342,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
@@ -359,7 +359,7 @@ relation.addEagerConstraints([team])
 ### `getResults`
 
 ```text
-async def getResults(self) -> Any
+async def getResults(self) -> TResult
 ```
 
 Executes the query with natural cardinality: HasOne/BelongsTo return a model or `None`; HasMany returns `Collection`. A null key produces absence without SQL. The base `Relation` implementation raises `NotImplementedError`; use a concrete kind.
@@ -376,7 +376,7 @@ async def resolve_relation(relation: Relation):
 ### `getEager`
 
 ```text
-async def getEager(self) -> Collection
+async def getEager(self) -> Collection[TRelated]
 ```
 
 Returns a `Collection` for the prepared batch, skipping SQL when no keys exist; otherwise reuses `get`. Does not assign results to parents by itself.
@@ -397,7 +397,7 @@ async def load_players(teams: list[Team]):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
@@ -420,7 +420,7 @@ async def load_related(parents: list[Team]):
 ### `noConstraints`
 
 ```text
-def noConstraints(cls, callback: Callable[[], Relation[Any]]) -> Relation[Any]
+def noConstraints[T](cls, callback: Callable[[], T]) -> T
 ```
 
 Class method running a synchronous zero-argument callback to build a relationship without its individual parent filter. Restores the setting in `finally` using isolated `ContextVar` state. Advanced eager loader tool: querying it without later restrictions can read all related records.
@@ -469,7 +469,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
@@ -503,7 +503,7 @@ async def resolve_relation(relation: Relation):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
@@ -526,7 +526,7 @@ async def load_related(parents: list[Team]):
 ### `getResults`
 
 ```text
-async def getResults(self) -> Collection
+async def getResults(self) -> Collection[TRelated]
 ```
 
 Executes the query with natural cardinality: HasOne/BelongsTo return a model or `None`; HasMany returns `Collection`. A null key produces absence without SQL. The base `Relation` implementation raises `NotImplementedError`; use a concrete kind.
@@ -543,7 +543,7 @@ async def resolve_relation(relation: Relation):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
@@ -599,7 +599,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
@@ -633,7 +633,7 @@ async def resolve_relation(relation: Relation):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
@@ -689,7 +689,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
@@ -706,7 +706,7 @@ relation.addEagerConstraints([team])
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.

@@ -50,7 +50,7 @@ article = Article({"title": "  First article  ", "status": "draft"})
 ### `query`
 
 ```text
-def query(cls) -> ModelQueryBuilder[Any]
+def query(cls) -> ModelQueryBuilder[Self]
 ```
 
 Synchronous class method: creates a fresh `ModelQueryBuilder` for the model table and connection without querying yet. Use a separate builder for each concurrent task.
@@ -98,7 +98,7 @@ assert connection is not None
 ### `all`
 
 ```text
-async def all(cls) -> Collection
+async def all(cls) -> Collection[Self]
 ```
 
 Async class method: returns a possibly empty `Collection` of models, honoring scopes and soft deletes. It hydrates every result; filter or paginate large tables.
@@ -113,7 +113,7 @@ async def list_articles():
 ### `find`
 
 ```text
-async def find(cls, key: Any) -> Model | None
+async def find(cls, key: Any) -> Self | None
 ```
 
 Looks up a scalar identity with default filters and returns a model or `None`. A list is not a multiple-identity lookup API; use `whereIn` instead.
@@ -129,7 +129,7 @@ async def optional_article(article_id: int):
 ### `findOrFail`
 
 ```text
-async def findOrFail(cls, key: Any) -> Model
+async def findOrFail(cls, key: Any) -> Self
 ```
 
 Like `find`, but absence raises `ModelNotFoundException`. SQL, configuration and cast failures remain independent errors.
@@ -144,7 +144,7 @@ async def require_article(article_id: int):
 ### `first`
 
 ```text
-async def first(cls) -> Model | None
+async def first(cls) -> Self | None
 ```
 
 Returns the first model or `None`. Without `orderBy`, which row comes first is unspecified; use `Article.orderBy(...).first()` when ordering matters.
@@ -159,7 +159,7 @@ async def first_article():
 ### `firstOrFail`
 
 ```text
-async def firstOrFail(cls) -> Model
+async def firstOrFail(cls) -> Self
 ```
 
 No-argument class variant raising `ModelNotFoundException` if no row exists. Chain the builder variant to apply filters.
@@ -174,7 +174,7 @@ async def require_any_article():
 ### `create`
 
 ```text
-async def create(cls, attributes: dict[str, Any]) -> Model
+async def create(cls, attributes: dict[str, Any]) -> Self
 ```
 
 Constructs, mass assigns and calls `save`; returns the model. Important: it returns that instance even when a listener vetoes `save`. To require a successful write, construct the instance and check the `save` boolean. SQL defaults are not reloaded.
@@ -284,7 +284,7 @@ identity = Article.newUniqueId()
 ### `fill`
 
 ```text
-def fill(self, attributes: dict[str, Any]) -> Any
+def fill(self, attributes: dict[str, Any]) -> Self
 ```
 
 Assigns each declared, permitted key in order and returns the same instance. A nonempty `fillable` overrides `guarded`; both empty allow every column. Unknown/disallowed keys raise `MassAssignmentException`. An error does not undo earlier assignments.
@@ -508,7 +508,7 @@ original = article.getOriginal()
 ### `syncOriginal`
 
 ```text
-def syncOriginal(self) -> Any
+def syncOriginal(self) -> Self
 ```
 
 Copies current values into a new original snapshot and returns the same instance, without persistence or clearing `getChanges`. The snapshot is published only after every value copies successfully; a copy failure preserves the previous snapshot. Calling this before saving hides those changes from the next UPDATE.
@@ -529,7 +529,7 @@ These methods preserve filters, scopes and soft deletion visibility. SQL queries
 ### `get`
 
 ```text
-async def get(self) -> Collection
+async def get(self) -> Collection[TModel]
 ```
 
 Executes the plan, hydrates each row with casts, fires `retrieved` in order, then loads requested relationships. Returns `Collection`; propagates `QueryException`, cast/listener errors and `RelationNotFoundException`.
@@ -619,7 +619,7 @@ async def title_of(article_id: int):
 ### `pluck`
 
 ```text
-async def pluck(self, column: str) -> Collection
+async def pluck(self, column: str) -> Collection[Any]
 ```
 
 Projects a column on a clone and returns a `Collection` of values, preserving `None`. Runs hydration/retrieved. Retain needed keys when combining projections and relationships; this does not accept Collection.pluck's second `key` argument.

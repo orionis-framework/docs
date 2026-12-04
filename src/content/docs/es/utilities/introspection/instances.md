@@ -440,6 +440,8 @@ def getAttributeDocstring(self, name: str) -> str | None: ...
 
 Obtiene el `__doc__` del valor del atributo, o `None`; no extrae comentarios de la declaración. `name` es obligatorio y admite privados propios. Lanza `AttributeError` si no existe.
 
+Este método pertenece a la clase concreta `ReflectionInstance` que se usa al comienzo de la guía. En 1.10.3, el contrato `IReflectionInstance` que devuelve `Reflection.instance(...)` omite este método. En código con comprobación estática de tipos, construye `ReflectionInstance(service)` directamente cuando necesites este accesor.
+
 ```python
 assert reflected.getAttributeDocstring("title") == str.__doc__
 ```

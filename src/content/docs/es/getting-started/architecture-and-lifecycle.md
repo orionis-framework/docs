@@ -59,7 +59,7 @@ Este árbol abreviado corresponde al **stack SSR**, la variante que incluye el `
 proyecto/
 ├── app/
 │   ├── console/
-│   │   ├── commands/inspire_command.py
+│   │   ├── commands/
 │   │   └── scheduler.py
 │   ├── exceptions/handler.py
 │   ├── http/
@@ -81,11 +81,9 @@ proyecto/
 │   ├── lang/
 │   └── views/
 ├── routes/
-│   ├── ai.py
 │   ├── api.py
 │   ├── console.py
-│   ├── web.py
-│   └── websocket.py
+│   └── web.py
 ├── storage/
 │   └── app/public/
 ├── tests/test_example.py
@@ -95,7 +93,7 @@ proyecto/
 └── reactor
 ```
 
-El árbol omite archivos secundarios y las otras carpetas de `resources/`, fuera del alcance de esta explicación. `.env`, `.venv` y `uv.lock` se preparan al instalar el proyecto. Directorios como `storage/app/private`, `storage/framework` y `storage/logs` aparecen según los servicios utilizados; su contenido es de ejecución. El registro de rutas de Orionis contempla más ubicaciones posibles, pero no significa que cada stack las cree todas.
+El árbol omite archivos secundarios y las otras carpetas de `resources/`, fuera del alcance de esta explicación. `.env`, `.venv` y `uv.lock` se preparan al instalar el proyecto. SSR incluye `storage/app/private`, `storage/framework` y `storage/logs`. Sus servicios escriben los datos de ejecución en esos directorios. El registro de rutas de Orionis contempla más ubicaciones posibles, pero no significa que cada stack las cree todas.
 
 ## Directorio app
 
@@ -103,7 +101,7 @@ El árbol omite archivos secundarios y las otras carpetas de `resources/`, fuera
 
 | Ubicación | Responsabilidad |
 | --- | --- |
-| `app/http/controllers/` | Manejadores HTTP: respuestas API, autenticación, dashboard, perfil y páginas administrativas de ejemplo. |
+| `app/http/controllers/` | Manejadores HTTP para autenticación, dashboard, perfil y páginas administrativas. |
 | `app/http/middleware/` | Interceptar solicitudes y delegar al siguiente paso. `GlobalMiddleware` es el punto de extensión incluido. |
 | `app/http/schemas/` | Declarar los datos y reglas de validación de formularios de autenticación y perfil. |
 | `app/models/` | Representar entidades persistentes; SSR incluye `User`. |
@@ -142,7 +140,10 @@ app.compile(
         "app",
         "bootstrap",
         "config",
-        "database",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
         "resources",
         "routes",
         ".env",
@@ -152,13 +153,11 @@ app.compile(
 # Register callbacks for a specific application lifespan event.
 register_lifespan_callbacks(app)
 
-# Register route files for the different runtime contexts.
+# Register browser routes, console commands and the health endpoint.
 app.withRouting(
-    ai="routes/ai.py",
     api="routes/api.py",
     console="routes/console.py",
     web="routes/web.py",
-    websocket="routes/websocket.py",
     health="/up",
 )
 
@@ -192,7 +191,7 @@ Se llama antes de registrar componentes porque una instantánea válida restaura
 
 **register_lifespan_callbacks().** Registra funciones para eventos; no las ejecuta al importar este archivo.
 
-**withRouting().** Declara y valida archivos de rutas AI, API, consola, web y WebSocket. Los cargadores correspondientes los procesan después. `health="/up"` es la URL especial de salud. La sección de rutas explica los tipos admitidos y el uso de varios archivos.
+**withRouting().** El bootstrap de SSR registra los archivos de rutas API, consola y web. Los cargadores correspondientes los procesan después. `health="/up"` es la URL especial de salud. La sección de rutas explica los tipos admitidos y el uso de varios archivos.
 
 **withScheduler().** Registra la clase `Scheduler` que declara tareas de consola. No empieza a ejecutar tareas durante el bootstrap.
 
@@ -311,7 +310,7 @@ La aplicación debe poder importar su bootstrap para ejecutar el comando. Si eli
 
 Los archivos de `config/` personalizan los subsistemas de la aplicación mediante dataclasses inmutables que heredan entidades del núcleo. Durante la creación, Orionis obtiene los valores del núcleo, descubre las dataclasses locales y aplica su configuración. El nombre del archivo identifica la sección: `config/cache.py` corresponde a `cache`.
 
-No es obligatorio conservar los dieciséis archivos en todos los stacks. Una sección sin archivo local utiliza las entidades del núcleo, que también consultan variables de entorno. Los valores de las fichas siguientes son los predeterminados de los archivos locales examinados cuando sus variables están ausentes; una personalización puede diferir de la entidad heredada. Consulta [Configuración tipada](/es/application/configuration) para acceder a los valores efectivos.
+Orionis 1.10.3 define 17 secciones de configuración. SSR incluye 14 archivos y utiliza los valores del núcleo para `mcp`, `realtime` y `testing`. Una sección sin archivo local utiliza las entidades del núcleo, que también consultan variables de entorno. Los valores de las fichas siguientes son los predeterminados de los archivos locales examinados cuando sus variables están ausentes; una personalización puede diferir de la entidad heredada. Consulta [Configuración tipada](/es/application/configuration) para acceder a los valores efectivos.
 
 ### `app.py`: identidad y entorno
 
@@ -340,6 +339,10 @@ Selecciona `AUTH_GUARD=session`, con alternativa `token`; `AUTH_MODEL=app.models
 ### `http.py`: políticas del servidor HTTP
 
 Agrupa límites de cuerpos y multipart, WebSocket, proxies, hosts, CORS, CSRF y limitación de peticiones. `HTTP_MAX_BODY_SIZE` permite 16 MiB y `HTTP_MAX_CONCURRENT_REQUESTS`, 128. `TRUSTED_PROXIES` comienza con `127.0.0.1`. CORS HTTP usa `["*"]` por defecto en `CORS_ALLOW_ORIGINS`, `CORS_ALLOW_METHODS` y `CORS_ALLOW_HEADERS`, correspondientes a `allow_origins`, `allow_methods` y `allow_headers`. Las cabeceras expuestas conservan `[]` y `allow_credentials=False`. Consulta [CORS HTTP](/es/http/middleware#cors-http) para ajustar estas opciones. La limitación de peticiones está desactivada y CSRF activado por defecto. `HTTP_MONITOR_DISCONNECTS=False` controla la supervisión adicional durante el manejador; esta variable la consume el archivo local, mientras el núcleo conserva `False` como valor constante.
+
+### `http_client.py` y las peticiones salientes
+
+Inicialmente, el cliente HTTP carece de orígenes permitidos. Declara cada origen HTTPS permitido en `HTTP_CLIENT_ALLOWED_ORIGINS` antes de realizar una petición saliente. Las integraciones con nombre obtienen sus ajustes de `HTTP_CLIENT_CLIENTS`. Consulta la [configuración del cliente HTTP](/es/http-client/configuration).
 
 ### `logging.py`: archivos y rotación
 
@@ -436,21 +439,20 @@ Estos schemas describen almacenamiento relacional; los de `app/http/schemas/` va
 
 ## Directorio routes
 
-`withRouting()` registra archivos para cinco contextos:
+`withRouting()` admite cinco contextos. SSR registra tres de ellos. Para habilitar otro, crea su archivo de rutas y regístralo en el bootstrap.
 
 | Contexto | Archivo SSR | Responsabilidad |
 | --- | --- | --- |
 | `web` | `routes/web.py` | Rutas HTTP del sitio y sus formularios. |
 | `api` | `routes/api.py` | Rutas HTTP de la API. El prefijo se declara en las rutas, no lo añade el nombre del archivo. |
-| `websocket` | `routes/websocket.py` | WebSockets y hubs, con middleware propios de conexión. |
+| `websocket` | Opcional (`routes/websocket.py`) | WebSockets y hubs, con middleware propios de conexión. |
 | `console` | `routes/console.py` | Comandos declarados mediante la fachada Reactor. |
-| `ai` | `routes/ai.py` | Registro de servidores MCP mediante la fachada Mcp. |
+| `ai` | Opcional (`routes/ai.py`) | Registro de servidores MCP mediante la fachada Mcp. |
 
 Cada contexto acepta una cadena, una lista de cadenas o `None`, sin admitir tuplas. Las listas conservan el orden y permiten dividir registros por dominio. Este ejemplo distribuye las rutas API en archivos de usuarios, productos y pedidos:
 
 ```python
 app.withRouting(
-    ai="routes/ai.py",
     api=[
         "routes/v1/users.py",
         "routes/v1/products.py",
@@ -458,7 +460,6 @@ app.withRouting(
     ],
     console="routes/console.py",
     web="routes/web.py",
-    websocket="routes/websocket.py",
     health="/up",
 )
 ```
@@ -505,7 +506,7 @@ Guárdalo, por ejemplo, en `tests/test_project.py` y ejecuta `uv run python -B r
 
 ## Archivos de la raíz
 
-En un clon manual nuevo, crea el archivo privado `.env` a partir de `.env.reference`. El framework lee `.env`; los archivos de `config/` seleccionan y validan los ajustes. [Configuración](/es/application/configuration).
+En un clon manual nuevo, crea un `.env` privado con los ajustes que necesita tu aplicación. El esqueleto enumera las opciones disponibles en `.env.reference`. El framework lee `.env`; los archivos de `config/` seleccionan y validan los ajustes. [Configuración](/es/application/configuration).
 
 `pyproject.toml` declara metadatos y dependencias; `uv.lock` registra su resolución y `.python-version` orienta la selección del intérprete. `uv sync` prepara la `.venv` del proyecto según esos archivos.
 

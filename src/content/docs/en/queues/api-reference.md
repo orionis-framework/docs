@@ -22,8 +22,6 @@ This reference complements the usage guides. Submit work through [the facade or 
 
 Contracts live under `orionis.queues.contracts`, in the `manager`, `job`, `serializer`, `driver`, `worker`, and `failed_repository` modules, respectively. Guide signatures describe the implementations. The manager contract annotates `worker()` with `IWorker`; its concrete implementation returns `Worker`. The repository has naming and annotation differences detailed [in its reference](/en/queues/failures-and-retries#failed-repository).
 
-<a id="driver-construction"></a>
-
 ## Driver construction
 
 ```text
@@ -271,8 +269,6 @@ async def boot(self) -> None: ...
 ```
 
 These methods on `orionis.queues.provider.QueueProvider` register `IQueueManager` and `IJobSerializer` as singletons. During `boot()`, it discovers jobs, registers manager closure with `Lifespan.SHUTDOWN`, and pins the facade. An invalid job module may prevent startup; it is not hidden to let the consumer import arbitrary code from a message.
-
-<a id="facade-accessor"></a>
 
 ## Facade accessor
 

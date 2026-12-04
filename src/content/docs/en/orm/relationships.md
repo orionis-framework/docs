@@ -9,7 +9,7 @@ A relationship is a **synchronous instance method returning a specialized builde
 
 For type annotations, `IRelation[Related, Result]` from `orionis.orm.contracts.relation` describes a query for the related model and the result of `await relation.getResults()`. A single-row relation can return `None`. A to-many relation returns a collection. For code that attaches or detaches pivot rows, use `IBelongsToManyRelation[Related]` from `orionis.orm.contracts.belongs_to_many_relation`.
 
-`Model` already inherits the relationship factories from `RelationsMixin`. `HasOneOrManyRelation` is the shared base behind `hasOne()` and `hasMany()`. Declare a relationship on your model using those factory methods.
+Declare relationships on a `Model` with its factory methods. Integrations can import two types from `orionis.orm.relations`. `RelationsMixin` exposes the model’s `relationLoaded()` and `getRelation()` methods for inspecting cached values. `HasOneOrManyRelation` identifies the builders returned by `hasOne()` and `hasMany()`, which share `create()` and differ in the number of rows they return.
 
 ## Complete example models
 

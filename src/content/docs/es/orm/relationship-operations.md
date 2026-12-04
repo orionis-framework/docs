@@ -51,7 +51,7 @@ async def recruit(team: Team):
 ### `setRelation`
 
 ```text
-def setRelation(self, name: str, value: Any) -> Model
+def setRelation(self, name: str, value: Any) -> Self
 ```
 
 Guarda un resultado resuelto bajo `name` y devuelve el mismo modelo. No consulta ni valida el tipo de `value`. Sustituye el valor anterior, incluso por `None`.
@@ -109,7 +109,7 @@ El padre y los relacionados deben existir antes de vincularlos. Los errores SQL,
 ### `getResults`
 
 ```text
-async def getResults(self) -> Collection
+async def getResults(self) -> Collection[TRelated]
 ```
 
 Equivale a `get`: devuelve `Collection` de modelos relacionados. Para un padre sin clave o sin vínculos devuelve colección vacía.
@@ -139,7 +139,7 @@ copy = relation.clone()
 ### `get`
 
 ```text
-async def get(self) -> Collection
+async def get(self) -> Collection[TRelated]
 ```
 
 Resuelve pivot y ejecuta SELECT de modelos; devuelve `Collection`. La primera resolución pivot se reutiliza en ese builder, hasta cambiar filtros pivot o mutar vínculos mediante él. Usa una relación nueva para observar cambios externos.
@@ -229,7 +229,7 @@ async def has_tags(team: Team) -> bool:
 ### `wherePivot`
 
 ```text
-def wherePivot(self, column: str, *args: Any) -> BelongsToManyRelation[TRelated]
+def wherePivot(self, column: str, *args: Any) -> Self
 ```
 
 Añade un filtro sobre columnas pivot: `(column, value)` o `(column, operator, value)`. Retorna la misma relación e invalida su resolución anterior. Afecta lecturas/pertenencia, **no limita** `attach`, `detach`, `sync` o `toggle`; esos métodos mutan por padre e ids.
@@ -342,7 +342,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
@@ -359,7 +359,7 @@ relation.addEagerConstraints([team])
 ### `getResults`
 
 ```text
-async def getResults(self) -> Any
+async def getResults(self) -> TResult
 ```
 
 Ejecuta la consulta con la cardinalidad de la relación: HasOne/BelongsTo devuelve modelo o `None`; HasMany devuelve `Collection`. Con clave nula devuelve ausencia sin consultar. La implementación base `Relation` es un contrato que lanza `NotImplementedError`; utiliza una clase concreta.
@@ -376,7 +376,7 @@ async def resolve_relation(relation: Relation):
 ### `getEager`
 
 ```text
-async def getEager(self) -> Collection
+async def getEager(self) -> Collection[TRelated]
 ```
 
 Devuelve `Collection` para el lote preparado, sin SQL cuando no hay claves; en otro caso reutiliza `get`. No asigna por sí solo resultados a los padres.
@@ -397,7 +397,7 @@ async def load_players(teams: list[Team]):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
@@ -420,7 +420,7 @@ async def load_related(parents: list[Team]):
 ### `noConstraints`
 
 ```text
-def noConstraints(cls, callback: Callable[[], Relation[Any]]) -> Relation[Any]
+def noConstraints[T](cls, callback: Callable[[], T]) -> T
 ```
 
 Método de clase que ejecuta un callback síncrono sin argumentos para construir una relación sin filtro de padre individual. Restaura el ajuste mediante `finally`, aislado con `ContextVar`. Herramienta avanzada del eager loader: puede leer todos los relacionados si se ejecuta sin añadir restricciones después.
@@ -469,7 +469,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
@@ -503,7 +503,7 @@ async def resolve_relation(relation: Relation):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
@@ -526,7 +526,7 @@ async def load_related(parents: list[Team]):
 ### `getResults`
 
 ```text
-async def getResults(self) -> Collection
+async def getResults(self) -> Collection[TRelated]
 ```
 
 Ejecuta la consulta con la cardinalidad de la relación: HasOne/BelongsTo devuelve modelo o `None`; HasMany devuelve `Collection`. Con clave nula devuelve ausencia sin consultar. La implementación base `Relation` es un contrato que lanza `NotImplementedError`; utiliza una clase concreta.
@@ -543,7 +543,7 @@ async def resolve_relation(relation: Relation):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
@@ -599,7 +599,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
@@ -633,7 +633,7 @@ async def resolve_relation(relation: Relation):
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
@@ -689,7 +689,7 @@ relation.addConstraints()
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: list[Model]) -> None
+def addEagerConstraints(self, models: Sequence[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
@@ -706,7 +706,7 @@ relation.addEagerConstraints([team])
 ### `match`
 
 ```text
-def match(self, models: list[Model], results: Collection, name: str) -> None
+def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.

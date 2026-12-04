@@ -70,7 +70,7 @@ value = selected.city()
 
 `fake.locales` devuelve una copia de los locales configurados. `fake[locale]` y `fake.unique[locale]` seleccionan un locale **ya configurado** y pueden lanzar `KeyError`; no incorporan otro idioma al generador. Una factory configura un solo locale mediante su argumento, aunque la clase `Fake` puede envolver un backend compatible configurado de otra forma.
 
-La semilla afecta solo a ese generador. Reproducibilidad significa misma configuración y mismo orden de llamadas; no una promesa de mantener los resultados entre cambios del backend. Cambiar el locale también cambia formatos y proveedores disponibles.
+La semilla controla el generador de la fábrica. Para repetir el resultado de métodos como `name()`, conserva el locale, la versión de Faker y el orden de llamadas. Algunos proveedores también usan el generador aleatorio global de Python, entre ellos `cif()` en `es_ES`, por lo que una misma semilla de fábrica puede producir valores distintos. Cambiar el locale también cambia los formatos y los proveedores disponibles.
 
 ## Elegir datos por su propósito
 
@@ -192,7 +192,7 @@ assert isinstance(fake.name(), str)
 ### `Fake.unique`
 
 ```text
-unique() -> UniqueFake
+fake.unique: UniqueFake
 ```
 
 Propiedad: devuelve una UniqueFake estable que comparte el historial de esa instancia.
@@ -209,7 +209,7 @@ value = fake.unique.safeEmail()
 ### `Fake.optional`
 
 ```text
-optional() -> OptionalFake
+fake.optional: OptionalFake
 ```
 
 Propiedad: devuelve una OptionalFake estable que añade el keyword prob.
@@ -226,7 +226,7 @@ value = fake.optional.sentence(prob=0.8)
 ### `Fake.locales`
 
 ```text
-locales() -> list[str]
+fake.locales: list[str]
 ```
 
 Propiedad: devuelve list[str] con una copia de los locales configurados.
@@ -244,7 +244,7 @@ assert "es_CO" in locales
 ### `Fake.random`
 
 ```text
-random() -> Random
+fake.random: Random
 ```
 
 Propiedad: expone el random.Random vivo de esta instancia. Cambiar su estado modifica las generaciones siguientes.
@@ -365,7 +365,7 @@ value = formatter()
 setFormatter(name: str, formatter: Callable[..., Any]) -> None
 ```
 
-Instala un callable con nombre público válido y refresca las vistas existentes. Devuelve None.
+Registra la función y actualiza las vistas existentes. El nombre debe ser un identificador de Python sin guiones bajos. El nombre `seed` está reservado. Un nombre inválido produce `ValueError` y un formateador que no se puede invocar produce `TypeError`. El registro correcto devuelve `None`.
 
 ```python
 from database.factories.product_factory import ProductFactory

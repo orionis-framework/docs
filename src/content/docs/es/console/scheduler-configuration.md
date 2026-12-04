@@ -21,13 +21,13 @@ El scheduler mantiene definiciones de tareas y sus próximas ejecuciones. Config
 | `coalesce: bool` | `TASKS_COALESCE` | `True`. Agrupa varias ejecuciones atrasadas pendientes en una sola. |
 | `misfire_grace_time: int \| None` | `TASKS_MISFIRE_GRACE_TIME` | `30`. Tolerancia de retraso en segundos; entero positivo o `None` para no limitarla. |
 | `replace_existing: bool` | `TASKS_REPLACE_EXISTING` | `True`. Sustituye la definición persistida que ya tenga la misma firma al iniciar. |
-| `jitter: int` | `TASKS_JITTER` | `0`. Valor predeterminado de `random_delay` en la entidad informativa; entero no negativo. Lee la precisión sobre su aplicación al trigger debajo. |
+| `jitter: int` | `TASKS_JITTER` | `0`. Retraso máximo en segundos para los horarios que admiten jitter. Debe ser un entero no negativo. |
 
 Los booleanos deben ser booleanos reales en configuración Python; los campos enteros generales rechazan `bool`. Un driver desconocido, un store seleccionado con valor `None`, un máximo menor que uno o una tolerancia no positiva producen `ValueError`; los tipos incompatibles producen `TypeError`.
 
 ### Alcance real de jitter
 
-Actualmente, `Schedule.info()` aplica `jitter` como valor de `Task.random_delay` cuando la tarea no lo define. Ese valor global **no se copia al trigger que la tarea ya construyó**. Para aplicar dispersión al horario utiliza `.randomDelay(...)` en la tarea; no asumas que `TASKS_JITTER` por sí solo modifica sus próximas ejecuciones. [La referencia](/es/console/scheduler-frequencies#task-randomdelay) explica el muestreo y las frecuencias compatibles.
+Para una frecuencia compatible, `Schedule.info()` muestra el jitter configurado en `random_delay` y `Schedule.boot()` registra el trabajo con ese límite en su trigger. Por ejemplo, `TASKS_JITTER=13` permite que `dailyAt(2, 30)` se retrase hasta 13 segundos. La muestra de `randomDelay()` de la tarea prevalece sobre el límite global, incluso si vale cero. Los horarios exactos usan jitter cero. [Frecuencias compatibles](/es/console/scheduler-frequencies#límites-y-jitter) · [`randomDelay()`](/es/console/scheduler-frequencies#task-randomdelay)
 
 ### Stores y enumeración de drivers
 

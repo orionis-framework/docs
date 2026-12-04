@@ -59,7 +59,7 @@ This abbreviated tree describes the **SSR stack**, the variant containing the `b
 project/
 ├── app/
 │   ├── console/
-│   │   ├── commands/inspire_command.py
+│   │   ├── commands/
 │   │   └── scheduler.py
 │   ├── exceptions/handler.py
 │   ├── http/
@@ -81,11 +81,9 @@ project/
 │   ├── lang/
 │   └── views/
 ├── routes/
-│   ├── ai.py
 │   ├── api.py
 │   ├── console.py
-│   ├── web.py
-│   └── websocket.py
+│   └── web.py
 ├── storage/
 │   └── app/public/
 ├── tests/test_example.py
@@ -95,7 +93,7 @@ project/
 └── reactor
 ```
 
-The tree omits secondary files and other `resources/` folders, which are outside this explanation's scope. Installation prepares `.env`, `.venv` and `uv.lock`. Directories such as `storage/app/private`, `storage/framework` and `storage/logs` appear as their services are used; their contents are runtime data. Orionis' path registry defines additional possible locations, but each stack does not necessarily create all of them.
+The tree omits secondary files and other `resources/` folders, which are outside this explanation's scope. Installation prepares `.env`, `.venv` and `uv.lock`. SSR includes `storage/app/private`, `storage/framework` and `storage/logs`. Their services write runtime data there. Orionis' path registry defines additional possible locations, but each stack does not necessarily create all of them.
 
 ## The app directory
 
@@ -103,7 +101,7 @@ The tree omits secondary files and other `resources/` folders, which are outside
 
 | Location | Responsibility |
 | --- | --- |
-| `app/http/controllers/` | HTTP handlers: API responses, authentication, dashboard, profile and example administration pages. |
+| `app/http/controllers/` | HTTP handlers for authentication, the dashboard, profiles and administration pages. |
 | `app/http/middleware/` | Intercept requests and delegate to the next step. The included `GlobalMiddleware` provides an extension point. |
 | `app/http/schemas/` | Declare input data and validation rules for authentication and profile forms. |
 | `app/models/` | Represent persistent entities; SSR includes `User`. |
@@ -142,7 +140,10 @@ app.compile(
         "app",
         "bootstrap",
         "config",
-        "database",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
         "resources",
         "routes",
         ".env",
@@ -152,13 +153,11 @@ app.compile(
 # Register callbacks for a specific application lifespan event.
 register_lifespan_callbacks(app)
 
-# Register route files for the different runtime contexts.
+# Register browser routes, console commands and the health endpoint.
 app.withRouting(
-    ai="routes/ai.py",
     api="routes/api.py",
     console="routes/console.py",
     web="routes/web.py",
-    websocket="routes/websocket.py",
     health="/up",
 )
 
@@ -192,7 +191,7 @@ It runs before component registration because a valid snapshot restores compiled
 
 **register_lifespan_callbacks().** Registers functions for events; importing this file does not execute them.
 
-**withRouting().** Declares and validates AI, API, console, web, and WebSocket route files. The relevant loaders process them later. `health="/up"` is the special health URL. The routes section explains accepted types and multiple files.
+**withRouting().** The SSR bootstrap registers API, console and web route files. The relevant loaders process them later. `health="/up"` is the special health URL. The routes section explains accepted types and multiple files.
 
 **withScheduler().** Registers the `Scheduler` class that declares scheduled console tasks. It does not start executing tasks during bootstrap.
 
@@ -311,7 +310,7 @@ The application must be able to import its bootstrap before running the command.
 
 Files in `config/` customize application subsystems through frozen dataclasses that inherit core entities. During application creation, Orionis obtains core defaults, discovers local dataclasses and applies their configuration. The filename identifies the section: `config/cache.py` supplies `cache`.
 
-A stack does not need to include all sixteen files. A section without a local file uses its core entities, which also read environment variables. The values below are the defaults in the examined local files when their variables are absent; a local override can differ from its inherited entity. See [Typed configuration](/en/application/configuration) to inspect effective values.
+Orionis 1.10.3 defines 17 built-in sections. SSR supplies 14 configuration files and uses the core defaults for `mcp`, `realtime` and `testing`. A section without a local file uses its core entities, which also read environment variables. The values below are the defaults in the examined local files when their variables are absent; a local override can differ from its inherited entity. See [Typed configuration](/en/application/configuration) to inspect effective values.
 
 ### `app.py`: identity and environment
 
@@ -340,6 +339,10 @@ Selects `AUTH_GUARD=session`, with `token` as an alternative; `AUTH_MODEL=app.mo
 ### `http.py`: HTTP server policies
 
 Groups body and multipart limits, WebSockets, proxies, hosts, CORS, CSRF and rate limiting. `HTTP_MAX_BODY_SIZE` allows 16 MiB and `HTTP_MAX_CONCURRENT_REQUESTS` allows 128. `TRUSTED_PROXIES` starts with `127.0.0.1`. HTTP CORS defaults to `["*"]` for `CORS_ALLOW_ORIGINS`, `CORS_ALLOW_METHODS` and `CORS_ALLOW_HEADERS`, corresponding to `allow_origins`, `allow_methods` and `allow_headers`. Exposed headers retain `[]` and `allow_credentials=False`. See [HTTP CORS](/en/http/middleware#http-cors) to adjust these options. Rate limiting is disabled and CSRF enabled by default. `HTTP_MONITOR_DISCONNECTS=False` controls additional monitoring during handler execution; the local file reads this variable, while the core retains a constant `False` default.
+
+### `http_client.py` and outbound HTTP
+
+By default, the HTTP client has no permitted origins. List each permitted HTTPS origin in `HTTP_CLIENT_ALLOWED_ORIGINS` before making an outbound request. Named integrations take their settings from `HTTP_CLIENT_CLIENTS`. See [HTTP client configuration](/en/http-client/configuration).
 
 ### `logging.py`: files and rotation
 
@@ -436,21 +439,20 @@ These schemas describe relational storage; those in `app/http/schemas/` validate
 
 ## The routes directory
 
-`withRouting()` registers files for five contexts:
+`withRouting()` supports five contexts. SSR registers three of them. To enable another context, create its route file and register it in the bootstrap.
 
 | Context | SSR file | Responsibility |
 | --- | --- | --- |
 | `web` | `routes/web.py` | HTTP routes for the website and its forms. |
 | `api` | `routes/api.py` | API HTTP routes. Declare the prefix in the routes; the filename does not add it. |
-| `websocket` | `routes/websocket.py` | WebSockets and hubs, with their own connection middleware. |
+| `websocket` | Optional (`routes/websocket.py`) | WebSockets and hubs, with their own connection middleware. |
 | `console` | `routes/console.py` | Commands declared through the Reactor facade. |
-| `ai` | `routes/ai.py` | MCP server registration through the Mcp facade. |
+| `ai` | Optional (`routes/ai.py`) | MCP server registration through the Mcp facade. |
 
 Each context accepts a string, a list of strings or `None`, but not tuples. Lists preserve order and let you split registrations by domain. This example distributes API routes across user, product, and order files:
 
 ```python
 app.withRouting(
-    ai="routes/ai.py",
     api=[
         "routes/v1/users.py",
         "routes/v1/products.py",
@@ -458,7 +460,6 @@ app.withRouting(
     ],
     console="routes/console.py",
     web="routes/web.py",
-    websocket="routes/websocket.py",
     health="/up",
 )
 ```
@@ -505,7 +506,7 @@ Save it, for example, as `tests/test_project.py` and run `uv run python -B react
 
 ## Root files
 
-Create the application's private `.env` from `.env.reference` in a fresh manual checkout. The framework reads `.env`; the files under `config/` select and validate its settings. [Configuration](/en/application/configuration).
+In a fresh manual checkout, create a private `.env` with the settings your application needs. The skeleton lists available options in `.env.reference`. The framework reads `.env`; the files under `config/` select and validate its settings. [Configuration](/en/application/configuration).
 
 `pyproject.toml` declares metadata and dependencies; `uv.lock` records their resolution and `.python-version` guides interpreter selection. `uv sync` prepares the project's `.venv` from these files.
 

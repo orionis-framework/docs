@@ -353,7 +353,7 @@ Route.view("/about", "pages.about").name("pages.about")
 
 ## Rendering errors and boundaries
 
-- A template missing from the configured directories raises `ViewTemplateNotFoundException`. Check the normalized name and `paths`.
+- When the requested view is missing, awaiting it raises `ViewTemplateNotFoundException`. If a required include is missing from an existing view, inspect the cause of `ViewRenderException` for the missing filename.
 - Rendering errors are reported as `ViewRenderException`, preserving their cause. A syntax error during loading is also wrapped when you use `View.make()`.
 - The environment uses `jinja2.Undefined`: a missing variable can appear empty, and some operations can fail. Explicitly pass all data required by a page's contract.
 - HTML is fully generated before `PendingView` returns the response; this is not a streaming response.

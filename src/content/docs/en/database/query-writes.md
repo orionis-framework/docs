@@ -75,9 +75,11 @@ Inserts a dictionary or list of dictionaries and returns InsertResult(last_inser
 
 | Parameter | Use |
 | --- | --- |
-| `values` | Values to insert/update, or iterable/subquery in membership filters; see this operation’s behavior. |
+| `values` | A dictionary for a single row or a list of row dictionaries. |
 
 **Result:** `InsertResult`.
+
+In a multi-row insert, give every dictionary the same column names. With Orionis 1.10.3 on SQLite, a field introduced only in a later dictionary can be silently omitted, even when the model declares that column. A field supplied in the first dictionary and missing in a later one can raise `QueryException`. If rows need different database defaults, group them by their set of columns and issue a separate insert for each group. Wrap those calls in a [transaction](/en/database/transactions) when they must succeed together.
 
 An empty list raises InvalidQueryException. Generated keys depend on the driver; multi-row inserts do not return a list of IDs. Model.query().insert() serializes dict/list/UUID according to column types, without running Model.casts, save(), events, fillable or mutators.
 
@@ -102,7 +104,7 @@ Updates the matching row set and returns its count. An empty dictionary raises I
 
 | Parameter | Use |
 | --- | --- |
-| `values` | Values to insert/update, or iterable/subquery in membership filters; see this operation’s behavior. |
+| `values` | A nonempty dictionary of column names and their new values. |
 
 **Result:** `int`.
 
@@ -141,5 +143,3 @@ async def run_example():
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 [DB facade](/en/database/db-facade) · [ORM queries](/en/orm/querying) · [Testing scenario](/en/orm/testing)
-
-Insert plans targeting a declared schema reject unknown column names before writing, including unknown keys present only in later rows of a batch. They do not silently discard unrecognized values.

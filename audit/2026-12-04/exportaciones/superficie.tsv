@@ -1,0 +1,22 @@
+símbolo	superficie	justificación	página
+orionis.database.migrations.events.NO_EVENTS	A	Instancia sin callbacks de MigrationEvents. La reexportación del módulo de seeders devuelve el mismo objeto.	database/migrations
+orionis.http.default.contracts.responses.IDefaultResponses.health	B	El kernel delega la respuesta de disponibilidad en este método; se observó 200, 503 y de nuevo 200 en el servidor.	deployment/health-and-default-responses
+orionis.schemas.compiler.MetaCompiler	B	Punto de integración exportado para convertir los metadatos de campos a msgspec.Meta. SchemaMeta lo llama al construir un Schema.	validation/declaring-schemas
+orionis.schemas.compiler.MetaCompiler.compile	B	Se ejecutó compile([LessThan(10)]), se leyó lt == 10 y se comprobó el rechazo de dos límites de la misma clase.	validation/declaring-schemas
+orionis.schemas.compiler.MetadataConflictError	A	Conflicto reproducido en compile con dos LessThan. Se propagó la excepción declarada, que hereda ValueError.	validation/declaring-schemas
+orionis.schemas.constraints.LessThan	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.constraints.LessThan.message	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.constraints.LessThan.value	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.constraints.TimezoneAware	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.constraints.TimezoneAware.message	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.constraints.TimezoneNaive	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.constraints.TimezoneNaive.message	A	Clase de la referencia de restricciones o argumento de su dataclass. Los dos controladores de aceptación y rechazo se ejercitaron para cada restricción en ambos idiomas.	validation/constraints-and-reference
+orionis.schemas.fields.AnyOf	A	Se comprobó la identidad con typing.Union, exportado para anotaciones en los schemas de la aplicación.	validation/declaring-schemas
+orionis.schemas.meta.document.DocumentMetadata	B	Base exportada de los metadatos descriptivos que consumen los integradores de schemas. El compilador reconoce metadatos concretos.	validation/constraints-and-reference
+orionis.schemas.metadata.Extra	A	Metadato descriptivo de una anotación de campo. La dataclass acepta data y el compilador consume los datos como metadatos auxiliares o extensiones de JSON Schema.	validation/constraints-and-reference
+orionis.schemas.metadata.Extra.data	A	Metadato descriptivo de una anotación de campo. La dataclass acepta data y el compilador consume los datos como metadatos auxiliares o extensiones de JSON Schema.	validation/constraints-and-reference
+orionis.schemas.metadata.ExtraJsonSchema	A	Metadato descriptivo de una anotación de campo. La dataclass acepta data y el compilador consume los datos como metadatos auxiliares o extensiones de JSON Schema.	validation/constraints-and-reference
+orionis.schemas.metadata.ExtraJsonSchema.data	A	Metadato descriptivo de una anotación de campo. La dataclass acepta data y el compilador consume los datos como metadatos auxiliares o extensiones de JSON Schema.	validation/constraints-and-reference
+orionis.schemas.schema.SchemaMeta	C	Metaclase que instala Schema. El manual explica cuándo se compilan las anotaciones. La entrada de aplicación es una subclase de Schema.	validation/declaring-schemas
+orionis.session.contracts.session.ISession.started	A	Propiedad pública de estado. Se ejecutaron lectura ausente, primera escritura y sesión inicializada como restaurada.	sessions/state-and-flash
+

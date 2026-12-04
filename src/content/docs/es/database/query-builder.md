@@ -740,7 +740,7 @@ query = DB.table("products").where("active", True).table("products", alias="p")
 ### `get()`
 
 ```text
-async get() -> Collection
+async get() -> Collection[dict[str, Any]]
 ```
 
 Ejecuta SELECT y devuelve Collection de diccionarios. No hidrata modelos ni aplica sus eventos, scopes o casts.
@@ -801,7 +801,7 @@ async def run_example():
 ### `pluck()`
 
 ```text
-async pluck(column: str) -> Collection
+async pluck(column: str) -> Collection[Any]
 ```
 
 Selecciona una columna y devuelve una Collection de sus valores, conservando el orden de la consulta.

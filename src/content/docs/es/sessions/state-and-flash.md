@@ -93,6 +93,7 @@ Ese atributo lo añade el middleware; no está disponible por el hecho de constr
 
 | Operación | Resultado |
 | --- | --- |
+| `session.started` | Propiedad booleana. Una sesión nueva sigue inactiva al leer una clave ausente. La primera escritura la activa. Una sesión recuperada del almacén ya está activa. |
 | `get(key, default=None)` | Lee la clave exacta; devuelve `default` si no existe. |
 | `put(key, value)` | Guarda un valor. Activa la sesión si aún no estaba iniciada. |
 | `has(key)` | Comprueba que la clave exista, incluso si su valor es `None`. |

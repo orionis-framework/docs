@@ -1912,13 +1912,13 @@ def passportDates(birthday: datetime.date=...) -> tuple[str, str, str]
 Firma real para `en_US`:
 
 ```text
-fake.passportDates(birthday: datetime.date = datetime.date(2026, 10, 22)) -> Tuple[str, str, str]
+fake.passportDates(birthday: datetime.date = datetime.date.today()) -> Tuple[str, str, str]
 ```
 
 
 | Parámetro | Propósito |
 | --- | --- |
-| `birthday` | Fecha de nacimiento de referencia para el pasaporte. |
+| `birthday` | Fecha de nacimiento de referencia para el pasaporte. El valor predeterminado es la fecha local en que Faker importa el proveedor. Pasa una fecha explícita para fijarla en el fixture. |
 
 Disponibilidad verificada: 106 locales. Ejemplos de locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
@@ -3393,7 +3393,7 @@ value = fake.protocolLicensePlate()
 
 ## `provider`
 
-Busca un proveedor por su identificador __provider__, sin distinguir mayúsculas, o devuelve None. Recibir un objeto nativo no lo registra ni añade métodos.
+Busca un proveedor por su identificador `__provider__` sin distinguir mayúsculas. En `en_US`, `"faker.providers.person"` devuelve el proveedor de personas instalado y `"person"` devuelve `None`.
 
 Helper accesible por el despacho dinámico de la fachada; no está declarado en `_ProviderMethods`.
 
@@ -3407,7 +3407,7 @@ Disponibilidad verificada: 110 locales. Ejemplos de locales: `en_US`, `es_CO`, `
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
-value = fake.provider("person")
+value = fake.provider("faker.providers.person")
 ```
 
 <a id="faker-providercode"></a>

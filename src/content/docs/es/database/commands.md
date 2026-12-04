@@ -366,8 +366,6 @@ El primer ejemplo crea `database/factories/product_factory.py`, clase `ProductFa
 
 El generador no comprueba que exista el módulo del modelo: un nombre sintácticamente válido puede crear un import que falle después si falta ese archivo. El stub incluye `model = Product` y `definition()` síncrono que devuelve `{}`. Debes completar los atributos: el comando no genera el modelo ni crea su tabla, ni acepta `--count` o `--force`. Para construir o persistir datos utiliza después `make()`/`create()` en código; consulta [Factories](/es/orm/factories).
 
-<a id="migrate"></a>
-
 ## `migrate`
 
 ```text

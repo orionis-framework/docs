@@ -11,6 +11,8 @@ El proxy recibe HTTPS y reenvía HTTP a Granian por una conexión privada. Solo 
 
 Orionis ejecuta `ProxiesMiddleware` antes de resolver rutas. Solo acepta encabezados reenviados cuando la **IP del par que se conecta al backend** pertenece a `http.proxies.trusted_proxies`, configurado en `config/http.py`. El valor predeterminado contiene `127.0.0.1`.
 
+La plantilla Blank importa `HTTPProxies` de `orionis.foundation.config.http`. Su campo `trusted_proxies` recibe una `list[str]`. En `config/http.py`, `HTTPProxies(trusted_proxies=...)` recibe el valor de la variable de entorno `TRUSTED_PROXIES`. Tras el arranque, consúltalo con `app.config("http.proxies.trusted_proxies")`. La opción `ALLOWED_HOSTS` controla por separado los nombres de host HTTP admitidos por la aplicación.
+
 ```dotenv
 # Proxy en el mismo servidor, conectado por IPv4 loopback.
 TRUSTED_PROXIES=list:["127.0.0.1"]

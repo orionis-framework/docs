@@ -236,6 +236,15 @@ Session affinity can keep a connection on its worker. Cross-worker delivery requ
 
 `register(connection)` tracks a connection instance. `unregister(connection)` removes that instance and its group memberships. The built-in manager ignores an absent or replaced instance on unregister. Recipients implement the `RealtimeConnectionLike` protocol, including `await sendEncoded(data)` for text or binary frames.
 
+Import `RealtimeConnectionLike` and `IConnectionManager` from `orionis.realtime.contracts` when implementing a registry. The connection supplied by the runtime exposes these members:
+
+| Member | Use in a registry or delivery adapter |
+| --- | --- |
+| `context`, `hub` | Use `context.connection_id` to identify the connection and the Hub class to scope group membership. |
+| `ready`, `closing` | The built-in manager selects a connection for delivery once it is ready and while it is open. |
+| `protocol`, `await sendEncoded(data)` | Choose the connection’s codec and await the write of its encoded `str` or `bytes` frame. |
+| `await invoke(target, *args, timeout=None)` | Await one client's result, which can be `None`. The deadline is in seconds and defaults to the configured client-result timeout. |
+
 When application code calls `await target.send(event, *args)`, the target delegates to `await manager.broadcast(hub, connection_ids, envelope)`. The contract takes the Hub class, a tuple of connection IDs and an envelope encodable by the selected clients’ codecs. It returns a `BroadcastResult` with `sent` and `failed` counts. Encoding can raise `TypeError` or `ValueError` before delivery. Cancellation propagates to the caller.
 
 The native manager attempts each occurrence in the tuple and counts unavailable IDs as failures. An empty tuple returns zero for both counts. The application-level selector `clients(ids)` removes duplicate IDs before calling the manager.

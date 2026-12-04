@@ -116,6 +116,8 @@ Con `locale="es"`:
 
 Los nombres largos se reemplazan antes que los cortos: `name_full` se procesa antes que `name`. La sustitución es literal, sin expresiones ni formateadores de fechas, números o HTML. Si un placeholder no recibe valor, permanece en el mensaje. El traductor devuelve texto; el escape HTML corresponde al contexto que lo presenta, como el autoescape de las vistas.
 
+Los valores insertados se utilizan una sola vez. Con los archivos anteriores, `Lang.get("messages.contacts", locale="en", name=":name_full", name_full="Ada")` devuelve `:name_full (Ada)`. Los dos puntos de un valor de reemplazo se conservan en el texto que se muestra.
+
 ## Fallback y claves ausentes
 
 Para cada `get()`, Orionis consulta:

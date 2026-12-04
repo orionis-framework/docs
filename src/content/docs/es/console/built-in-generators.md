@@ -145,12 +145,24 @@ La fachada `.py` resuelve el servicio identificado por `--accessor`. Vincula ese
 
 **Destino predeterminado:** `app/facades`. Sufijo de clase/archivo: ninguno.
 
-El segundo ejemplo presupone una clase `Catalog` definida en `app/services/catalog.py`.
+Para ejecutar el segundo comando, guarda primero este servicio en `app/services/catalog.py`.
+
+```python
+class Catalog:
+    @property
+    def currency(self) -> str:
+        return "USD"
+
+    def title(self, sku: str) -> str:
+        return f"Product {sku}"
+```
 
 ```shell
 orionis make:facade reporting --accessor app.reporting
 python -B reactor make:facade catalog --accessor app.catalog --contract app.services.catalog.Catalog
 ```
+
+Abre `app/facades/catalog.pyi`. La fachada generada expone `currency` como atributo de clase de tipo `str` y `title(sku: str)` como método de clase. Su propio `resolve()` permite obtener el servicio tipado mediante `await`. Los nombres `resolve`, `pin`, `unpin` y `getFacadeAccessor` pertenecen a la fachada. Si el servicio también usa uno de esos nombres, llama al miembro sobre el servicio obtenido con `await Catalog.resolve()` después de registrar el identificador.
 
 <a id="command-make-factory"></a>
 

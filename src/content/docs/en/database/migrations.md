@@ -33,8 +33,6 @@ All authentication, cache, queue, and session table names respect their SQL conn
 
 Rerunning a command preserves existing rows and tables. It does not run `DROP` or `ALTER`, repair incompatible schemas, or relocate existing data after a configuration change. Use an explicit application migration for a deliberate schema change. Successful preparation returns `0`; a reported storage or configuration failure returns `1`.
 
-<a id="authentication-storage"></a>
-
 ### Authentication storage
 
 `auth:migrate` prepares `permissions`, `roles`, `model_has_permissions`, `model_has_roles`, and `role_has_permissions`, plus the configured personal access token and password recovery tables. The two configurable table names must differ from each other and from the five authorization tables, ignoring case. Configure them before running the command: a collision is rejected before storage is created.

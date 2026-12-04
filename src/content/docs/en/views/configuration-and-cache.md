@@ -141,7 +141,7 @@ Keep `autoescape=True` for HTML pages. It escapes inserted content while allowin
 
 The environment uses `jinja2.Undefined`: a missing variable may print as empty text, while other operations on it can fail. Pass explicit context and check pages with populated and empty data. Templates are trusted application code; this environment does not use the Jinja sandbox.
 
-A missing template raises `ViewTemplateNotFoundException`; syntax or rendering failures become `ViewRenderException` with their original cause. A native `ViewRenderException` is not wrapped a second time. Template worker saturation retains `WorkQueueFullError`, rather than being converted to a template error. Check the template name, search paths, and cause before clearing caches. See [HTTP exceptions](/en/http/exceptions).
+If the template passed to `View.make()` is missing, awaiting the view raises `ViewTemplateNotFoundException`. If that template exists but a required `include` or parent template is missing, rendering raises `ViewRenderException` with Jinja’s `TemplateNotFound` as its cause. Syntax errors also raise `ViewRenderException`. Template worker saturation propagates `WorkQueueFullError`. Check the template name, search paths and original cause before clearing caches. See [HTTP exceptions](/en/http/exceptions).
 
 To add filters, globals, tests, or tags, use a [view provider](/en/views/providers-and-extensions). The configuration above controls loading and caching; the provider extends the shared environment before requests are served.
 

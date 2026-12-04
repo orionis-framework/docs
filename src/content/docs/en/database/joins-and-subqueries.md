@@ -84,7 +84,7 @@ query = DB.table("products").select("id").selectSub(DB.table("products").selectR
 whereExists(query: Any) -> Self
 ```
 
-Adds AND EXISTS. Filter by related-row existence without hydrating models.
+Adds AND EXISTS. Filter by related-row existence without hydrating models. The outer query selects `p.category_id` so the compiler can resolve the reference inside the subquery when using a table name without model metadata.
 
 | Parameter | Use |
 | --- | --- |
@@ -95,7 +95,7 @@ Adds AND EXISTS. Filter by related-row existence without hydrating models.
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").whereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").whereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-orwhereexists"></a>
@@ -106,7 +106,7 @@ query = DB.table("products", alias="p").whereExists(DB.table("categories", alias
 orWhereExists(query: Any) -> Self
 ```
 
-Adds OR EXISTS. Filter by related-row existence without hydrating models.
+Returns product 4 and every product with a matching category.
 
 | Parameter | Use |
 | --- | --- |
@@ -117,7 +117,7 @@ Adds OR EXISTS. Filter by related-row existence without hydrating models.
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").orWhereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p.id", 4).orWhereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-wherenotexists"></a>
@@ -128,7 +128,7 @@ query = DB.table("products", alias="p").orWhereExists(DB.table("categories", ali
 whereNotExists(query: Any) -> Self
 ```
 
-Adds AND NOT EXISTS. Filter by related-row existence without hydrating models.
+Returns the identifiers and category keys of products with no matching category.
 
 | Parameter | Use |
 | --- | --- |
@@ -139,7 +139,7 @@ Adds AND NOT EXISTS. Filter by related-row existence without hydrating models.
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").whereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").whereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-orwherenotexists"></a>
@@ -150,7 +150,7 @@ query = DB.table("products", alias="p").whereNotExists(DB.table("categories", al
 orWhereNotExists(query: Any) -> Self
 ```
 
-Adds OR NOT EXISTS. Filter by related-row existence without hydrating models.
+Returns product 1 and every product with no matching category.
 
 | Parameter | Use |
 | --- | --- |
@@ -161,7 +161,7 @@ Adds OR NOT EXISTS. Filter by related-row existence without hydrating models.
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").orWhereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p.id", 1).orWhereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-join"></a>
@@ -169,7 +169,7 @@ query = DB.table("products", alias="p").orWhereNotExists(DB.table("categories", 
 ### `join()`
 
 ```text
-join(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+join(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a INNER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -197,7 +197,7 @@ query = DB.table("products", alias="p").join("categories", "p.category_id", "=",
 ### `leftJoin()`
 
 ```text
-leftJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+leftJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a LEFT OUTER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -225,7 +225,7 @@ query = DB.table("products", alias="p").leftJoin("categories", "p.category_id", 
 ### `rightJoin()`
 
 ```text
-rightJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+rightJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a RIGHT OUTER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -253,7 +253,7 @@ query = DB.table("products", alias="p").rightJoin("categories", "p.category_id",
 ### `fullJoin()`
 
 ```text
-fullJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+fullJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a FULL OUTER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -304,7 +304,7 @@ query = DB.table("products", alias="p").crossJoin("categories", alias="c").selec
 ### `joinSub()`
 
 ```text
-joinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
+joinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Adds a derived table with INNER JOIN; alias is required and projected columns must be addressable.
@@ -332,7 +332,7 @@ query = DB.table("products", alias="p").joinSub(DB.table("categories").select("i
 ### `leftJoinSub()`
 
 ```text
-leftJoinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
+leftJoinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Adds a derived table with LEFT OUTER JOIN; alias is required and projected columns must be addressable.
@@ -360,7 +360,7 @@ query = DB.table("products", alias="p").leftJoinSub(DB.table("categories").selec
 ### `rightJoinSub()`
 
 ```text
-rightJoinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
+rightJoinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Adds a derived table with RIGHT OUTER JOIN; alias is required and projected columns must be addressable.

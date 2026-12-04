@@ -85,6 +85,32 @@ class ExceptionHandler(BaseExceptionHandler):
 
 Registra esta clase antes del inicio. No añadas `OrderConflict` a `dont_catch` si necesitas la respuesta 409, porque esa política también suprime la presentación. Para omitir solo logging de una excepción de negocio seleccionada, asigna `None` a `logging` del plan retornado. Para reemplazar logging, suministra un callback async que respete `context.reporting_allowed`; deja la ejecución al runtime.
 
+En una aplicación Blank nueva, guarda el manejador anterior en `app/exceptions/handler.py`. Su `bootstrap/app.py` ya importa `ExceptionHandler` y lo registra con `app.withExceptionHandler(ExceptionHandler)` antes de `app.create()`. Para comprobar la política, añade este ejemplo al archivo registrado `routes/api.py`. El pedido 42 representa un pedido ya procesado y el ejemplo funciona sin una base de datos.
+
+```python
+from app.exceptions.handler import OrderConflict
+from orionis.http import JSONResponse
+from orionis.support.facades import Route
+
+
+async def order_preview(order_id: int) -> JSONResponse:
+    if order_id == 42:
+        raise OrderConflict("This order has already been processed")
+    return JSONResponse({"order_id": order_id, "ready": True})
+
+
+Route.get("/orders/{order_id:int}/preview", order_preview)
+```
+
+Desde la raíz del proyecto, ejecuta `uv run --locked python -B reactor serve`. En otra terminal, comprueba el estado, las cabeceras y el cuerpo (usa `curl.exe` en PowerShell).
+
+```shell
+curl -i http://127.0.0.1:8000/orders/41/preview
+curl -i http://127.0.0.1:8000/orders/42/preview
+```
+
+El pedido 41 devuelve HTTP 200 con `{"order_id":41,"ready":true}`. El pedido 42 devuelve HTTP 409 con `{"message":"Order already processed"}`. Al terminar, pulsa Ctrl+C en la terminal del servidor.
+
 <a id="failed-results"></a>
 
 ## Observar resultados fallidos de comandos

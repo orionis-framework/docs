@@ -1780,9 +1780,9 @@ assert Stringable('<b>"&"</b>').toHtmlString() == "&lt;b&gt;&quot;&amp;&quot;&lt
 
 <a id="stringable-method-encrypt"></a>
 
-**`encrypt() -> Stringable`**
+**`encrypt() -> str`**
 
-Delegate the string value to the public `Crypt` facade (`from orionis.support.facades import Crypt`) without wrapping its result. In a bootstrapped application with `app.key` and `app.cipher` configured, await this call while Crypt uses its default unpinned mode. The standard Encrypter returns a plain `str`, despite the Stringable annotation, and uses a random IV, so ciphertext varies. If Crypt is pinned, its service result is returned synchronously instead. Missing application boot on resolution raises `RuntimeError`; the service rejects empty plaintext with `ValueError`.
+The encryption provider pins `Crypt` at boot. With `app.key` and `app.cipher` configured, `encrypt()` returns ciphertext as a Python `str`. The random IV can produce different ciphertext for the same plaintext. The service rejects empty plaintext with `ValueError`.
 
 The controller receives plaintext from its caller and returns its encrypted value in a JSON response:
 
@@ -1793,7 +1793,7 @@ from orionis.support.types import Stringable
 
 class SecretController:
     async def encrypt(self, plaintext: str) -> JSONResponse:
-        ciphertext = await Stringable(plaintext).encrypt()
+        ciphertext = Stringable(plaintext).encrypt()
         return JSONResponse({"ciphertext": ciphertext})
 ```
 
@@ -1801,9 +1801,9 @@ For input `"hello"`, the response contains a ciphertext string that the same con
 
 <a id="stringable-method-decrypt"></a>
 
-**`decrypt() -> Stringable`**
+**`decrypt() -> str`**
 
-Delegate the value to `Crypt.decrypt`. In a bootstrapped application with the matching encryption configuration, await its default unpinned dispatcher; a pinned facade instead returns its service result directly. Standard Encrypter plaintext is plain `str`, despite the Stringable annotation. Invalid/empty payloads raise service `ValueError`; authentication or decryption failures can propagate `RuntimeError`. Construct a Stringable explicitly to continue fluent transformations.
+The encryption provider pins `Crypt` at boot. With the matching `app.key` and `app.cipher`, `decrypt()` returns plaintext as a Python `str`. Invalid or empty payloads can raise `ValueError`; authentication or decryption failures can raise `RuntimeError`. Wrap the returned text in `Stringable` to use its methods.
 
 This service receives ciphertext produced by the same application and returns its plaintext as a Stringable:
 
@@ -1813,7 +1813,7 @@ from orionis.support.types import Stringable
 
 class SecretService:
     async def restore(self, ciphertext: str) -> Stringable:
-        plaintext = await Stringable(ciphertext).decrypt()
+        plaintext = Stringable(ciphertext).decrypt()
         return Stringable(plaintext)
 ```
 

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Usa el **instalador oficial de Orionis** para crear un proyecto. Descarga el stack que elijas, crea un entorno Python propio, escribe un `.env` mínimo y genera la clave de la aplicación. Esta guía utiliza el instalador **1.2.0** con Orionis Framework **1.10.3**.
+El instalador oficial descarga la rama del stack elegido, prepara el entorno Python del proyecto y genera la clave de la aplicación. El instalador **1.2.0** puede resolver una versión posterior del framework según el rango de dependencias del stack. Para seguir este manual con **Orionis 1.10.3**, empieza con el [proyecto Blank de esta edición](#obtener-un-stack-manualmente).
 
 ## Requisitos previos
 
@@ -32,7 +32,7 @@ Para tu primer proyecto, acepta **Blank**, almacenamiento **local** y **SQLite**
 ```bash
 cd blog
 uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run --locked python -B reactor test
+uv run --locked python -X utf8 -B reactor test
 ```
 
 El primer comando dentro de `blog` muestra la versión instalada del framework. El esqueleto Blank actual incluye dos pruebas de ejemplo y ambas deben pasar. Continúa con [tu primer endpoint](/es/getting-started/quick-start) para iniciar el servidor y abrir `/up`.
@@ -175,12 +175,12 @@ API con almacenamiento local, SQLite e inicialización de Git:
 uvx --python 3.14 --from orionis-installer==1.2.0 orionis new service --stack slim_api --no-interaction --git
 ```
 
-Solicita la preparación del esquema para un proyecto de workers. El instalador incluye las tablas de colas cuando la plantilla selecciona `QUEUE_CONNECTION=database`:
+Crea dos proyectos independientes con `--migrate`. En SSR se preparan las tablas de aplicación y autenticación. En el worker se incluyen las tablas de colas cuando la plantilla selecciona `QUEUE_CONNECTION=database`.
 
 ```bash
 uvx --python 3.14 --from orionis-installer==1.2.0 orionis new jobs --stack slim_worker --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer==1.2.0 orionis new portal --stack ssr --no-interaction --migrate
 ```
-
 Servidor MCP y aplicación realtime, en directorios distintos:
 
 ```bash
@@ -339,23 +339,19 @@ Consulta las [opciones de `serve`](/es/console/built-in-application#command-serv
 
 ## Obtener un stack manualmente
 
-Elige esta alternativa si prefieres clonar el esqueleto y gestionar el entorno por tu cuenta. Abre una terminal en una carpeta donde puedas escribir y elige un destino nuevo. Este ejemplo crea `blog` con el stack Blank. El esqueleto ya registra `routes/web.py` y la ruta de salud.
+Desde un directorio con permisos de escritura, clona el stack Blank en una carpeta nueva y selecciona la revisión utilizada en esta edición. Su bootstrap ya registra `routes/web.py` y la ruta de salud.
 
-```bash
-git clone --depth 1 --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
+```shell
+git clone --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
 cd blog
+git switch -c blog-app ce85880200c99768451c79b4e4c886ac345cffed
 ```
 
-En este clon nuevo, crea una sola vez el archivo local `.env` a partir de la referencia. En macOS o Linux:
+Crea `.env` junto a `reactor` con estas dos líneas. La primera asigna el nombre de la aplicación. La segunda deja vacía la lista inicial de orígenes de navegador de confianza para MCP. SQLite y el almacenamiento local utilizan los valores predeterminados del stack. Consulta `.env.reference` cuando necesites otros ajustes.
 
-```bash
-cp .env.reference .env
-```
-
-En Windows PowerShell:
-
-```powershell
-Copy-Item .env.reference .env
+```dotenv
+APP_NAME=blog
+CORS_ALLOW_ORIGINS="list:[]"
 ```
 
 Instala la versión en el entorno del proyecto, genera la clave de la aplicación y ejecuta las dos pruebas de ejemplo:
@@ -364,12 +360,12 @@ Instala la versión en el entorno del proyecto, genera la clave de la aplicació
 uv add --python 3.14 "orionis==1.10.3"
 uv run python -B reactor key:generate
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run python -B reactor test
+uv run --locked python -X utf8 -B reactor test
 ```
 
-Debes ver `1.10.3` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
+El bootstrap puede generar `APP_KEY` antes de ejecutar `key:generate`. Si el comando indica que la clave ya existe, puedes continuar. Debes ver `1.10.3` y dos pruebas aprobadas. Guarda `pyproject.toml` y `uv.lock` en el control de versiones. Mantén `.env` privado. Continúa con [tu primer endpoint HTTP](/es/getting-started/quick-start). El ejemplo Blank utiliza servicios locales y funciona sin migraciones.
 
-Para otro stack, elige su rama en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.10.3`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
+Para otro stack, elige una revisión compatible con tu versión del framework en la [tabla de stacks](#stacks-disponibles), conserva los extras del driver al fijar la versión (por ejemplo, `orionis[pgsql]==1.10.3`) y [prepara las tablas](#migraciones-y-datos-iniciales) si las necesita. Un clon manual conserva el historial y el remoto del esqueleto. El ZIP de la rama en GitHub contiene los mismos archivos sin metadatos Git.
 
 ## Consideraciones y recuperación
 

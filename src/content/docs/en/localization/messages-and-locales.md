@@ -196,6 +196,8 @@ These calls are synchronous once the localization provider has booted. Load requ
 
 `validate_locale(locale: str) -> str`, from `orionis.localization.validators`, accepts alphanumeric segments separated by single `-` or `_` characters and preserves their case. It raises `InvalidLocaleException` for invalid types, whitespace, paths, or empty segments; syntactic validity does not prove a locale exists. These exceptions derive from `TranslationException`.
 
+When annotating extensions, import `TranslationMap`, `LocaleCache` and `MissingKeyHandler` from `orionis.localization.types`. `TranslationMap` represents the flat `dict[str, str]` for one locale. `LocaleCache` maps locale names to those maps. A `MissingKeyHandler` receives the missing key and locale and returns replacement text or `None`.
+
 For a standalone translator or custom service, provide the existing application language directory explicitly:
 
 ```python

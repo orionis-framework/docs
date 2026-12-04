@@ -196,6 +196,8 @@ Estas llamadas son síncronas una vez iniciado el proveedor de localización. Ca
 
 `validate_locale(locale: str) -> str`, de `orionis.localization.validators`, acepta segmentos alfanuméricos separados por un único `-` o `_` y conserva sus mayúsculas. Genera `InvalidLocaleException` ante tipos inválidos, espacios, rutas o segmentos vacíos; la validez sintáctica no prueba que el idioma exista. Estas excepciones derivan de `TranslationException`.
 
+Para anotar extensiones, importa `TranslationMap`, `LocaleCache` y `MissingKeyHandler` de `orionis.localization.types`. `TranslationMap` representa el `dict[str, str]` plano de un idioma. `LocaleCache` asocia cada idioma con su mapa. Un `MissingKeyHandler` recibe la clave ausente y el idioma, y devuelve un texto de reemplazo o `None`.
+
 Para un traductor independiente o un servicio propio, proporciona explícitamente el directorio de idiomas existente:
 
 ```python

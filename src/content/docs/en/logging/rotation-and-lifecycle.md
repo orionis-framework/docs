@@ -253,6 +253,8 @@ The configuration attributes above are accessible on the handler, as are `stream
 
 ## Drain queued logging on shutdown
 
+The application closes its bound logger when the last active runtime shuts down, for both synchronous and queued channels. In an ASGI test, send the lifespan shutdown event and wait for `lifespan.shutdown.complete` before deleting a temporary log directory. If the test also called `await app.boot()`, release that headless lifetime with `await app.aclose()`. Each runtime releases its own lifetime.
+
 `await logger.aclose()` is available on `ILogger` and `Logger`. It stops queue admission, waits for accepted records, closes owned handlers and reports background failures after cleanup. `close()` remains synchronous; use `aclose()` from an event loop.
 
 ```python

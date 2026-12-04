@@ -334,6 +334,10 @@ Con el servidor de desarrollo en ejecución y el prefijo de API vacío por defec
 - `async response(response)` adapta las respuestas salientes, incluidos los rechazos anticipados. Conserva las cabeceras y el código de estado al agregar metadatos del protocolo.
 - `async exception(exception, request)` proporciona la respuesta del protocolo para los fallos de ejecución una vez que Orionis los ha registrado. En este ejemplo esos fallos devuelven un error 500 con un cuerpo fijo. Un protocolo que distinga fallos de autorización, validación u otros debe asignarles sus respectivos códigos de estado. El método opcional `isExpectedFailure(exception)` devuelve `False` por defecto y permite clasificar los rechazos esperados del protocolo al reportarlos. [Manejo de excepciones HTTP](/es/http/exceptions)
 
+Una política puede declarar el atributo de clase `monitor_disconnects = True` para activar la cancelación de su ruta estática al desconectarse el cliente. El valor predeterminado es `False`. La aplicación lee las rutas de las políticas compiladas al arrancar. [Desconexiones HTTP](/es/http/middleware)
+
+El `TransportAdapter` que recibe `before` expone métodos síncronos en ASGI y RSGI. Consulta la dirección remota con `client()`, el esquema de la URL con `scheme()`, y el método y la ruta con `method()` y `path()`. Los cuatro pueden devolver `None`. Usa `headers()` para leer las cabeceras y `wantsJson()` para consultar la preferencia JSON de Accept. `setClient(ip)`, `setScheme(value)` y `setState(key, value)` guardan valores en el adaptador. `getScope()` devuelve un diccionario con esos cambios y conserva intacto el scope original del servidor.
+
 ## Organización y consideraciones
 
 Agrupa los controladores en `app/http/controllers` por responsabilidad o dominio cuando el proyecto crezca; por ejemplo, `admin/user` permite generar una clase dentro de `admin`. Utiliza nombres consistentes, Resource para acciones de un recurso e Invokable para operaciones concretas. Son recomendaciones de organización, no restricciones del router.

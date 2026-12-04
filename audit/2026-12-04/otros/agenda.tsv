@@ -1,0 +1,2 @@
+página	ordinal	sha256_actual	estado	evidencia	condición
+es/getting-started/installation	18	e2e0de979b47f48a9bff5bc6f254d2f994efb450fd9146b301f8fbfca347ce0d	ejecutado	uv run python -B reactor schedule:work ejecutó audit:tick; el trabajo escribió tick y solicitó el cierre de la agenda. El listener onShutdown escribió shutdown y el proceso terminó con código 0.	

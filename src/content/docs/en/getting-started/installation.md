@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Use the **official Orionis installer** to create a new project. It downloads the stack you choose, creates a project-local Python environment, writes a minimal `.env` and generates the application key. This guide uses installer **1.2.0** with Orionis Framework **1.10.3**.
+The official installer downloads the selected branch, prepares a project-local Python environment and generates its application key. Installer **1.2.0** can resolve a newer framework from the stack’s dependency range. To follow this manual on **Orionis 1.10.3**, start with the [pinned Blank project](#obtain-a-stack-manually).
 
 ## Prerequisites
 
@@ -32,7 +32,7 @@ For your first project, accept **Blank**, **local** storage and **SQLite**. Conf
 ```bash
 cd blog
 uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run --locked python -B reactor test
+uv run --locked python -X utf8 -B reactor test
 ```
 
 The first command inside `blog` prints the installed framework version. The current Blank skeleton has two sample tests and both should pass. Continue to [your first endpoint](/en/getting-started/quick-start) to start the server and open `/up`.
@@ -337,23 +337,19 @@ See the [`serve` options](/en/console/built-in-application#command-serve) for ot
 
 ## Obtain a stack manually
 
-Choose this alternative if you want to clone a skeleton and manage its environment yourself. Open a terminal in a writable parent directory and choose a new destination. This example creates `blog` with the Blank stack, which already registers `routes/web.py` and the health endpoint.
+From a writable parent directory, clone the Blank stack into a new folder and select the revision used with this edition. Its bootstrap already registers `routes/web.py` and the health endpoint.
 
-```bash
-git clone --depth 1 --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
+```shell
+git clone --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
 cd blog
+git switch -c blog-app ce85880200c99768451c79b4e4c886ac345cffed
 ```
 
-In this fresh checkout, create the local `.env` once from the tracked reference. On macOS or Linux:
+Create `.env` next to `reactor` with these two lines. The first names the application. The second keeps the initial list of trusted browser origins for MCP empty. SQLite and local storage use the stack’s defaults. Use `.env.reference` when you need additional settings.
 
-```bash
-cp .env.reference .env
-```
-
-On Windows PowerShell:
-
-```powershell
-Copy-Item .env.reference .env
+```dotenv
+APP_NAME=blog
+CORS_ALLOW_ORIGINS="list:[]"
 ```
 
 Install the release in the project environment, generate the application's key and run the two sample tests:
@@ -362,12 +358,12 @@ Install the release in the project environment, generate the application's key a
 uv add --python 3.14 "orionis==1.10.3"
 uv run python -B reactor key:generate
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run python -B reactor test
+uv run --locked python -X utf8 -B reactor test
 ```
 
-Expect `1.10.3` and two passing tests. Keep `pyproject.toml` and `uv.lock` in version control. Keep `.env` private. Continue to [your first HTTP endpoint](/en/getting-started/quick-start). The Blank example uses local services and needs no migrations.
+Bootstrap can generate `APP_KEY` before `key:generate` runs. A message that the key is already set means you can continue. Expect `1.10.3` and two passing tests. Keep `pyproject.toml` and `uv.lock` in version control. Keep `.env` private. Continue to [your first HTTP endpoint](/en/getting-started/quick-start). The Blank example uses local services and needs no migrations.
 
-For a different stack, use its branch from the [stack table](#available-stacks), preserve any driver extras when pinning the package (for example, `orionis[pgsql]==1.10.3`), and [prepare its tables](#migrations-and-initial-data) if needed. A manual clone retains the skeleton's Git history and remote. A branch ZIP from GitHub contains the same files without Git metadata.
+For a different stack, select a revision compatible with your target framework from the [stack table](#available-stacks), preserve any driver extras when pinning the package (for example, `orionis[pgsql]==1.10.3`), and [prepare its tables](#migrations-and-initial-data) if needed. A manual clone retains the skeleton's Git history and remote. A branch ZIP from GitHub contains the same files without Git metadata.
 
 ## Considerations and recovery
 

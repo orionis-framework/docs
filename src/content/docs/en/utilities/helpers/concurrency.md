@@ -75,8 +75,6 @@ Cancelling queued work prevents it from starting. Cancelling already running wor
 
 `await complete_on_cancel(awaitable, on_cancel=None)` applies this wait-before-propagation behavior to an owned awaitable. The optional synchronous callback can request cancellation of work not yet started. It is a cleanup tool, not a timeout or background-task scheduler; it does not forcibly stop native threads.
 
-<a id="framework-worker-budgets"></a>
-
 ## Framework worker budgets
 
 These defaults are shared **per process**, not across all server workers:

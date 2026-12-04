@@ -44,7 +44,7 @@ from orionis.support.facades import Route
 Route.get("/reports/status", [ReportStatusController, "index"])
 ```
 
-Guarda el controlador en `app/http/controllers/report_status_controller.py`. Con el canal diario, un registro de ejemplo tiene esta forma:
+Guarda el controlador en `app/http/controllers/report_status_controller.py`. Desde la raíz del proyecto, arranca el servidor con `uv run python -B reactor serve`. Abre `http://127.0.0.1:8000/reports/status`. Con la ruta anterior registrada, recibirás HTTP 200 con `{"status":"ready"}`. Abre el archivo de log diario más reciente de `storage/logs/` y busca el mensaje de abajo. Para detener el servidor, pulsa Ctrl+C en su terminal.
 
 ```text
 2026-10-23 10:30:00 [INFO]: event=report-status-read

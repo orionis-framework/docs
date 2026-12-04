@@ -348,6 +348,12 @@ Consulta el [catálogo de rutas y pantallas integradas](/es/authentication/accou
 
 Para este ejemplo, comprueba que tu aplicación incluye `app.models.user.User` y la plantilla `resources/views/profile/index.html`. El controlador incluido importa ese modelo en cuanto Python carga las rutas. Si tu modelo de identidad está en otra ubicación y tu proyecto carece de ese módulo, registra tu propio controlador antes de iniciar el servidor.
 
+Desde la raíz de la aplicación, el siguiente comando comprueba la importación y la ruta predeterminada de la plantilla. Con la estructura del ejemplo imprime `ProfileController True`. Si aparece `ModuleNotFoundError` y el mensaje menciona `app.models.user`, falta ese módulo de la aplicación.
+
+```sh
+uv run python -c "from pathlib import Path; from orionis.http.default.controllers.profile_controller import ProfileController; print(ProfileController.__name__, Path('resources/views/profile/index.html').is_file())"
+```
+
 El `ProfileController` opcional obtiene la identidad de la sesión. La acción `index` pasa `name` y `email` a `resources/views/profile/index.html`. La acción `changePassword` comprueba la contraseña actual, calcula el hash de la nueva y guarda la cuenta. Estos endpoints tienen sus propias rutas. Si tu aplicación ya declara las rutas de perfil, edita esas declaraciones. En caso contrario, añade lo siguiente a `routes/web.py`:
 
 ```python
@@ -369,3 +375,11 @@ Route.group(
 El controlador espera el modelo `app.models.user.User` de la aplicación con los atributos `password` y `remember_token` disponibles para escritura. El formulario envía `current_password`, `password` y `password_confirmation` por POST e incluye `{% csrf %}`. Los tres campos son obligatorios y admiten hasta 1024 caracteres. La nueva contraseña requiere al menos ocho caracteres, entre ellos una mayúscula ASCII, una minúscula ASCII y un dígito ASCII. La confirmación debe coincidir.
 
 Una contraseña actual incorrecta redirige a `/profile` con un error asociado a `current_password`. Cuando el guardado tiene éxito, se borra el token de acceso persistente y se vuelve a iniciar sesión con la identidad, lo que renueva el identificador de sesión y el token CSRF. La redirección incluye la clave flash `success`.
+
+## Integrar la autenticación con un ámbito del contenedor
+
+Los controladores suelen consultar `Auth.context()` o recibir `IAuthenticationContext` por inyección. Las integraciones que administran un ámbito del contenedor pueden importar `bind_auth_context` y `current_auth_context` desde `orionis.auth.context`.
+
+`bind_auth_context(context)` publica un `IAuthenticationContext` ya resuelto en el ámbito activo. Un adaptador de autenticación debe verificar la credencial antes de publicar la identidad. Llamar a la función sin un ámbito activo genera `AuthException`.
+
+`current_auth_context()` lee de forma síncrona el contexto vinculado y devuelve el mismo objeto que `Auth.context()`. Si no hay ámbito activo o el activo carece de contexto de autenticación, devuelve un contexto de invitado.

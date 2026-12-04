@@ -7,21 +7,14 @@ lastUpdated: false
 
 ## 1. Instalar el proyecto
 
-Este tutorial parte de una aplicación Blank. Si ya creaste `blog`, abre una terminal en esa carpeta. Para crearla ahora, instala uv y Git y ejecuta el instalador oficial.
-
-```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog --stack blank --no-interaction
-cd blog
-```
-
-El instalador crea `.venv` y un `.env` privado con seis entradas para este proyecto Blank, entre ellas la clave generada y los orígenes de navegador de MCP. Conserva la referencia completa en `.env.reference` para consultar otras opciones. Consulta los requisitos y el recorrido interactivo en [Ejecutar con uvx](/es/getting-started/installation#ejecutar-con-uvx).
+Prepara el [proyecto Blank para Orionis 1.10.3](/es/getting-started/installation#obtener-un-stack-manualmente). Incluye el archivo de rutas y utiliza servicios locales. Cuando pasen las dos pruebas de ejemplo, mantén la terminal en el directorio que contiene `reactor` y `pyproject.toml`. Si utilizaste el instalador, comprueba qué versión del framework resolvió con `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"`.
 
 ## 2. Iniciar el servidor de desarrollo
 
 Desde la raíz del proyecto generado, inicia el servidor con el entorno del proyecto.
 
 ```bash
-uv run python -B reactor serve
+uv run --locked python -B reactor serve
 ```
 
 Si ya activaste el entorno del proyecto, el comando instalado `orionis serve` inicia el mismo servidor.
@@ -50,7 +43,7 @@ class GreetingController:
         return JSONResponse({"message": "Hello", "app": app.config("app.name")})
 ```
 
-En el archivo de rutas web registrado con `withRouting(web=...)`, normalmente `routes/web.py`, añade esta ruta en el nivel del módulo. Reinicia el servidor de desarrollo tras guardar ambos archivos.
+En el archivo de rutas web registrado con `withRouting(web=...)`, normalmente `routes/web.py`, añade esta ruta en el nivel del módulo. Tras guardar ambos archivos, pulsa Ctrl+C en la terminal del servidor y vuelve a ejecutar el mismo comando `serve`.
 
 ```python
 from app.http.controllers.greeting_controller import GreetingController
@@ -64,7 +57,37 @@ Abre `/greeting` en el servidor local. El objeto JSON contiene `"message": "Hell
 Con el servidor en ejecución, abre otra terminal en la raíz del proyecto y comprueba la respuesta sin un navegador:
 
 ```bash
-uv run python -c "import json; from urllib.request import urlopen; print(json.load(urlopen('http://127.0.0.1:8000/greeting'))['message'])"
+uv run --locked python -c "import json; from urllib.request import urlopen; print(json.load(urlopen('http://127.0.0.1:8000/greeting'))['message'])"
 ```
 
 El resultado esperado es `Hello`. Si elegiste otro puerto para `serve`, úsalo en la URL.
+
+## Probar el controlador
+
+Detén el servidor con Ctrl+C. Crea `tests/test_greeting.py`. Reactor inyecta la misma aplicación configurada que recibe la acción HTTP. La prueba llama directamente a la acción y comprueba el estado y el cuerpo decodificado.
+
+```python
+import json
+
+from app.http.controllers.greeting_controller import GreetingController
+from orionis import IApplication
+from orionis.test import TestCase
+
+
+class TestGreeting(TestCase):
+    async def testGreeting(self, app: IApplication) -> None:
+        response = await GreetingController().show(app)
+        self.assertEqual(response.getStatusCode(), 200)
+        self.assertEqual(
+            json.loads(response.getBody()),
+            {"message": "Hello", "app": app.config("app.name")},
+        )
+```
+
+Ejecuta este comando desde la raíz del proyecto. La opción `-X utf8` de Python permite escribir el informe de pruebas en UTF-8 al redirigir la salida en Windows.
+
+```shell
+uv run --locked python -X utf8 -B reactor test --start-dir tests --file-pattern test_greeting.py
+```
+
+Debes ver una prueba aprobada. Si ejecutas `uv run --locked python -X utf8 -B reactor test`, se incluyen también las dos pruebas que trae esta revisión de Blank. Consulta cómo [organizar y seleccionar pruebas](/es/testing/writing-and-running-tests).

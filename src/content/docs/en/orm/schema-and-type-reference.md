@@ -545,8 +545,6 @@ column.name = "title"
 
 In addition to the options above, available properties are name (initially empty string), column_type (required `ColumnType`), is_primary/is_nullable/is_unique/has_index/is_auto_increment (False), comment_text (None), foreign_ref (None or `ForeignReference`), and default_value (a private absence sentinel). Use hasDefault rather than comparing that sentinel. Configure these properties through fluent methods. These metadata expose neither business data validation nor direct backend access.
 
-<a id="columntype"></a>
-
 ## `ColumnType`
 
 A StrEnum with 39 identifiers. Values are logical metadata, not a promise of available native storage. ARRAY, MATCH_TYPE, NUMERIC_COMMON, and SCHEMA_TYPE translation is not registered; creating tables with them raises `QueryException`.

@@ -487,7 +487,7 @@ def uuid1(cast_to: Callable[[UUID], bytes]) -> bytes
 Actual signature for `en_US`:
 
 ```text
-fake.uuid1(cast_to: Callable[[uuid.UUID], str] | Callable[[uuid.UUID], bytes] | None = <class 'str'>) -> bytes | str | uuid.UUID
+fake.uuid1(cast_to: Callable[[uuid.UUID], str] | Callable[[uuid.UUID], bytes] | None = str) -> bytes | str | uuid.UUID
 ```
 
 
@@ -520,7 +520,7 @@ def uuid4(cast_to: Callable[[UUID], bytes]) -> bytes
 Actual signature for `en_US`:
 
 ```text
-fake.uuid4(cast_to: Callable[[uuid.UUID], str] | Callable[[uuid.UUID], bytes] | None = <class 'str'>) -> bytes | str | uuid.UUID
+fake.uuid4(cast_to: Callable[[uuid.UUID], str] | Callable[[uuid.UUID], bytes] | None = str) -> bytes | str | uuid.UUID
 ```
 
 
@@ -553,7 +553,7 @@ def uuid7(cast_to: Callable[[UUID], bytes]) -> bytes
 Actual signature for `en_US`:
 
 ```text
-fake.uuid7(cast_to: Callable[[uuid.UUID], str] | Callable[[uuid.UUID], bytes] | None = <class 'str'>) -> bytes | str | uuid.UUID
+fake.uuid7(cast_to: Callable[[uuid.UUID], str] | Callable[[uuid.UUID], bytes] | None = str) -> bytes | str | uuid.UUID
 ```
 
 

@@ -26,6 +26,8 @@ Send every operation as **POST to the same endpoint**. Listing tools does not cr
 
 `server/discover` inspects capabilities but does not initialize a session or need to precede each operation. Orionis implements only [MCP `2026-07-28`](/en/mcp#supported-protocol-revision).
 
+`MCP_PROTOCOL_VERSION` is exported from `orionis.mcp`. A Python client can import it to populate both version fields from the same value.
+
 ## Required headers and metadata
 
 | Element | Value and purpose |

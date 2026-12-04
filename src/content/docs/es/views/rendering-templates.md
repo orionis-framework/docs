@@ -353,7 +353,7 @@ Route.view("/about", "pages.about").name("pages.about")
 
 ## Errores y límites del renderizado
 
-- Una plantilla que no aparece en los directorios configurados produce `ViewTemplateNotFoundException`. Comprueba el nombre normalizado y `paths`.
+- Si falta la vista solicitada, esperar su resultado lanza `ViewTemplateNotFoundException`. Si la vista existe pero falta un archivo requerido por `include`, consulta la causa de `ViewRenderException` para identificar el archivo.
 - Los errores de renderizado se presentan como `ViewRenderException`, conservando su causa. Un error de sintaxis durante la carga también queda envuelto cuando usas `View.make()`.
 - El entorno utiliza `jinja2.Undefined`: una variable ausente puede mostrarse vacía y ciertas operaciones pueden fallar. Pasa explícitamente todos los datos que el contrato de la página requiere.
 - El HTML se genera completo antes de que `PendingView` entregue la respuesta; no es una respuesta de streaming.

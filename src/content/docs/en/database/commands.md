@@ -49,8 +49,6 @@ python -B reactor db:show --help
 | [`migrate:refresh`](#migrate-refresh) | Reverts selected migrations, then applies all pending migrations. Use it to rebuild changes through the down()/up() cycle. |
 | [`migrate:fresh`](#migrate-fresh) | Reverts all applied migrations, removes migration and seeder history tables, and applies discovered migrations again. |
 
-<a id="internal-storage-commands"></a>
-
 ## Internal storage commands
 
 These commands use framework-owned definitions and the application's service configuration. They take **no positional arguments** and accept only `-h`/`--help`, with **no `--database` or `--force` option**. They preserve existing tables and records, do not import application migrations or write migration history, and do not change incompatible schemas. Preparation returns `0` on success and `1` for a reported storage or configuration error. See [storage tables and existing projects](/en/database/migrations#framework-storage-tables).
@@ -365,8 +363,6 @@ python -B reactor make:factory catalog/ProductFactory --model catalog/Product
 The first example creates `database/factories/product_factory.py`, class `ProductFactory`, and an import of `app.models.product.Product`. The second uses the corresponding `catalog` directories. Targets are resolved through configured `database_factories` and `app_models` paths.
 
 The generator does not check whether the model module exists: a syntactically valid name may create an import that fails later if the file is missing. The stub includes `model = Product` and synchronous `definition()` returning `{}`. Implement the attributes: the command does not generate the model or create its table, and accepts neither `--count` nor `--force`. Build or persist data later through `make()`/`create()` in code; see [Factories](/en/orm/factories).
-
-<a id="migrate"></a>
 
 ## `migrate`
 

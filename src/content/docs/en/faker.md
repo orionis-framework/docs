@@ -70,7 +70,7 @@ value = selected.city()
 
 `fake.locales` returns a detached locale list. `fake[locale]` and `fake.unique[locale]` select an **already configured** locale and may raise `KeyError`; they do not add another language. A factory configures one locale through its argument, although `Fake` can wrap another compatible backend configuration.
 
-A seed affects only that generator. Reproducibility means the same configuration and call order, not a promise to retain results across backend changes. Changing locale also changes formats and available providers.
+The seed controls the factory's own generator. For methods such as `name()`, keep the locale, Faker version and call order the same to repeat the result. Some providers also draw from Python's global random generator, including `cif()` in `es_ES`, so a factory seed alone can produce different values. Changing locale also changes formats and available providers.
 
 ## Choose data by purpose
 
@@ -192,7 +192,7 @@ assert isinstance(fake.name(), str)
 ### `Fake.unique`
 
 ```text
-unique() -> UniqueFake
+fake.unique: UniqueFake
 ```
 
 Property: returns a stable UniqueFake sharing that instance’s history.
@@ -209,7 +209,7 @@ value = fake.unique.safeEmail()
 ### `Fake.optional`
 
 ```text
-optional() -> OptionalFake
+fake.optional: OptionalFake
 ```
 
 Property: returns a stable OptionalFake adding the prob keyword.
@@ -226,7 +226,7 @@ value = fake.optional.sentence(prob=0.8)
 ### `Fake.locales`
 
 ```text
-locales() -> list[str]
+fake.locales: list[str]
 ```
 
 Property: returns list[str], a copy of configured locales.
@@ -244,7 +244,7 @@ assert "es_CO" in locales
 ### `Fake.random`
 
 ```text
-random() -> Random
+fake.random: Random
 ```
 
 Property: exposes this instance’s live random.Random. Changing its state affects later generation.
@@ -365,7 +365,7 @@ value = formatter()
 setFormatter(name: str, formatter: Callable[..., Any]) -> None
 ```
 
-Installs a callable under a valid public name and refreshes existing views. Returns None.
+Registers the callable and refreshes the existing views. The name must be a Python identifier without underscores. The name `seed` is reserved. An invalid name raises `ValueError`, and a noncallable formatter raises `TypeError`. A successful registration returns `None`.
 
 ```python
 from database.factories.product_factory import ProductFactory

@@ -528,7 +528,7 @@ Compares two column references with AND; the second operand is not a bound value
 
 | Parameter | Use |
 | --- | --- |
-| `first` | Left ON column, or synchronous callback receiving JoinClause. |
+| `first` | Left-hand column name, optionally qualified with its table or alias. |
 | `operator` | Comparison operator. Basic conditions validate it against SUPPORTED_OPERATORS. |
 | `second` | Right-hand column reference, not a user value. |
 
@@ -554,7 +554,7 @@ Compares two column references with OR; the second operand is not a bound value.
 
 | Parameter | Use |
 | --- | --- |
-| `first` | Left ON column, or synchronous callback receiving JoinClause. |
+| `first` | Left-hand column name, optionally qualified with its table or alias. |
 | `operator` | Comparison operator. Basic conditions validate it against SUPPORTED_OPERATORS. |
 | `second` | Right-hand column reference, not a user value. |
 

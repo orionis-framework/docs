@@ -11,6 +11,8 @@ The proxy receives HTTPS and forwards HTTP to Granian over a private connection.
 
 Orionis runs `ProxiesMiddleware` before resolving routes. It only accepts forwarding headers when the **IP of the peer connecting to the backend** belongs to `http.proxies.trusted_proxies`, configured in `config/http.py`. The default contains `127.0.0.1`.
 
+The Blank template imports `HTTPProxies` from `orionis.foundation.config.http`. Its `trusted_proxies` field takes a `list[str]`. In `config/http.py`, `HTTPProxies(trusted_proxies=...)` receives the `TRUSTED_PROXIES` environment value. After bootstrap, read it with `app.config("http.proxies.trusted_proxies")`. The separate `ALLOWED_HOSTS` setting controls the HTTP host names accepted by the application.
+
 ```dotenv
 # Proxy on the same server, connecting over IPv4 loopback.
 TRUSTED_PROXIES=list:["127.0.0.1"]

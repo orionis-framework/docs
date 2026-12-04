@@ -106,6 +106,14 @@ The record contains the profile name, method, outcome (`response`, `error` or `c
 
 ## Check transport compatibility
 
+### The transport for a single attempt
+
+`IHttpTransport`, exported from `orionis.http.client.contracts`, defines the lifetime of one outbound attempt and of the transport itself. Its synchronous `open(request)` accepts a `PreparedRequest` and returns an asynchronous context manager. In `async with transport.open(request) as raw`, `raw` is a `TransportResponse`. Read its integer `status`, ordered `headers` pairs (which can repeat names), and asynchronous iterator of raw bytes `chunks` inside that context. Exiting releases the response. The runtime later awaits `transport.aclose()` on the event loop that owns it.
+
+The native manager creates the HTTPX transport itself. Registering an `IHttpTransport` container binding alone does not replace it. Application tests can supply responses through [`Http.fake()`](/en/http-client/testing).
+
+### HTTPX behavior
+
 - **TLS and proxies.** The HTTPX transport uses HTTPS, verifies the server certificate and uses HTTP/1.1. It sets `trust_env=False` for its TLS context and transport. The public Orionis configuration has no option to select a proxy, provide a client certificate for mutual TLS, disable certificate verification or enable HTTP/2.
 - **Compression and size.** Orionis sets `Accept-Encoding: identity` itself. On a response with a body it accepts absent `Content-Encoding` or `identity`; for example, `Content-Encoding: gzip` raises `HttpDecodeException` during the awaited send. Downloads are buffered within the response budget. For a large export, use an upstream paginated or bounded endpoint. This version offers neither streaming downloads nor multipart uploads.
 - **Redirects, cookies and attempts.** Each send issues one attempt. The application receives a 3xx and its `Location` header directly. Received `Set-Cookie` values remain available as headers; the client does not keep a cookie jar or retry calls automatically. [Requests](/en/http-client/requests) · [Responses and errors](/en/http-client/responses)

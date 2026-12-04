@@ -106,6 +106,14 @@ El mensaje incluye el perfil, el método, el resultado (`response`, `error` o `c
 
 ## Comprobar la compatibilidad del transporte
 
+### El transporte de un intento
+
+`IHttpTransport`, exportado por `orionis.http.client.contracts`, define el ciclo de vida de cada intento saliente y el del propio transporte. Su método síncrono `open(request)` recibe un `PreparedRequest` y devuelve un gestor de contexto asíncrono. En `async with transport.open(request) as raw`, `raw` es un `TransportResponse`. Dentro del contexto puedes leer su estado entero `status`, los pares ordenados de `headers` (que admiten nombres repetidos) y el iterador asíncrono de bytes `chunks`. Al salir se libera la respuesta. Después, el runtime espera `transport.aclose()` en el bucle de eventos propietario.
+
+El gestor nativo crea el transporte HTTPX directamente. Registrar un binding de `IHttpTransport` en el contenedor por sí solo no lo sustituye. Las pruebas de aplicación pueden proporcionar respuestas con [`Http.fake()`](/es/http-client/testing).
+
+### Comportamiento de HTTPX
+
 - **TLS y proxies.** El transporte HTTPX usa HTTPS, verifica el certificado del servidor y se comunica por HTTP/1.1. Tanto el contexto TLS como el transporte usan `trust_env=False`. La configuración pública de Orionis no permite seleccionar un proxy, proporcionar un certificado de cliente para TLS mutuo, desactivar la verificación de certificados ni habilitar HTTP/2.
 - **Compresión y tamaño.** Orionis fija la cabecera `Accept-Encoding: identity`. Al recibir una respuesta con cuerpo, admite que falte `Content-Encoding` o que valga `identity`. Por ejemplo, si recibe `Content-Encoding: gzip`, el propio envío lanza `HttpDecodeException`. El cliente almacena la descarga completa dentro del límite configurado. Para una exportación grande, usa un endpoint paginado o acotado. Esta versión no ofrece descarga en streaming ni subida multipart.
 - **Redirecciones, cookies e intentos.** Cada envío realiza un intento. La aplicación recibe directamente el 3xx y su cabecera `Location`. Los valores de `Set-Cookie` siguen disponibles como cabeceras. El cliente no guarda las cookies ni reintenta los envíos automáticamente. [Peticiones](/es/http-client/requests) · [Respuestas y errores](/es/http-client/responses)

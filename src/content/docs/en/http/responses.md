@@ -744,6 +744,8 @@ The template is immutable and exposes `body`, `status_code` and `media_type`. Ea
 
 ## Inspect a response
 
+`orionis.http.contracts.response.IResponse` defines response operations for middleware and transport integrations. The public `Response` class implements this contract. For example, repeated header values are available through `getHeader(key)` on the response passed to middleware.
+
 Read methods let you check the result before delivery, for example from middleware or tests:
 
 | Method | Result |

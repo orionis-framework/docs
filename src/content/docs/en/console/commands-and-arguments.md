@@ -27,6 +27,7 @@ Import `Argument` from `orionis.console`. It is an immutable dataclass with keyw
 | `metavar` | `str \| tuple[str, ...] \| None = None`. | Display label for values; a tuple supports distinct labels for fixed cardinality. |
 | `dest` | `str \| None = None`. | Key name in resolved arguments. |
 | `version` | `str \| None = None`. | Required text when `action="version"`. |
+| `extra` | `dict[str, Any]`, empty by default. | Extra keyword arguments for `ArgumentParser.add_argument()`. They override matching keys in the generated parameters. Use JSON-compatible values when caching command metadata. |
 
 `-h` and `--help` are reserved by Orionis. Empty iterables and non-string elements are rejected; flag/name/action combinations must also be valid for `argparse`.
 

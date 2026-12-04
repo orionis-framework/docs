@@ -40,8 +40,6 @@ Examples run inside a booted Orionis application. `local` must be configured; `S
 
 The contracts are exported from `orionis.storage.contracts`. Creating a reference does not create or check its target. References keep their path and driver; they do not cache contents or metadata.
 
-<a id="path-normalization"></a>
-
 ### Path normalization
 
 `normalize_path(path: str) -> str` and `normalize_file_path(path: str) -> str`, from `orionis.storage.paths`, implement the rules applied by object factories:
@@ -323,7 +321,7 @@ class ReportRelocation:
         }
 ```
 
-Choose a different source and destination. Equal paths are not rejected; a memory move to the same key removes the entry. For local copies, target a file rather than an existing directory, which the underlying copy operation treats as a container.
+Moving an existing file to the same normalized path on the memory disk preserves its contents. S3, Azure and GCS check that the object exists before returning from a same-path move. For local copies, specify the full destination filename. If you pass an existing directory, the underlying copy places the file inside it.
 
 Cloud moves copy then delete, so they are not atomic renames. If deletion fails, both copies can remain. Existing targets can be overwritten; preservation of timestamps, visibility and provider metadata is backend-specific. Reapply required visibility where supported.
 

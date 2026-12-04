@@ -156,7 +156,7 @@ schedule.command("reports:build").endDate(2030, 12, 31, 23, 59, 59).dailyAt(2, 3
 randomDelay(max_seconds: int=10) -> Self
 ```
 
-Samples an integer between `0` and the maximum using `secrets.randbelow(max_seconds + 1)`, then uses that sampled value as the trigger jitter limit. Requires an integer from `0` through `120`; `0` disables it. The supplied maximum and sampled limit can differ. Compatible triggers then apply their own random delay up to that limit.
+Supply an integer from `0` through `120`. For a positive maximum, `randomDelay()` samples an integer from zero through that maximum with `secrets.randbelow(max_seconds + 1)`. This sample sets the delay limit in seconds for each firing on a compatible trigger. A maximum or sample of zero disables jitter for the task, including any global default. [Bounds and jitter](#bounds-and-jitter)
 
 
 ```python
@@ -465,7 +465,7 @@ schedule.command("reports:build").everyMinutes(7)
 everyMinuteAt(seconds: int) -> bool
 ```
 
-Cron calendar: every minute at the supplied second (`0..59`). Unlike `everySeconds(60)`, it aligns with the clock. This constructor does not pass jitter to the trigger.
+Cron calendar: every minute at the supplied second (`0..59`). Unlike `everySeconds(60)`, it aligns with the clock. A positive sampled task delay raises `ValueError` for this exact schedule.
 
 
 ```python
@@ -481,7 +481,7 @@ schedule.command("reports:build").everyMinuteAt(15)
 everyMinutesAt(minutes: int, seconds: int) -> bool
 ```
 
-Cron calendar with `minute="*/minutes"` and a fixed second (`0..59`). `minutes` must be positive and the step valid for the cron field; it resets within each hour. For example, a step of `25` means minutes `00`, `25`, and `50`, not continuous 25-minute intervals. This constructor does not pass jitter to the trigger.
+Cron calendar with `minute="*/minutes"` and a fixed second (`0..59`). `minutes` must be positive and the step valid for the cron field; it resets within each hour. For example, a step of `25` means minutes `00`, `25`, and `50`, not continuous 25-minute intervals. A positive sampled task delay raises `ValueError` for this exact schedule.
 
 
 ```python
@@ -513,7 +513,7 @@ schedule.command("reports:build").everyFiveMinutes()
 everyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(5, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(5, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -545,7 +545,7 @@ schedule.command("reports:build").everyTenMinutes()
 everyTenMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(10, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(10, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -577,7 +577,7 @@ schedule.command("reports:build").everyFifteenMinutes()
 everyFifteenMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(15, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(15, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -609,7 +609,7 @@ schedule.command("reports:build").everyTwentyMinutes()
 everyTwentyMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(20, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(20, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -641,7 +641,7 @@ schedule.command("reports:build").everyTwentyFiveMinutes()
 everyTwentyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(25, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(25, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -673,7 +673,7 @@ schedule.command("reports:build").everyThirtyMinutes()
 everyThirtyMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(30, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(30, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -705,7 +705,7 @@ schedule.command("reports:build").everyThirtyFiveMinutes()
 everyThirtyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(35, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(35, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -737,7 +737,7 @@ schedule.command("reports:build").everyFortyMinutes()
 everyFortyMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(40, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(40, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -769,7 +769,7 @@ schedule.command("reports:build").everyFortyFiveMinutes()
 everyFortyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(45, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(45, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -801,7 +801,7 @@ schedule.command("reports:build").everyFiftyMinutes()
 everyFiftyMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(50, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(50, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -833,7 +833,7 @@ schedule.command("reports:build").everyFiftyFiveMinutes()
 everyFiftyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Exact shortcut for `everyMinutesAt(55, 15)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyMinutesAt(55, seconds)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -964,7 +964,7 @@ schedule.command("reports:build").everyTwoHours()
 everyTwoHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(2, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -996,7 +996,7 @@ schedule.command("reports:build").everyThreeHours()
 everyThreeHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(3, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(3, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1028,7 +1028,7 @@ schedule.command("reports:build").everyFourHours()
 everyFourHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(4, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(4, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1060,7 +1060,7 @@ schedule.command("reports:build").everyFiveHours()
 everyFiveHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(5, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(5, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1092,7 +1092,7 @@ schedule.command("reports:build").everySixHours()
 everySixHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(6, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(6, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1124,7 +1124,7 @@ schedule.command("reports:build").everySevenHours()
 everySevenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(7, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(7, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1156,7 +1156,7 @@ schedule.command("reports:build").everyEightHours()
 everyEightHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(8, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(8, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1188,7 +1188,7 @@ schedule.command("reports:build").everyNineHours()
 everyNineHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(9, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(9, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1220,7 +1220,7 @@ schedule.command("reports:build").everyTenHours()
 everyTenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(10, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(10, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1252,7 +1252,7 @@ schedule.command("reports:build").everyElevenHours()
 everyElevenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(11, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(11, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1284,7 +1284,7 @@ schedule.command("reports:build").everyTwelveHours()
 everyTwelveHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyHoursAt(12, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyHoursAt(12, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1383,7 +1383,7 @@ schedule.command("reports:build").everyTwoDays()
 everyTwoDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyDaysAt(2, 2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyDaysAt(2, hour, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1415,7 +1415,7 @@ schedule.command("reports:build").everyThreeDays()
 everyThreeDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyDaysAt(3, 2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyDaysAt(3, hour, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1447,7 +1447,7 @@ schedule.command("reports:build").everyFourDays()
 everyFourDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyDaysAt(4, 2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyDaysAt(4, hour, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1479,7 +1479,7 @@ schedule.command("reports:build").everyFiveDays()
 everyFiveDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyDaysAt(5, 2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyDaysAt(5, hour, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1511,7 +1511,7 @@ schedule.command("reports:build").everySixDays()
 everySixDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyDaysAt(6, 2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyDaysAt(6, hour, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1543,7 +1543,7 @@ schedule.command("reports:build").everySevenDays()
 everySevenDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Exact shortcut for `everyDaysAt(7, 2, 30, 0)`. Shares that method's trigger, validation, and calendar rules; use it when this fixed interval expresses the task's intent clearly.
+Calls `everyDaysAt(7, hour, minute, second)` with the time arguments supplied to this shortcut.
 
 
 ```python
@@ -1811,13 +1811,13 @@ Dates use the application timezone and must name existing calendar dates. Civil 
 
 ### Bounds and jitter
 
-Call `startDate()` and `endDate()` before selecting a frequency: the trigger captures those bounds at construction and does not rebuild automatically after a metadata change. `randomDelay()` can update an existing trigger's `jitter` attribute, but does not rerun the frequency selector's validation. Set options before selecting a frequency for validated behavior.
+Call `startDate()` and `endDate()` before selecting a frequency so the trigger captures those bounds. A compatible frequency accepts `randomDelay()` before or after selection. When called afterward, it updates the existing trigger.
 
-`onceAt()` and `everySeconds()` reject previously configured positive jitter. `everyMinuteAt()` and `everyMinutesAt()` do not pass jitter when constructing their trigger. Other interval and cron constructors receive configured task jitter. The global `jitter` default does not change the trigger, as explained in [configuration](/en/console/scheduler-configuration#actual-jitter-behavior).
+`onceAt()`, `everySeconds()`, `everyMinuteAt()`, `everyMinutesAt()`, `hourlyAt()` and `everyHoursAt()` and their shortcuts use zero jitter. For these frequencies a positive sample from `randomDelay()` raises `ValueError` in either order. Other frequencies use the task’s sample or, if it has no local setting, the [scheduler configuration’s jitter](/en/console/scheduler-configuration#actual-jitter-behavior).
 
 <a id="task-entity-data"></a>
 
-## Task entity
+## Task entity fields
 
 `orionis.console.entities.Task` is a keyword-only dataclass, distinct from the `orionis.console.fluent.Task` builder. It is returned by `entity()` and contains:
 
@@ -1827,7 +1827,7 @@ Call `startDate()` and `endDate()` before selecting a frequency: the trigger cap
 | `args` | `list[str] \| None`, new `[]`. Reactor tokens. |
 | `kwargs` | `dict \| None`, new `{}`. Metadata; the executor does not pass it to the command. |
 | `purpose` | `str \| None = None`. Label. |
-| `random_delay` | `int \| None = None`. Informational or task-specific jitter. |
+| `random_delay` | `int \| None = None`. Effective delay limit in seconds after the builder applies the task setting or scheduler default. Exact schedules use zero. |
 | `start_date`, `end_date` | `datetime \| None = None`. Date bounds. |
 | `trigger` | Cron, one-date, or interval calendar object; initially `None`. Calculates upcoming run times. |
 | `details` | `str \| None = None`. Selector-generated description. |

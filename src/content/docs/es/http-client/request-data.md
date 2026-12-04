@@ -21,7 +21,7 @@ async def product_by_url():
     return result.throw().json()
 ```
 
-Para una llamada puntual, pasa la URL HTTPS completa. Orionis comprueba que el origen figure en `allowed_origins` y usa los límites globales.
+Para una llamada puntual, pasa la URL HTTPS completa. Orionis comprueba que el origen figure en `allowed_origins` y usa los límites globales. Puedes usar ese destino con `Http.get(url)`, `Http.head(url)`, `Http.options(url)`, `Http.query(url, json=filtros)`, `Http.post(url)`, `Http.put(url)`, `Http.patch(url)` y `Http.delete(url)`. Usa `Http.send(method, url)` cuando elijas el verbo en tiempo de ejecución. `QUERY` requiere un cuerpo explícito. Espera el resultado de cada llamada con `await`.
 
 ### Fijar un origen para varias llamadas
 

@@ -21,7 +21,7 @@ async def product_by_url():
     return result.throw().json()
 ```
 
-For a one-off call, pass the full HTTPS URL. Orionis checks the origin against `allowed_origins` and uses the global limits.
+For a one-off call, pass the full HTTPS URL. Orionis checks the origin against `allowed_origins` and uses the global limits. The same destination works with `Http.get(url)`, `Http.head(url)`, `Http.options(url)`, `Http.query(url, json=filters)`, `Http.post(url)`, `Http.put(url)`, `Http.patch(url)` and `Http.delete(url)`. Use `Http.send(method, url)` when choosing the verb at runtime. `QUERY` requires an explicit body. Await each call.
 
 ### Bind an origin for several calls
 

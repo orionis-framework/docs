@@ -83,6 +83,8 @@ async def article_page(page_number: int = 1):
     return page.toDict()
 ```
 
+`paginate()` fija también el límite y el desplazamiento en el constructor que recibe la llamada. Un `get()` posterior sobre ese mismo constructor lee solo esa página. Para reutilizar la consulta filtrada completa, usa `page = await query.clone().paginate(page=2, per_page=20)` y conserva `query` para el resultado completo.
+
 Ordena por una clave determinista, especialmente al cambiar de página. Paginación usa offset, no cursor/keyset. Una página posterior al final devuelve items vacíos y conserva el número solicitado. El COUNT y las filas pueden observar cambios concurrentes; para una vista consistente usa una transacción con el aislamiento adecuado de tu motor.
 
 ## API de Paginator

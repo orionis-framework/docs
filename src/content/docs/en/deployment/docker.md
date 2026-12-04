@@ -99,7 +99,7 @@ database/*.sqlite-*
 
 Secrets, local environments, user files and runtime caches stay outside the image. It creates an **empty** `.env` because the environment component prepares that file during initialization even when all values come from process variables. User 10001 can access it and write to `storage`; code and `.venv` remain owned by root.
 
-If your frontend generates assets, compile them before publishing and explicitly add them to the appropriate image stage or asset publication mechanism. This `.dockerignore` excludes all of `storage`, including its public contents; it does not depend on local files on the build machine.
+**SSR or Master with bundled CSS and JavaScript.** These stacks keep release assets in `storage/app/public`. The rules above exclude them, and the Compose volume mounts over that directory. To serve the release assets from the image, create a directory called `release-public` alongside your Dockerfile in a clean checkout. Copy the contents of the tracked `storage/app/public/` into it, including `css/`, `js/`, `fonts/`, `images/` and the root files. Set `PUBLIC_PATH=/app/release-public` in `.runtime.env` and change `--static-path-mount` in the Dockerfile to `/app/release-public`. Keep `--static-path-route /static`. Each new image then ships its own resources. Use this variant when the public disk holds release files only. Keep user uploads on a separate persistent disk. [Docker volume mounts](https://docs.docker.com/engine/storage/volumes/#mounting-a-volume-over-existing-data).
 
 <a id="docker-environment"></a>
 
@@ -240,7 +240,7 @@ docker compose ps
 docker compose logs --tail 100 app proxy
 ```
 
-Open `https://app.example.com/up`, then an actual application route. `/up` checks Orionis HTTP state and returns 503 during maintenance; it does not automatically test database, Redis or queue connectivity. If you changed `withRouting(health=...)`, update the Compose check too.
+Open `https://app.example.com/up`, then an actual application route. For the SSR assets above, also request `/static/css/styles.css` and confirm HTTP 200 with the new stylesheet. `/up` checks Orionis HTTP state and returns 503 during maintenance; it does not automatically test database, Redis or queue connectivity. If you changed `withRouting(health=...)`, update the Compose check too.
 
 The check marks the container `healthy` or `unhealthy`; `restart: unless-stopped` restarts an exited process, not a living process that merely becomes `unhealthy`. Investigate the logs or integrate your recovery orchestrator. [Docker restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/). Granian's shutdown timeout is 30 seconds in this example and Compose allows 40; a long connection that has not finished may close when that budget expires.
 

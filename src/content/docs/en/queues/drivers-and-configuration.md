@@ -211,8 +211,6 @@ The failure repository creates its table lazily; it must differ from the jobs ta
 
 See the [API reference](/en/queues/api-reference) for signatures of `IQueueDriver`, `SyncQueueDriver`, `DatabaseQueueDriver`, and `RedisQueueDriver`. Each exposes asynchronous `push`, `reserve`, `release`, `delete`, `size`, `clear`, and `close`. Implementing `IQueueDriver` alone does not add a driver to the included manager's resolution.
 
-<a id="schema-functions"></a>
-
 ### Schema functions
 
 | Function | Result | Validation |

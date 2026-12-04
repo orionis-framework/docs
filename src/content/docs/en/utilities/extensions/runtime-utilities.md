@@ -367,6 +367,20 @@ These utilities require Python 3.14 or newer. Public names use Orionis's camelCa
 | `system/` | CPU/RAM-aware worker calculation. |
 | `types/` | `Collection`, `DotDict`, `StdClass`, `Stringable`, and `MISSING`. |
 
+## Read the details of an exception
+
+Use `Parser.exception(error)` when reporting an exception from your application. The factory constructs an `ExceptionParser` directly. Its `toDict()` method returns the same dictionary on repeated calls to that instance. If several consumers share the parser, changes to that dictionary are visible to all of them.
+
+```python
+from orionis.support.formatter.serializer import Parser
+
+error = ValueError("invalid quantity")
+parsed = Parser.exception(error)
+details = parsed.toDict()
+assert details["error_type"] == "ValueError"
+assert parsed.toDict() is details
+```
+
 ## Reference and next steps
 
 [__init__.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/system/workers.py)

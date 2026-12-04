@@ -18,6 +18,8 @@ lastUpdated: false
 
 Llamar a `handleCLI(exception, console)` o `handleHTTP(exception, request)` con `await` sobre una instancia de `BaseExceptionHandler` emite `DeprecationWarning` en 1.10.3. Al extender el handler, usa `handleFailure` para elegir la presentación en cualquiera de los dos transportes.
 
+Por compatibilidad, `await handler.report(exception, log)` también emite `DeprecationWarning`. Escribe de inmediato mediante el `ILogger` recibido y devuelve un `Throwable`, o `None` si la excepción se ignora. En un handler nuevo, devuelve un plan `FailureHandling` desde `handleFailure` para que el runtime ejecute el logging.
+
 `BaseExceptionHandler` implementa ambos. Su `handleFailure` retorna un plan que conserva logging y presentación HTTP/CLI predeterminados; su `handleResult` retorna `None`. El helper `toThrowable(exception)` convierte argumentos a texto y conserva el traceback nativo. `isExceptionIgnored(exception)` comprueba la clase exacta en `dont_catch` y rechaza valores que no sean excepciones con `TypeError`.
 
 ### `FailureHandling`
@@ -38,7 +40,7 @@ El handler selecciona callbacks y retorna el plan. Las protecciones de reporte d
 
 `FailureContext`, `FailureReceipt` y `Throwable` se exportan desde `orionis.failure.entities`.
 
-- `FailureContext` es inmutable y contiene flujo, fase, operación, identificadores de correlación e incidente, `expected`, `reporting_allowed` y metadatos escalares acotados. No retiene objetos de transporte. El runtime deshabilita `reporting_allowed` cuando comienzan a cerrarse los recursos de reporte.
+- `FailureContext` es inmutable y contiene `flow`, `phase`, `operation`, el `correlation_id` opcional de la operación, el `event_id` del incidente y su `parent_event_id` opcional, `expected`, `reporting_allowed` y metadatos escalares acotados. No retiene objetos de transporte. El runtime deshabilita `reporting_allowed` cuando comienzan a cerrarse los recursos de reporte.
 - `FailureReceipt` contiene `event_id`, `delivered`, `reported`, `duplicate` y `degraded`. Entrega no implica logging: los fallos esperados, ignorados o de recepción sin efectos pueden entregarse sin un registro ERROR.
 - `Throwable` es una dataclass congelada, keyword-only y slotted, con `classtype`, `message`, `args` y `traceback` nativo opcional. Conserva los valores recibidos sin convertir los elementos de la tupla. `BaseExceptionHandler.toThrowable()` establece `message=str(exception)` y convierte cada argumento a texto. La entidad no se serializa ni formatea por sí sola.
 

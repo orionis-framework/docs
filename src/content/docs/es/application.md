@@ -62,7 +62,7 @@ class AppInfoController:
         })
 ```
 
-En un archivo de rutas API:
+En el [proyecto Blank de esta edición](/es/getting-started/installation#obtener-un-stack-manualmente), añade este registro en `routes/api.py`. Su bootstrap ya incluye ese archivo en `withRouting(api=...)`.
 
 ```python
 from app.http.controllers.app_info_controller import AppInfoController
@@ -72,3 +72,5 @@ Route.get("/app-info", AppInfoController)
 ```
 
 La ruta entrega la clase al contenedor. No construyas otra `Application` dentro del manejador. La [referencia de IApplication](/es/application/api) muestra también inyección por método y límites de configuración compartida.
+
+Desde la raíz del proyecto, ejecuta `uv run --locked python -B reactor serve`. Abre `/app-info` en la URL local que escriba el servidor. Con `APP_NAME=blog`, recibirás HTTP 200 con `{"name":"blog","created":true}`. Detén el servidor con Ctrl+C.

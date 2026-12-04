@@ -18,7 +18,7 @@ Los tipos definen cómo almacenar un valor; los modificadores describen nulabili
 ### primary
 
 ```text
-primary() -> ColumnDefinition
+primary() -> Self
 ```
 
 Marca la columna como clave primaria. Inicialmente is_primary=False. La traducción SQL impone NOT NULL aunque también se llame nullable(). No genera valores: para una clave entera autogenerada combina autoIncrement o usa id().
@@ -35,7 +35,7 @@ value = Integer().primary()
 ### nullable
 
 ```text
-nullable() -> ColumnDefinition
+nullable() -> Self
 ```
 
 Permite SQL NULL, inicialmente prohibido. No acepta un booleano ni permite volver a NOT NULL con nullable(False). El tipo JSON distingue SQL NULL de JSON null mediante none_as_null.
@@ -52,7 +52,7 @@ value = String(120).nullable()
 ### default
 
 ```text
-default(value: Any) -> ColumnDefinition
+default(value: Any) -> Self
 ```
 
 Registra un valor o un callable sin argumentos. Los valores estáticos no None también se convierten en server_default dentro del DDL; los callables se evalúan en inserciones tipadas y no generan un DEFAULT SQL. default(None) cuenta como default declarado, pero no produce DEFAULT NULL explícito. Un lambda que devuelve CURRENT_TIMESTAMP es un string, no una expresión SQL.
@@ -69,7 +69,7 @@ value = String(36).default(lambda: "pending")
 ### unique
 
 ```text
-unique() -> ColumnDefinition
+unique() -> Self
 ```
 
 Marca una restricción UNIQUE individual. No recibe nombre ni columnas adicionales; usa table.unique para una restricción compuesta o con nombre. La aplicación efectiva depende del motor: Redshift no impone unicidad.
@@ -86,7 +86,7 @@ value = String(160).unique()
 ### index
 
 ```text
-index() -> ColumnDefinition
+index() -> Self
 ```
 
 Marca la creación de un índice individual, inicialmente desactivada. Si también se llama unique(), el toolkit puede representar la unicidad mediante índice único. El soporte físico de índices depende del motor; Redshift no es un motor de índices secundarios tradicionales.
@@ -103,7 +103,7 @@ value = String(80).index()
 ### foreign
 
 ```text
-foreign(reference: str) -> ColumnDefinition
+foreign(reference: str) -> Self
 ```
 
 Acepta exactamente table.column, con dos segmentos no vacíos; cualquier otro formato produce `ValueError`. No acepta acciones de cascada, nombre ni opciones de actualización. Para un schema SQL utiliza ref_table calificado en `CompositeForeignKey`. No configura una relación ORM ni comprueba la existencia de datos referenciados en Python.
@@ -120,7 +120,7 @@ value = Integer().foreign("users.id")
 ### autoIncrement
 
 ```text
-autoIncrement() -> ColumnDefinition
+autoIncrement() -> Self
 ```
 
 Marca generación automática en una columna apropiada, normalmente primaria entera. No valida por sí mismo que el motor admita esa combinación. Oracle recibe Identity; SQL Server evita IDENTITY implícito para claves enteras sin este indicador. SQLite cambia BIGINT autogenerado primario por INTEGER. Redshift usa identity=(1,1), pero no devuelve el id generado al modelo.
@@ -137,7 +137,7 @@ value = Integer().primary().autoIncrement()
 ### comment
 
 ```text
-comment(text: str) -> ColumnDefinition
+comment(text: str) -> Self
 ```
 
 Convierte text a string, recorta extremos y conserva el comentario. Su persistencia depende del motor: SQLite no almacena comentarios de columna mediante el DDL generado. No cambia el dato del registro.

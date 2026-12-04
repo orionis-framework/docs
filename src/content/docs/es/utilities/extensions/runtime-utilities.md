@@ -68,7 +68,7 @@ Salvo `DateTime`, estas clases obtienen su destino del contenedor. Consulta la d
 - `DotDict(mapping)`: acceso por clave y atributo; `export()` restaura diccionarios recursivamente y `copy()` copia profundamente los contenidos mutables.
 - `StdClass(**kwargs)`: atributos dinámicos que rechazan nombres reservados o dunder; admite `fromDict`, `toDict`, `update` y `remove`.
 - `Stringable(value)`: envoltorio inmutable y fluido de texto con utilidades de formato, coincidencia, reemplazo, codificación, hash, análisis, truncado y validación.
-- `MISSING`: centinela falso cuya representación es `MISSING`.
+- `MISSING` distingue un argumento omitido de `None`. Su valor booleano es falso y `repr(MISSING)` devuelve `<MISSING>`.
 - `BaseEntity`: `toDict()` y `getFields()` para entidades dataclass.
 - `FreezeThaw.freeze()` / `thaw()`: conversiones recursivas inmutables/mutables.
 - `PerformanceCounter`: `start`/`stop`, `astart`/`astop`, gestores de contexto y conversiones de duración.
@@ -366,6 +366,20 @@ Estas utilidades requieren Python 3.14 o posterior. Los nombres públicos usan l
 | `structures/` | Conversiones recursivas `FreezeThaw`. |
 | `system/` | Cálculo de workers según CPU/RAM. |
 | `types/` | `Collection`, `DotDict`, `StdClass`, `Stringable` y `MISSING`. |
+
+## Consultar los detalles de una excepción
+
+Usa `Parser.exception(error)` para consultar una excepción desde tu aplicación. La fábrica construye directamente un `ExceptionParser`. Su método `toDict()` devuelve el mismo diccionario en las llamadas sucesivas a esa instancia. Si varios consumidores comparten el analizador, todos verán los cambios que se hagan en el diccionario.
+
+```python
+from orionis.support.formatter.serializer import Parser
+
+error = ValueError("invalid quantity")
+parsed = Parser.exception(error)
+details = parsed.toDict()
+assert details["error_type"] == "ValueError"
+assert parsed.toDict() is details
+```
 
 ## Referencia y próximos pasos
 

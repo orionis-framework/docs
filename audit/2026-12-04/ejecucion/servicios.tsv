@@ -1,0 +1,679 @@
+página	ordinal	sha256_actual	estado	evidencia	condición
+en/cache	1	b84743b02878482e874e0c44d24dc6c35bfa62420b0ab6de900f66c4e276ec6d	ejecutado	Construido CacheExampleController | CacheExampleController.__call__ → JSONResponse HTTP 200; JSON decodificado (products)	
+en/cache	2	a15f2a5615d08075d7b0cfbbd7fdb1e7dd819425b0c644bf22f01ae2ebcb5f57	declaración	Router.export() → /cache-example	
+en/cache/api-reference	1	8c1e97c1e3f87c50590667ec6fd4d0014b7d49baadecb5d640503979d3d827ba	ejecutado	Construido FileCacheProbe | FileCacheProbe.check → dict[a,b]	
+en/cache/api-reference	2	6b2e2136d42fa881749e537d6b3b3159bba39b1d21aa9aab4ef2c3277d614da9	ejecutado	serializer → MsgspecSerializer | payload → bytes(len=24) | 3 assert de nivel superior aprobados	
+en/cache/caching-values	1	bc45fe0af3de77e6a2de79e603c55512aa48f35ec89fcdf19083e806c9f3aa0d	ejecutado	Construido CatalogCache | CatalogCache.publish → True | CatalogCache.read → list(len=1) | CatalogCache.invalidate → True	
+en/cache/caching-values	2	3ec0af1336d233fbe312f1b98663d131d4ebef37110be8be3b834e5b01fc8d57	ejecutado	Construido ReportCache | ReportCache.publish → True	
+en/cache/caching-values	3	cbbb7089b950a14c282e0a6e392f6b7f6679de8f9749dcf036dba4e1bd91d2ce	ejecutado	Construido IsolatedReportCache | IsolatedReportCache.publish → True	
+en/cache/caching-values	4	fd1e35e65db800b502beeeccb30d1fdaa897f1477eeb1e0e866e9a3f8861aadd	ejecutado	Construido DashboardCache | DashboardCache.total → 0	
+en/cache/caching-values	5	a1742604d0075db738f5c557c30ca037bfefaf230c7c6d616bd33e787d6ae3b9	ejecutado	Construido DashboardCache | DashboardCache.publish → True	
+en/cache/caching-values	6	f5202771fb0c7eb2c542950d3d27f9c82b548af4266ea88d37cc03e50e659979	ejecutado	Construido ExportCache | ExportCache.isReady → False	
+en/cache/caching-values	7	7f7d5037e621a297de7fccfb0b24459507046b028888cf27c39a0c78c0ed1c68	ejecutado	Construido ProfileCache | ProfileCache.invalidate → False	
+en/cache/caching-values	8	2f4a474484d76633111852e35d92d45dde0a2860e8ef45e3e924e605343ce753	ejecutado	Construido DashboardCache | DashboardCache.read → dict[dashboard:users,dashboard:orders]	
+en/cache/caching-values	9	ae6f924ce5be95d6cf8f184295e0827d0a6141e3a59f4c450702a8ecf35ab9e8	ejecutado	Construido DashboardCache | DashboardCache.publish → True	
+en/cache/caching-values	10	fb27038e00a5aab7029f2d6232356a2d3ea70438535bf207795a373e2693b084	ejecutado	Construido PriceCache | PriceCache.quote → dict[total]; total comprobado	
+en/cache/caching-values	11	ab813f5a177ca706781009ac77dde600eb2ef4a624ba1e1a6d57388be0f095cf	ejecutado	Construido ReportCache | ReportCache.read → dict[id,total]	
+en/cache/caching-values	12	4b8d63f3a0f8bfe33e5cfbded8f4e1ab0d5313fc29e16822f6dd442923b68473	ejecutado	count_notes → 1; una fila SQLite	
+en/cache/caching-values	13	147b55f47753682fcd178e10d0686f84deb9ade6b014212f78745af3de3dfa55	ejecutado	cached_total → 42	
+en/cache/caching-values	14	92bf76b3f2bd65e176bd86e4ef515b304dbe7606eb8028121172be5d06396b83	ejecutado	Construido NavigationCache | NavigationCache.items → list(len=1)	
+en/cache/caching-values	15	3a891258d18d9be81da21d1b0b892a7b083271380b08e46515eed30cb7996615	ejecutado	Construido CustomerLookupCache | CustomerLookupCache.find → dict[id,total]	
+en/cache/caching-values	16	5975eb4f10528607014e5ed0fd9015ee073f9e134923b2b5b6e9a3cb6fe64367	ejecutado	Construido NotificationCache | NotificationCache.markSeen → True	
+en/cache/caching-values	17	d5ccb0f3371112cf094e5574fdde42078b1759f8f14ad00457116b4a29cf559a	ejecutado	Construido ReportCache | ReportCache.updateExisting → True	
+en/cache/caching-values	18	6cc346e57bbfe89833281411c1e71a6e2c3189b74bc2c3335b55c460a4f7c493	ejecutado	Construido DraftPreviewCache | DraftPreviewCache.take → None	
+en/cache/caching-values	19	d69214bdedff48e20ab489545fa2d4cdd1344b61cc45ac415ad2e6474e8ffdd7	ejecutado	Construido DownloadCounter | DownloadCounter.record → 1	
+en/cache/caching-values	20	9c19b1038f210e86586f7f4f647e911a46503ad471a3f479ea2c1d588be376ef	ejecutado	Construido RetryBudgetCache | RetryBudgetCache.consume → 4	
+en/cache/caching-values	21	c451c19f8195be5daad299ed33487cdf7be5aabc41d0231b9bf152895ef66ec6	ejecutado	Construido CacheMaintenance | CacheMaintenance.resetMemoryStore → True	
+en/cache/caching-values	22	6d01d9cf09a2f224c2c6c12edff92bfcbedca06e01d993620b9433586e0bf04e	ejecutado	Construido SummaryCache | SummaryCache.read → dict[total]	
+en/cache/configuration	1	87112e07b54d02c5c6e0e17371e827bc30346b64bb552249700d27e60bbbc075	declaración	Importaciones resueltas: Cache, Database, Drivers, File, Memcached, Memory, Redis, Stores	
+en/cache/configuration	2	ed01c996e137b6abd6071a906137636dea5727d34a37c450ce5bbf04c844c91d	declaración	Construido BootstrapCache | Campos default,prefix,stores	
+en/cache/configuration	3	c0fa591cb13df110d48f97f7fc10b3cc1f182919d79eaa0e06cea71ea449f26f	ejecutado	settings → Cache	
+en/cache/locks	1	cd651c1b0113d53866c85b821f7be3d8c111d2d733f54b7f1d7d065edcb6271a	ejecutado	Construido RefreshCounterController | RefreshCounterController.refresh → JSONResponse HTTP 200; JSON decodificado (refreshes)	
+en/cache/locks	2	2797b103e7425de03e868f998a28bd1a5c44622ed4fdd28dc49c598acc74d111	ejecutado	Construido DocumentSummaryController | DocumentSummaryController.show → JSONResponse HTTP 200; JSON decodificado (files, bytes)	
+en/cache/locks	3	f86a0f8a9d674183b4e97627bd511435e64120effdad12b1dcfa91964d60217a	ejecutado	Construido CachedSummary | CachedSummary.get → dict[id,total]	
+en/cache/manager-and-injection	1	ea26dca02f8be971182d45e295021b25af9917a44ce522308f702f28ac1e8ff2	ejecutado	Construido CachedBannerController | CachedBannerController.__call__ → JSONResponse HTTP 200; JSON decodificado (message)	
+en/cache/manager-and-injection	2	78b91a2ffc392f7919d23acb4ca322befbcf18c8ca581ced58c6fd88885862a8	ejecutado	Construido StoreExampleController | StoreExampleController.__call__ → JSONResponse HTTP 200; JSON decodificado (ready)	
+en/cache/manager-and-injection	3	902790b1c1ba0c573f7ce0b223b0dc90678304e0c137cb56d963bdc0f479b629	ejecutado	Construido CatalogCacheController | CatalogCacheController.show → JSONResponse HTTP 200; JSON decodificado (id, label) | CatalogCacheController.invalidate → JSONResponse HTTP 200; JSON decodificado (deleted)	
+en/cache/manager-and-injection	4	f960dc93b8cdc5ab561d0858af19f3ea1ba4731349015a63b92e651113e6de5c	declaración	Router.export() → /catalog-cache/{product_id:int}, /catalog-cache/{product_id:int}	
+en/cache/manager-and-injection	5	70ab38998249e22785d2859f3da6f0ca5874935dfc2c6d7111017e771df49497	ejecutado	Construido VisitCounterController | VisitCounterController.__call__ → JSONResponse HTTP 200; JSON decodificado (visits_in_this_store)	
+en/cache/manager-and-injection	6	28640ac79bb6e7f4b174c72d312ea77797f85a6a37c35dff483a5aa22c5f734b	ejecutado	Construido CachedSettings | CachedSettings.read → dict[signup_enabled]	
+en/cache/manager-and-injection	7	be5397563a0b08a58670e179ef5fc276826110b3f553138b02d697165852e52f	ejecutado	Construido CacheStores | CacheStores.example → True	
+en/cache/source-artifacts	1	3b294ad123a75277a0180dcc22e60e4828568fd4a8570eb02bc5daca91ebb106	ejecutado	Construido ServiceIndex | ServiceIndex.get → dict[modules]	
+en/cache/source-artifacts	2	b0b5f40a4518ea9cd3d96c728a872ffbabe982ccb390e8088bc3a1f448971cf1	ejecutado	Construido ServiceIndexController | ServiceIndexController.show → JSONResponse HTTP 200; JSON decodificado (modules)	
+en/cache/source-artifacts	3	360339ea21b5c6be8da2980407e8c0a450534c5ddae3a500f97d3a124a22a7b1	ejecutado	configured_artifact → FileBasedCache	
+en/cache/source-artifacts	4	702675081c66578b465bbbeb9e0984452dde60bed00a4e3582dca6b8f17f663f	ejecutado	rebuild_service_index → dict[removed_previous_artifact,index]	
+en/cache/source-artifacts	5	6e5828dadda940819e7bb3569bb38f26237786624327bd08f238680803ad9980	ejecutado	first → datetime | second → datetime | 2 assert de nivel superior aprobados	
+en/cache/source-artifacts	6	3ae5360fa696c16942867283149dbcb3ae91aeaa6e31dd7a1fec4164dae1e3b8	ejecutado	ArtifactKind miembros INDEX | serializer_roundtrip → dict[text,count,ratio,ready,optional,list,bytes]	
+en/cache/source-artifacts	7	254e661362d45338002d38578454aff1b337c4cfb42aafc3ae6ae3e2869bc6c2	ejecutado	save_artifact_metadata → dict[modules]	
+en/cache/stores-and-drivers	1	99adbcc5745dac8dde2122c211194852101a3ac4d9679db91ad5225d399b5627	ejecutado	Construido CatalogCache | CatalogCache.saveSnapshot → dict[published_products]	
+en/cache/stores-and-drivers	2	6408dee019d4ed88d2c2ae61077971083279c7d04cdcc1dff04455a8e004e4c7	ejecutado	Construido CacheStatusController | CacheStatusController.index → JSONResponse HTTP 200; JSON decodificado (ready)	
+en/contribute/guide	1	4e46ed8acd6e03f93fa6e9ee8f622b74411f286b747eeff2245b019778f8c48e	ejecutado	Construido EmailService | EmailService.sendNotification → True	
+en/contribute/guide	2	0d42e33972afb8b22a8472568f1b52310111e88ec1c8eed7a43673945baf4d43	ejecutado	parse_config_file → dict[]	
+en/contribute/guide	3	22a1ead6387fdac07d33ef3fd024219f49e4be208cc878394d078730f319bbba	declaración	Construido DatabaseClient	
+en/contribute/guide	4	2cdfde04a3a364246a2af1ec4102584a6c16aa5ce42ac73a5cb3afc1c53acdc2	declaración	Firma cargada complex_method (cuerpo ilustrativo)	
+en/cryptography/encryption	1	c3c91c223ed0e06f59a6af20b78e0faebd4253145efa34a5280713a6a3f741f7	ejecutado	recover_note → str(len=7); texto original recuperado	
+en/cryptography/encryption/encrypting-values	1	d27442fffb65190b54cf7087e968c28ba50fc3517f94cc2cb0fefc61eebdd329	ejecutado	Construido PlaintextPayload | Construido EncryptedPayload | Construido EncryptionController | EncryptionController.encrypt → JSONResponse HTTP 200; JSON decodificado (token) | EncryptionController.decrypt → JSONResponse HTTP 200; JSON decodificado (value)	
+en/cryptography/encryption/encrypting-values	2	92ce452792e5fa1dfe26b02049ae881df7e42b029c4cae189d31865b9fe38b9e	declaración	Router.export() → /secrets/encrypt, /secrets/decrypt	
+en/cryptography/encryption/encrypting-values	3	f0c622526f88b17ea5c3410d68462084ab0fceb70f714e1b17c875bf63b3b23b	ejecutado	Construido EncryptionPreviewController | EncryptionPreviewController.__call__ → JSONResponse HTTP 200; JSON decodificado (token, restored)	
+en/cryptography/encryption/encrypting-values	4	f2987f61ceb814719bf925be8cbf0b67c62184381ead6c260cd3333a0f30669e	ejecutado	Construido PreferencesPreviewController | PreferencesPreviewController.__call__ → JSONResponse HTTP 200; JSON decodificado (token, preferences)	
+en/cryptography/encryption/encrypting-values	5	368c7f784059cb3932f21b5b98de090b32dafc4310518fb3cfb6786aaaed74fe	ejecutado	Construido BinaryPreviewController | BinaryPreviewController.__call__ → JSONResponse HTTP 200; JSON decodificado (matches)	
+en/cryptography/hashing	1	d37c229239b7201779c196b90b5d3baed6aa978de734429397536f0acfb1ce7a	ejecutado	check_candidates → tuple(len=2)	
+en/cryptography/hashing/password-storage	1	3d5dcbe3397d277061e6df09af950737cafb4a8c910851bf809ef1b6a308bcdc	declaración	Construido CreateAccountSchema	
+en/cryptography/hashing/password-storage	2	3bf3654897b5680aa28ec791247c392f3026c1003d93908552f7209c1caf337a	ejecutado	Construido AccountController | AccountController.store → JSONResponse HTTP 201; JSON decodificado (id, name, email)	
+en/cryptography/hashing/password-storage	3	da0f6ae4dd92a3bf8f37e774009476d0f39826fb9956cb64c974ce002a24f70a	declaración	Router.export() → /accounts	
+en/cryptography/hashing/password-storage	4	2a7d20eaab6abe0fa7edb523304a2b709b9b2b295ebb6fddf34cee73659394ff	ejecutado	Construido AccountController | AccountController.store → JSONResponse HTTP 201; JSON decodificado (id, name, email)	
+en/cryptography/hashing/password-storage	5	d738dbf84d2155a023f3df869626e22b0e902954f09a5a38e4496833bfa5ffc2	ejecutado	Construido AccountCreator | AccountCreator.create → User	
+en/cryptography/hashing/password-storage	6	938413c9207a834b4457fb5ce799df869d91e722cbe8460c132b1cddde2e10c9	ejecutado	Construido PasswordVerifier | PasswordVerifier.verify → tuple(len=2)	
+en/cryptography/hashing/password-storage	7	962b0c50a9d28f380ceaaceed95b390f959dc12e3722464fea77b201e5e4b50c	ejecutado	upgrade_bcrypt → tuple(len=2)	
+en/cryptography/hashing/password-storage	8	da91d279dfd1b7c0bb664de54b10264eef50ac2449539076bd91b6dfd7e7bdd7	declaración	Construido BootstrapHashing | Campos driver,argon2,bcrypt	
+en/cryptography/hashing/password-storage	9	0c036af2c2fa6d82ae348711e1d0976c9792f31b845a959d12314a3dc22ef613	ejecutado	encode_password → str(len=97)	
+en/cryptography/hashing/password-storage	10	07f2cbe6c5a52d758132cf3af1061526322cb83f113179e05b2717fe3b0394c0	ejecutado	verify_with_independent_hashers → tuple(len=2)	
+en/cryptography/hashing/password-storage	11	a17230e3414bcc31a88abf1ec8a1c5317bcf8965ee5fb39a1243512fa124d4c0	ejecutado	create_hashes → tuple(len=2)	
+en/deployment/health-and-default-responses	1	d3797da26effa63a4845287c6ad777032bb6ec925c34295eee61d18baccea68b	ejecutado	unavailable → JSONResponse HTTP 503; JSON decodificado (message)	
+en/deployment/health-and-default-responses	2	b4649a19088f31f8b240661a27c95e6466453786aaa387e0b796ad3d6b53dbfc	declaración	Router.export() → /favicon.ico, /robots.txt, /sitemap.xml, /up, /login, /login, /sign-up, /sign-up, /forgot-password, /forgot-password, /reset-password, /reset-password, /verify-email, /logout	
+en/deployment/reverse-proxies	1	25a74eee53162afed50858fdee8d81c9d875e5cda79e2b6dd1736df70a3bc74d	ejecutado	deployment_check → JSONResponse HTTP 200; JSON decodificado (client, scheme, url) | Router.export() → /_deployment/check	
+en/exceptions/contexts-and-transports	1	6f784293b1eb0c7f6f66362fa96b7a8919c498654b833fb3acfb88a4cc1e3279	ejecutado	El servicio de prueba falló dentro de operation(worker); el bloque pasó por capture, propagó ValueError y cerró la aplicación.	
+en/exceptions/handling-exceptions	1	4d064922b34b2255eae8e650b651955dff129a330c92dc9d3e8cd3a1d5f22b7c	ejecutado	Construido ExceptionHandler | ExceptionHandler.handleFailure → FailureHandling | ExceptionHandler.handleResult → None	
+en/exceptions/handling-exceptions	2	ecf7a6632ca408367d8b6e8bbb04256091b9a37eac0cca42bf31b343ad6d19b6	ejecutado	OrderConflict instanciada (OrderConflict) | Construido ExceptionHandler | ExceptionHandler.handleFailure → FailureHandling	
+en/exceptions/handling-exceptions	3	8ab42fce0be1813ec988c4ea516a84b01be1c9de86309cd1630f920ecdbaa89f	ejecutado	order_preview → OrderConflict para 42 y HTTP 200 para 43 | Router.export() → /orders/{order_id:int}/preview	
+en/exceptions/handling-exceptions	4	39076b556a574c0704e62de46f81f3b16080b9b9a3f3da8126513c2525b3af16	ejecutado	Construido ExceptionHandler | ExceptionHandler.handleResult → None	
+en/exceptions/handling-exceptions	5	08f00fab367e861b78e8e6f6041db37bdc52fa976427e45458081f54c3a0dd87	ejecutado	handle_failure → JSONResponse HTTP 409; JSON decodificado (message)	
+en/exceptions/handling-exceptions	6	206de0cf77a0ef391f95edd43b3f9cf541c51f11c950a3843bad0a3c9e63f005	ejecutado	main → None	
+en/getting-started/architecture-and-lifecycle	1	c1c36a07c472a73a59a68e531b3e8eb22863d959ec4e13d97e97e07856652365	ejecutado	app → Application	
+en/getting-started/architecture-and-lifecycle	2	2417317b84298c0a2a33e6b4db715d7a8858364f45bbfe75030225ede2453471	ejecutado	Firma cargada on_startup (cuerpo ilustrativo) | Firma cargada on_shutdown (cuerpo ilustrativo) | Firma cargada on_startup_cli (cuerpo ilustrativo) | Firma cargada on_shutdown_cli (cuerpo ilustrativo) | Firma cargada on_startup_http (cuerpo ilustrativo) | Firma cargada on_shutdown_http (cuerpo ilustrativo) | register_lifespan_callbacks → None	
+en/getting-started/architecture-and-lifecycle	3	eb3735bff4563a4bcbda7b063f38ed247326b20d4ef0fd2a62fc3a33676ff390	ejecutado	Sentencias de nivel superior ejecutadas: app.on	
+en/getting-started/architecture-and-lifecycle	4	3275ed0b9e3ef8c3901ae45af9bf108421a6bf3b40aaa825db3112d5e09bac4d	ejecutado	default_factory → str(len=0) | default_factory → str(len=0)	
+en/getting-started/architecture-and-lifecycle	5	bfa08f3ad3c605cc5471de1b54005d66d80c9a25de5ecec838917914ab17815d	ejecutado	Sentencias de nivel superior ejecutadas: app.withRouting	
+en/getting-started/architecture-and-lifecycle	6	3a1e6107b251f8f964c5cbb876b5578fdc64f262700c9f1700f95902f167b71c	ejecutado	Construido TestProject | TestProject.testApplication → None	
+en/http-client	1	5f1e2218680f11d24702807461eafa185113cedc2ba56ab16a744c8c9bcaf77e	ejecutado	fetch_product → dict[data,stock,id,next_cursor,items]	
+en/http-client	2	880e38853895fa64275bd4e4adbb78cb77494045a3a2945a07cf14f0f507ed64	ejecutado	catalog → PendingRequest | product → dict[sku,name,stock] | merge_patch → dict[Content-Type]	
+en/http-client	3	52adac3053247db930e9db688e4029a1326995d14b1a985d8e5181622daa1a40	declaración	Construido BootstrapHttpClient | Campos allowed_origins,clients,connect_timeout,read_timeout,write_timeout,pool_timeout,deadline,max_request_bytes,max_response_bytes,max_connections,max	
+en/http-client	4	98851c1f28fd18d3ec946b49de3ae8a8dbf6cfabcb6518ddd494ced111861416	ejecutado	Construido TestCatalog | TestCatalog.test_fetch_product → None	
+en/http-client/configuration	1	52adac3053247db930e9db688e4029a1326995d14b1a985d8e5181622daa1a40	declaración	Construido BootstrapHttpClient | Campos allowed_origins,clients,connect_timeout,read_timeout,write_timeout,pool_timeout,deadline,max_request_bytes,max_response_bytes,max_connections,max	
+en/http-client/configuration	2	ed5fc2866509e84bf1922e1a8dde39c97eff99629bed9bcb596a700732f5ff7d	ejecutado	clients → dict[catalog,catalog_search]	
+en/http-client/configuration	3	16f305d7cd1e9525526b9ec73a4e9a6a4b6f6a169c1f634eb8c2bcba746014ce	ejecutado	Sentencias de nivel superior ejecutadas: app.withConfigHttpClient, HttpClientProfile	
+en/http-client/integrations	1	39b47e633f486dc8659f343fdff5a1f79719425369c6b8034c237c118b3cea89	ejecutado	CatalogContractError instanciada (CatalogContractError) | product_name → str(len=8)	
+en/http-client/integrations	2	e4fc0ec9954769b292e14ff59f538f9b37948f4f6fe23d416cda6a4f207d49ed	ejecutado	Construido CatalogController | CatalogController.show → JSONResponse HTTP 200; JSON decodificado (id, name)	
+en/http-client/integrations	3	ec1a1cb60216dd35c4b7e35b18d02cfd17d25e0dcd371c6dd607029229776a41	declaración	Router.export() → /catalog/{product_id:int}	
+en/http-client/integrations	4	b706f1de9472ab8f47fd5995a8b12729cd1ca661d6ffcdbf8a81718c446b297f	ejecutado	Construido CatalogCheckCommand | CatalogCheckCommand.handle → 0	
+en/http-client/integrations	5	f03eca41ede79d816439b0af232250eafd3bfb608a223721f4730cb19a4ac633	ejecutado	Construido SaveProductNameJob | SaveProductNameJob.handle → None	
+en/http-client/integrations	6	4f539771187bb4b73be85ccd577919edce9e285864023130be328a0fec7a8201	ejecutado	queue_product → str(len=36)	
+en/http-client/integrations	7	f645a4e9902cb841d7fefd13850b559e1d680db8df042e887deb86279e4c98e4	ejecutado	main → None	
+en/http-client/recipes	1	2f4540beca13a85c84328089ee626f177a254b25434c55d28d41d039aa4ab484	ejecutado	product_ids → list(len=1); una página, ID 42	
+en/http-client/recipes	2	98b9c262dce89066c0452c6ac7e4fa2cc39dc8e598a6f5478c68c93c244dabe2	ejecutado	refresh_product → tuple(len=2)	
+en/http-client/recipes	3	a2486f030f113962bff952627b99dbbd44303d217228a3cf8e8b8b3c5ee0dec8	ejecutado	read_label → bytes(len=9) | upload_label → 200	
+en/http-client/recipes	4	45ba6177599ada4f528e131302cf73ff7faabc965dd569f6c0700c366724effb	ejecutado	CatalogRateLimit instanciada (CatalogRateLimit) | create_export → str(len=9)	
+en/http-client/request-data	1	349f7dabdd0d90b246f740d0b93fdc0c4716d940e69b2aa622ad2c2e53dae816	declaración	Importaciones resueltas: Http	
+en/http-client/request-data	2	25449516b0d878846b79a8876e01bfe744bcb33bae3d6a2c1552ce812b9fa9e8	ejecutado	product_by_url → dict[data,stock,id,next_cursor,items]	
+en/http-client/request-data	3	485da3e16af0447e81ad906200486ae67a8737f4d0c0229850cffdd16afcc849	ejecutado	product_on_origin → dict[data,stock,id,next_cursor,items]	
+en/http-client/request-data	4	ca9ecf7ee7f14abafe0a2804a1b3ad33a43e4bc5a54b0fef967e1797a24d47c2	ejecutado	product_by_profile → dict[data,stock,id,next_cursor,items]	
+en/http-client/request-data	5	c5fff16e6e6a053fbbf360f12b8582d9826e3bd9311e62be9a436813e1203d05	ejecutado	list_products → dict[id,name,tags,owner]	
+en/http-client/request-data	6	a58699c79b1e892a7550c7085060a86290fcef2fd6a81ec4102ea27b2a22db0c	ejecutado	filter_products → dict[id,name,tags,owner]	
+en/http-client/request-data	7	299c24400df552a2820b4df12288146f164eeba1253c0c1269e93099a39ecf5a	ejecutado	create_product → 42	
+en/http-client/request-data	8	c09088968ddb2d18319172062a761abfe31a9847cec448f76b830914c7f8a6b0	ejecutado	change_stock → 200	
+en/http-client/request-data	9	21491e580ffb569f144947656fc9989596ffc84034b000fa8308535f55345e81	ejecutado	trigger_refresh → 201 | unset_preference → 200 | clear_note → 200	
+en/http-client/request-data	10	4e904403ea2547add22ee75710164ae2a1f8af91eb0eb18b7ddacb4d3582112b	ejecutado	submit_form → 201	
+en/http-client/request-data	11	60e9a3d3b7ce2ab15f0187c57e613a0fa968e2805bfe0c106e0e232c4db7d052	ejecutado	replace_tags → 200	
+en/http-client/request-data	12	bdd7ee9e2ba542829d5c10539ff60827d048ab27507fd312d1c844f6a6bbfbdf	ejecutado	save_note → 200	
+en/http-client/request-data	13	1094dc940e3b84cc4c16bd3b9d16d3dd00ef347269e4cbecf36ece69e9743a0a	ejecutado	upload_label → 200 | download_label → bytes(len=9); firma PDF comprobada	
+en/http-client/request-data	14	ba599d2260d89e39c9c2f20ad54b3712ba535b28a827a998661a95a1d54e3cff	ejecutado	translated_products → tuple(len=2)	
+en/http-client/request-data	15	a8dca4f866b2e20d0bc891c374ec079b4b1d3367257fd52543935e47722e6068	ejecutado	private_product → dict[data,stock,id,next_cursor,items]	
+en/http-client/request-data	16	036002011830688e5ee2ac83bd0856ffa28838923bbc03b51260c6e15f2299c0	ejecutado	supplier_product → dict[data,stock,id,next_cursor,items]	
+en/http-client/request-data	17	44d9634e4d33aaa6e1a4cac890d15698db42022c8f76371a0f5f3eba4c226ec8	ejecutado	partner_product → dict[data,stock,id,next_cursor,items]	
+en/http-client/request-data	18	38f1efd5b8b81d334bca99177c8c7d1a273d490fe80b71bbb438962cec382714	ejecutado	check_stock → 8	
+en/http-client/responses	1	158f68865c5e2317aa79d2fe6c203e6dfeeafa0917daf8e58cc8c9e754f45760	ejecutado	product_or_none → dict[id,name,tags,owner]	
+en/http-client/responses	2	83a86c202f05ea0e602b61cd566a7fe85f57e3702061d10f1fc22875cf4cd6a8	ejecutado	inspect_product → None	
+en/http-client/runtime	1	129a7da6b2fe9eacf8d9d85ead0c6dbc9a3981ff572131b57dbae78658c1ddc3	ejecutado	main → None	
+en/http-client/runtime	2	b29f5cb782385750c37602374193686183b1c3fbcfd8492d47aad8bbfd8773e5	ejecutado	product_names → dict[42,43]	
+en/http-client/testing	1	5bed2b85b76e24732e7f6f66007aadd2ea32c3e5507c56d6c6858e4e38de1330	ejecutado	Construido TestCatalog | TestCatalog.test_create_product → None	
+en/http-client/testing	2	6f194a79c2bbb6936fa1dd4b3ffa7c4bf4676376de8e0f2b279feb9312759a6e	ejecutado	Construido TestDestination | TestDestination.test_requires_allowed_origin → None	
+en/http-client/testing	3	c7be11a23604e703334fc5d7fede5d6f9a35cd10107f7d6c978c665c5cd40315	ejecutado	Construido TestAvailability | TestAvailability.test_two_separate_calls → None	
+en/http-client/testing	4	8dff98767e20bdb17ef70a550c9e906e4843bceed319f25d35e6c418bf606978	ejecutado	check_isolated_prices → None	
+en/logging/configuration	1	f0feb6956152d7e1ab4208a84cc54b2f8307ad9cba476f2fe0dfd1f5d790edac	declaración	Importaciones resueltas: Channels, Chunked, Daily, Hourly, Level, Logging, Monthly, Stack, Weekly	
+en/logging/configuration	2	1704d40c357ee668b4e8ae8e54f9a1ee4d19795cc205415214b3af82aa64d49c	ejecutado	daily → Daily | 3 assert de nivel superior aprobados	
+en/logging/configuration	3	fd1198cc657898810e9c4a824f8a27e8da79f804353af81235b9f81acbf92931	ejecutado	single_file → Stack | daily_files → Daily	
+en/logging/configuration	4	f881c18bd43fdba8cf35ffce91ccae7a431e32d899d299745562348494d9556c	declaración	Construido BootstrapLogging | Campos default,channels,queue_capacity	
+en/logging/configuration	5	ca5d0f8fe99ee4ca7cf8142b6fe1aa4859cac5c3e07b0cf144ddfcc5ef2dd8c2	ejecutado	settings → Logging | 1 assert de nivel superior aprobados	
+en/logging/configuration	6	1ed273ac8cd655391175317cb38ed6998e77a9f277bcc3c007da261ad6dfd981	ejecutado	4 assert de nivel superior aprobados	
+en/logging/rotation-and-lifecycle	1	f04b6a0c8cbe4b6c7944db4a94eeb55f8ed0c693cd6a069f9aa74e9c73a5a6aa	ejecutado	close_logs → None	
+en/logging/rotation-and-lifecycle	2	db2aa614c189cb3affc8d579735bbb7e739f3a1a420e90fc7f85a7f3bcfc881d	ejecutado	create_audit_handler → AdvancedRotatingFileHandler	
+en/logging/rotation-and-lifecycle	3	ccab9c7ebd2917fc8bc2f76f13fdd855635aaec35e056a9a78ebc6ed1cbc9026	ejecutado	moment → datetime | daily → DailySuffixResolver | weekly → WeeklySuffixResolver | 2 assert de nivel superior aprobados	
+en/logging/rotation-and-lifecycle	4	dae552f267c86435199c42ab8ed1e4c69dac42a6a6acf107120797710ef7ae7b	ejecutado	close_owned_logger → None	
+en/logging/writing-logs	1	1c1c147a544ef209a55c2e508f71782c6fad3fef3b3b3aabe89474095d9152fc	ejecutado	Construido ImportStatusController | ImportStatusController.__call__ → JSONResponse HTTP 200; JSON decodificado (import_id, status)	
+en/logging/writing-logs	2	eb86e93c0ed38eab9cce8c0fd2a7655f193db1af62253cf9039b201d0bfe6a0e	declaración	Router.export() → /imports/{import_id:int}/status	
+en/logging/writing-logs	3	a7926d523f8990efa9130e89b483cd0198e94fb49dd473fdfbfbeafbbcc848e6	ejecutado	Construido OrderAuditController | OrderAuditController.show → JSONResponse HTTP 200; JSON decodificado (order_id)	
+en/logging/writing-logs	4	6c9597e0dc4932fe26874e00997d368352fb1f20466400b2754c50a841ebaa61	ejecutado	Construido HealthLogController | HealthLogController.__call__ → JSONResponse HTTP 200; JSON decodificado (ok)	
+en/logging/writing-logs	5	df9bb8f8e21b5caab6f03034fbf5db181424fb88fea6ef190bbff8bcfc3469ea	ejecutado	record_startup_check → None	
+en/logging/writing-logs	6	1ed8ea5f3171751103b7a48be9b68ca301e759ea1e8e0ea311eda1269a43d154	ejecutado	record_import_events → None	
+en/logging/writing-logs	7	de54c3adc381b16582213e5f84ccf12035e072d78ef304b97a389cbb20014a44	ejecutado	Construido LoggingStatusController | LoggingStatusController.__call__ → JSONResponse HTTP 200; JSON decodificado (logger, available, active, active_channels)	
+en/logging/writing-logs	8	fa56d59350e56e8d9ac14cb0e1a48556ae725bc2491f218340f88c80e38e64cb	ejecutado	select_daily_logging → True	
+en/logging/writing-logs	9	73037a606c531ca4d4a0a51dee9103554e92d73d82a8bdf3c67d64f6ff643568	ejecutado	Construido LoggingLevelController | LoggingLevelController.__call__ → JSONResponse HTTP 200; JSON decodificado (active)	
+en/logging/writing-logs	10	f92c9fbd715f951343805632f376af92ff9646fbb553e0e643315b22df9fa0bf	ejecutado	close_application_logger → None | register_logger_shutdown → None	
+en/logging/writing-logs	11	c3e3cf4a01d6533b137b8db0bca09e46ff523ffd04d3501ee38f80ab529f3777	ejecutado	Construido IntegerParser | IntegerParser.parse → 42	
+en/mail	1	f47bc1467de3d746ef3a422face90debce7bf3c543e02d98b6bf93bcdac2d415	ejecutado	Construido WelcomeMailController | WelcomeMailController.__call__ → JSONResponse HTTP 200; JSON decodificado (message_id, status)	
+en/mail	2	2d25ab97a2718a10749f725f5149fcae0e45e798e5626422a075618f637e8320	declaración	Router.export() → /mail-preview	
+en/mail/api-reference	1	abcdfa1dda23b514c86efd431732bfeccb39d26287bdbc73637e6ba4dde00dc8	ejecutado	Construido InspectMail | InspectMail.prepare → dict[message_id,mime_bytes,smtp_utf8]	
+en/mail/api-reference	2	49f84305aef080e47008b0ad3e08d885d8777e2a088b2efdd299bc46198d093d	ejecutado	2 assert de nivel superior aprobados	
+en/mail/api-reference	3	d6e567ec2326a3ecba5b4472c283525aa14501b1aa739171fe23f39cc46703d3	ejecutado	1 assert de nivel superior aprobados	
+en/mail/api-reference	4	43020c165406a96780de6193eb2d8213ae080265e50ef675c06ff6c16d4fd7b4	ejecutado	1 assert de nivel superior aprobados	
+en/mail/api-reference	5	bf050036256555c90acf86d50f374fd8dc81759ed8ee1614f34e6fb6e0015936	ejecutado	source → dict[tags] | snapshot → mappingproxy | 1 assert de nivel superior aprobados	
+en/mail/api-reference	6	e68d3b4e18446968445fdba86fac45b09b8fb0231e2c56818f5c575a4a9f48d5	ejecutado	reason → str(len=31) | 2 assert de nivel superior aprobados	
+en/mail/attachments	1	001ea9c9845a5c5e59c49563f8e3360617622003c36c1f6f3da5e9c571817aa8	ejecutado	report → Attachment	
+en/mail/attachments	2	ac8574753e0eb35b1ee49525fe831107ef71672d91f27b6984d0b304da29bf3e	ejecutado	report → Attachment	
+en/mail/attachments	3	d86e884454f89963e56987570d360e75014601643ae7d279b29b6828f45007e0	ejecutado	Construido ReportPreview | ReportPreview.save → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/attachments	4	989a6555f0f17074cb03646f9589bb7d4856d0af0fe43c59d2b63d98ec3c97e7	ejecutado	report_chunks → list(len=2) | Construido GeneratedReportPreview | GeneratedReportPreview.save → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/attachments	5	84aa900df54813d9ce08b9372fdc09bc661b61bc5f97a8e27b77268aaa7aa361	ejecutado	Construido MonthlyReportMail | MonthlyReportMail.envelope → Envelope | MonthlyReportMail.content → Content | MonthlyReportMail.attachments → tuple(len=1)	
+en/mail/composing-mail	1	9a481b11c6e051ffef0a41659bbab20915e6c7fffe7e7a2fee1cd3874c93942f	ejecutado	Construido WelcomeMail | WelcomeMail.envelope → Envelope | WelcomeMail.content → Content	
+en/mail/composing-mail	2	637098fb1a2fd97760c4fb09c8b6bc0bf9ffe2c05f0a32900a75c39a6dc3ad73	ejecutado	Construido WelcomeController | WelcomeController.__call__ → JSONResponse HTTP 200; JSON decodificado (status)	
+en/mail/composing-mail	3	a35794b57bdf0deec204f35ec9fa72dacfc985b130530263261a8420d9a9c3d3	ejecutado	Construido ProjectNoticeMail | ProjectNoticeMail.envelope → Envelope | ProjectNoticeMail.content → Content	
+en/mail/composing-mail	4	f83369a1f2c2d8dc069748414401228b4d5077ce0a16d63e59a6cb23539e3ae4	ejecutado	Construido ProjectNoticeService | ProjectNoticeService.send → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/composing-mail	5	e3cc99615d276a461b7f4aa1ad02b6ef5cc88bbad691903aa7855be45c34cab6	ejecutado	Construido GuideMail | GuideMail.envelope → Envelope | GuideMail.content → Content | GuideMail.attachments → tuple(len=1)	
+en/mail/composing-mail	6	cdfa6e884a09eb32c9b1e123a0cfe06d259e6a96e389fb7070c6b283a17031d3	ejecutado	envelope → Envelope | 3 assert de nivel superior aprobados	
+en/mail/composing-mail	7	68da53790c855f49a5098939c9b32b6b6210a9f51f735cd7eb674ec7560887cd	ejecutado	address → Address | 3 assert de nivel superior aprobados	
+en/mail/composing-mail	8	9171ed4020d9504ccd1b9df39f08dcdd88a10f30b22fb64ac5aac4fd3357b6e5	ejecutado	ana → Address | recipients → tuple(len=2) | 2 assert de nivel superior aprobados	
+en/mail/configuration	1	c9f9dd9294090abfa7d61861c51605b99299fcc008d6e2ebb99a156d0fe452ff	declaración	Importaciones resueltas: File, FromAddress, Mail, MailDriver, Mailers, Smtp	
+en/mail/configuration	2	bfd847d6b763fffe3ca58ae1f03255a81fee559b3d429a08254a0f8244184c68	ejecutado	settings → Mail	
+en/mail/configuration	3	6f40c73bc6e8b3c0ec3e88ca4996ade531988ca7352c60bb73eb2ab9f69fa2cc	ejecutado	settings → SmtpSettings | 3 assert de nivel superior aprobados	
+en/mail/configuration	4	acbda9df9844a42b7272428cc3b70c8fbb18ae3d5b0ffa05da3b35ddbf0463f3	declaración	Construido BootstrapMail | Campos default,from_address,mailers	
+en/mail/content-and-views	1	8009db639990101db488191ec2be48a6d016e05ae0cce70f16c94c817750b433	ejecutado	content → Content | literal → Content | 2 assert de nivel superior aprobados	
+en/mail/content-and-views	2	4857fc4ed842c2967c16d0d77ead2893083bc6b58f5ad5179393331184f7a57b	ejecutado	name → str(len=10) | content → Content | 2 assert de nivel superior aprobados	
+en/mail/content-and-views	3	a9d3c01dc15fc834288acae9c38b73858bd18ad71365dc03297244beb59c77eb	ejecutado	content → Content | 1 assert de nivel superior aprobados	
+en/mail/content-and-views	4	d19b0c43111e09fdef3a5e9e619539d7da72fec26ce48c55a6d7d58e4a74f3ad	ejecutado	content → Content | 1 assert de nivel superior aprobados	
+en/mail/content-and-views	5	6e3485b2a13494438b7a36e18176da1c5c3d80e99f20d4b91bc9fb1d7a2ab3f9	ejecutado	features → list(len=2) | data → dict[name,features] | content → Content | 2 assert de nivel superior aprobados	
+en/mail/content-and-views	6	8534d875e2ed1c77c33a02b24c10c8c9c65f4b9a8f4cc8f219d6d54f779f8790	ejecutado	Construido WelcomeTemplatesMail | WelcomeTemplatesMail.envelope → Envelope | WelcomeTemplatesMail.content → Content	
+en/mail/content-and-views	7	9dc83b18ad8f0e39b400fe33be07ef8743a88714504386f86adbe00be9644c55	ejecutado	store_sample → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/content-and-views	8	4ca08481462cf02b5f27b57aac0a43a4531719972e71c18d6f771c4d973a853d	ejecutado	Construido MailPreviewController | MailPreviewController.__call__ → HTMLResponse HTTP 200	
+en/mail/manager-and-injection	1	ed829e0f78cbf34054ce439f763693555193fb2872cd33bdb8ce2a3cbb3b4eff	ejecutado	Construido PreviewMailController | PreviewMailController.__call__ → JSONResponse HTTP 200; JSON decodificado (status)	
+en/mail/manager-and-injection	2	7b151f6035d268ac0c2126721327cb247646ae3a09f6068d63d0950889b00ec6	ejecutado	Construido ReceiptMailController | ReceiptMailController.preview → JSONResponse HTTP 200; JSON decodificado (message_id, status)	
+en/mail/manager-and-injection	3	e0beeac8bfbc9fe3187359690c3e0cda06f37355fe73ca184aeb4e8497997225	declaración	Router.export() → /receipts/{order_id:int}/mail-preview	
+en/mail/manager-and-injection	4	5b84bec402580ea359818f249836b8f50731d9cafac4fa983f05b836dcbd7a67	ejecutado	Construido AnnouncementController | AnnouncementController.__call__ → JSONResponse HTTP 200; JSON decodificado (status)	
+en/mail/manager-and-injection	5	3ba5205da5ae569acacac00882c0869978268f60d86b0bb02653ef941d0d8888	ejecutado	Construido ReceiptMailer | ReceiptMailer.preview → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/manager-and-injection	6	04a48a056d3680de89fb80739be53fe349fd2c020dea0fa07885cc23c8a0b03a	ejecutado	Construido PublicStatus | PublicStatus.description → str(len=29) | Construido StatusMail | StatusMail.envelope → Envelope | StatusMail.content → Content | Construido StatusMailer | StatusMailer.preview → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	1	67a4b335ea27385fc231a02688fc4c3f2171412d391c3d403ae5212beedcffa6	ejecutado	Construido NotificationService | NotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	2	0c919a6e0a94c3efcc04a2ed4cbc4ee5f8174c581b859a4d77cc25a59c995a6e	ejecutado	Construido MonthlyReportService | MonthlyReportService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	3	51901b2cc1faacc057bd92752e38cc02ba18d0fa5807860783a1e18f291ea063	ejecutado	Construido StatusMail | StatusMail.envelope → Envelope | StatusMail.content → Content | Construido StatusNotificationService | StatusNotificationService.fromInstance → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID | StatusNotificationService.fromContainer → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	4	b94b1cee80dc6f0c0813b2c7ec68eaa6560121255b3131ea899ac70e5887aa2f	ejecutado	Construido WelcomeNotificationService | WelcomeNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	5	1b2274c159f4383e1e467ad3095c36ce78a31bc43e387b8ea6580f0288ae0ac3	ejecutado	Construido AccountNotificationService | AccountNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	6	b367c4fc9fcab352feca3ba0a5d4a3e9dcee010c87bca10f9f114f877657760e	ejecutado	Construido LiteralNotificationService | LiteralNotificationService.plain → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID | LiteralNotificationService.rich → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	7	d0dcb03dc997776bc9e3527fa154c3b3af82826f2a15959761ed0ec487e626f0	ejecutado	Construido CallbackNotificationService | CallbackNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	8	6aebabbe41c18badf17f870edeedc5e70b2a2853254de7dd76ad1adb62922c98	ejecutado	Construido AsyncCallbackNotificationService | AsyncCallbackNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/sending-and-results	9	74994746e71b485125e4290c5d612df8576bdd2fc037381c8c926eb8b589fe6e	ejecutado	Construido DeliverySummaryService | DeliverySummaryService.summarize → dict[message_id,mailer,driver,status,accepted_count,rejected_count,needs_recipient_review]	
+en/mail/sending-and-results	10	cb2a4bc346a554694baf10f82f99da368089e044a3784494ca43e151e03a0d3c	ejecutado	Construido IndependentNotificationsService | IndependentNotificationsService.publish → list(len=2)	
+en/mail/sending-and-results	11	11abfb2e3dbd51c11de5cc054379f53c456eda8faef05760f422fe865a5d6dab	ejecutado	Construido MailDriverRegistration | MailDriverRegistration.register → None	
+en/mail/sending-and-results	12	5349008483f3909bb6c1dfeee738ae34da70d70feefd835851ab6426636346b6	ejecutado	Construido DeliveryOptionsService | DeliveryOptionsService.envelopeFor → Envelope	
+en/mail/transports-and-extensions	1	c51979f7fd638968dd71c756b5d85e05b088f546e38baa301de2e5ffe8b15f58	ejecutado	deliver_prepared → El lote vacío devolvió (). El receptor SMTP en loopback recibió dos sobres y sus MIME en orden en una única sesión, sin TLS ni credenciales. Los dos MailResult confirmaron IDs, destinatarios aceptados, mailer y driver.	
+en/mail/transports-and-extensions	2	377ff7ca4a98bc6586419e6a470baa8dbf31bbd1b334c177ce4c84dbf60ad9d9	ejecutado	validate_smtp_options → SmtpSettings	
+en/mail/transports-and-extensions	3	939d4bc7f47dcb629b7f8b6c11864fc185c717f253d5f396448cbfdebdfa519b	ejecutado	Construido LocalMailPreview | LocalMailPreview.save → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+en/mail/transports-and-extensions	4	7160bd5f64675e4b1f32bf859d0b76920a5d7b8ebf69982b670abe41696c17d0	ejecutado	create_archive_transport → FileTransport | Construido ArchiveMailProvider | ArchiveMailProvider.boot → None	
+en/mail/transports-and-extensions	5	83c27988ff7eb4d7e1156f57583a4baa94e224fc01b992a800222c8fbb39b99d	ejecutado	archive_mailers → dict[archive,file]	
+en/queues	1	ae52766a6df26c0682a26ce1960560372ceae2a39587f35cc17a30cbe0112dae	ejecutado	Construido ProcessRecordJob | ProcessRecordJob.handle → None; archivo records/42.txt leído tras handle()	
+en/queues	2	164336621b171793d943bd7a0718c37d6486e1bc57c226479a88b9385a6ca85b	ejecutado	Construido RecordController | RecordController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+en/queues	3	ac6cc6e03940a67838a099549a82222a22bc75711bb1d0142bb9587767b0a625	declaración	Router.export() → /records/{record_id:int}/process	
+en/queues/api-reference	1	61f5597921ed142c202316d101b7534c22e139d49b100f601772b210b672f8cf	declaración	push cotejada con IQueueDriver.push	
+en/queues/api-reference	2	639e5b66342adc875e1922878d912a1d22205b32996219fa613058a20dec2c01	declaración	reserve cotejada con IQueueDriver.reserve	
+en/queues/api-reference	3	d834eab3b577b12db55ba27bc68ad448124aa5acd374816e2cc6aeec8819a441	declaración	release cotejada con IQueueDriver.release	
+en/queues/api-reference	4	22205d6f1c008ab74bbe8f1b16268d0e74f5342dbff6706f59b95b8c471592b2	declaración	delete cotejada con IQueueDriver.delete	
+en/queues/api-reference	5	aafdc1e6a109dd2d5116a5bc4d1bbc21b008c7d8b80500d640e0e481805a82e1	declaración	size cotejada con IQueueDriver.size	
+en/queues/api-reference	6	f0177e3d2c09f72ffd11a7a93e30bbcd9d8ee47c7fca1263741267cf38675df9	ejecutado	queue_size → 0	
+en/queues/api-reference	7	ff0f3e78bd6de9cd05e15374b8a8dda6a0632026a1a9a95ac4bc8bf3f4aba4c3	declaración	clear cotejada con IQueueDriver.clear	
+en/queues/api-reference	8	67487f8513592170d572c45d29342d847cdedd7b78fb2d7eb302cd7445d369c9	ejecutado	clear_stopped_queue → 0	
+en/queues/api-reference	9	0a1a269d63bd7a5bd3fcc25faf5b0fe386787fa4efd9001f83a702197be169c0	declaración	close cotejada con IQueueDriver.close	
+en/queues/api-reference	10	f116ec16e61e749726f06deeda4d0ddf9a823365065dc00f70622010d0a8c5f9	declaración	eligible_clauses cotejada con eligible_clauses	
+en/queues/api-reference	11	3c47c8805626b5a74f929982bf2595759721f43fe4047c764a9f3bfb273fc464	ejecutado	inspect_eligibility → 3	
+en/queues/api-reference	12	1730f5b01faac3f8cb6bc4b8ae30c27fe54958f5cf7378bac4f2fd5975b9a727	declaración	validate_name cotejada con validate_name	
+en/queues/api-reference	13	a4e912fca2ee7bb28888ee9e4e3d9f74b4c0cdb0f483b4832256c02bb6654db1	ejecutado	channel → str(len=13)	
+en/queues/api-reference	14	e4e5aa3e77bbb08589c2dfe1bee279e3d0d1d50f84ed6811f8bbb45e8c52639a	declaración	validate_seconds cotejada con validate_seconds	
+en/queues/api-reference	15	23c97ef562e1d21262e30da1015ceef46ead45b6aef4c42f65af2228b96221c0	ejecutado	delay → float | lease → float	
+en/queues/api-reference	16	e31f90898586e1a40376c57317f3ebb7cd46ab8389b2e6353aa9c4fcb61f1111	declaración	current_time cotejada con current_time	
+en/queues/api-reference	17	544dc434da21e9a94249c17465b91503a8189e98ec727ed62aab2c90f6e1e661	ejecutado	retry_deadline → float	
+en/queues/api-reference	18	1d7e06caa6e1b97fd11a0d43bca77e396a224151c2ec411ce67415575d48ae64	declaración	register cotejada con QueueProvider.register | boot cotejada con QueueProvider.boot	
+en/queues/api-reference	19	c7f62fc2a5ed2a8002d369994d33b4b5ae46b30d506b62073b265bae3cea9c3c	declaración	getFacadeAccessor cotejada con Queue.getFacadeAccessor	
+en/queues/background-tasks	1	7c54976bc6d597a857a1fafcc6405ef10a4f0c0511d770204da81fb4d4f897d1	ejecutado	record_delivery → None | acknowledge → Response HTTP 200	
+en/queues/background-tasks/response-tasks	1	dca1f5ef7d95d13fb60324f7e99d099999f7e94e7005c62e7076db9b472524c5	ejecutado	record_delivery → None | task → BackgroundTask | response → Response HTTP 202	
+en/queues/background-tasks/response-tasks	2	9368cea4f6c0bf9f6f25262d814ad3eb62e3ec4365a5d8a1b9dbd642857752a8	ejecutado	Construido DeliveryRecorder | DeliveryRecorder.record → None | Construido ReceiptFormatter | ReceiptFormatter.accepted → str(len=19) | Construido DeliveryController | DeliveryController.store → Response HTTP 202 | Router.export() → /deliveries	
+en/queues/background-tasks/response-tasks	3	1f395aecd083e5ce79010edf17bfa387f0842e3da87a9b6d51c60732bdc54c15	ejecutado	audit → None | notify → None | tasks → BackgroundTasks | response → Response HTTP 201	
+en/queues/background-tasks/response-tasks	4	ebda8dbe630df59831405ceca0e7fef42e7b31118dcedae6d1883c08296ed69c	ejecutado	refresh_index → None | after_import → None	
+en/queues/background-tasks/response-tasks	5	1c1706d3ddd7c3e6799b7e4d22c748ce6927bed35cd6235c9da669194e0ecc68	ejecutado	export_report → None | task → BackgroundTask	
+en/queues/background-tasks/response-tasks	6	72aea5b9dc131eb529a36a7f1111b1a42eb12adc33b84dfbb6f6817ec029fe5b	ejecutado	fail_delivery → RuntimeError previsto por run_delivery | run_delivery → None	
+en/queues/configuration	1	0866cbeb6e4c850a823d561fda82bd35cee0cac5cbb5a47968eeb13218cf7405	declaración	Construido BootstrapQueue | Campos default,connections,failed,worker	
+en/queues/configuration	2	8537e9bcd11116721924ff83e403761f36e45a5f4112efe8ed344ad9fc49a5f6	declaración	Construido BootstrapQueue | Campos default,connections,failed,worker	
+en/queues/drivers-and-configuration	1	aa249ff6382de8318e39dc2ac3e31e131c9b9fd1a7a63c4405b9fde50cd0f259	ejecutado	Construido QueueMonitor | QueueMonitor.pendingReports → 0	
+en/queues/execution-modes	1	2a98c20d72366e2d775a04ec2f79fda553be445fcbac6c74a212182bddae32a5	ejecutado	process_now → str(len=36)	
+en/queues/execution-modes	2	6315941c07e00739517222e3493e37bdb6dc6cff8d27af0034025dca34567a0c	ejecutado	process_later → str(len=36)	
+en/queues/execution-modes	3	352104f9a8dd27e192ae607a9112b74effd6a2e8b454990b1c1fc5dafc5315c6	ejecutado	drain_records → 0	
+en/queues/execution-modes	4	7d8348d0aa1699e3a8ee3214d868de8fbce57f2ac35d0767c46b463ddc5bd3fd	ejecutado	consume_until_stop → Con la señal previa se devolvió 0 de inmediato. Con la señal durante run() el trabajador terminó con cero reservas.	
+en/queues/failures-and-retries	1	ece24f2510d6c9e26963e218ae32246e529ca51cf1b7a010eef0693cde32f0d2	ejecutado	Construido ArchiveReportJob | ArchiveReportJob.retryUntil → float | ArchiveReportJob.handle → None	
+en/queues/failures-and-retries	2	f29c066cce3d061fda9b914142c23e3128a4dd9d9e9905accd5c2ea2e9306bb2	ejecutado	Construido ArchiveReportService | ArchiveReportService.submit → str(len=36)	
+en/queues/failures-and-retries	3	e898d3a28e697afb8c7d3e5e7247c3e333d7fdda7918ba778ce08c724cb58c55	ejecutado	Construido ObserveAttemptJob | ObserveAttemptJob.handle → None	
+en/queues/failures-and-retries	4	b3a64342b08093133ed41c248c9de28a2958bb9b176c4437b98b034a673a8bab	ejecutado	Construido DeferFirstAttemptJob | DeferFirstAttemptJob.handle → None	
+en/queues/failures-and-retries	5	04068678221132f5ad6fd461fed385d314a3ff5a57d69708acd37553e0ce8658	ejecutado	Construido EnsureReportMarkerJob | EnsureReportMarkerJob.handle → None	
+en/queues/failures-and-retries	6	ab6cfc6ed0a655f0e0c4d019f312b3e961f95be309c25fed0a9c3794d8fd6769	ejecutado	Construido ValidateReportIdJob | ValidateReportIdJob.handle → None	
+en/queues/failures-and-retries	7	6cce9700510d019edeaa424ba4cb9f3e1732cfec06dd56f916b6b819d16a5986	ejecutado	Construido ParseReportNumberJob | ParseReportNumberJob.handle → None	
+en/queues/failures-and-retries	8	361eb124699065f0a2bf8bbdf4c683eba798f1e311ccd3c382339d12cbbbdb26	ejecutado	Construido RetryFailureService | RetryFailureService.retry → str(len=36)	
+en/queues/failures-and-retries	9	51002db30192a72db5e0f42410e0cb80fcf100ea9db2ecd6c07f0b7cc9825ba4	ejecutado	Construido FailureRecordingService | FailureRecordingService.record → FailedJob	
+en/queues/failures-and-retries	10	0173374540e6c39579a917c4fa81dfa783b42fa33d15714d6c93c67a04fdc417	ejecutado	Construido FailureSummaryService | FailureSummaryService.list → list(len=3)	
+en/queues/failures-and-retries	11	a605f3824c252f63ce09491ea3713b3682c84dbf5ce41d56afed3e1c00d16e16	ejecutado	Construido FailureInspectionService | FailureInspectionService.find → FailedJob	
+en/queues/failures-and-retries	12	3ffb031825905dab0f372465085a56ba1cb29274c85e1d11f962f1bcd5f93320	ejecutado	Construido FailureRemovalService | FailureRemovalService.forget → True	
+en/queues/failures-and-retries	13	0a054db044d2b0f2c96a3dfa5f35c1ab8e646d26c356e2bf54d26d2d53394ff4	ejecutado	Construido FailureRepositoryLifecycle | FailureRepositoryLifecycle.close → None	
+en/queues/jobs-and-dispatch	1	7fb17e2e0f2211c8e4cbf6645312eba227b93b6d9bbc00b1d0135eda013d43cb	ejecutado	Construido SendWelcomeJob | SendWelcomeJob.handle → None	
+en/queues/jobs-and-dispatch	2	438a65059262c99738f2d499da656e9fd6090e28625dffb2f0ef306cf7aa11f4	ejecutado	Construido ReportWriter | ReportWriter.write → None | Construido WriteReportJob | WriteReportJob.retryUntil → None | WriteReportJob.handle → None	
+en/queues/jobs-and-dispatch	3	8388c717b3212ad6230771b571d0b050b72755c55de06999778c96b45d2c65be	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+en/queues/jobs-and-dispatch	4	d7eecf35592fa56ffbd3c1054e38c3b433292b90e0e33f037d90019b746b3dbf	ejecutado	Construido ReportRequests | ReportRequests.submit → str(len=36)	
+en/queues/jobs-and-dispatch	5	39bc4c17aaa99db6cf9c04e88c590094cd574ec176f4399a09d919219c070b98	ejecutado	submit_once → str(len=36)	
+en/queues/jobs-and-dispatch	6	f7a916850e1c3ea73a3db9aa1766be72f58f8e8ea2b54e6ddca59d5e3db4bd2d	ejecutado	Construido JobPayloadInspector | JobPayloadInspector.inspect → dict[identity,state_bytes,record_id]	
+en/queues/manager-and-injection	1	0d9ed5f602e5410aa1f23fb06eaad9596ad7e1f46eeb19524ab4c58c96f6939e	ejecutado	submit_record → str(len=36)	
+en/queues/manager-and-injection	2	6e8ccc77ba3e45750730b716dd2af538d3906cc60c2e068f0b4e26d661af6b6f	ejecutado	Construido RecordController | RecordController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+en/queues/manager-and-injection	3	dfaca08910afc15106ebc1b88b22e5eed97940e77404d2a60f03f4fbf6c50063	ejecutado	Construido RecordController | RecordController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+en/queues/manager-and-injection	4	ac6cc6e03940a67838a099549a82222a22bc75711bb1d0142bb9587767b0a625	declaración	Router.export() → /records/{record_id:int}/process	
+en/queues/manager-and-injection	5	24c673173871f504f91796317e2b2968d50f70a972af93ab5aff4f67e21e3c9b	declaración	boot cotejada con IQueueManager.boot	
+en/queues/manager-and-injection	6	adc3302f3e8e50cc731ec7ce47c3f11b2673d31ce0ffdbaa2f5e97bfb139dec3	ejecutado	discover_jobs → None	
+en/queues/manager-and-injection	7	fb4255db4ea7309b89c293bc2d94e2871787ab4d19abb29951e1dbfaacca2278	declaración	dispatch cotejada con IQueueManager.dispatch	
+en/queues/manager-and-injection	8	7d26e138d88d962e785f3efaef5a705de5ee7f851a6bfed4fb61b0139df7c480	ejecutado	enqueue_record → str(len=36)	
+en/queues/manager-and-injection	9	2891cc8fc5cbb1350ac6db1aa6f332dc00cc7410f6174cdc11e0cf2f4eecf140	declaración	connection cotejada con IQueueManager.connection	
+en/queues/manager-and-injection	10	37f86d8473c3a21ade5130cc41d5ebd95a012b16a4c0ac4b0c059bf0fb1fffa8	ejecutado	pending_records → 1	
+en/queues/manager-and-injection	11	3c40fec0aff887359b74e2d91584c18bb886a020dfeeb39bbbbc24cea7e8135e	declaración	worker cotejada con IQueueManager.worker	
+en/queues/manager-and-injection	12	8ea8a21f1a6a1fdc3ef64e43e949082626ff2b8f56632b1905a23169e6d2fa32	ejecutado	process_batch → 0	
+en/queues/manager-and-injection	13	51fc5b3030e265a4ba3a47af53cb63707696e3293988e35b1a56e3424b7364ff	declaración	failed cotejada con IQueueManager.failed	
+en/queues/manager-and-injection	14	2fc69b3a83b22fc71842c2f042194f0dc060646471cc85fd5037ed4c5050c7fe	ejecutado	inspect_failures → tuple(len=0)	
+en/queues/manager-and-injection	15	f1a47d3ec602b172988be8f0a80651500aebb14f5e92ab4945f47a33933722e9	declaración	migrate cotejada con IQueueManager.migrate	
+en/queues/manager-and-injection	16	7aa559d9bb1cf5cfc416036ea39c6db7b7ece2a5126aba68126d7a3e7b901284	ejecutado	prepare_queue_storage → None	
+en/queues/manager-and-injection	17	0d624015308e7e3621a8a990c4438934a74d3e35127e123bc23e91b60c505f43	declaración	retryFailed cotejada con IQueueManager.retryFailed	
+en/queues/manager-and-injection	18	19c1e108703895930a9885e048d0b1a4826de9b079818e27febaabcf40da7992	ejecutado	retry_failure → str(len=36)	
+en/queues/manager-and-injection	19	0a1a269d63bd7a5bd3fcc25faf5b0fe386787fa4efd9001f83a702197be169c0	declaración	close cotejada con IQueueManager.close	
+en/queues/manager-and-injection	20	dd46b92daddad2d9994d2c8b99383310151fce69ab7ca5388e0d29f5371c26ef	ejecutado	close_owned_manager → None	
+en/queues/workers	1	658f48b6d4f0f01c5cb4f30f9784dcfe854aa464701df349d4490c0653f6929e	ejecutado	Construido ReportsQueueService | ReportsQueueService.drain → 0	
+en/queues/workers	2	2429d8826b609245574f55022b65f34f3558ff0002b488ccac9582f792b98fb8	ejecutado	Construido WorkerRuntime | WorkerRuntime.run → stop() y 0 reservas | WorkerRuntime.stop → None	
+en/queues/workers	3	5e206ad10171f8e7b23327a72ee147fb59f1aa37e1cacd132c79d857f9a873d7	ejecutado	Construido ReservedReportsService | ReservedReportsService.executeClaim → None	
+en/storage	1	7be3a691e1825c48e27e1e136550accbb30d13ea0d9b1605855be3b5f177aa96	ejecutado	save_report → str(len=48)	
+en/storage	2	563f94c15af748307f26a6b9352f3cc76fb7d7c98f3d74045b754d9e4bd0e861	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 200; JSON decodificado (path, size)	
+en/storage	3	f2e526a80618d51286056ef70934417b29c1220bf8c8135820ef93a7de418b3e	declaración	Router.export() → /storage/reports	
+en/storage/api-reference	1	70e02fcd4e887eacbfd57452650ecf4175f8cb9b88dfebd148fabbc847622069	ejecutado	Construido ReadReportController | ReadReportController.__call__ → JSONResponse HTTP 200; JSON decodificado (content)	
+en/storage/api-reference	2	53a5273252206b91967537b4c1332c295758a1cbffb994369d949d3b74f58b65	ejecutado	keys → list(len=3) | 2 assert de nivel superior aprobados	
+en/storage/api-reference	3	56305fd8d4de49c485f016ece794e6d7e03728336ba1c772e5e0db44b9f960b9	ejecutado	Sentencias de nivel superior ejecutadas: TemporaryDirectory, resolve_download_target, target.parent.is_dir, Path, target.exists	
+en/storage/api-reference	4	2a4ca7a65baf025f85b3b101825d0241a6b70b70b1beed81afd64c075a9b5788	ejecutado	Sentencias de nivel superior ejecutadas: import_driver_dependency, str	
+en/storage/configuration	1	e55fb2ffcb14f5b1d76811ff58d7e3e60bf0f6c668bb96037d0e190d25386033	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 200; JSON decodificado (disk, path)	
+en/storage/configuration	2	31ed4c166dac5cc77be1d721fe44775544a8b2afb5c06cd654e6e1d98d2aab90	declaración	Importaciones resueltas: GCS, S3, Azure, DiskName, Disks, Filesystems, Local, Public	
+en/storage/configuration	3	e6dc5637a6204c6ccc953b34b43cda51f0ea0254e6581729cf8e3228a68c1846	declaración	Construido BootstrapFilesystems | Campos default,disks	
+en/storage/configuration	4	6c32de5912064e5d3086ce2e6690990646b3489bb689b9441725679deadbbb38	ejecutado	settings → Filesystems	
+en/storage/disks-and-drivers	1	d943798ed9f30617364604f699f6a6693d78734ce8e7f8a47d764e832097cd41	ejecutado	Construido ManifestController | ManifestController.publish → JSONResponse HTTP 200; JSON decodificado (url)	
+en/storage/disks-and-drivers	2	3241736ee610fa3ba96ec78f2128248627ca42688af076872f490fb8424b808a	ejecutado	memory_disks → Disks	
+en/storage/disks-and-drivers	3	29bda3abbcc3fdcc213222fedeb90103e7ca7d0beb7a84b7b987fc6d4044f775	ejecutado	scratch_disks → Disks	
+en/storage/disks-and-drivers	4	5c525d53fb2d8a72e0759eef7cfbf66ae1778ff7154ed8fc2e877b51c9f41aae	ejecutado	Construido StorageDriversProvider | StorageDriversProvider.boot → None	
+en/storage/files-and-directories	1	e7b6f693b31c76a920b4213e3e92e6d88af495389fbb581ac4e959672270ba3e	ejecutado	Construido ReportStorage | ReportStorage.save → dict[disk,path,bytes]	
+en/storage/files-and-directories	2	9c1776fd4400531b509a27d12f38067fc5b46e854c7d47f92a182b2fe70c2d75	ejecutado	Construido ReportReferences | ReportReferences.inspect → dict[file,directory,exists]	
+en/storage/files-and-directories	3	af7b6d50dcf0d198f5032481bf6530bd3d66d548343c463400271aed076b3740	ejecutado	Construido ReportArchive | ReportArchive.archive → dict[backup,archive] | ReportArchive.removeBackup → True	
+en/storage/files-and-directories	4	40511d4188ba0eaabd9ac5c50b9862bb35f01badbebdd700d14d0c9a10a18bf3	ejecutado	report_locations → dict[key,absolute,application_relative]	
+en/storage/files-and-directories	5	50d3c53a5a9cee3edfb90871323251a56216322a3663df0304c6891e3ffb2a84	ejecutado	Construido ReportText | ReportText.replace → str(len=7)	
+en/storage/files-and-directories	6	30f1c61c3760d35b5822f4c841e5d373df294ae57a26e0816594e8c75c99c8e1	ejecutado	Construido ReportTransfer | ReportTransfer.copyContents → str(len=18)	
+en/storage/files-and-directories	7	f5057638558bf247c2b5279b51f41a1911ff7c3aed4a289652272f2c81fb7227	ejecutado	Construido AuditLog | AuditLog.append → None	
+en/storage/files-and-directories	8	ee8a4f547ba2ec0ed42c2f12724b57e7b93e41d7326f1515b9fe5d9d8ceabb88	ejecutado	Construido StoredReportReader | StoredReportReader.readIfAvailable → bytes(len=7) | StoredReportReader.delete → True	
+en/storage/files-and-directories	9	dacf40249d3c091e5e122e3a77c2ef2b25115023d62d9daf2722abf3a6f2841a	ejecutado	Construido ReportRelocation | ReportRelocation.finalize → dict[old_reference,backup,published]	
+en/storage/files-and-directories	10	28ba44e0bc168da5b8bce7306d078abf46f2ce7debc0d035d9f355a0c66a379b	ejecutado	Construido ReportMetadata | ReportMetadata.inspect → dict[path,bytes,mime,modified,visibility,sha256,etag]	
+en/storage/files-and-directories	11	38b6261f0a3bfbedadf028e8f7b9417394afd816a6dc45c0c174b014530c8c8a	ejecutado	Construido ReportLinks | ReportLinks.publicLink → str(len=26) | ReportLinks.privateLink → str(len=134); URL S3 firmada por el SDK sobre endpoint local; sin petición de descarga	
+en/storage/files-and-directories	12	02da1711c61aaaa5d260d30c14f8b0f16ed22d81832f7faff4daba7897ca7b3b	ejecutado	Construido ReportExport | ReportExport.inspectDownload → str(len=10)	
+en/storage/files-and-directories	13	8a55cb2cf8bad0349b7dfeae800be759176cfca213097f778bf73068581c9902	ejecutado	Construido ReportFolders | ReportFolders.prepare → True | ReportFolders.inventory → dict[path,files,all_files,directories,all_directories]	
+en/storage/files-and-directories	14	2c1fe608b96224d669c78fe3a6211e7e53f25cdaced94c9369b2b0fb7760d543	ejecutado	Construido ReportCleanup | ReportCleanup.removeObsolete → False	
+en/storage/manager-and-injection	1	1e6204d191fdd34aae8d49c2e03207c35468d80c9fb9beea5ca6c8a9e2d1a87d	ejecutado	Construido SaveReportController | SaveReportController.__call__ → JSONResponse HTTP 200; JSON decodificado (disk, path)	
+en/storage/manager-and-injection	2	85ffc616c22034bcd0d4e12a19a7e1bbf85f55b08b17093f3c3ef4ee5b9cc1fb	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 200; JSON decodificado (path) | ReportController.show → JSONResponse HTTP 200; JSON decodificado (content)	
+en/storage/manager-and-injection	3	24c11ef159a7cec27f7158e86e7f9956211c81a917f9e5e993443cf1d82099ed	declaración	Router.export() → /reports/{report_id:int}, /reports/{report_id:int}	
+en/storage/manager-and-injection	4	51c05f200dcf8262c3ff9a95a147ab59767a2695569eb8fd0443f11a712dc79e	ejecutado	Construido StoreExportController | StoreExportController.__call__ → JSONResponse HTTP 200; JSON decodificado (path)	
+en/storage/manager-and-injection	5	ede8865a79af4e9abaa40d650f62ba01ead122a285541e991d462010c858bcef	ejecutado	Construido ReportArchive | ReportArchive.save → str(len=14)	
+en/storage/manager-and-injection	6	9f4feab0abc4aeb9741160cc92b9f63be12c12c27e34891fb0db54055b1739cf	ejecutado	Construido SaveOnSelectedDisk | SaveOnSelectedDisk.save → str(len=20)	
+en/storage/manager-and-injection	7	5fb56da20ab07c8270b1033e3252b97fdc9dd8c77de9f0813af4860a959a7de3	ejecutado	Construido SaveOnDefaultDisk | SaveOnDefaultDisk.save → str(len=16)	
+en/storage/manager-and-injection	8	4f933440575ca86f8eba6230bad5e3df3363ee56c9b11a99359f0ac83b08a469	ejecutado	Construido IsolatedStorageSetup | IsolatedStorageSetup.configure → None	
+en/storage/manager-and-injection	9	9f9c226dc1ab27cad331ffad9732f4a11cdebe2fdf4e5695f91bd120808a12f7	ejecutado	Construido UploadArchive | UploadArchive.save → str(len=53)	
+en/storage/streaming-and-uploads	1	e2c602cd11a0d91f9dfc0c431f35c40c9dd064bdee1798d0ba77d7d42a45ed73	ejecutado	Construido ReportController | ReportController.create → JSONResponse HTTP 200; JSON decodificado (path, bytes) | ReportController.download → StreamingResponse HTTP 200	
+en/storage/streaming-and-uploads	2	3bf8ced09d8aaedc73912a204894860bb476351fe44e9466d4add7a11d257e50	declaración	Router.export() → /reports/stock, /reports/stock	
+en/storage/streaming-and-uploads	3	2d4f16206d255afaf43da43a799365f7055921ade85a351676ebaabf9515b0e6	ejecutado	first_report_block → bytes(len=38)	
+en/storage/streaming-and-uploads	4	b11e6167dc4fac46a5f5112e1f9bcbf627160b9515a843e52da76fc2ca03f3b5	ejecutado	count_report_bytes → 38	
+en/storage/streaming-and-uploads	5	72af6f8a606f6f862e704a6825657d15db4cdc7d5867c4144148f30a21dececc	ejecutado	build_binary_report → dict[path,written,size]	
+en/storage/streaming-and-uploads	6	70d8a623957b23e74ef052b99c85853c4cd6b022e7290ca5bb9e9c056bed4286	ejecutado	Construido DocumentController | DocumentController.store → JSONResponse HTTP 201; JSON decodificado (path, original_name, bytes)	
+en/storage/streaming-and-uploads	7	bc03bb7cd260ba32f737728488d0d154093499f9b4578782fb98755798742c3f	ejecutado	describe_upload → dict[original,extension,bytes,declared_type,storage_name]	
+en/storage/streaming-and-uploads	8	4909704a11cb7fcb6468210a5e317f5a30395b08dc97d2573c1f1ea36182f13c	ejecutado	read_small_text_upload → str(len=7)	
+en/storage/streaming-and-uploads	9	82d2ddc6d598dba6e81dc2e48260ba024075373b476450690193dc0e228ccb34	ejecutado	replace_approved_document → str(len=24)	
+en/storage/streaming-and-uploads	10	cf61542cdf8e628dec5405a89c23f03d5b00b177c530d54a3af1fccb70c0a8f7	ejecutado	archive_then_release → dict[received,archived]	
+en/storage/streaming-and-uploads	11	26a5c21b2c0380f78e8096dc73e27c04057febb8d8294eb292ee4c25fb0562d4	ejecutado	Construido DocumentStorage | DocumentStorage.save → str(len=54)	
+en/storage/temporary-files-and-contexts	1	689db875d49665751a1659b86e7210b2168e5d690a5a77f09c617db1fb7b0065	ejecutado	inspect_failed_write → bytes(len=7)	
+en/storage/temporary-files-and-contexts	2	b1cd855a6e15a062c5d1a4be9badb3d610c6130237f01d39192a21b063383406	ejecutado	read_report_signature → bytes(len=8)	
+en/storage/temporary-files-and-contexts	3	76d4b593db1faf9730a517d2291e22f6cb27eaf4226726612f20590c5991ff0c	ejecutado	temporary_csv → contexto abierto y cerrado (File)	
+en/storage/temporary-files-and-contexts	4	49c14a6a90a6521b6bd6ef358e182bbc4efead9c858008f8f25a6dcccbf8e332	ejecutado	inspect_temporary_export → dict[header,bytes]	
+en/storage/temporary-files-and-contexts	5	37995566d84b36e4b128fce090f1b5d5a94c20a4db7ba9e0afe6aeacf9ea7fcc	ejecutado	Construido CsvExportController | CsvExportController.download → StreamingResponse HTTP 200	
+es/cache	1	b84743b02878482e874e0c44d24dc6c35bfa62420b0ab6de900f66c4e276ec6d	ejecutado	Construido CacheExampleController | CacheExampleController.__call__ → JSONResponse HTTP 200; JSON decodificado (products)	
+es/cache	2	a15f2a5615d08075d7b0cfbbd7fdb1e7dd819425b0c644bf22f01ae2ebcb5f57	declaración	Router.export() → /cache-example	
+es/cache/api-reference	1	8c1e97c1e3f87c50590667ec6fd4d0014b7d49baadecb5d640503979d3d827ba	ejecutado	Construido FileCacheProbe | FileCacheProbe.check → dict[a,b]	
+es/cache/api-reference	2	6b2e2136d42fa881749e537d6b3b3159bba39b1d21aa9aab4ef2c3277d614da9	ejecutado	serializer → MsgspecSerializer | payload → bytes(len=24) | 3 assert de nivel superior aprobados	
+es/cache/caching-values	1	bc45fe0af3de77e6a2de79e603c55512aa48f35ec89fcdf19083e806c9f3aa0d	ejecutado	Construido CatalogCache | CatalogCache.publish → True | CatalogCache.read → list(len=1) | CatalogCache.invalidate → True	
+es/cache/caching-values	2	3ec0af1336d233fbe312f1b98663d131d4ebef37110be8be3b834e5b01fc8d57	ejecutado	Construido ReportCache | ReportCache.publish → True	
+es/cache/caching-values	3	cbbb7089b950a14c282e0a6e392f6b7f6679de8f9749dcf036dba4e1bd91d2ce	ejecutado	Construido IsolatedReportCache | IsolatedReportCache.publish → True	
+es/cache/caching-values	4	fd1e35e65db800b502beeeccb30d1fdaa897f1477eeb1e0e866e9a3f8861aadd	ejecutado	Construido DashboardCache | DashboardCache.total → 0	
+es/cache/caching-values	5	a1742604d0075db738f5c557c30ca037bfefaf230c7c6d616bd33e787d6ae3b9	ejecutado	Construido DashboardCache | DashboardCache.publish → True	
+es/cache/caching-values	6	f5202771fb0c7eb2c542950d3d27f9c82b548af4266ea88d37cc03e50e659979	ejecutado	Construido ExportCache | ExportCache.isReady → False	
+es/cache/caching-values	7	7f7d5037e621a297de7fccfb0b24459507046b028888cf27c39a0c78c0ed1c68	ejecutado	Construido ProfileCache | ProfileCache.invalidate → False	
+es/cache/caching-values	8	2f4a474484d76633111852e35d92d45dde0a2860e8ef45e3e924e605343ce753	ejecutado	Construido DashboardCache | DashboardCache.read → dict[dashboard:users,dashboard:orders]	
+es/cache/caching-values	9	ae6f924ce5be95d6cf8f184295e0827d0a6141e3a59f4c450702a8ecf35ab9e8	ejecutado	Construido DashboardCache | DashboardCache.publish → True	
+es/cache/caching-values	10	fb27038e00a5aab7029f2d6232356a2d3ea70438535bf207795a373e2693b084	ejecutado	Construido PriceCache | PriceCache.quote → dict[total]; total comprobado	
+es/cache/caching-values	11	ab813f5a177ca706781009ac77dde600eb2ef4a624ba1e1a6d57388be0f095cf	ejecutado	Construido ReportCache | ReportCache.read → dict[id,total]	
+es/cache/caching-values	12	4b8d63f3a0f8bfe33e5cfbded8f4e1ab0d5313fc29e16822f6dd442923b68473	ejecutado	count_notes → 1; una fila SQLite	
+es/cache/caching-values	13	147b55f47753682fcd178e10d0686f84deb9ade6b014212f78745af3de3dfa55	ejecutado	cached_total → 42	
+es/cache/caching-values	14	92bf76b3f2bd65e176bd86e4ef515b304dbe7606eb8028121172be5d06396b83	ejecutado	Construido NavigationCache | NavigationCache.items → list(len=1)	
+es/cache/caching-values	15	3a891258d18d9be81da21d1b0b892a7b083271380b08e46515eed30cb7996615	ejecutado	Construido CustomerLookupCache | CustomerLookupCache.find → dict[id,total]	
+es/cache/caching-values	16	5975eb4f10528607014e5ed0fd9015ee073f9e134923b2b5b6e9a3cb6fe64367	ejecutado	Construido NotificationCache | NotificationCache.markSeen → True	
+es/cache/caching-values	17	d5ccb0f3371112cf094e5574fdde42078b1759f8f14ad00457116b4a29cf559a	ejecutado	Construido ReportCache | ReportCache.updateExisting → True	
+es/cache/caching-values	18	6cc346e57bbfe89833281411c1e71a6e2c3189b74bc2c3335b55c460a4f7c493	ejecutado	Construido DraftPreviewCache | DraftPreviewCache.take → None	
+es/cache/caching-values	19	d69214bdedff48e20ab489545fa2d4cdd1344b61cc45ac415ad2e6474e8ffdd7	ejecutado	Construido DownloadCounter | DownloadCounter.record → 1	
+es/cache/caching-values	20	9c19b1038f210e86586f7f4f647e911a46503ad471a3f479ea2c1d588be376ef	ejecutado	Construido RetryBudgetCache | RetryBudgetCache.consume → 4	
+es/cache/caching-values	21	c451c19f8195be5daad299ed33487cdf7be5aabc41d0231b9bf152895ef66ec6	ejecutado	Construido CacheMaintenance | CacheMaintenance.resetMemoryStore → True	
+es/cache/caching-values	22	6d01d9cf09a2f224c2c6c12edff92bfcbedca06e01d993620b9433586e0bf04e	ejecutado	Construido SummaryCache | SummaryCache.read → dict[total]	
+es/cache/configuration	1	87112e07b54d02c5c6e0e17371e827bc30346b64bb552249700d27e60bbbc075	declaración	Importaciones resueltas: Cache, Database, Drivers, File, Memcached, Memory, Redis, Stores	
+es/cache/configuration	2	ed01c996e137b6abd6071a906137636dea5727d34a37c450ce5bbf04c844c91d	declaración	Construido BootstrapCache | Campos default,prefix,stores	
+es/cache/configuration	3	c0fa591cb13df110d48f97f7fc10b3cc1f182919d79eaa0e06cea71ea449f26f	ejecutado	settings → Cache	
+es/cache/locks	1	cd651c1b0113d53866c85b821f7be3d8c111d2d733f54b7f1d7d065edcb6271a	ejecutado	Construido RefreshCounterController | RefreshCounterController.refresh → JSONResponse HTTP 200; JSON decodificado (refreshes)	
+es/cache/locks	2	2797b103e7425de03e868f998a28bd1a5c44622ed4fdd28dc49c598acc74d111	ejecutado	Construido DocumentSummaryController | DocumentSummaryController.show → JSONResponse HTTP 200; JSON decodificado (files, bytes)	
+es/cache/locks	3	f86a0f8a9d674183b4e97627bd511435e64120effdad12b1dcfa91964d60217a	ejecutado	Construido CachedSummary | CachedSummary.get → dict[id,total]	
+es/cache/manager-and-injection	1	ea26dca02f8be971182d45e295021b25af9917a44ce522308f702f28ac1e8ff2	ejecutado	Construido CachedBannerController | CachedBannerController.__call__ → JSONResponse HTTP 200; JSON decodificado (message)	
+es/cache/manager-and-injection	2	78b91a2ffc392f7919d23acb4ca322befbcf18c8ca581ced58c6fd88885862a8	ejecutado	Construido StoreExampleController | StoreExampleController.__call__ → JSONResponse HTTP 200; JSON decodificado (ready)	
+es/cache/manager-and-injection	3	902790b1c1ba0c573f7ce0b223b0dc90678304e0c137cb56d963bdc0f479b629	ejecutado	Construido CatalogCacheController | CatalogCacheController.show → JSONResponse HTTP 200; JSON decodificado (id, label) | CatalogCacheController.invalidate → JSONResponse HTTP 200; JSON decodificado (deleted)	
+es/cache/manager-and-injection	4	f960dc93b8cdc5ab561d0858af19f3ea1ba4731349015a63b92e651113e6de5c	declaración	Router.export() → /catalog-cache/{product_id:int}, /catalog-cache/{product_id:int}	
+es/cache/manager-and-injection	5	70ab38998249e22785d2859f3da6f0ca5874935dfc2c6d7111017e771df49497	ejecutado	Construido VisitCounterController | VisitCounterController.__call__ → JSONResponse HTTP 200; JSON decodificado (visits_in_this_store)	
+es/cache/manager-and-injection	6	28640ac79bb6e7f4b174c72d312ea77797f85a6a37c35dff483a5aa22c5f734b	ejecutado	Construido CachedSettings | CachedSettings.read → dict[signup_enabled]	
+es/cache/manager-and-injection	7	be5397563a0b08a58670e179ef5fc276826110b3f553138b02d697165852e52f	ejecutado	Construido CacheStores | CacheStores.example → True	
+es/cache/source-artifacts	1	3b294ad123a75277a0180dcc22e60e4828568fd4a8570eb02bc5daca91ebb106	ejecutado	Construido ServiceIndex | ServiceIndex.get → dict[modules]	
+es/cache/source-artifacts	2	b0b5f40a4518ea9cd3d96c728a872ffbabe982ccb390e8088bc3a1f448971cf1	ejecutado	Construido ServiceIndexController | ServiceIndexController.show → JSONResponse HTTP 200; JSON decodificado (modules)	
+es/cache/source-artifacts	3	360339ea21b5c6be8da2980407e8c0a450534c5ddae3a500f97d3a124a22a7b1	ejecutado	configured_artifact → FileBasedCache	
+es/cache/source-artifacts	4	702675081c66578b465bbbeb9e0984452dde60bed00a4e3582dca6b8f17f663f	ejecutado	rebuild_service_index → dict[removed_previous_artifact,index]	
+es/cache/source-artifacts	5	6e5828dadda940819e7bb3569bb38f26237786624327bd08f238680803ad9980	ejecutado	first → datetime | second → datetime | 2 assert de nivel superior aprobados	
+es/cache/source-artifacts	6	3ae5360fa696c16942867283149dbcb3ae91aeaa6e31dd7a1fec4164dae1e3b8	ejecutado	ArtifactKind miembros INDEX | serializer_roundtrip → dict[text,count,ratio,ready,optional,list,bytes]	
+es/cache/source-artifacts	7	254e661362d45338002d38578454aff1b337c4cfb42aafc3ae6ae3e2869bc6c2	ejecutado	save_artifact_metadata → dict[modules]	
+es/cache/stores-and-drivers	1	99adbcc5745dac8dde2122c211194852101a3ac4d9679db91ad5225d399b5627	ejecutado	Construido CatalogCache | CatalogCache.saveSnapshot → dict[published_products]	
+es/cache/stores-and-drivers	2	6408dee019d4ed88d2c2ae61077971083279c7d04cdcc1dff04455a8e004e4c7	ejecutado	Construido CacheStatusController | CacheStatusController.index → JSONResponse HTTP 200; JSON decodificado (ready)	
+es/contribute/guide	1	cd69ca2f85ba16f95903315b0aaa2e2f2239199dded4508bfee6751a7043bc86	ejecutado	Construido EmailService | EmailService.sendNotification → True	
+es/contribute/guide	2	69a2053ac5ae655621508a2631b86876ad753e5a4273bdc876c532ac0281c4a6	ejecutado	parse_config_file → dict[]	
+es/contribute/guide	3	39a2c3c8c9ec49894e3b2bde6c812a2e2d9a40719c83c9daf05d3b1a2bb96806	declaración	Construido DatabaseClient	
+es/contribute/guide	4	77424e7429e5d40850b499bb87e9b5275e6042e67a95bdacd3149b338757663e	declaración	Firma cargada metodo_complejo (cuerpo ilustrativo)	
+es/cryptography/encryption	1	c3c91c223ed0e06f59a6af20b78e0faebd4253145efa34a5280713a6a3f741f7	ejecutado	recover_note → str(len=7); texto original recuperado	
+es/cryptography/encryption/encrypting-values	1	d27442fffb65190b54cf7087e968c28ba50fc3517f94cc2cb0fefc61eebdd329	ejecutado	Construido PlaintextPayload | Construido EncryptedPayload | Construido EncryptionController | EncryptionController.encrypt → JSONResponse HTTP 200; JSON decodificado (token) | EncryptionController.decrypt → JSONResponse HTTP 200; JSON decodificado (value)	
+es/cryptography/encryption/encrypting-values	2	92ce452792e5fa1dfe26b02049ae881df7e42b029c4cae189d31865b9fe38b9e	declaración	Router.export() → /secrets/encrypt, /secrets/decrypt	
+es/cryptography/encryption/encrypting-values	3	f0c622526f88b17ea5c3410d68462084ab0fceb70f714e1b17c875bf63b3b23b	ejecutado	Construido EncryptionPreviewController | EncryptionPreviewController.__call__ → JSONResponse HTTP 200; JSON decodificado (token, restored)	
+es/cryptography/encryption/encrypting-values	4	f2987f61ceb814719bf925be8cbf0b67c62184381ead6c260cd3333a0f30669e	ejecutado	Construido PreferencesPreviewController | PreferencesPreviewController.__call__ → JSONResponse HTTP 200; JSON decodificado (token, preferences)	
+es/cryptography/encryption/encrypting-values	5	368c7f784059cb3932f21b5b98de090b32dafc4310518fb3cfb6786aaaed74fe	ejecutado	Construido BinaryPreviewController | BinaryPreviewController.__call__ → JSONResponse HTTP 200; JSON decodificado (matches)	
+es/cryptography/hashing	1	d37c229239b7201779c196b90b5d3baed6aa978de734429397536f0acfb1ce7a	ejecutado	check_candidates → tuple(len=2)	
+es/cryptography/hashing/password-storage	1	3d5dcbe3397d277061e6df09af950737cafb4a8c910851bf809ef1b6a308bcdc	declaración	Construido CreateAccountSchema	
+es/cryptography/hashing/password-storage	2	3bf3654897b5680aa28ec791247c392f3026c1003d93908552f7209c1caf337a	ejecutado	Construido AccountController | AccountController.store → JSONResponse HTTP 201; JSON decodificado (id, name, email)	
+es/cryptography/hashing/password-storage	3	da0f6ae4dd92a3bf8f37e774009476d0f39826fb9956cb64c974ce002a24f70a	declaración	Router.export() → /accounts	
+es/cryptography/hashing/password-storage	4	2a7d20eaab6abe0fa7edb523304a2b709b9b2b295ebb6fddf34cee73659394ff	ejecutado	Construido AccountController | AccountController.store → JSONResponse HTTP 201; JSON decodificado (id, name, email)	
+es/cryptography/hashing/password-storage	5	d738dbf84d2155a023f3df869626e22b0e902954f09a5a38e4496833bfa5ffc2	ejecutado	Construido AccountCreator | AccountCreator.create → User	
+es/cryptography/hashing/password-storage	6	938413c9207a834b4457fb5ce799df869d91e722cbe8460c132b1cddde2e10c9	ejecutado	Construido PasswordVerifier | PasswordVerifier.verify → tuple(len=2)	
+es/cryptography/hashing/password-storage	7	962b0c50a9d28f380ceaaceed95b390f959dc12e3722464fea77b201e5e4b50c	ejecutado	upgrade_bcrypt → tuple(len=2)	
+es/cryptography/hashing/password-storage	8	da91d279dfd1b7c0bb664de54b10264eef50ac2449539076bd91b6dfd7e7bdd7	declaración	Construido BootstrapHashing | Campos driver,argon2,bcrypt	
+es/cryptography/hashing/password-storage	9	0c036af2c2fa6d82ae348711e1d0976c9792f31b845a959d12314a3dc22ef613	ejecutado	encode_password → str(len=97)	
+es/cryptography/hashing/password-storage	10	07f2cbe6c5a52d758132cf3af1061526322cb83f113179e05b2717fe3b0394c0	ejecutado	verify_with_independent_hashers → tuple(len=2)	
+es/cryptography/hashing/password-storage	11	a17230e3414bcc31a88abf1ec8a1c5317bcf8965ee5fb39a1243512fa124d4c0	ejecutado	create_hashes → tuple(len=2)	
+es/deployment/health-and-default-responses	1	d3797da26effa63a4845287c6ad777032bb6ec925c34295eee61d18baccea68b	ejecutado	unavailable → JSONResponse HTTP 503; JSON decodificado (message)	
+es/deployment/health-and-default-responses	2	b4649a19088f31f8b240661a27c95e6466453786aaa387e0b796ad3d6b53dbfc	declaración	Router.export() → /favicon.ico, /robots.txt, /sitemap.xml, /up, /login, /login, /sign-up, /sign-up, /forgot-password, /forgot-password, /reset-password, /reset-password, /verify-email, /logout	
+es/deployment/reverse-proxies	1	25a74eee53162afed50858fdee8d81c9d875e5cda79e2b6dd1736df70a3bc74d	ejecutado	deployment_check → JSONResponse HTTP 200; JSON decodificado (client, scheme, url) | Router.export() → /_deployment/check	
+es/exceptions/contexts-and-transports	1	6f784293b1eb0c7f6f66362fa96b7a8919c498654b833fb3acfb88a4cc1e3279	ejecutado	El servicio de prueba falló dentro de operation(worker); el bloque pasó por capture, propagó ValueError y cerró la aplicación.	
+es/exceptions/handling-exceptions	1	4d064922b34b2255eae8e650b651955dff129a330c92dc9d3e8cd3a1d5f22b7c	ejecutado	Construido ExceptionHandler | ExceptionHandler.handleFailure → FailureHandling | ExceptionHandler.handleResult → None	
+es/exceptions/handling-exceptions	2	ecf7a6632ca408367d8b6e8bbb04256091b9a37eac0cca42bf31b343ad6d19b6	ejecutado	OrderConflict instanciada (OrderConflict) | Construido ExceptionHandler | ExceptionHandler.handleFailure → FailureHandling	
+es/exceptions/handling-exceptions	3	8ab42fce0be1813ec988c4ea516a84b01be1c9de86309cd1630f920ecdbaa89f	ejecutado	order_preview → OrderConflict para 42 y HTTP 200 para 43 | Router.export() → /orders/{order_id:int}/preview	
+es/exceptions/handling-exceptions	4	39076b556a574c0704e62de46f81f3b16080b9b9a3f3da8126513c2525b3af16	ejecutado	Construido ExceptionHandler | ExceptionHandler.handleResult → None	
+es/exceptions/handling-exceptions	5	08f00fab367e861b78e8e6f6041db37bdc52fa976427e45458081f54c3a0dd87	ejecutado	handle_failure → JSONResponse HTTP 409; JSON decodificado (message)	
+es/exceptions/handling-exceptions	6	206de0cf77a0ef391f95edd43b3f9cf541c51f11c950a3843bad0a3c9e63f005	ejecutado	main → None	
+es/getting-started/architecture-and-lifecycle	1	c1c36a07c472a73a59a68e531b3e8eb22863d959ec4e13d97e97e07856652365	ejecutado	app → Application	
+es/getting-started/architecture-and-lifecycle	2	2417317b84298c0a2a33e6b4db715d7a8858364f45bbfe75030225ede2453471	ejecutado	Firma cargada on_startup (cuerpo ilustrativo) | Firma cargada on_shutdown (cuerpo ilustrativo) | Firma cargada on_startup_cli (cuerpo ilustrativo) | Firma cargada on_shutdown_cli (cuerpo ilustrativo) | Firma cargada on_startup_http (cuerpo ilustrativo) | Firma cargada on_shutdown_http (cuerpo ilustrativo) | register_lifespan_callbacks → None	
+es/getting-started/architecture-and-lifecycle	3	eb3735bff4563a4bcbda7b063f38ed247326b20d4ef0fd2a62fc3a33676ff390	ejecutado	Sentencias de nivel superior ejecutadas: app.on	
+es/getting-started/architecture-and-lifecycle	4	3275ed0b9e3ef8c3901ae45af9bf108421a6bf3b40aaa825db3112d5e09bac4d	ejecutado	default_factory → str(len=0) | default_factory → str(len=0)	
+es/getting-started/architecture-and-lifecycle	5	bfa08f3ad3c605cc5471de1b54005d66d80c9a25de5ecec838917914ab17815d	ejecutado	Sentencias de nivel superior ejecutadas: app.withRouting	
+es/getting-started/architecture-and-lifecycle	6	3a1e6107b251f8f964c5cbb876b5578fdc64f262700c9f1700f95902f167b71c	ejecutado	Construido TestProject | TestProject.testApplication → None	
+es/http-client	1	5f1e2218680f11d24702807461eafa185113cedc2ba56ab16a744c8c9bcaf77e	ejecutado	fetch_product → dict[data,stock,id,next_cursor,items]	
+es/http-client	2	880e38853895fa64275bd4e4adbb78cb77494045a3a2945a07cf14f0f507ed64	ejecutado	catalog → PendingRequest | product → dict[sku,name,stock] | merge_patch → dict[Content-Type]	
+es/http-client	3	52adac3053247db930e9db688e4029a1326995d14b1a985d8e5181622daa1a40	declaración	Construido BootstrapHttpClient | Campos allowed_origins,clients,connect_timeout,read_timeout,write_timeout,pool_timeout,deadline,max_request_bytes,max_response_bytes,max_connections,max	
+es/http-client	4	98851c1f28fd18d3ec946b49de3ae8a8dbf6cfabcb6518ddd494ced111861416	ejecutado	Construido TestCatalog | TestCatalog.test_fetch_product → None	
+es/http-client/configuration	1	52adac3053247db930e9db688e4029a1326995d14b1a985d8e5181622daa1a40	declaración	Construido BootstrapHttpClient | Campos allowed_origins,clients,connect_timeout,read_timeout,write_timeout,pool_timeout,deadline,max_request_bytes,max_response_bytes,max_connections,max	
+es/http-client/configuration	2	ed5fc2866509e84bf1922e1a8dde39c97eff99629bed9bcb596a700732f5ff7d	ejecutado	clients → dict[catalog,catalog_search]	
+es/http-client/configuration	3	16f305d7cd1e9525526b9ec73a4e9a6a4b6f6a169c1f634eb8c2bcba746014ce	ejecutado	Sentencias de nivel superior ejecutadas: app.withConfigHttpClient, HttpClientProfile	
+es/http-client/integrations	1	39b47e633f486dc8659f343fdff5a1f79719425369c6b8034c237c118b3cea89	ejecutado	CatalogContractError instanciada (CatalogContractError) | product_name → str(len=8)	
+es/http-client/integrations	2	e4fc0ec9954769b292e14ff59f538f9b37948f4f6fe23d416cda6a4f207d49ed	ejecutado	Construido CatalogController | CatalogController.show → JSONResponse HTTP 200; JSON decodificado (id, name)	
+es/http-client/integrations	3	ec1a1cb60216dd35c4b7e35b18d02cfd17d25e0dcd371c6dd607029229776a41	declaración	Router.export() → /catalog/{product_id:int}	
+es/http-client/integrations	4	b706f1de9472ab8f47fd5995a8b12729cd1ca661d6ffcdbf8a81718c446b297f	ejecutado	Construido CatalogCheckCommand | CatalogCheckCommand.handle → 0	
+es/http-client/integrations	5	f03eca41ede79d816439b0af232250eafd3bfb608a223721f4730cb19a4ac633	ejecutado	Construido SaveProductNameJob | SaveProductNameJob.handle → None	
+es/http-client/integrations	6	4f539771187bb4b73be85ccd577919edce9e285864023130be328a0fec7a8201	ejecutado	queue_product → str(len=36)	
+es/http-client/integrations	7	f645a4e9902cb841d7fefd13850b559e1d680db8df042e887deb86279e4c98e4	ejecutado	main → None	
+es/http-client/recipes	1	2f4540beca13a85c84328089ee626f177a254b25434c55d28d41d039aa4ab484	ejecutado	product_ids → list(len=1); una página, ID 42	
+es/http-client/recipes	2	98b9c262dce89066c0452c6ac7e4fa2cc39dc8e598a6f5478c68c93c244dabe2	ejecutado	refresh_product → tuple(len=2)	
+es/http-client/recipes	3	a2486f030f113962bff952627b99dbbd44303d217228a3cf8e8b8b3c5ee0dec8	ejecutado	read_label → bytes(len=9) | upload_label → 200	
+es/http-client/recipes	4	45ba6177599ada4f528e131302cf73ff7faabc965dd569f6c0700c366724effb	ejecutado	CatalogRateLimit instanciada (CatalogRateLimit) | create_export → str(len=9)	
+es/http-client/request-data	1	349f7dabdd0d90b246f740d0b93fdc0c4716d940e69b2aa622ad2c2e53dae816	declaración	Importaciones resueltas: Http	
+es/http-client/request-data	2	25449516b0d878846b79a8876e01bfe744bcb33bae3d6a2c1552ce812b9fa9e8	ejecutado	product_by_url → dict[data,stock,id,next_cursor,items]	
+es/http-client/request-data	3	485da3e16af0447e81ad906200486ae67a8737f4d0c0229850cffdd16afcc849	ejecutado	product_on_origin → dict[data,stock,id,next_cursor,items]	
+es/http-client/request-data	4	ca9ecf7ee7f14abafe0a2804a1b3ad33a43e4bc5a54b0fef967e1797a24d47c2	ejecutado	product_by_profile → dict[data,stock,id,next_cursor,items]	
+es/http-client/request-data	5	c5fff16e6e6a053fbbf360f12b8582d9826e3bd9311e62be9a436813e1203d05	ejecutado	list_products → dict[id,name,tags,owner]	
+es/http-client/request-data	6	a58699c79b1e892a7550c7085060a86290fcef2fd6a81ec4102ea27b2a22db0c	ejecutado	filter_products → dict[id,name,tags,owner]	
+es/http-client/request-data	7	299c24400df552a2820b4df12288146f164eeba1253c0c1269e93099a39ecf5a	ejecutado	create_product → 42	
+es/http-client/request-data	8	c09088968ddb2d18319172062a761abfe31a9847cec448f76b830914c7f8a6b0	ejecutado	change_stock → 200	
+es/http-client/request-data	9	21491e580ffb569f144947656fc9989596ffc84034b000fa8308535f55345e81	ejecutado	trigger_refresh → 201 | unset_preference → 200 | clear_note → 200	
+es/http-client/request-data	10	4e904403ea2547add22ee75710164ae2a1f8af91eb0eb18b7ddacb4d3582112b	ejecutado	submit_form → 201	
+es/http-client/request-data	11	60e9a3d3b7ce2ab15f0187c57e613a0fa968e2805bfe0c106e0e232c4db7d052	ejecutado	replace_tags → 200	
+es/http-client/request-data	12	bdd7ee9e2ba542829d5c10539ff60827d048ab27507fd312d1c844f6a6bbfbdf	ejecutado	save_note → 200	
+es/http-client/request-data	13	1094dc940e3b84cc4c16bd3b9d16d3dd00ef347269e4cbecf36ece69e9743a0a	ejecutado	upload_label → 200 | download_label → bytes(len=9); firma PDF comprobada	
+es/http-client/request-data	14	ba599d2260d89e39c9c2f20ad54b3712ba535b28a827a998661a95a1d54e3cff	ejecutado	translated_products → tuple(len=2)	
+es/http-client/request-data	15	a8dca4f866b2e20d0bc891c374ec079b4b1d3367257fd52543935e47722e6068	ejecutado	private_product → dict[data,stock,id,next_cursor,items]	
+es/http-client/request-data	16	036002011830688e5ee2ac83bd0856ffa28838923bbc03b51260c6e15f2299c0	ejecutado	supplier_product → dict[data,stock,id,next_cursor,items]	
+es/http-client/request-data	17	44d9634e4d33aaa6e1a4cac890d15698db42022c8f76371a0f5f3eba4c226ec8	ejecutado	partner_product → dict[data,stock,id,next_cursor,items]	
+es/http-client/request-data	18	38f1efd5b8b81d334bca99177c8c7d1a273d490fe80b71bbb438962cec382714	ejecutado	check_stock → 8	
+es/http-client/responses	1	158f68865c5e2317aa79d2fe6c203e6dfeeafa0917daf8e58cc8c9e754f45760	ejecutado	product_or_none → dict[id,name,tags,owner]	
+es/http-client/responses	2	83a86c202f05ea0e602b61cd566a7fe85f57e3702061d10f1fc22875cf4cd6a8	ejecutado	inspect_product → None	
+es/http-client/runtime	1	129a7da6b2fe9eacf8d9d85ead0c6dbc9a3981ff572131b57dbae78658c1ddc3	ejecutado	main → None	
+es/http-client/runtime	2	b29f5cb782385750c37602374193686183b1c3fbcfd8492d47aad8bbfd8773e5	ejecutado	product_names → dict[42,43]	
+es/http-client/testing	1	5bed2b85b76e24732e7f6f66007aadd2ea32c3e5507c56d6c6858e4e38de1330	ejecutado	Construido TestCatalog | TestCatalog.test_create_product → None	
+es/http-client/testing	2	6f194a79c2bbb6936fa1dd4b3ffa7c4bf4676376de8e0f2b279feb9312759a6e	ejecutado	Construido TestDestination | TestDestination.test_requires_allowed_origin → None	
+es/http-client/testing	3	c7be11a23604e703334fc5d7fede5d6f9a35cd10107f7d6c978c665c5cd40315	ejecutado	Construido TestAvailability | TestAvailability.test_two_separate_calls → None	
+es/http-client/testing	4	8dff98767e20bdb17ef70a550c9e906e4843bceed319f25d35e6c418bf606978	ejecutado	check_isolated_prices → None	
+es/logging/configuration	1	f0feb6956152d7e1ab4208a84cc54b2f8307ad9cba476f2fe0dfd1f5d790edac	declaración	Importaciones resueltas: Channels, Chunked, Daily, Hourly, Level, Logging, Monthly, Stack, Weekly	
+es/logging/configuration	2	1704d40c357ee668b4e8ae8e54f9a1ee4d19795cc205415214b3af82aa64d49c	ejecutado	daily → Daily | 3 assert de nivel superior aprobados	
+es/logging/configuration	3	fd1198cc657898810e9c4a824f8a27e8da79f804353af81235b9f81acbf92931	ejecutado	single_file → Stack | daily_files → Daily	
+es/logging/configuration	4	f881c18bd43fdba8cf35ffce91ccae7a431e32d899d299745562348494d9556c	declaración	Construido BootstrapLogging | Campos default,channels,queue_capacity	
+es/logging/configuration	5	ca5d0f8fe99ee4ca7cf8142b6fe1aa4859cac5c3e07b0cf144ddfcc5ef2dd8c2	ejecutado	settings → Logging | 1 assert de nivel superior aprobados	
+es/logging/configuration	6	1ed273ac8cd655391175317cb38ed6998e77a9f277bcc3c007da261ad6dfd981	ejecutado	4 assert de nivel superior aprobados	
+es/logging/rotation-and-lifecycle	1	6ab9253ed381d5d041707be3b0209f49a306845e5aad75a8a5fb4b5e8f109f14	ejecutado	close_logs → None	
+es/logging/rotation-and-lifecycle	2	db2aa614c189cb3affc8d579735bbb7e739f3a1a420e90fc7f85a7f3bcfc881d	ejecutado	create_audit_handler → AdvancedRotatingFileHandler	
+es/logging/rotation-and-lifecycle	3	ccab9c7ebd2917fc8bc2f76f13fdd855635aaec35e056a9a78ebc6ed1cbc9026	ejecutado	moment → datetime | daily → DailySuffixResolver | weekly → WeeklySuffixResolver | 2 assert de nivel superior aprobados	
+es/logging/rotation-and-lifecycle	4	dae552f267c86435199c42ab8ed1e4c69dac42a6a6acf107120797710ef7ae7b	ejecutado	close_owned_logger → None	
+es/logging/writing-logs	1	1c1c147a544ef209a55c2e508f71782c6fad3fef3b3b3aabe89474095d9152fc	ejecutado	Construido ImportStatusController | ImportStatusController.__call__ → JSONResponse HTTP 200; JSON decodificado (import_id, status)	
+es/logging/writing-logs	2	eb86e93c0ed38eab9cce8c0fd2a7655f193db1af62253cf9039b201d0bfe6a0e	declaración	Router.export() → /imports/{import_id:int}/status	
+es/logging/writing-logs	3	a7926d523f8990efa9130e89b483cd0198e94fb49dd473fdfbfbeafbbcc848e6	ejecutado	Construido OrderAuditController | OrderAuditController.show → JSONResponse HTTP 200; JSON decodificado (order_id)	
+es/logging/writing-logs	4	6c9597e0dc4932fe26874e00997d368352fb1f20466400b2754c50a841ebaa61	ejecutado	Construido HealthLogController | HealthLogController.__call__ → JSONResponse HTTP 200; JSON decodificado (ok)	
+es/logging/writing-logs	5	df9bb8f8e21b5caab6f03034fbf5db181424fb88fea6ef190bbff8bcfc3469ea	ejecutado	record_startup_check → None	
+es/logging/writing-logs	6	1ed8ea5f3171751103b7a48be9b68ca301e759ea1e8e0ea311eda1269a43d154	ejecutado	record_import_events → None	
+es/logging/writing-logs	7	de54c3adc381b16582213e5f84ccf12035e072d78ef304b97a389cbb20014a44	ejecutado	Construido LoggingStatusController | LoggingStatusController.__call__ → JSONResponse HTTP 200; JSON decodificado (logger, available, active, active_channels)	
+es/logging/writing-logs	8	fa56d59350e56e8d9ac14cb0e1a48556ae725bc2491f218340f88c80e38e64cb	ejecutado	select_daily_logging → True	
+es/logging/writing-logs	9	73037a606c531ca4d4a0a51dee9103554e92d73d82a8bdf3c67d64f6ff643568	ejecutado	Construido LoggingLevelController | LoggingLevelController.__call__ → JSONResponse HTTP 200; JSON decodificado (active)	
+es/logging/writing-logs	10	f92c9fbd715f951343805632f376af92ff9646fbb553e0e643315b22df9fa0bf	ejecutado	close_application_logger → None | register_logger_shutdown → None	
+es/logging/writing-logs	11	c3e3cf4a01d6533b137b8db0bca09e46ff523ffd04d3501ee38f80ab529f3777	ejecutado	Construido IntegerParser | IntegerParser.parse → 42	
+es/mail	1	f47bc1467de3d746ef3a422face90debce7bf3c543e02d98b6bf93bcdac2d415	ejecutado	Construido WelcomeMailController | WelcomeMailController.__call__ → JSONResponse HTTP 200; JSON decodificado (message_id, status)	
+es/mail	2	2d25ab97a2718a10749f725f5149fcae0e45e798e5626422a075618f637e8320	declaración	Router.export() → /mail-preview	
+es/mail/api-reference	1	abcdfa1dda23b514c86efd431732bfeccb39d26287bdbc73637e6ba4dde00dc8	ejecutado	Construido InspectMail | InspectMail.prepare → dict[message_id,mime_bytes,smtp_utf8]	
+es/mail/api-reference	2	49f84305aef080e47008b0ad3e08d885d8777e2a088b2efdd299bc46198d093d	ejecutado	2 assert de nivel superior aprobados	
+es/mail/api-reference	3	d6e567ec2326a3ecba5b4472c283525aa14501b1aa739171fe23f39cc46703d3	ejecutado	1 assert de nivel superior aprobados	
+es/mail/api-reference	4	43020c165406a96780de6193eb2d8213ae080265e50ef675c06ff6c16d4fd7b4	ejecutado	1 assert de nivel superior aprobados	
+es/mail/api-reference	5	bf050036256555c90acf86d50f374fd8dc81759ed8ee1614f34e6fb6e0015936	ejecutado	source → dict[tags] | snapshot → mappingproxy | 1 assert de nivel superior aprobados	
+es/mail/api-reference	6	e68d3b4e18446968445fdba86fac45b09b8fb0231e2c56818f5c575a4a9f48d5	ejecutado	reason → str(len=31) | 2 assert de nivel superior aprobados	
+es/mail/attachments	1	001ea9c9845a5c5e59c49563f8e3360617622003c36c1f6f3da5e9c571817aa8	ejecutado	report → Attachment	
+es/mail/attachments	2	ac8574753e0eb35b1ee49525fe831107ef71672d91f27b6984d0b304da29bf3e	ejecutado	report → Attachment	
+es/mail/attachments	3	d86e884454f89963e56987570d360e75014601643ae7d279b29b6828f45007e0	ejecutado	Construido ReportPreview | ReportPreview.save → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/attachments	4	989a6555f0f17074cb03646f9589bb7d4856d0af0fe43c59d2b63d98ec3c97e7	ejecutado	report_chunks → list(len=2) | Construido GeneratedReportPreview | GeneratedReportPreview.save → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/attachments	5	84aa900df54813d9ce08b9372fdc09bc661b61bc5f97a8e27b77268aaa7aa361	ejecutado	Construido MonthlyReportMail | MonthlyReportMail.envelope → Envelope | MonthlyReportMail.content → Content | MonthlyReportMail.attachments → tuple(len=1)	
+es/mail/composing-mail	1	9a481b11c6e051ffef0a41659bbab20915e6c7fffe7e7a2fee1cd3874c93942f	ejecutado	Construido WelcomeMail | WelcomeMail.envelope → Envelope | WelcomeMail.content → Content	
+es/mail/composing-mail	2	637098fb1a2fd97760c4fb09c8b6bc0bf9ffe2c05f0a32900a75c39a6dc3ad73	ejecutado	Construido WelcomeController | WelcomeController.__call__ → JSONResponse HTTP 200; JSON decodificado (status)	
+es/mail/composing-mail	3	a35794b57bdf0deec204f35ec9fa72dacfc985b130530263261a8420d9a9c3d3	ejecutado	Construido ProjectNoticeMail | ProjectNoticeMail.envelope → Envelope | ProjectNoticeMail.content → Content	
+es/mail/composing-mail	4	f83369a1f2c2d8dc069748414401228b4d5077ce0a16d63e59a6cb23539e3ae4	ejecutado	Construido ProjectNoticeService | ProjectNoticeService.send → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/composing-mail	5	e3cc99615d276a461b7f4aa1ad02b6ef5cc88bbad691903aa7855be45c34cab6	ejecutado	Construido GuideMail | GuideMail.envelope → Envelope | GuideMail.content → Content | GuideMail.attachments → tuple(len=1)	
+es/mail/composing-mail	6	cdfa6e884a09eb32c9b1e123a0cfe06d259e6a96e389fb7070c6b283a17031d3	ejecutado	envelope → Envelope | 3 assert de nivel superior aprobados	
+es/mail/composing-mail	7	68da53790c855f49a5098939c9b32b6b6210a9f51f735cd7eb674ec7560887cd	ejecutado	address → Address | 3 assert de nivel superior aprobados	
+es/mail/composing-mail	8	9171ed4020d9504ccd1b9df39f08dcdd88a10f30b22fb64ac5aac4fd3357b6e5	ejecutado	ana → Address | recipients → tuple(len=2) | 2 assert de nivel superior aprobados	
+es/mail/configuration	1	c9f9dd9294090abfa7d61861c51605b99299fcc008d6e2ebb99a156d0fe452ff	declaración	Importaciones resueltas: File, FromAddress, Mail, MailDriver, Mailers, Smtp	
+es/mail/configuration	2	bfd847d6b763fffe3ca58ae1f03255a81fee559b3d429a08254a0f8244184c68	ejecutado	settings → Mail	
+es/mail/configuration	3	6f40c73bc6e8b3c0ec3e88ca4996ade531988ca7352c60bb73eb2ab9f69fa2cc	ejecutado	settings → SmtpSettings | 3 assert de nivel superior aprobados	
+es/mail/configuration	4	acbda9df9844a42b7272428cc3b70c8fbb18ae3d5b0ffa05da3b35ddbf0463f3	declaración	Construido BootstrapMail | Campos default,from_address,mailers	
+es/mail/content-and-views	1	8009db639990101db488191ec2be48a6d016e05ae0cce70f16c94c817750b433	ejecutado	content → Content | literal → Content | 2 assert de nivel superior aprobados	
+es/mail/content-and-views	2	4857fc4ed842c2967c16d0d77ead2893083bc6b58f5ad5179393331184f7a57b	ejecutado	name → str(len=10) | content → Content | 2 assert de nivel superior aprobados	
+es/mail/content-and-views	3	a9d3c01dc15fc834288acae9c38b73858bd18ad71365dc03297244beb59c77eb	ejecutado	content → Content | 1 assert de nivel superior aprobados	
+es/mail/content-and-views	4	d19b0c43111e09fdef3a5e9e619539d7da72fec26ce48c55a6d7d58e4a74f3ad	ejecutado	content → Content | 1 assert de nivel superior aprobados	
+es/mail/content-and-views	5	6e3485b2a13494438b7a36e18176da1c5c3d80e99f20d4b91bc9fb1d7a2ab3f9	ejecutado	features → list(len=2) | data → dict[name,features] | content → Content | 2 assert de nivel superior aprobados	
+es/mail/content-and-views	6	8534d875e2ed1c77c33a02b24c10c8c9c65f4b9a8f4cc8f219d6d54f779f8790	ejecutado	Construido WelcomeTemplatesMail | WelcomeTemplatesMail.envelope → Envelope | WelcomeTemplatesMail.content → Content	
+es/mail/content-and-views	7	9dc83b18ad8f0e39b400fe33be07ef8743a88714504386f86adbe00be9644c55	ejecutado	store_sample → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/content-and-views	8	4ca08481462cf02b5f27b57aac0a43a4531719972e71c18d6f771c4d973a853d	ejecutado	Construido MailPreviewController | MailPreviewController.__call__ → HTMLResponse HTTP 200	
+es/mail/manager-and-injection	1	ed829e0f78cbf34054ce439f763693555193fb2872cd33bdb8ce2a3cbb3b4eff	ejecutado	Construido PreviewMailController | PreviewMailController.__call__ → JSONResponse HTTP 200; JSON decodificado (status)	
+es/mail/manager-and-injection	2	7b151f6035d268ac0c2126721327cb247646ae3a09f6068d63d0950889b00ec6	ejecutado	Construido ReceiptMailController | ReceiptMailController.preview → JSONResponse HTTP 200; JSON decodificado (message_id, status)	
+es/mail/manager-and-injection	3	e0beeac8bfbc9fe3187359690c3e0cda06f37355fe73ca184aeb4e8497997225	declaración	Router.export() → /receipts/{order_id:int}/mail-preview	
+es/mail/manager-and-injection	4	5b84bec402580ea359818f249836b8f50731d9cafac4fa983f05b836dcbd7a67	ejecutado	Construido AnnouncementController | AnnouncementController.__call__ → JSONResponse HTTP 200; JSON decodificado (status)	
+es/mail/manager-and-injection	5	3ba5205da5ae569acacac00882c0869978268f60d86b0bb02653ef941d0d8888	ejecutado	Construido ReceiptMailer | ReceiptMailer.preview → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/manager-and-injection	6	04a48a056d3680de89fb80739be53fe349fd2c020dea0fa07885cc23c8a0b03a	ejecutado	Construido PublicStatus | PublicStatus.description → str(len=29) | Construido StatusMail | StatusMail.envelope → Envelope | StatusMail.content → Content | Construido StatusMailer | StatusMailer.preview → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	1	67a4b335ea27385fc231a02688fc4c3f2171412d391c3d403ae5212beedcffa6	ejecutado	Construido NotificationService | NotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	2	0c919a6e0a94c3efcc04a2ed4cbc4ee5f8174c581b859a4d77cc25a59c995a6e	ejecutado	Construido MonthlyReportService | MonthlyReportService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	3	51901b2cc1faacc057bd92752e38cc02ba18d0fa5807860783a1e18f291ea063	ejecutado	Construido StatusMail | StatusMail.envelope → Envelope | StatusMail.content → Content | Construido StatusNotificationService | StatusNotificationService.fromInstance → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID | StatusNotificationService.fromContainer → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	4	b94b1cee80dc6f0c0813b2c7ec68eaa6560121255b3131ea899ac70e5887aa2f	ejecutado	Construido WelcomeNotificationService | WelcomeNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	5	1b2274c159f4383e1e467ad3095c36ce78a31bc43e387b8ea6580f0288ae0ac3	ejecutado	Construido AccountNotificationService | AccountNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	6	b367c4fc9fcab352feca3ba0a5d4a3e9dcee010c87bca10f9f114f877657760e	ejecutado	Construido LiteralNotificationService | LiteralNotificationService.plain → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID | LiteralNotificationService.rich → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	7	d0dcb03dc997776bc9e3527fa154c3b3af82826f2a15959761ed0ec487e626f0	ejecutado	Construido CallbackNotificationService | CallbackNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	8	6aebabbe41c18badf17f870edeedc5e70b2a2853254de7dd76ad1adb62922c98	ejecutado	Construido AsyncCallbackNotificationService | AsyncCallbackNotificationService.publish → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/sending-and-results	9	74994746e71b485125e4290c5d612df8576bdd2fc037381c8c926eb8b589fe6e	ejecutado	Construido DeliverySummaryService | DeliverySummaryService.summarize → dict[message_id,mailer,driver,status,accepted_count,rejected_count,needs_recipient_review]	
+es/mail/sending-and-results	10	cb2a4bc346a554694baf10f82f99da368089e044a3784494ca43e151e03a0d3c	ejecutado	Construido IndependentNotificationsService | IndependentNotificationsService.publish → list(len=2)	
+es/mail/sending-and-results	11	11abfb2e3dbd51c11de5cc054379f53c456eda8faef05760f422fe865a5d6dab	ejecutado	Construido MailDriverRegistration | MailDriverRegistration.register → None	
+es/mail/sending-and-results	12	5349008483f3909bb6c1dfeee738ae34da70d70feefd835851ab6426636346b6	ejecutado	Construido DeliveryOptionsService | DeliveryOptionsService.envelopeFor → Envelope	
+es/mail/transports-and-extensions	1	c51979f7fd638968dd71c756b5d85e05b088f546e38baa301de2e5ffe8b15f58	ejecutado	deliver_prepared → El lote vacío devolvió (). El receptor SMTP en loopback recibió dos sobres y sus MIME en orden en una única sesión, sin TLS ni credenciales. Los dos MailResult confirmaron IDs, destinatarios aceptados, mailer y driver.	
+es/mail/transports-and-extensions	2	377ff7ca4a98bc6586419e6a470baa8dbf31bbd1b334c177ce4c84dbf60ad9d9	ejecutado	validate_smtp_options → SmtpSettings	
+es/mail/transports-and-extensions	3	939d4bc7f47dcb629b7f8b6c11864fc185c717f253d5f396448cbfdebdfa519b	ejecutado	Construido LocalMailPreview | LocalMailPreview.save → MailResult(stored); archivo MIME leído, con emisor, destinatario y Message-ID	
+es/mail/transports-and-extensions	4	7160bd5f64675e4b1f32bf859d0b76920a5d7b8ebf69982b670abe41696c17d0	ejecutado	create_archive_transport → FileTransport | Construido ArchiveMailProvider | ArchiveMailProvider.boot → None	
+es/mail/transports-and-extensions	5	83c27988ff7eb4d7e1156f57583a4baa94e224fc01b992a800222c8fbb39b99d	ejecutado	archive_mailers → dict[archive,file]	
+es/queues	1	ae52766a6df26c0682a26ce1960560372ceae2a39587f35cc17a30cbe0112dae	ejecutado	Construido ProcessRecordJob | ProcessRecordJob.handle → None; archivo records/42.txt leído tras handle()	
+es/queues	2	164336621b171793d943bd7a0718c37d6486e1bc57c226479a88b9385a6ca85b	ejecutado	Construido RecordController | RecordController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+es/queues	3	ac6cc6e03940a67838a099549a82222a22bc75711bb1d0142bb9587767b0a625	declaración	Router.export() → /records/{record_id:int}/process	
+es/queues/api-reference	1	61f5597921ed142c202316d101b7534c22e139d49b100f601772b210b672f8cf	declaración	push cotejada con IQueueDriver.push	
+es/queues/api-reference	2	639e5b66342adc875e1922878d912a1d22205b32996219fa613058a20dec2c01	declaración	reserve cotejada con IQueueDriver.reserve	
+es/queues/api-reference	3	d834eab3b577b12db55ba27bc68ad448124aa5acd374816e2cc6aeec8819a441	declaración	release cotejada con IQueueDriver.release	
+es/queues/api-reference	4	22205d6f1c008ab74bbe8f1b16268d0e74f5342dbff6706f59b95b8c471592b2	declaración	delete cotejada con IQueueDriver.delete	
+es/queues/api-reference	5	aafdc1e6a109dd2d5116a5bc4d1bbc21b008c7d8b80500d640e0e481805a82e1	declaración	size cotejada con IQueueDriver.size	
+es/queues/api-reference	6	f0177e3d2c09f72ffd11a7a93e30bbcd9d8ee47c7fca1263741267cf38675df9	ejecutado	queue_size → 0	
+es/queues/api-reference	7	ff0f3e78bd6de9cd05e15374b8a8dda6a0632026a1a9a95ac4bc8bf3f4aba4c3	declaración	clear cotejada con IQueueDriver.clear	
+es/queues/api-reference	8	b2678c9764fb65a686d0b20f1dc3e3bb154ce02eb3b14cc4b19a697fe29a59de	ejecutado	clear_stopped_queue → 0	
+es/queues/api-reference	9	0a1a269d63bd7a5bd3fcc25faf5b0fe386787fa4efd9001f83a702197be169c0	declaración	close cotejada con IQueueDriver.close	
+es/queues/api-reference	10	f116ec16e61e749726f06deeda4d0ddf9a823365065dc00f70622010d0a8c5f9	declaración	eligible_clauses cotejada con eligible_clauses	
+es/queues/api-reference	11	3c47c8805626b5a74f929982bf2595759721f43fe4047c764a9f3bfb273fc464	ejecutado	inspect_eligibility → 3	
+es/queues/api-reference	12	1730f5b01faac3f8cb6bc4b8ae30c27fe54958f5cf7378bac4f2fd5975b9a727	declaración	validate_name cotejada con validate_name	
+es/queues/api-reference	13	a4e912fca2ee7bb28888ee9e4e3d9f74b4c0cdb0f483b4832256c02bb6654db1	ejecutado	channel → str(len=13)	
+es/queues/api-reference	14	e4e5aa3e77bbb08589c2dfe1bee279e3d0d1d50f84ed6811f8bbb45e8c52639a	declaración	validate_seconds cotejada con validate_seconds	
+es/queues/api-reference	15	23c97ef562e1d21262e30da1015ceef46ead45b6aef4c42f65af2228b96221c0	ejecutado	delay → float | lease → float	
+es/queues/api-reference	16	e31f90898586e1a40376c57317f3ebb7cd46ab8389b2e6353aa9c4fcb61f1111	declaración	current_time cotejada con current_time	
+es/queues/api-reference	17	544dc434da21e9a94249c17465b91503a8189e98ec727ed62aab2c90f6e1e661	ejecutado	retry_deadline → float	
+es/queues/api-reference	18	1d7e06caa6e1b97fd11a0d43bca77e396a224151c2ec411ce67415575d48ae64	declaración	register cotejada con QueueProvider.register | boot cotejada con QueueProvider.boot	
+es/queues/api-reference	19	c7f62fc2a5ed2a8002d369994d33b4b5ae46b30d506b62073b265bae3cea9c3c	declaración	getFacadeAccessor cotejada con Queue.getFacadeAccessor	
+es/queues/background-tasks	1	7c54976bc6d597a857a1fafcc6405ef10a4f0c0511d770204da81fb4d4f897d1	ejecutado	record_delivery → None | acknowledge → Response HTTP 200	
+es/queues/background-tasks/response-tasks	1	dca1f5ef7d95d13fb60324f7e99d099999f7e94e7005c62e7076db9b472524c5	ejecutado	record_delivery → None | task → BackgroundTask | response → Response HTTP 202	
+es/queues/background-tasks/response-tasks	2	9368cea4f6c0bf9f6f25262d814ad3eb62e3ec4365a5d8a1b9dbd642857752a8	ejecutado	Construido DeliveryRecorder | DeliveryRecorder.record → None | Construido ReceiptFormatter | ReceiptFormatter.accepted → str(len=19) | Construido DeliveryController | DeliveryController.store → Response HTTP 202 | Router.export() → /deliveries	
+es/queues/background-tasks/response-tasks	3	1f395aecd083e5ce79010edf17bfa387f0842e3da87a9b6d51c60732bdc54c15	ejecutado	audit → None | notify → None | tasks → BackgroundTasks | response → Response HTTP 201	
+es/queues/background-tasks/response-tasks	4	ebda8dbe630df59831405ceca0e7fef42e7b31118dcedae6d1883c08296ed69c	ejecutado	refresh_index → None | after_import → None	
+es/queues/background-tasks/response-tasks	5	1c1706d3ddd7c3e6799b7e4d22c748ce6927bed35cd6235c9da669194e0ecc68	ejecutado	export_report → None | task → BackgroundTask	
+es/queues/background-tasks/response-tasks	6	72aea5b9dc131eb529a36a7f1111b1a42eb12adc33b84dfbb6f6817ec029fe5b	ejecutado	fail_delivery → RuntimeError previsto por run_delivery | run_delivery → None	
+es/queues/configuration	1	0866cbeb6e4c850a823d561fda82bd35cee0cac5cbb5a47968eeb13218cf7405	declaración	Construido BootstrapQueue | Campos default,connections,failed,worker	
+es/queues/configuration	2	8537e9bcd11116721924ff83e403761f36e45a5f4112efe8ed344ad9fc49a5f6	declaración	Construido BootstrapQueue | Campos default,connections,failed,worker	
+es/queues/drivers-and-configuration	1	aa249ff6382de8318e39dc2ac3e31e131c9b9fd1a7a63c4405b9fde50cd0f259	ejecutado	Construido QueueMonitor | QueueMonitor.pendingReports → 0	
+es/queues/execution-modes	1	2a98c20d72366e2d775a04ec2f79fda553be445fcbac6c74a212182bddae32a5	ejecutado	process_now → str(len=36)	
+es/queues/execution-modes	2	6315941c07e00739517222e3493e37bdb6dc6cff8d27af0034025dca34567a0c	ejecutado	process_later → str(len=36)	
+es/queues/execution-modes	3	352104f9a8dd27e192ae607a9112b74effd6a2e8b454990b1c1fc5dafc5315c6	ejecutado	drain_records → 0	
+es/queues/execution-modes	4	7d8348d0aa1699e3a8ee3214d868de8fbce57f2ac35d0767c46b463ddc5bd3fd	ejecutado	consume_until_stop → Con la señal previa se devolvió 0 de inmediato. Con la señal durante run() el trabajador terminó con cero reservas.	
+es/queues/failures-and-retries	1	ece24f2510d6c9e26963e218ae32246e529ca51cf1b7a010eef0693cde32f0d2	ejecutado	Construido ArchiveReportJob | ArchiveReportJob.retryUntil → float | ArchiveReportJob.handle → None	
+es/queues/failures-and-retries	2	f29c066cce3d061fda9b914142c23e3128a4dd9d9e9905accd5c2ea2e9306bb2	ejecutado	Construido ArchiveReportService | ArchiveReportService.submit → str(len=36)	
+es/queues/failures-and-retries	3	e898d3a28e697afb8c7d3e5e7247c3e333d7fdda7918ba778ce08c724cb58c55	ejecutado	Construido ObserveAttemptJob | ObserveAttemptJob.handle → None	
+es/queues/failures-and-retries	4	b3a64342b08093133ed41c248c9de28a2958bb9b176c4437b98b034a673a8bab	ejecutado	Construido DeferFirstAttemptJob | DeferFirstAttemptJob.handle → None	
+es/queues/failures-and-retries	5	04068678221132f5ad6fd461fed385d314a3ff5a57d69708acd37553e0ce8658	ejecutado	Construido EnsureReportMarkerJob | EnsureReportMarkerJob.handle → None	
+es/queues/failures-and-retries	6	ab6cfc6ed0a655f0e0c4d019f312b3e961f95be309c25fed0a9c3794d8fd6769	ejecutado	Construido ValidateReportIdJob | ValidateReportIdJob.handle → None	
+es/queues/failures-and-retries	7	6cce9700510d019edeaa424ba4cb9f3e1732cfec06dd56f916b6b819d16a5986	ejecutado	Construido ParseReportNumberJob | ParseReportNumberJob.handle → None	
+es/queues/failures-and-retries	8	361eb124699065f0a2bf8bbdf4c683eba798f1e311ccd3c382339d12cbbbdb26	ejecutado	Construido RetryFailureService | RetryFailureService.retry → str(len=36)	
+es/queues/failures-and-retries	9	51002db30192a72db5e0f42410e0cb80fcf100ea9db2ecd6c07f0b7cc9825ba4	ejecutado	Construido FailureRecordingService | FailureRecordingService.record → FailedJob	
+es/queues/failures-and-retries	10	0173374540e6c39579a917c4fa81dfa783b42fa33d15714d6c93c67a04fdc417	ejecutado	Construido FailureSummaryService | FailureSummaryService.list → list(len=3)	
+es/queues/failures-and-retries	11	a605f3824c252f63ce09491ea3713b3682c84dbf5ce41d56afed3e1c00d16e16	ejecutado	Construido FailureInspectionService | FailureInspectionService.find → FailedJob	
+es/queues/failures-and-retries	12	3ffb031825905dab0f372465085a56ba1cb29274c85e1d11f962f1bcd5f93320	ejecutado	Construido FailureRemovalService | FailureRemovalService.forget → True	
+es/queues/failures-and-retries	13	0a054db044d2b0f2c96a3dfa5f35c1ab8e646d26c356e2bf54d26d2d53394ff4	ejecutado	Construido FailureRepositoryLifecycle | FailureRepositoryLifecycle.close → None	
+es/queues/jobs-and-dispatch	1	7fb17e2e0f2211c8e4cbf6645312eba227b93b6d9bbc00b1d0135eda013d43cb	ejecutado	Construido SendWelcomeJob | SendWelcomeJob.handle → None	
+es/queues/jobs-and-dispatch	2	438a65059262c99738f2d499da656e9fd6090e28625dffb2f0ef306cf7aa11f4	ejecutado	Construido ReportWriter | ReportWriter.write → None | Construido WriteReportJob | WriteReportJob.retryUntil → None | WriteReportJob.handle → None	
+es/queues/jobs-and-dispatch	3	8388c717b3212ad6230771b571d0b050b72755c55de06999778c96b45d2c65be	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+es/queues/jobs-and-dispatch	4	d7eecf35592fa56ffbd3c1054e38c3b433292b90e0e33f037d90019b746b3dbf	ejecutado	Construido ReportRequests | ReportRequests.submit → str(len=36)	
+es/queues/jobs-and-dispatch	5	39bc4c17aaa99db6cf9c04e88c590094cd574ec176f4399a09d919219c070b98	ejecutado	submit_once → str(len=36)	
+es/queues/jobs-and-dispatch	6	f7a916850e1c3ea73a3db9aa1766be72f58f8e8ea2b54e6ddca59d5e3db4bd2d	ejecutado	Construido JobPayloadInspector | JobPayloadInspector.inspect → dict[identity,state_bytes,record_id]	
+es/queues/manager-and-injection	1	0d9ed5f602e5410aa1f23fb06eaad9596ad7e1f46eeb19524ab4c58c96f6939e	ejecutado	submit_record → str(len=36)	
+es/queues/manager-and-injection	2	6e8ccc77ba3e45750730b716dd2af538d3906cc60c2e068f0b4e26d661af6b6f	ejecutado	Construido RecordController | RecordController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+es/queues/manager-and-injection	3	dfaca08910afc15106ebc1b88b22e5eed97940e77404d2a60f03f4fbf6c50063	ejecutado	Construido RecordController | RecordController.store → JSONResponse HTTP 202; JSON decodificado (job_id)	
+es/queues/manager-and-injection	4	ac6cc6e03940a67838a099549a82222a22bc75711bb1d0142bb9587767b0a625	declaración	Router.export() → /records/{record_id:int}/process	
+es/queues/manager-and-injection	5	24c673173871f504f91796317e2b2968d50f70a972af93ab5aff4f67e21e3c9b	declaración	boot cotejada con IQueueManager.boot	
+es/queues/manager-and-injection	6	adc3302f3e8e50cc731ec7ce47c3f11b2673d31ce0ffdbaa2f5e97bfb139dec3	ejecutado	discover_jobs → None	
+es/queues/manager-and-injection	7	fb4255db4ea7309b89c293bc2d94e2871787ab4d19abb29951e1dbfaacca2278	declaración	dispatch cotejada con IQueueManager.dispatch	
+es/queues/manager-and-injection	8	7d26e138d88d962e785f3efaef5a705de5ee7f851a6bfed4fb61b0139df7c480	ejecutado	enqueue_record → str(len=36)	
+es/queues/manager-and-injection	9	2891cc8fc5cbb1350ac6db1aa6f332dc00cc7410f6174cdc11e0cf2f4eecf140	declaración	connection cotejada con IQueueManager.connection	
+es/queues/manager-and-injection	10	37f86d8473c3a21ade5130cc41d5ebd95a012b16a4c0ac4b0c059bf0fb1fffa8	ejecutado	pending_records → 1	
+es/queues/manager-and-injection	11	3c40fec0aff887359b74e2d91584c18bb886a020dfeeb39bbbbc24cea7e8135e	declaración	worker cotejada con IQueueManager.worker	
+es/queues/manager-and-injection	12	8ea8a21f1a6a1fdc3ef64e43e949082626ff2b8f56632b1905a23169e6d2fa32	ejecutado	process_batch → 0	
+es/queues/manager-and-injection	13	51fc5b3030e265a4ba3a47af53cb63707696e3293988e35b1a56e3424b7364ff	declaración	failed cotejada con IQueueManager.failed	
+es/queues/manager-and-injection	14	2fc69b3a83b22fc71842c2f042194f0dc060646471cc85fd5037ed4c5050c7fe	ejecutado	inspect_failures → tuple(len=0)	
+es/queues/manager-and-injection	15	f1a47d3ec602b172988be8f0a80651500aebb14f5e92ab4945f47a33933722e9	declaración	migrate cotejada con IQueueManager.migrate	
+es/queues/manager-and-injection	16	7aa559d9bb1cf5cfc416036ea39c6db7b7ece2a5126aba68126d7a3e7b901284	ejecutado	prepare_queue_storage → None	
+es/queues/manager-and-injection	17	0d624015308e7e3621a8a990c4438934a74d3e35127e123bc23e91b60c505f43	declaración	retryFailed cotejada con IQueueManager.retryFailed	
+es/queues/manager-and-injection	18	19c1e108703895930a9885e048d0b1a4826de9b079818e27febaabcf40da7992	ejecutado	retry_failure → str(len=36)	
+es/queues/manager-and-injection	19	0a1a269d63bd7a5bd3fcc25faf5b0fe386787fa4efd9001f83a702197be169c0	declaración	close cotejada con IQueueManager.close	
+es/queues/manager-and-injection	20	216905399374bf44525f9d6afb01253d00b6f0a92dca5c58eda1062f5cd6727a	ejecutado	close_owned_manager → None	
+es/queues/workers	1	658f48b6d4f0f01c5cb4f30f9784dcfe854aa464701df349d4490c0653f6929e	ejecutado	Construido ReportsQueueService | ReportsQueueService.drain → 0	
+es/queues/workers	2	2429d8826b609245574f55022b65f34f3558ff0002b488ccac9582f792b98fb8	ejecutado	Construido WorkerRuntime | WorkerRuntime.run → stop() y 0 reservas | WorkerRuntime.stop → None	
+es/queues/workers	3	5e206ad10171f8e7b23327a72ee147fb59f1aa37e1cacd132c79d857f9a873d7	ejecutado	Construido ReservedReportsService | ReservedReportsService.executeClaim → None	
+es/storage	1	7be3a691e1825c48e27e1e136550accbb30d13ea0d9b1605855be3b5f177aa96	ejecutado	save_report → str(len=48)	
+es/storage	2	563f94c15af748307f26a6b9352f3cc76fb7d7c98f3d74045b754d9e4bd0e861	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 200; JSON decodificado (path, size)	
+es/storage	3	f2e526a80618d51286056ef70934417b29c1220bf8c8135820ef93a7de418b3e	declaración	Router.export() → /storage/reports	
+es/storage/api-reference	1	70e02fcd4e887eacbfd57452650ecf4175f8cb9b88dfebd148fabbc847622069	ejecutado	Construido ReadReportController | ReadReportController.__call__ → JSONResponse HTTP 200; JSON decodificado (content)	
+es/storage/api-reference	2	53a5273252206b91967537b4c1332c295758a1cbffb994369d949d3b74f58b65	ejecutado	keys → list(len=3) | 2 assert de nivel superior aprobados	
+es/storage/api-reference	3	56305fd8d4de49c485f016ece794e6d7e03728336ba1c772e5e0db44b9f960b9	ejecutado	Sentencias de nivel superior ejecutadas: TemporaryDirectory, resolve_download_target, target.parent.is_dir, Path, target.exists	
+es/storage/api-reference	4	2a4ca7a65baf025f85b3b101825d0241a6b70b70b1beed81afd64c075a9b5788	ejecutado	Sentencias de nivel superior ejecutadas: import_driver_dependency, str	
+es/storage/configuration	1	e55fb2ffcb14f5b1d76811ff58d7e3e60bf0f6c668bb96037d0e190d25386033	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 200; JSON decodificado (disk, path)	
+es/storage/configuration	2	31ed4c166dac5cc77be1d721fe44775544a8b2afb5c06cd654e6e1d98d2aab90	declaración	Importaciones resueltas: GCS, S3, Azure, DiskName, Disks, Filesystems, Local, Public	
+es/storage/configuration	3	e6dc5637a6204c6ccc953b34b43cda51f0ea0254e6581729cf8e3228a68c1846	declaración	Construido BootstrapFilesystems | Campos default,disks	
+es/storage/configuration	4	6c32de5912064e5d3086ce2e6690990646b3489bb689b9441725679deadbbb38	ejecutado	settings → Filesystems	
+es/storage/disks-and-drivers	1	d943798ed9f30617364604f699f6a6693d78734ce8e7f8a47d764e832097cd41	ejecutado	Construido ManifestController | ManifestController.publish → JSONResponse HTTP 200; JSON decodificado (url)	
+es/storage/disks-and-drivers	2	3241736ee610fa3ba96ec78f2128248627ca42688af076872f490fb8424b808a	ejecutado	memory_disks → Disks	
+es/storage/disks-and-drivers	3	29bda3abbcc3fdcc213222fedeb90103e7ca7d0beb7a84b7b987fc6d4044f775	ejecutado	scratch_disks → Disks	
+es/storage/disks-and-drivers	4	5c525d53fb2d8a72e0759eef7cfbf66ae1778ff7154ed8fc2e877b51c9f41aae	ejecutado	Construido StorageDriversProvider | StorageDriversProvider.boot → None	
+es/storage/files-and-directories	1	e7b6f693b31c76a920b4213e3e92e6d88af495389fbb581ac4e959672270ba3e	ejecutado	Construido ReportStorage | ReportStorage.save → dict[disk,path,bytes]	
+es/storage/files-and-directories	2	9c1776fd4400531b509a27d12f38067fc5b46e854c7d47f92a182b2fe70c2d75	ejecutado	Construido ReportReferences | ReportReferences.inspect → dict[file,directory,exists]	
+es/storage/files-and-directories	3	af7b6d50dcf0d198f5032481bf6530bd3d66d548343c463400271aed076b3740	ejecutado	Construido ReportArchive | ReportArchive.archive → dict[backup,archive] | ReportArchive.removeBackup → True	
+es/storage/files-and-directories	4	40511d4188ba0eaabd9ac5c50b9862bb35f01badbebdd700d14d0c9a10a18bf3	ejecutado	report_locations → dict[key,absolute,application_relative]	
+es/storage/files-and-directories	5	50d3c53a5a9cee3edfb90871323251a56216322a3663df0304c6891e3ffb2a84	ejecutado	Construido ReportText | ReportText.replace → str(len=7)	
+es/storage/files-and-directories	6	30f1c61c3760d35b5822f4c841e5d373df294ae57a26e0816594e8c75c99c8e1	ejecutado	Construido ReportTransfer | ReportTransfer.copyContents → str(len=18)	
+es/storage/files-and-directories	7	f5057638558bf247c2b5279b51f41a1911ff7c3aed4a289652272f2c81fb7227	ejecutado	Construido AuditLog | AuditLog.append → None	
+es/storage/files-and-directories	8	ee8a4f547ba2ec0ed42c2f12724b57e7b93e41d7326f1515b9fe5d9d8ceabb88	ejecutado	Construido StoredReportReader | StoredReportReader.readIfAvailable → bytes(len=7) | StoredReportReader.delete → True	
+es/storage/files-and-directories	9	dacf40249d3c091e5e122e3a77c2ef2b25115023d62d9daf2722abf3a6f2841a	ejecutado	Construido ReportRelocation | ReportRelocation.finalize → dict[old_reference,backup,published]	
+es/storage/files-and-directories	10	28ba44e0bc168da5b8bce7306d078abf46f2ce7debc0d035d9f355a0c66a379b	ejecutado	Construido ReportMetadata | ReportMetadata.inspect → dict[path,bytes,mime,modified,visibility,sha256,etag]	
+es/storage/files-and-directories	11	38b6261f0a3bfbedadf028e8f7b9417394afd816a6dc45c0c174b014530c8c8a	ejecutado	Construido ReportLinks | ReportLinks.publicLink → str(len=26) | ReportLinks.privateLink → str(len=134); URL S3 firmada por el SDK sobre endpoint local; sin petición de descarga	
+es/storage/files-and-directories	12	02da1711c61aaaa5d260d30c14f8b0f16ed22d81832f7faff4daba7897ca7b3b	ejecutado	Construido ReportExport | ReportExport.inspectDownload → str(len=10)	
+es/storage/files-and-directories	13	8a55cb2cf8bad0349b7dfeae800be759176cfca213097f778bf73068581c9902	ejecutado	Construido ReportFolders | ReportFolders.prepare → True | ReportFolders.inventory → dict[path,files,all_files,directories,all_directories]	
+es/storage/files-and-directories	14	2c1fe608b96224d669c78fe3a6211e7e53f25cdaced94c9369b2b0fb7760d543	ejecutado	Construido ReportCleanup | ReportCleanup.removeObsolete → False	
+es/storage/manager-and-injection	1	1e6204d191fdd34aae8d49c2e03207c35468d80c9fb9beea5ca6c8a9e2d1a87d	ejecutado	Construido SaveReportController | SaveReportController.__call__ → JSONResponse HTTP 200; JSON decodificado (disk, path)	
+es/storage/manager-and-injection	2	85ffc616c22034bcd0d4e12a19a7e1bbf85f55b08b17093f3c3ef4ee5b9cc1fb	ejecutado	Construido ReportController | ReportController.store → JSONResponse HTTP 200; JSON decodificado (path) | ReportController.show → JSONResponse HTTP 200; JSON decodificado (content)	
+es/storage/manager-and-injection	3	24c11ef159a7cec27f7158e86e7f9956211c81a917f9e5e993443cf1d82099ed	declaración	Router.export() → /reports/{report_id:int}, /reports/{report_id:int}	
+es/storage/manager-and-injection	4	51c05f200dcf8262c3ff9a95a147ab59767a2695569eb8fd0443f11a712dc79e	ejecutado	Construido StoreExportController | StoreExportController.__call__ → JSONResponse HTTP 200; JSON decodificado (path)	
+es/storage/manager-and-injection	5	ede8865a79af4e9abaa40d650f62ba01ead122a285541e991d462010c858bcef	ejecutado	Construido ReportArchive | ReportArchive.save → str(len=14)	
+es/storage/manager-and-injection	6	9f4feab0abc4aeb9741160cc92b9f63be12c12c27e34891fb0db54055b1739cf	ejecutado	Construido SaveOnSelectedDisk | SaveOnSelectedDisk.save → str(len=20)	
+es/storage/manager-and-injection	7	5fb56da20ab07c8270b1033e3252b97fdc9dd8c77de9f0813af4860a959a7de3	ejecutado	Construido SaveOnDefaultDisk | SaveOnDefaultDisk.save → str(len=16)	
+es/storage/manager-and-injection	8	4f933440575ca86f8eba6230bad5e3df3363ee56c9b11a99359f0ac83b08a469	ejecutado	Construido IsolatedStorageSetup | IsolatedStorageSetup.configure → None	
+es/storage/manager-and-injection	9	9f9c226dc1ab27cad331ffad9732f4a11cdebe2fdf4e5695f91bd120808a12f7	ejecutado	Construido UploadArchive | UploadArchive.save → str(len=53)	
+es/storage/streaming-and-uploads	1	e2c602cd11a0d91f9dfc0c431f35c40c9dd064bdee1798d0ba77d7d42a45ed73	ejecutado	Construido ReportController | ReportController.create → JSONResponse HTTP 200; JSON decodificado (path, bytes) | ReportController.download → StreamingResponse HTTP 200	
+es/storage/streaming-and-uploads	2	3bf8ced09d8aaedc73912a204894860bb476351fe44e9466d4add7a11d257e50	declaración	Router.export() → /reports/stock, /reports/stock	
+es/storage/streaming-and-uploads	3	2d4f16206d255afaf43da43a799365f7055921ade85a351676ebaabf9515b0e6	ejecutado	first_report_block → bytes(len=38)	
+es/storage/streaming-and-uploads	4	b11e6167dc4fac46a5f5112e1f9bcbf627160b9515a843e52da76fc2ca03f3b5	ejecutado	count_report_bytes → 38	
+es/storage/streaming-and-uploads	5	72af6f8a606f6f862e704a6825657d15db4cdc7d5867c4144148f30a21dececc	ejecutado	build_binary_report → dict[path,written,size]	
+es/storage/streaming-and-uploads	6	70d8a623957b23e74ef052b99c85853c4cd6b022e7290ca5bb9e9c056bed4286	ejecutado	Construido DocumentController | DocumentController.store → JSONResponse HTTP 201; JSON decodificado (path, original_name, bytes)	
+es/storage/streaming-and-uploads	7	bc03bb7cd260ba32f737728488d0d154093499f9b4578782fb98755798742c3f	ejecutado	describe_upload → dict[original,extension,bytes,declared_type,storage_name]	
+es/storage/streaming-and-uploads	8	4909704a11cb7fcb6468210a5e317f5a30395b08dc97d2573c1f1ea36182f13c	ejecutado	read_small_text_upload → str(len=7)	
+es/storage/streaming-and-uploads	9	82d2ddc6d598dba6e81dc2e48260ba024075373b476450690193dc0e228ccb34	ejecutado	replace_approved_document → str(len=24)	
+es/storage/streaming-and-uploads	10	cf61542cdf8e628dec5405a89c23f03d5b00b177c530d54a3af1fccb70c0a8f7	ejecutado	archive_then_release → dict[received,archived]	
+es/storage/streaming-and-uploads	11	26a5c21b2c0380f78e8096dc73e27c04057febb8d8294eb292ee4c25fb0562d4	ejecutado	Construido DocumentStorage | DocumentStorage.save → str(len=54)	
+es/storage/temporary-files-and-contexts	1	689db875d49665751a1659b86e7210b2168e5d690a5a77f09c617db1fb7b0065	ejecutado	inspect_failed_write → bytes(len=7)	
+es/storage/temporary-files-and-contexts	2	b1cd855a6e15a062c5d1a4be9badb3d610c6130237f01d39192a21b063383406	ejecutado	read_report_signature → bytes(len=8)	
+es/storage/temporary-files-and-contexts	3	76d4b593db1faf9730a517d2291e22f6cb27eaf4226726612f20590c5991ff0c	ejecutado	temporary_csv → contexto abierto y cerrado (File)	
+es/storage/temporary-files-and-contexts	4	49c14a6a90a6521b6bd6ef358e182bbc4efead9c858008f8f25a6dcccbf8e332	ejecutado	inspect_temporary_export → dict[header,bytes]	
+es/storage/temporary-files-and-contexts	5	37995566d84b36e4b128fce090f1b5d5a94c20a4db7ba9e0afe6aeacf9ea7fcc	ejecutado	Construido CsvExportController | CsvExportController.download → StreamingResponse HTTP 200	

@@ -72,8 +72,6 @@ The container resolves the annotated contract; the router supplies `record_id`. 
 
 The same service injection works in components invoked through the container, including commands and job `handle()` methods. **A restored job constructor does not receive dependencies**: the job is rebuilt from serialized state without running `__init__`. Inject its services into `handle()`; see [job data and injection](/en/queues/jobs-and-dispatch).
 
-<a id="manager-construction"></a>
-
 ## Manager construction
 
 ```text
@@ -251,7 +249,7 @@ Submission and failure deletion do not form a shared transaction. If submission 
 async def close(self) -> None: ...
 ```
 
-Sequentially awaits closure of created drivers and the failure repository, clearing their cached references. Closes Redis clients owned by the driver; it does not destroy shared SQL connections. If a close operation raises an exception, the sequence stops: continuing with later resources is not guaranteed.
+The manager detaches its cached drivers and failure repository, then attempts to close each one. If a resource raises an ordinary exception, cleanup continues and the manager raises the first error after the remaining attempts. Cancellation takes precedence over ordinary errors. The Redis driver closes clients it owns. Shared SQL connections stay available to their owner.
 
 The provider registers `close()` for application shutdown. **Do not call it after each request**. It also does not automatically stop and wait for every worker it created: request their stop and await their tasks before closing services still used by `handle()`.
 

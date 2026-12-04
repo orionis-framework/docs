@@ -74,24 +74,24 @@ Use the same field names in a dictionary as in `HttpClientProfile`. Existing Pyt
 
 ## Application defaults
 
-Set these fields directly on `BootstrapHttpClient` to change them for all clients. Durations are positive finite numbers in seconds. Byte and capacity limits use integers.
+Use the following keys in the project’s `.env` to set the application-wide policy with the stock `config/http_client.py`. For example, `HTTP_CLIENT_READ_TIMEOUT=float:2.5` allows 2.5 seconds of inactivity while reading. Restart the application to load the new setting. Durations are in seconds. Use integers for byte and capacity limits.
 
-| Field | Default | What the setting controls |
-| --- | --- | --- |
-| `allowed_origins` | `()` | Exact HTTPS origins that requests may contact. Accepts a tuple or list. |
-| `clients` | `{}` | Named profiles, keyed by the name passed to `client()`. |
-| `connect_timeout` | `5.0` | Time available to establish a connection. |
-| `read_timeout` | `5.0` | Maximum inactivity while waiting for response data. |
-| `write_timeout` | `5.0` | Maximum inactivity while sending request data. |
-| `pool_timeout` | `2.0` | Time to acquire a connection from the pool. |
-| `deadline` | `15.0` | Total time for the call, including admission, preparation and reading the response. |
-| `max_request_bytes` | `1_048_576` (1 MiB) | Maximum encoded request body. |
-| `max_response_bytes` | `4_194_304` (4 MiB) | Maximum buffered response body. |
-| `max_connections` | `32` | Maximum connections per event loop. |
-| `max_keepalive_connections` | `16` | Number of idle connections to retain, from zero to `max_connections`. |
-| `keepalive_expiry` | `5.0` | Maximum idle lifetime of a reusable connection. |
-| `max_in_flight` | `32` | Maximum active operations per event loop. |
-| `max_pending` | `64` | Maximum operations waiting for admission. Zero rejects overflow immediately. |
+| Field | Environment variable | Default | What the setting controls |
+| --- | --- | --- | --- |
+| `allowed_origins` | `HTTP_CLIENT_ALLOWED_ORIGINS` | `()` | Exact HTTPS origins that requests may contact. Accepts a tuple or list. |
+| `clients` | `HTTP_CLIENT_CLIENTS` | `{}` | Named profiles, keyed by the name passed to `client()`. |
+| `connect_timeout` | `HTTP_CLIENT_CONNECT_TIMEOUT` | `5.0` | Time available to establish a connection. |
+| `read_timeout` | `HTTP_CLIENT_READ_TIMEOUT` | `5.0` | Maximum inactivity while waiting for response data. |
+| `write_timeout` | `HTTP_CLIENT_WRITE_TIMEOUT` | `5.0` | Maximum inactivity while sending request data. |
+| `pool_timeout` | `HTTP_CLIENT_POOL_TIMEOUT` | `2.0` | Time to acquire a connection from the pool. |
+| `deadline` | `HTTP_CLIENT_DEADLINE` | `15.0` | Total time for the call, including admission, preparation and reading the response. |
+| `max_request_bytes` | `HTTP_CLIENT_MAX_REQUEST_BYTES` | `1_048_576` (1 MiB) | Maximum encoded request body. |
+| `max_response_bytes` | `HTTP_CLIENT_MAX_RESPONSE_BYTES` | `4_194_304` (4 MiB) | Maximum buffered response body. |
+| `max_connections` | `HTTP_CLIENT_MAX_CONNECTIONS` | `32` | Maximum connections per event loop. |
+| `max_keepalive_connections` | `HTTP_CLIENT_MAX_KEEPALIVE_CONNECTIONS` | `16` | Number of idle connections to retain, from zero to `max_connections`. |
+| `keepalive_expiry` | `HTTP_CLIENT_KEEPALIVE_EXPIRY` | `5.0` | Maximum idle lifetime of a reusable connection. |
+| `max_in_flight` | `HTTP_CLIENT_MAX_IN_FLIGHT` | `32` | Maximum active operations per event loop. |
+| `max_pending` | `HTTP_CLIENT_MAX_PENDING` | `64` | Maximum operations waiting for admission. Zero rejects overflow immediately. |
 
 Both byte limits, `max_connections` and `max_in_flight` must be at least one. For per-call adjustments, use `timeout()`, `connectTimeout()` or `deadline()` on a chain. [Concurrency and deadlines](/en/http-client/runtime)
 

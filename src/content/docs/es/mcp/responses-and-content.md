@@ -305,6 +305,8 @@ class PublicCatalogResource(Resource):
 
 `ToolAnnotations` expone `readOnlyHint`, `destructiveHint`, `idempotentHint` y `openWorldHint`. No impone esas propiedades durante la ejecución: la implementación y sus políticas deben cumplirlas. `Icon` acepta HTTPS o data URI; Orionis publica la referencia sin descargarla.
 
+Un icono puede anunciar sus dimensiones y tema preferido. Por ejemplo, `Icon(src="https://example.org/catalog.png", mime_type="image/png", sizes=("32x32",), theme="dark")` produce los campos de protocolo `src`, `mimeType`, `sizes` y `theme`. Los temas admitidos son `"light"` y `"dark"`.
+
 `CacheHint` informa al cliente mediante `ttlMs` y `cacheScope` en resultados que admiten caché: discovery, listados y lecturas de recursos. No crea una caché en el servidor ni añade esos campos a un resultado ordinario de `tools/call`. Sus valores predeterminados son `ttl_ms=0` y `scope="private"`; el TTL debe ser un entero no negativo.
 
 Declara `public` únicamente si el contenido puede compartirse entre identidades. Orionis fuerza TTL cero y ámbito privado en lecturas de continuación con `inputResponses` o `requestState`, pero no deduce si otros datos dependen del usuario. Consulta [configuración y límites](/es/mcp/stdio-and-configuration).

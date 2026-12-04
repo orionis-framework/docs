@@ -49,6 +49,8 @@ Expect one passing test and exit code 0. `assertOk()` rejects JSON-RPC errors an
 
 `await client.request(method, params)` collects a finite exchange into `McpTestResponse`. `params` defaults to `None`. Use the keyword arguments `meta` (default `None`) and `request_id` (default `1`) to override request metadata and the correlation ID. Read `response.message` for the final JSON-RPC mapping. A successful envelope has `result`, a protocol failure has `error`, and `{}` means the exchange ended without a final response. `response.notifications` is a tuple of decoded notification mappings in wire order. For an ongoing subscription, use `async for message in client.stream(method, params)` and close the stream when your test has observed the expected event.
 
+A tool can return explanatory text in an error result. For example, `McpResponse.error("No greeting available")` satisfies `response.assertTextContains("No greeting")` and makes `response.assertOk()` raise `AssertionError`. Use both checks when the test requires a successful operation with specific text.
+
 ## Inspect an HTTP server in the browser
 
 Use [Orionis MCP Inspector](https://inspector.orionis-framework.com/) to check a deployed HTTP endpoint alongside your in-process tests. The inspector runs entirely in your browser and sends requests directly to the endpoint you choose, without an intermediary proxy. It supports stateless MCP `2026-07-28`; it does not launch STDIO processes.

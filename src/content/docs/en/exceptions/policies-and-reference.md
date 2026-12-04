@@ -18,6 +18,8 @@ lastUpdated: false
 
 Calling `await handler.handleCLI(exception, console)` or `await handler.handleHTTP(exception, request)` on a `BaseExceptionHandler` instance emits `DeprecationWarning` in 1.10.3. When extending the handler, use `handleFailure` to choose the presentation in either transport.
 
+For legacy callers, `await handler.report(exception, log)` also emits `DeprecationWarning`. It writes immediately through the supplied `ILogger` and returns a `Throwable`, or `None` for an ignored exception. New handlers return a `FailureHandling` plan from `handleFailure` so the runtime can perform the logging.
+
 `BaseExceptionHandler` implements both. Its `handleFailure` returns a plan preserving default logging and HTTP/CLI presentation; its `handleResult` returns `None`. The helper `toThrowable(exception)` stringifies arguments and retains the native traceback. `isExceptionIgnored(exception)` tests exact exception-class membership in `dont_catch` and rejects non-exceptions with `TypeError`.
 
 ### `FailureHandling`
@@ -38,7 +40,7 @@ The handler selects callbacks and returns the plan. Runtime reporting protection
 
 `FailureContext`, `FailureReceipt`, and `Throwable` are exported from `orionis.failure.entities`.
 
-- `FailureContext` is immutable and contains flow, phase, operation, correlation/event identifiers, `expected`, `reporting_allowed`, and bounded scalar metadata. It does not retain transport objects. The runtime disables `reporting_allowed` when reporting resources begin closing.
+- `FailureContext` is immutable and contains `flow`, `phase`, `operation`, the operation’s optional `correlation_id`, the incident’s `event_id` and its optional `parent_event_id`, `expected`, `reporting_allowed`, and bounded scalar metadata. It does not retain transport objects. The runtime disables `reporting_allowed` when reporting resources begin closing.
 - `FailureReceipt` contains `event_id`, `delivered`, `reported`, `duplicate`, and `degraded`. Delivery does not imply logging: expected, ignored, or observation-only failures can be delivered without an ERROR record.
 - `Throwable` is frozen, keyword-only, and slotted, with `classtype`, `message`, `args`, and optional native `traceback`. The entity stores the supplied values without converting its tuple elements. `BaseExceptionHandler.toThrowable()` sets `message=str(exception)` and stringifies each argument. The entity does not serialize or format itself.
 

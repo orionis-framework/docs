@@ -49,6 +49,8 @@ El resultado esperado es una prueba aprobada y código de salida 0. `assertOk()`
 
 `await client.request(method, params)` recopila un intercambio finito en un `McpTestResponse`. `params` vale `None` por defecto. Los argumentos de palabra clave `meta` (por defecto `None`) y `request_id` (por defecto `1`) permiten personalizar los metadatos y el identificador de la petición. Lee `response.message` para obtener el diccionario JSON-RPC final. Una respuesta correcta tiene `result`, un fallo del protocolo tiene `error` y `{}` indica que el intercambio terminó sin respuesta final. `response.notifications` es una tupla de notificaciones decodificadas en orden de recepción. Para una suscripción abierta, usa `async for message in client.stream(method, params)` y cierra el stream cuando la prueba haya observado el evento esperado.
 
+Una herramienta puede devolver texto explicativo en un resultado de error. Por ejemplo, `McpResponse.error("No greeting available")` satisface `response.assertTextContains("No greeting")` y hace que `response.assertOk()` lance `AssertionError`. Usa ambas comprobaciones cuando la prueba requiera una operación exitosa con un texto específico.
+
 ## Inspeccionar un servidor HTTP desde el navegador
 
 Utiliza [Orionis MCP Inspector](https://inspector.orionis-framework.com/es/) para comprobar un endpoint HTTP publicado junto con tus pruebas dentro del proceso. El inspector se ejecuta íntegramente en tu navegador y envía peticiones directamente al endpoint que elijas, sin un proxy intermediario. Admite MCP `2026-07-28` stateless; no inicia procesos STDIO.

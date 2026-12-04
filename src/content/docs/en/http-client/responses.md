@@ -39,6 +39,8 @@ Calling this function with ID 42 yields the product dictionary for that example;
 - `json()` parses the body bytes, regardless of the media type. Empty or malformed JSON and nonstandard numeric constants such as `NaN` raise `HttpDecodeException`. Parsing happens on each call; keep the decoded document when extracting many fields.
 - `json("data.name")` walks dictionary keys. Retrieve a list first, then index it in Python. A missing key, or a traversal through a value that is not a dictionary, raises `KeyError`. `default=` supplies a fallback for a missing path. A present JSON `null` returns `None` and malformed JSON still raises.
 
+A dot in a path separates keys. For a literal key such as `"build.id"`, decode the whole object and read `result.json()["build.id"]`. Omitting the path or passing `None` returns the whole document. Passing `""` looks up an empty key.
+
 ## Read headers, including repeated fields
 
 `headers()` returns the ordered tuple of all name/value pairs. `header(name, default=None)` returns the first matching value, and `headerValues(name)` returns every matching value in order, or an empty tuple. Both lookups ignore letter case. Use `headerValues("Set-Cookie")` for repeated cookies; converting the pairs to a dictionary would lose duplicates. Received cookies are not stored for later requests.

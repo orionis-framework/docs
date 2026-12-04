@@ -55,7 +55,7 @@ Las condiciones se combinan con las existentes y la semántica del builder, incl
 ### `addGlobalScope`
 
 ```text
-def addGlobalScope(cls, name: str, scope: Callable[[ModelQueryBuilder[Any]], None]) -> type[Model]
+def addGlobalScope(cls, name: str, scope: Callable[[ModelQueryBuilder[Self]], None]) -> type[Self]
 ```
 
 Registra/reemplaza por `name` un callback síncrono que modifica el builder; retorna la clase. Afecta futuras ejecuciones de todos sus consumidores. No valida el callback por anticipado. Regístralo una vez durante bootstrap/provider, no por petición.
@@ -69,7 +69,7 @@ Document.addGlobalScope("published_only", lambda query: query.where("status", "p
 ### `removeGlobalScope`
 
 ```text
-def removeGlobalScope(cls, name: str) -> type[Model]
+def removeGlobalScope(cls, name: str) -> type[Self]
 ```
 
 Elimina el registro por nombre y devuelve la clase; nombre ausente no falla. Es una modificación global, no una excepción local a una consulta. No retira condiciones ya aplicadas a un builder ejecutado.
