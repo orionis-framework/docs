@@ -64,6 +64,32 @@ from orionis.orm import Integer, String
 value = String(36).default(lambda: "pending")
 ```
 
+<a id="columndefinition-defaultraw"></a>
+
+### defaultRaw
+
+```text
+defaultRaw(sql: str) -> Self
+```
+
+Declare a SQL expression as the column's `DEFAULT`. The database evaluates it whenever an `INSERT` omits that column, including inserts issued directly in SQL. Supply only the SQL expression, without the `DEFAULT` keyword or bind parameters. The expression must be valid for the target database. A non-string raises `TypeError`. An empty or whitespace-only string raises `ValueError`. The last call to `default` or `defaultRaw` replaces the previous default.
+
+For example, this Oracle migration uses the database server's clock to set `created_at`.
+
+```python
+from orionis.support.facades import Schema
+
+
+async def create_events() -> None:
+    async with Schema.create("events") as table:
+        table.id()
+        table.dateTime("created_at").defaultRaw("SYSDATE")
+```
+
+On SQLite or PostgreSQL, use `.defaultRaw("CURRENT_TIMESTAMP")`. On MySQL or MariaDB, use `.defaultRaw("CURRENT_TIMESTAMP(6)")` to match the `DATETIME(6)` column that Orionis creates. SQL Server and Amazon Redshift accept `.defaultRaw("GETDATE()")`.
+
+PostgreSQL can also generate a UUID when a row is inserted. Use `table.uuid("public_id").defaultRaw("gen_random_uuid()")` to assign a new identifier whenever the insert omits `public_id`.
+
 <a id="columndefinition-unique"></a>
 
 ### unique
@@ -157,7 +183,7 @@ value = String(120).comment("Public display name")
 hasDefault() -> bool
 ```
 
-Return bool without modifying the definition. Distinguishes no default call from default(None).
+Return `True` when a default was declared through `default` or `defaultRaw`, including `default(None)`. A new column definition returns `False`.
 
 ```python
 from orionis.orm import Integer, String

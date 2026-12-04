@@ -7,7 +7,7 @@ lastUpdated: false
 
 ## 1. Instalar el proyecto
 
-Prepara el [proyecto Blank para Orionis 1.13.1](/es/getting-started/installation#obtener-un-stack-manualmente). Incluye el archivo de rutas y utiliza servicios locales. Cuando pasen las dos pruebas de ejemplo, mantén la terminal en el directorio que contiene `reactor` y `pyproject.toml`. Si utilizaste el instalador, comprueba qué versión del framework resolvió con `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"`.
+Prepara el [proyecto Blank para Orionis 1.13.2](/es/getting-started/installation#obtener-un-stack-manualmente). Incluye el archivo de rutas y utiliza servicios locales. Cuando pasen las dos pruebas de ejemplo, mantén la terminal en el directorio que contiene `reactor` y `pyproject.toml`. Si utilizaste el instalador, comprueba qué versión del framework resolvió con `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"`.
 
 ## 2. Iniciar el servidor de desarrollo
 

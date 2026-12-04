@@ -1,13 +1,13 @@
 ---
 title: "Orionis foundations"
-description: "Install Orionis Framework 1.13.1, run your first HTTP endpoint and create a custom console command."
+description: "Install Orionis Framework 1.13.2, run your first HTTP endpoint and create a custom console command."
 editUrl: true
 lastUpdated: false
 ---
 
 The official skeleton supplies your application’s initial files. Choose a stack for your project or follow the Blank tutorial below. The generated `bootstrap/app.py` connects the application, kernel, and service container.
 
-The installation and quick start use **Orionis Framework 1.13.1** with Python 3.14 or newer. In this release you can [create a console command named `app:sync_users`](/en/console/creating-commands). Check the installed version from the application root.
+The installation and quick start use **Orionis Framework 1.13.2** with Python 3.14 or newer. This release adds [native SQL defaults in migrations](/en/database/schema-modifiers#columndefinition-defaultraw) and updates the docstrings in [generated HTTP controllers](/en/http/controllers). Check the installed version from the application root.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -15,7 +15,7 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Your first development session
 
-1. [Create the Blank project for Orionis 1.13.1](/en/getting-started/installation#obtain-a-stack-manually). Pin both the skeleton revision and the framework, then run the two sample tests.
+1. [Create the Blank project for Orionis 1.13.2](/en/getting-started/installation#obtain-a-stack-manually). Pin both the skeleton revision and the framework, then run the two sample tests.
 2. [Start the application and return JSON](/en/getting-started/quick-start). Open `/up` on the local server to check its health, then add `/greeting` and verify that it returns `Hello`.
 3. [Configure the application](/en/application/configuration): use `.env` for deployment values and `config/` for typed settings.
 4. [Add route parameters or name a route](/en/http/routing). Use [templates](/en/views) to serve HTML alongside your JSON endpoint.
@@ -39,7 +39,7 @@ A route file you register in `bootstrap/app.py` must exist. It may be empty. Whe
 
 ## Module learning path
 
-- [API reference: classes, methods, and signatures](https://api.orionis-framework.com/) follows the current framework release. For the implementation used in these examples, see the [1.13.1 source](https://github.com/orionis-framework/framework/tree/v1.13.1/orionis).
+- [API reference: classes, methods, and signatures](https://api.orionis-framework.com/) follows the current framework release. For the implementation used in these examples, see the [1.13.2 source](https://github.com/orionis-framework/framework/tree/v1.13.2/orionis).
 - [Application architecture and lifecycle](/en/getting-started/architecture-and-lifecycle)
 - [Application lifecycle and resource ownership](/en/application/lifecycle)
 - [Typed configuration and runtime values](/en/application/configuration)

@@ -11,7 +11,7 @@ Un comando expone una operación mediante una firma CLI, sus argumentos y un mé
 
 ## Generar el archivo
 
-Desde la raíz del proyecto en Orionis 1.13.1, ejecuta una de estas órdenes para generar `app:sync_users`.
+Desde la raíz del proyecto, ejecuta una de estas órdenes para generar `app:sync_users`.
 
 ```shell
 orionis make:console-command sync_users --signature app:sync_users --description "Sincroniza usuarios."
@@ -83,7 +83,7 @@ La primera ejecución imprime dos saludos. `--times 0` devuelve `2`; un envío v
 
 El loader descubre módulos de `app_console_commands` y clases derivadas de `BaseCommand` **definidas en cada módulo**. Importar una clase desde otro archivo no la registra otra vez. El directorio debe ser importable dentro de la aplicación; no necesitas editar un registro central por cada comando.
 
-En la versión 1.13.1, el generador y el cargador de clases admiten `sync_users`, `sync-users`, `app:sync_users` y `app:sync-users`. Cada grafía identifica un comando distinto. Si registras solo `app:sync_users`, invócalo con el guion bajo.
+Desde la versión 1.13.1, el generador y el cargador de clases admiten `sync_users`, `sync-users`, `app:sync_users` y `app:sync-users`. Cada grafía identifica un comando distinto. Si registras solo `app:sync_users`, invócalo con el guion bajo.
 
 Tanto el espacio de nombres opcional como el nombre del comando empiezan con una letra ASCII minúscula. El espacio de nombres puede continuar con letras ASCII minúsculas y dígitos y termina con un único signo de dos puntos. En el nombre del comando también puedes escribir un guion bajo o un guion entre grupos de letras y dígitos. El patrón completo es `(?:[a-z][a-z0-9]*:)?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*`. El generador rechaza, por ejemplo, `my_app:sync`, `my-app:sync`, `app:sync__users`, `app:sync-`, `reports:daily:build` y `App:Greet`. El cargador de clases elimina los espacios de los extremos antes de validar la firma.
 
