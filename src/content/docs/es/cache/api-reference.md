@@ -17,7 +17,7 @@ Para operaciones de aplicación utiliza la [fachada o ICacheManager](/es/cache/m
 | `ICacheRepository` | Quince operaciones asíncronas: los catorce proxies de valores y `replace()`. |
 | `IFileBasedCache` | `get() -> dict \| None`, `save(data: dict) -> tuple[int, str]` y `clear() -> bool`, todos síncronos. |
 
-Ambos contratos exponen la fábrica síncrona `lock(key, timeout=None) -> CacheLock`. `ICacheManager.lock()` delega en el almacén predeterminado. Un repositorio personalizado debe implementar `lock()` para admitirlo, pues el método base lanza `NotImplementedError`. El proveedor nativo registra `ICacheManager` para inyección.
+El proveedor nativo registra `ICacheManager` para inyección. Su contrato delega `lock()` y `rememberOnce()` en `store()`. Al implementar `ICacheRepository`, redefine `lock()` para devolver un gestor de contexto asíncrono y `rememberOnce()` para coordinar las consultas concurrentes de una clave ausente. El contrato incluye implementaciones predeterminadas para esos dos métodos. Un repositorio que implemente todos los métodos abstractos puede instanciarse y aun así lanzar `NotImplementedError` al usar cualquiera de estas dos operaciones.
 
 <a id="backend-file"></a>
 

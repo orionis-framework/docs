@@ -201,8 +201,6 @@ The address helpers `one_address()` and `addresses()` are documented with signat
 
 This class method returns the contract through which the facade resolves its manager. It does not read configuration or send a message. Inherited facade methods allow explicit service resolution; see [Mail and DI usage](/en/mail/manager-and-injection) for suitable contexts.
 
-<a id="exceptions"></a>
-
 ## Exceptions
 
 | Class | Purpose |

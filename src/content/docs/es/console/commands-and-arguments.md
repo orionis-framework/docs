@@ -27,6 +27,7 @@ Importa `Argument` desde `orionis.console`. Es una dataclass inmutable, con cons
 | `metavar` | `str \| tuple[str, ...] \| None = None`. | Etiqueta visible para los valores; una tupla permite etiquetas distintas con cardinalidad fija. |
 | `dest` | `str \| None = None`. | Nombre de la clave en los argumentos resueltos. |
 | `version` | `str \| None = None`. | Texto obligatorio cuando `action="version"`. |
+| `extra` | `dict[str, Any]`, vacío por defecto. | Argumentos adicionales por nombre para `ArgumentParser.add_argument()`. Si una clave ya está en los parámetros generados, prevalece el valor de `extra`. Usa valores compatibles con JSON al guardar los metadatos de comandos en caché. |
 
 `-h` y `--help` están reservados por Orionis. Un iterable vacío o un elemento que no sea string se rechaza; las combinaciones de flags, nombres y acciones también deben ser válidas para `argparse`.
 

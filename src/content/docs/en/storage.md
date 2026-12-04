@@ -83,13 +83,19 @@ class ReportController:
         return JSONResponse({"path": file.path(), "size": await file.size()})
 ```
 
-Save it as `app/http/controllers/report_controller.py` and register its action in the configured API routing file:
+Save the controller as `app/http/controllers/report_controller.py`. Add the route at module level in the file registered by `withRouting(api=...)`, usually `routes/api.py`. If you put it inside a group, include the group prefix in the request URL.
 
 ```python
 from app.http.controllers.report_controller import ReportController
 from orionis.support.facades import Route
 
 Route.post("/storage/reports", [ReportController, "store"])
+```
+
+Start the local server from the project root with `uv run python -B reactor serve`. In a second terminal, run the following command using the port printed by the server.
+
+```shell
+uv run python -c "from urllib.request import Request, urlopen; print(urlopen(Request('http://127.0.0.1:8000/storage/reports', data=b'')).read().decode())"
 ```
 
 A `POST /storage/reports` returns `{"path": "reports/42.txt", "size": 12}`. The application already registers `IStorageManager`; you do not need to register the native provider manually. The injection guide provides the contract-based alternative and a complete write/read example.

@@ -502,6 +502,8 @@ async find(failure_id: str) -> FailedJob | None
 
 Returns the matching event or `None`. The identifier is the failure ID, not the job ID. It does not decode or execute the stored job.
 
+Pass the identifier positionally to both `find()` and `forget()` when working through `IFailedJobRepository`. In 1.10.3 their parameter is named `failed_id` on the contract and `failure_id` on `DatabaseFailedJobRepository`.
+
 ```python
 from orionis.queues.entities.failed_job import FailedJob
 from orionis.support.facades import Queue

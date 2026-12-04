@@ -74,24 +74,24 @@ Usa en un diccionario los mismos nombres de campo que en `HttpClientProfile`. Lo
 
 ## Valores predeterminados de la aplicación
 
-Declara estos campos directamente en `BootstrapHttpClient` para ajustarlos en todos los clientes. Los tiempos se expresan en segundos y admiten números positivos finitos. Los límites de bytes y capacidad reciben enteros.
+Con el `config/http_client.py` de la plantilla, estas variables de `.env` ajustan la política de toda la aplicación. Por ejemplo, `HTTP_CLIENT_READ_TIMEOUT=float:2.5` permite 2,5 segundos de inactividad durante la lectura. Reinicia la aplicación para cargar el ajuste. Los tiempos se expresan en segundos y los límites de bytes y capacidad se expresan en enteros.
 
-| Campo | Valor inicial | Qué controla |
-| --- | --- | --- |
-| `allowed_origins` | `()` | Orígenes HTTPS exactos que pueden recibir peticiones. Acepta una tupla o una lista. |
-| `clients` | `{}` | Perfiles registrados con el nombre que se pasa a `client()`. |
-| `connect_timeout` | `5.0` | Tiempo para establecer la conexión. |
-| `read_timeout` | `5.0` | Tiempo máximo sin recibir datos durante la lectura. |
-| `write_timeout` | `5.0` | Tiempo máximo sin poder avanzar durante el envío. |
-| `pool_timeout` | `2.0` | Espera para obtener una conexión del grupo de conexiones. |
-| `deadline` | `15.0` | Plazo total de la llamada, incluida la espera de admisión, la preparación y la lectura de la respuesta. |
-| `max_request_bytes` | `1_048_576` (1 MiB) | Tamaño máximo del cuerpo codificado de la petición. |
-| `max_response_bytes` | `4_194_304` (4 MiB) | Tamaño máximo del cuerpo de la respuesta guardado en memoria. |
-| `max_connections` | `32` | Conexiones máximas por bucle de eventos. |
-| `max_keepalive_connections` | `16` | Conexiones inactivas que pueden conservarse, desde cero hasta `max_connections`. |
-| `keepalive_expiry` | `5.0` | Tiempo máximo que se conserva una conexión inactiva para reutilizarla. |
-| `max_in_flight` | `32` | Operaciones activas máximas por bucle de eventos. |
-| `max_pending` | `64` | Operaciones que pueden esperar para entrar. Con cero se rechaza de inmediato todo exceso. |
+| Campo | Variable de entorno | Valor inicial | Qué controla |
+| --- | --- | --- | --- |
+| `allowed_origins` | `HTTP_CLIENT_ALLOWED_ORIGINS` | `()` | Orígenes HTTPS exactos que pueden recibir peticiones. Acepta una tupla o una lista. |
+| `clients` | `HTTP_CLIENT_CLIENTS` | `{}` | Perfiles registrados con el nombre que se pasa a `client()`. |
+| `connect_timeout` | `HTTP_CLIENT_CONNECT_TIMEOUT` | `5.0` | Tiempo para establecer la conexión. |
+| `read_timeout` | `HTTP_CLIENT_READ_TIMEOUT` | `5.0` | Tiempo máximo sin recibir datos durante la lectura. |
+| `write_timeout` | `HTTP_CLIENT_WRITE_TIMEOUT` | `5.0` | Tiempo máximo sin poder avanzar durante el envío. |
+| `pool_timeout` | `HTTP_CLIENT_POOL_TIMEOUT` | `2.0` | Espera para obtener una conexión del grupo de conexiones. |
+| `deadline` | `HTTP_CLIENT_DEADLINE` | `15.0` | Plazo total de la llamada, incluida la espera de admisión, la preparación y la lectura de la respuesta. |
+| `max_request_bytes` | `HTTP_CLIENT_MAX_REQUEST_BYTES` | `1_048_576` (1 MiB) | Tamaño máximo del cuerpo codificado de la petición. |
+| `max_response_bytes` | `HTTP_CLIENT_MAX_RESPONSE_BYTES` | `4_194_304` (4 MiB) | Tamaño máximo del cuerpo de la respuesta guardado en memoria. |
+| `max_connections` | `HTTP_CLIENT_MAX_CONNECTIONS` | `32` | Conexiones máximas por bucle de eventos. |
+| `max_keepalive_connections` | `HTTP_CLIENT_MAX_KEEPALIVE_CONNECTIONS` | `16` | Conexiones inactivas que pueden conservarse, desde cero hasta `max_connections`. |
+| `keepalive_expiry` | `HTTP_CLIENT_KEEPALIVE_EXPIRY` | `5.0` | Tiempo máximo que se conserva una conexión inactiva para reutilizarla. |
+| `max_in_flight` | `HTTP_CLIENT_MAX_IN_FLIGHT` | `32` | Operaciones activas máximas por bucle de eventos. |
+| `max_pending` | `HTTP_CLIENT_MAX_PENDING` | `64` | Operaciones que pueden esperar para entrar. Con cero se rechaza de inmediato todo exceso. |
 
 Los dos límites de bytes, `max_connections` y `max_in_flight` deben ser al menos uno. Para ajustar los plazos de una llamada concreta, utiliza `timeout()`, `connectTimeout()` o `deadline()` en su cadena. [Concurrencia y plazos](/es/http-client/runtime)
 

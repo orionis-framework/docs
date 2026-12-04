@@ -32,7 +32,7 @@ Inicia un servidor MCP local mediante STDIO.
 
 | Argumento u opción | Tipo y presencia | Valor efectivo al omitir | Propósito |
 |---|---|---|---|
-| `name` | str, obligatorio | — | Nombre del archivo/clase; admite subdirectorios cuando se usa el generador. |
+| `name` | str, obligatorio | — | Identificador del servidor local registrado con `Mcp.local()`. |
 
 `name` es el handle local obligatorio registrado en MCP, no una URL ni una clase. Comprueba su existencia y ejecuta `IMcpManager.startLocal(name)`. Un handle ausente/inválido devuelve `1`; la finalización normal devuelve `0`. El proceso utiliza STDIN/STDOUT para el protocolo y redirige diagnósticos de arranque/comando/apagado a STDERR. No ejecuta un servidor HTTP ni recibe `--host`, `--port` o `--transport`. Consulta la guía MCP para registrar el handle y la revisión de protocolo implementada.
 

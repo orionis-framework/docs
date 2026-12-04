@@ -30,7 +30,7 @@ The following outlines the general process for contributing to the project:
 2. **Create a branch** from the appropriate base branch (see the [Branch Strategy](#branch-strategy) section).
 3. **Implement your changes** following the project's style and quality conventions.
 4. **Include tests** that validate the new or modified behavior.
-5. **Run static analysis** with Ruff and SonarQube before opening your PR.
+5. **Run the checks for the repository you changed.** The framework CI runs the Ruff and Reactor commands below. For the documentation site, build and inspect both languages.
 6. **Open a Pull Request** and mark it as *Ready for review* when it is complete.
 7. **Respond to feedback** from reviewers and make the necessary adjustments.
 
@@ -91,7 +91,12 @@ Every contribution **must include tests** that validate the changes made. It is 
 - **New features** include unit tests and, when applicable, integration tests.
 - Tests follow the project's existing conventions regarding structure and naming.
 
-Before opening your PR, verify that **all tests pass successfully** by running the project's complete test suite.
+From the framework root, prepare the locked environment and run the same suite launcher as CI for this edition. It invokes Reactor on the public test directories and reports the result of each suite. Review any failures or skips before submitting the change.
+
+```shell
+uv sync --locked --python 3.14
+uv run python -B .github/scripts/run_tests.py --continue-on-error --windows-temp
+```
 
 ---
 
@@ -136,7 +141,7 @@ Functions defined inside another function or method also use `snake_case`. This 
 
 Keep Python protocol names such as `__init__`, `__call__`, and `__aenter__` unchanged. When an integration requires a particular callback name, implement the method in camelCase and expose the required name as an alias. Do not rename methods belonging to third-party libraries.
 
-When developing an extension, check the current [API reference](https://api.orionis-framework.com/) and update method definitions, calls, string-based lookups, and test doubles together. Run the naming check from the framework repository root:
+When developing an extension for 1.10.3, check names against the [tagged framework source](https://github.com/orionis-framework/framework/tree/v1.10.3/orionis). The hosted [API reference](https://api.orionis-framework.com/) can describe a later release. Update method definitions, calls, string-based lookups, and test doubles together. Run the naming check from the framework repository root:
 
 ```bash
 uv run --group dev python -m unittest tests.test_naming_conventions
@@ -241,14 +246,14 @@ Orionis Framework uses two complementary tools to ensure code quality:
 | [Ruff](https://github.com/astral-sh/ruff) | Code linting and formatting |
 | [SonarQube](https://www.sonarqube.org/) | Static quality and security analysis |
 
-**All code must pass both analyses** with no warnings or errors before submitting a PR.
+For 1.10.3 the checked-in CI workflow runs Ruff and the test launcher. The SonarLint settings below are available for local review. [Framework CI at 1.10.3](https://github.com/orionis-framework/framework/blob/v1.10.3/.github/workflows/test.yml).
 
 ### Ruff
 
 Configure your environment to run Ruff and fix any warnings before submitting your contribution:
 
 ```bash
-ruff check .
+uv run ruff check ./orionis/ --statistics
 ```
 
 ### SonarLint Configuration for VSCode

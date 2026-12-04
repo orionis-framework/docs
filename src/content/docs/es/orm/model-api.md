@@ -50,7 +50,7 @@ article = Article({"title": "  First article  ", "status": "draft"})
 ### `query`
 
 ```text
-def query(cls) -> ModelQueryBuilder[Any]
+def query(cls) -> ModelQueryBuilder[Self]
 ```
 
 Método de clase síncrono: crea un `ModelQueryBuilder` nuevo para la tabla y conexión del modelo, sin consultar todavía. Usa otro builder para otra tarea concurrente.
@@ -98,7 +98,7 @@ assert connection is not None
 ### `all`
 
 ```text
-async def all(cls) -> Collection
+async def all(cls) -> Collection[Self]
 ```
 
 Método de clase async: devuelve `Collection` de modelos, posiblemente vacía, con scopes y soft deletes. Hidrata todos los resultados; para tablas grandes filtra o pagina.
@@ -113,7 +113,7 @@ async def list_articles():
 ### `find`
 
 ```text
-async def find(cls, key: Any) -> Model | None
+async def find(cls, key: Any) -> Self | None
 ```
 
 Busca una identidad escalar con los filtros predeterminados y devuelve modelo o `None`. No acepta una lista como mecanismo de búsqueda múltiple; utiliza `whereIn` para eso.
@@ -129,7 +129,7 @@ async def optional_article(article_id: int):
 ### `findOrFail`
 
 ```text
-async def findOrFail(cls, key: Any) -> Model
+async def findOrFail(cls, key: Any) -> Self
 ```
 
 Igual que `find`, pero la ausencia lanza `ModelNotFoundException`. SQL/configuración/casts pueden fallar de forma independiente.
@@ -144,7 +144,7 @@ async def require_article(article_id: int):
 ### `first`
 
 ```text
-async def first(cls) -> Model | None
+async def first(cls) -> Self | None
 ```
 
 Devuelve el primer modelo o `None`. Sin `orderBy` no garantiza qué fila es la primera; usa `Article.orderBy(...).first()` cuando importe el orden.
@@ -159,7 +159,7 @@ async def first_article():
 ### `firstOrFail`
 
 ```text
-async def firstOrFail(cls) -> Model
+async def firstOrFail(cls) -> Self
 ```
 
 Variante de clase sin argumentos que lanza `ModelNotFoundException` si no hay fila. Para filtros encadena la variante del builder.
@@ -174,7 +174,7 @@ async def require_any_article():
 ### `create`
 
 ```text
-async def create(cls, attributes: dict[str, Any]) -> Model
+async def create(cls, attributes: dict[str, Any]) -> Self
 ```
 
 Construye, aplica asignación masiva y ejecuta `save`; devuelve el modelo. Importante: devuelve la instancia incluso si un listener veta `save`. Si debes asegurar escritura, construye y comprueba el booleano de `save`. No recarga defaults SQL.
@@ -284,7 +284,7 @@ identity = Article.newUniqueId()
 ### `fill`
 
 ```text
-def fill(self, attributes: dict[str, Any]) -> Any
+def fill(self, attributes: dict[str, Any]) -> Self
 ```
 
 Asigna cada clave declarada y permitida, en orden, y retorna la misma instancia. `fillable` no vacía prevalece sobre `guarded`; con ambas vacías se permite cualquier columna. Clave desconocida/no permitida: `MassAssignmentException`. Un error no revierte claves anteriores.
@@ -508,7 +508,7 @@ original = article.getOriginal()
 ### `syncOriginal`
 
 ```text
-def syncOriginal(self) -> Any
+def syncOriginal(self) -> Self
 ```
 
 Copia los valores actuales en un nuevo estado original y devuelve la misma instancia, sin persistir ni vaciar `getChanges`. Publica el estado solo después de copiar todos los valores; si falla una copia, conserva el estado anterior. Llamarlo antes de guardar oculta esos cambios al siguiente UPDATE.
@@ -529,7 +529,7 @@ Estos métodos conservan filtros, scopes y visibilidad de soft deletes. Las cons
 ### `get`
 
 ```text
-async def get(self) -> Collection
+async def get(self) -> Collection[TModel]
 ```
 
 Ejecuta el plan, hidrata cada fila con casts, dispara `retrieved` en orden y finalmente carga las relaciones solicitadas. Devuelve `Collection`; propaga `QueryException`, errores de cast/listener y `RelationNotFoundException`.
@@ -619,7 +619,7 @@ async def title_of(article_id: int):
 ### `pluck`
 
 ```text
-async def pluck(self, column: str) -> Collection
+async def pluck(self, column: str) -> Collection[Any]
 ```
 
 Proyecta una columna en un clon y devuelve `Collection` de valores, conservando `None`. Ejecuta hidratación/retrieved. Selecciona claves necesarias si combinas proyección con relaciones; no acepta el segundo argumento `key` de Collection.pluck.

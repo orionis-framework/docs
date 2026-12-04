@@ -30,7 +30,7 @@ A continuación se describe el proceso general para aportar al proyecto:
 2. **Crea una rama** desde la rama base apropiada (consulta la sección [Estrategia de ramas](#estrategia-de-ramas)).
 3. **Implementa los cambios** siguiendo las convenciones de estilo y calidad del proyecto.
 4. **Incluye pruebas** que validen el comportamiento nuevo o modificado.
-5. **Ejecuta el análisis estático** con Ruff y SonarQube antes de abrir tu PR.
+5. **Ejecuta las comprobaciones del repositorio que cambiaste.** La integración continua del framework ejecuta los comandos de Ruff y Reactor que aparecen más abajo. Para la documentación, construye el sitio y revisa los dos idiomas.
 6. **Abre un Pull Request** y márcalo como *Ready for review* cuando esté listo.
 7. **Responde al feedback** de los revisores y realiza los ajustes necesarios.
 
@@ -91,7 +91,12 @@ Toda contribución **debe incluir pruebas** que validen los cambios realizados. 
 - Las **nuevas funcionalidades** incluyan tests unitarios y, cuando corresponda, tests de integración.
 - Las pruebas sigan las convenciones existentes del proyecto en cuanto a estructura y nomenclatura.
 
-Antes de abrir tu PR, verifica que **todas las pruebas pasen correctamente** ejecutando la suite completa del proyecto.
+Desde la raíz del framework, prepara el entorno con el lockfile y ejecuta el mismo lanzador de pruebas que utiliza CI para esta edición. Invoca Reactor en los directorios de pruebas públicos e informa del resultado de cada suite. Revisa los fallos y las omisiones antes de enviar el cambio.
+
+```shell
+uv sync --locked --python 3.14
+uv run python -B .github/scripts/run_tests.py --continue-on-error --windows-temp
+```
 
 ---
 
@@ -136,7 +141,7 @@ Las funciones definidas dentro de otra función o método también usan `snake_c
 
 Conserva los nombres de los protocolos de Python, como `__init__`, `__call__` y `__aenter__`. Cuando una integración exige un nombre específico para un callback, implementa el método en camelCase y expón el nombre requerido mediante un alias. No renombres métodos de bibliotecas externas.
 
-Al desarrollar una extensión, consulta la [referencia de API](https://api.orionis-framework.com/) actual y actualiza conjuntamente definiciones, llamadas, búsquedas por nombre y dobles de prueba. Ejecuta la comprobación de nombres desde la raíz del repositorio del framework:
+Al desarrollar una extensión para 1.10.3, contrasta los nombres con el [código de esta versión](https://github.com/orionis-framework/framework/tree/v1.10.3/orionis). La [referencia de API publicada](https://api.orionis-framework.com/) puede describir una versión posterior. Actualiza conjuntamente definiciones, llamadas, búsquedas por nombre y dobles de prueba. Ejecuta la comprobación de nombres desde la raíz del repositorio del framework:
 
 ```bash
 uv run --group dev python -m unittest tests.test_naming_conventions
@@ -241,14 +246,14 @@ Orionis Framework utiliza dos herramientas complementarias para asegurar la cali
 | [Ruff](https://github.com/astral-sh/ruff) | Linting y formateo de código |
 | [SonarQube](https://www.sonarqube.org/) | Análisis estático de calidad y seguridad |
 
-**Todo el código debe pasar ambos análisis** sin advertencias ni errores antes de enviar un PR.
+En 1.10.3, el flujo de CI del repositorio ejecuta Ruff y el lanzador de pruebas. Los ajustes de SonarLint de esta página se pueden utilizar para revisión local. [CI del framework en 1.10.3](https://github.com/orionis-framework/framework/blob/v1.10.3/.github/workflows/test.yml).
 
 ### Ruff
 
 Configura tu entorno para ejecutar Ruff y corrige cualquier advertencia antes de enviar tu contribución:
 
 ```bash
-ruff check .
+uv run ruff check ./orionis/ --statistics
 ```
 
 ### Configuración de SonarLint para VSCode

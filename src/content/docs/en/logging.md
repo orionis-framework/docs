@@ -44,7 +44,7 @@ from orionis.support.facades import Route
 Route.get("/reports/status", [ReportStatusController, "index"])
 ```
 
-Save the controller as `app/http/controllers/report_status_controller.py`. With the daily channel, an example record looks like:
+Save the controller as `app/http/controllers/report_status_controller.py`. From the project root, start the development server with `uv run python -B reactor serve`. Open `http://127.0.0.1:8000/reports/status`. With the route registered above, the response is HTTP 200 with `{"status":"ready"}`. Open the newest daily log under `storage/logs/` and look for the message below. Press Ctrl+C in the server terminal when finished.
 
 ```text
 2026-10-23 10:30:00 [INFO]: event=report-status-read

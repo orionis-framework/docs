@@ -116,6 +116,8 @@ With `locale="es"`:
 
 Longer names are replaced before shorter ones: `name_full` is processed before `name`. Replacement is literal, without expressions or date, number, or HTML formatters. A placeholder without a supplied value remains in the message. The translator returns text; HTML escaping belongs to the presentation context, such as view autoescaping.
 
+Inserted values are used once. With the resources above, `Lang.get("messages.contacts", locale="en", name=":name_full", name_full="Ada")` returns `:name_full (Ada)`. A colon inside a replacement value stays part of the displayed text.
+
 ## Fallback and missing keys
 
 For each `get()` call, Orionis checks:

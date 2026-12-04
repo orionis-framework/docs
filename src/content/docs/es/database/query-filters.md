@@ -528,7 +528,7 @@ Compara dos referencias de columna con AND; el segundo operando no es un valor e
 
 | Parámetro | Uso |
 | --- | --- |
-| `first` | Columna izquierda del ON, o callback síncrono que recibe JoinClause. |
+| `first` | Nombre de la columna izquierda, que puede incluir la tabla o su alias. |
 | `operator` | Operador de comparación. En condiciones básicas se valida contra SUPPORTED_OPERATORS. |
 | `second` | Referencia de columna derecha, no un valor de usuario. |
 
@@ -554,7 +554,7 @@ Compara dos referencias de columna con OR; el segundo operando no es un valor en
 
 | Parámetro | Uso |
 | --- | --- |
-| `first` | Columna izquierda del ON, o callback síncrono que recibe JoinClause. |
+| `first` | Nombre de la columna izquierda, que puede incluir la tabla o su alias. |
 | `operator` | Operador de comparación. En condiciones básicas se valida contra SUPPORTED_OPERATORS. |
 | `second` | Referencia de columna derecha, no un valor de usuario. |
 

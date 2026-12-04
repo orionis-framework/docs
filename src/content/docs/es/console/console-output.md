@@ -249,7 +249,7 @@ exitSuccess(message: str | None = None) -> None
 exitError(message: str | None = None) -> None
 ```
 
-Si `message` contiene texto, primero llama a `success()` o `error()` con fecha activada. Después solicita la salida con código `0` o `1`. **La implementación captura `SystemExit` y llama a `os._exit()`**, que finaliza el proceso inmediatamente. No son una forma de devolver un resultado al Reactor; no permiten confiar en los bloques `finally` ni en la limpieza del ciclo de vida de la aplicación.
+Cuando `message` contiene texto, el método lo imprime con `success()` o `error()` y añade una marca de tiempo. Después llama a `sys.exit(0)` o `sys.exit(1)`, respectivamente. Python lanza `SystemExit`, ejecuta los bloques `finally` pendientes y vacía los búferes durante el cierre normal del intérprete. Para comunicar un estado al Reactor y continuar en la aplicación que invocó el comando, devuelve un entero desde `handle()`.
 
 Para un comando normal devuelve un entero desde `handle()`, como en el ejemplo anterior. Usa estos métodos solo cuando realmente necesites terminar todo el proceso que ejecuta el comando, incluidas sus otras tareas:
 
@@ -275,7 +275,7 @@ El método auxiliar `terminateProcess()` no se ejecuta al definir la clase; solo
 <a id="executor-fail"></a>
 ## Indicadores auxiliares de ejecución
 
-`Executor` implementa `IExecutor`. **No ejecuta procesos ni se hereda en `BaseCommand`**: representa visualmente un estado. Su constructor no recibe argumentos y sus tres métodos devuelven `None`:
+Reactor usa `Executor` para mostrar el estado de los comandos. Puedes crear un `Executor()` si necesitas una salida de terminal personalizada. Sus métodos `running()`, `done()` y `fail()` devuelven `None`.
 
 ```text
 running(program: str, time: str = "") -> None
@@ -315,7 +315,7 @@ class MeasureCommand(BaseCommand):
 <a id="help-command-printactions"></a>
 ## Inspeccionar y mostrar ayuda
 
-`HelpCommand` implementa `IHelpCommand`. Es un auxiliar estático del parser, no una superclase de comandos:
+Reactor llama al auxiliar estático `HelpCommand.printActions()` para mostrar la ayuda de argparse. Para consultar la ayuda de un comando registrado, ejecuta `python reactor <firma> --help`. Estas son las firmas de los dos métodos del auxiliar.
 
 ```text
 HelpCommand.parseActions(actions: list[argparse.Action]) -> dict[str, Any]

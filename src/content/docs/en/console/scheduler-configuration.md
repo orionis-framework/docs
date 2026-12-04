@@ -21,13 +21,13 @@ The scheduler maintains task definitions and their next run times. Configure tha
 | `coalesce: bool` | `TASKS_COALESCE` | `True`. Collapses multiple pending overdue runs into one. |
 | `misfire_grace_time: int \| None` | `TASKS_MISFIRE_GRACE_TIME` | `30`. Allowed lateness in seconds; positive integer or `None` for no lateness limit. |
 | `replace_existing: bool` | `TASKS_REPLACE_EXISTING` | `True`. Replaces persisted definitions sharing a signature at startup. |
-| `jitter: int` | `TASKS_JITTER` | `0`. Default `random_delay` metadata in the task entity; nonnegative integer. Read the trigger limitation below. |
+| `jitter: int` | `TASKS_JITTER` | `0`. Nonnegative maximum delay in seconds for schedules that support jitter. |
 
 Python configuration requires actual booleans; general integer settings reject `bool`. Unknown drivers, a selected store set to `None`, a maximum below one, and a nonpositive grace time raise `ValueError`; incompatible types raise `TypeError`.
 
 ### Actual jitter behavior
 
-Currently, `Schedule.info()` applies `jitter` to `Task.random_delay` metadata when the task has no override. That global value **is not copied into the trigger already constructed by the task**. Use the task's `.randomDelay(...)` to apply timing dispersion; do not assume that `TASKS_JITTER` alone changes upcoming run times. [The reference](/en/console/scheduler-frequencies#task-randomdelay) explains sampling and supported frequencies.
+For a compatible frequency, `Schedule.info()` reports the configured jitter as `random_delay` and `Schedule.boot()` registers the job with that limit on its trigger. For example, `TASKS_JITTER=13` gives `dailyAt(2, 30)` a delay of up to 13 seconds. A task’s own `randomDelay()` sample overrides the global limit, including a sample of zero. Exact schedules use zero jitter. [Supported frequencies](/en/console/scheduler-frequencies#bounds-and-jitter) · [`randomDelay()`](/en/console/scheduler-frequencies#task-randomdelay)
 
 ### Stores and driver enumeration
 

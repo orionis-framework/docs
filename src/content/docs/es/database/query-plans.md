@@ -73,7 +73,7 @@ Los planes son dataclasses, no validadores completos de SQL. Declara columnas, a
 <a id="constant-supported_operators"></a>
 
 ### `SUPPORTED_OPERATORS`
-
+Una herramienta que inspeccione comparaciones básicas puede comprobar el operador con `operator.strip().lower() in SUPPORTED_OPERATORS`. El builder consulta este conjunto de solo lectura al validar una comparación.
 ```python
 from orionis.orm.query.expressions import SUPPORTED_OPERATORS
 
@@ -115,7 +115,7 @@ assert WhereType.NOT_EXISTS.value == 'not_exists'
 <a id="constant-columnless_where_types"></a>
 
 ### `COLUMNLESS_WHERE_TYPES`
-
+Al inspeccionar un `WhereClause`, comprueba `clause.where_type in COLUMNLESS_WHERE_TYPES` antes de interpretar `clause.column` como nombre de columna. El builder deja `column` vacío para estos cuatro tipos.
 ```python
 from orionis.orm.query.expressions import COLUMNLESS_WHERE_TYPES, WhereType
 

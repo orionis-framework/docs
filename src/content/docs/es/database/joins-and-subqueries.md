@@ -84,7 +84,7 @@ query = DB.table("products").select("id").selectSub(DB.table("products").selectR
 whereExists(query: Any) -> Self
 ```
 
-Añade EXISTS con AND. Úsalo para filtrar por la existencia de filas relacionadas sin hidratar modelos.
+Añade EXISTS con AND. Úsalo para filtrar por la existencia de filas relacionadas sin hidratar modelos. La consulta exterior selecciona `p.category_id` para que el compilador pueda resolver la referencia de la subconsulta al usar un nombre de tabla sin metadatos de modelo.
 
 | Parámetro | Uso |
 | --- | --- |
@@ -95,7 +95,7 @@ Añade EXISTS con AND. Úsalo para filtrar por la existencia de filas relacionad
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").whereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").whereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-orwhereexists"></a>
@@ -106,7 +106,7 @@ query = DB.table("products", alias="p").whereExists(DB.table("categories", alias
 orWhereExists(query: Any) -> Self
 ```
 
-Añade EXISTS con OR. Úsalo para filtrar por la existencia de filas relacionadas sin hidratar modelos.
+Devuelve el producto 4 y todos los productos cuya categoría existe.
 
 | Parámetro | Uso |
 | --- | --- |
@@ -117,7 +117,7 @@ Añade EXISTS con OR. Úsalo para filtrar por la existencia de filas relacionada
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").orWhereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p.id", 4).orWhereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-wherenotexists"></a>
@@ -128,7 +128,7 @@ query = DB.table("products", alias="p").orWhereExists(DB.table("categories", ali
 whereNotExists(query: Any) -> Self
 ```
 
-Añade NOT EXISTS con AND. Úsalo para filtrar por la existencia de filas relacionadas sin hidratar modelos.
+Devuelve el identificador y la clave de categoría de cada producto que carece de una categoría coincidente.
 
 | Parámetro | Uso |
 | --- | --- |
@@ -139,7 +139,7 @@ Añade NOT EXISTS con AND. Úsalo para filtrar por la existencia de filas relaci
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").whereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").whereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-orwherenotexists"></a>
@@ -150,7 +150,7 @@ query = DB.table("products", alias="p").whereNotExists(DB.table("categories", al
 orWhereNotExists(query: Any) -> Self
 ```
 
-Añade NOT EXISTS con OR. Úsalo para filtrar por la existencia de filas relacionadas sin hidratar modelos.
+Devuelve el producto 1 y todos los productos que carecen de una categoría coincidente.
 
 | Parámetro | Uso |
 | --- | --- |
@@ -161,7 +161,7 @@ Añade NOT EXISTS con OR. Úsalo para filtrar por la existencia de filas relacio
 ```python
 from orionis.support.facades import DB
 
-query = DB.table("products", alias="p").orWhereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
+query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p.id", 1).orWhereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
 ```
 
 <a id="api-join"></a>
@@ -169,7 +169,7 @@ query = DB.table("products", alias="p").orWhereNotExists(DB.table("categories", 
 ### `join()`
 
 ```text
-join(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+join(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Añade un JOIN INNER. Admite una condición de columnas o un callback JoinClause para combinar condiciones.
@@ -197,7 +197,7 @@ query = DB.table("products", alias="p").join("categories", "p.category_id", "=",
 ### `leftJoin()`
 
 ```text
-leftJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+leftJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Añade un JOIN LEFT OUTER. Admite una condición de columnas o un callback JoinClause para combinar condiciones.
@@ -225,7 +225,7 @@ query = DB.table("products", alias="p").leftJoin("categories", "p.category_id", 
 ### `rightJoin()`
 
 ```text
-rightJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+rightJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Añade un JOIN RIGHT OUTER. Admite una condición de columnas o un callback JoinClause para combinar condiciones.
@@ -253,7 +253,7 @@ query = DB.table("products", alias="p").rightJoin("categories", "p.category_id",
 ### `fullJoin()`
 
 ```text
-fullJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+fullJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Añade un JOIN FULL OUTER. Admite una condición de columnas o un callback JoinClause para combinar condiciones.
@@ -304,7 +304,7 @@ query = DB.table("products", alias="p").crossJoin("categories", alias="c").selec
 ### `joinSub()`
 
 ```text
-joinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
+joinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Añade una tabla derivada con JOIN INNER; alias es obligatorio y las columnas proyectadas deben ser direccionables.
@@ -332,7 +332,7 @@ query = DB.table("products", alias="p").joinSub(DB.table("categories").select("i
 ### `leftJoinSub()`
 
 ```text
-leftJoinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
+leftJoinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Añade una tabla derivada con JOIN LEFT OUTER; alias es obligatorio y las columnas proyectadas deben ser direccionables.
@@ -360,7 +360,7 @@ query = DB.table("products", alias="p").leftJoinSub(DB.table("categories").selec
 ### `rightJoinSub()`
 
 ```text
-rightJoinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
+rightJoinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Añade una tabla derivada con JOIN RIGHT OUTER; alias es obligatorio y las columnas proyectadas deben ser direccionables.

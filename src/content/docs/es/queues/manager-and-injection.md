@@ -251,7 +251,7 @@ El envío y el borrado del fallo no forman una transacción común. Si el envío
 async def close(self) -> None: ...
 ```
 
-Espera secuencialmente el cierre de los drivers creados y del repositorio de fallos, vaciando sus referencias. Cierra los clientes Redis que pertenecen al driver; no destruye conexiones SQL compartidas. Si un cierre lanza una excepción, se interrumpe la secuencia: no garantiza continuar con los siguientes recursos.
+El manager retira de su caché los drivers y el repositorio de fallos y luego intenta cerrar cada recurso. Si un cierre produce una excepción ordinaria, continúa con los siguientes y propaga el primer error al terminar los intentos. La cancelación tiene prioridad sobre las excepciones ordinarias. El driver de Redis cierra los clientes que le pertenecen. Las conexiones SQL compartidas siguen disponibles para su propietario.
 
 El proveedor registra `close()` en el apagado de la aplicación. **No lo llames al terminar cada petición**. Tampoco detiene ni espera automáticamente todos los workers creados: solicita su parada y espera su tarea antes de cerrar servicios que aún utiliza `handle()`.
 

@@ -547,8 +547,6 @@ column.name = "title"
 
 Además de las opciones anteriores, están disponibles name (string inicialmente vacío), column_type (`ColumnType` obligatorio), is_primary/is_nullable/is_unique/has_index/is_auto_increment (False), comment_text (None), foreign_ref (None o `ForeignReference`) y default_value (sentinela privado de ausencia). Consulta hasDefault en lugar de comparar la sentinela. Los métodos fluidos son la forma de configurar esas propiedades. No se ofrece conversión, validación de datos de negocio ni acceso al motor desde estos metadatos.
 
-<a id="columntype"></a>
-
 ## `ColumnType`
 
 StrEnum con 39 identificadores. Sus valores son metadatos lógicos, no una promesa de tipo nativo disponible. La traducción de ARRAY, MATCH_TYPE, NUMERIC_COMMON y SCHEMA_TYPE no está registrada; crear tablas con ellos produce `QueryException`.

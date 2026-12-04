@@ -303,7 +303,7 @@ result = ProductFactory(seed=7).clearUnique().make()
 ### `make`
 
 ```text
-make(**overrides: Any) -> TModel | Collection
+make(**overrides: Any) -> TModel | Collection[TModel]
 ```
 
 Constructs one model when count=1; otherwise returns Collection. Does not access the database or fire persistence events. Overrides take precedence over states and sequence.
@@ -319,7 +319,7 @@ result = ProductFactory(seed=7).make(name="Fixed name")
 ### `create`
 
 ```text
-async create(**overrides: Any) -> TModel | Collection
+async create(**overrides: Any) -> TModel | Collection[TModel]
 ```
 
 Saves each model through await save(). Same cardinality as make; opens no transaction and does not combine inserts into bulk SQL. A veto raises FactoryPersistenceException; SQL errors propagate.
@@ -336,7 +336,7 @@ async def run_example():
 ### `iterMake`
 
 ```text
-iterMake(**overrides: Any) -> Iterator[TModel]
+iterMake(**overrides: Any) -> Generator[TModel]
 ```
 
 Returns Iterator[TModel]. Generates attributes on advancement and keeps the factory busy until the iterator is exhausted or closed.
@@ -352,7 +352,7 @@ result = list(ProductFactory(seed=7).count(2).iterMake())
 ### `iterCreate`
 
 ```text
-async iterCreate(**overrides: Any) -> AsyncIterator[TModel]
+async iterCreate(**overrides: Any) -> AsyncGenerator[TModel]
 ```
 
 Returns AsyncIterator[TModel]. Awaits save before every yield; closing the stream releases the factory but does not roll back records already saved.

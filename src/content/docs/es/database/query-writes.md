@@ -75,9 +75,11 @@ Inserta un dict o una lista de dicts y devuelve InsertResult(last_insert_id, row
 
 | Parámetro | Uso |
 | --- | --- |
-| `values` | Valores que se insertan/actualizan, o iterable/subconsulta en los filtros de pertenencia; consulta el comportamiento de esta operación. |
+| `values` | Un diccionario para una fila o una lista de diccionarios para varias filas. |
 
 **Resultado:** `InsertResult`.
+
+En una inserción de varias filas, usa las mismas claves en todos los diccionarios. Con Orionis 1.10.3 y SQLite, un campo que aparece solo en un diccionario posterior puede omitirse sin error, incluso si está declarado en el modelo. Si un campo aparece en el primer diccionario y falta en uno posterior, puede producirse `QueryException`. Si necesitas aplicar distintos valores predeterminados de la tabla, agrupa las filas según sus columnas y realiza una inserción por grupo. Si todos deben guardarse juntos, ejecuta las llamadas dentro de una [transacción](/es/database/transactions).
 
 Una lista vacía produce InvalidQueryException. La clave generada depende del driver; una inserción múltiple no devuelve una lista de IDs. Model.query().insert() serializa dict/list/UUID según el tipo de columna, sin ejecutar Model.casts, save(), eventos, fillable o mutadores.
 
@@ -102,7 +104,7 @@ Actualiza el conjunto de filas coincidentes y devuelve su recuento. Un dict vac�
 
 | Parámetro | Uso |
 | --- | --- |
-| `values` | Valores que se insertan/actualizan, o iterable/subconsulta en los filtros de pertenencia; consulta el comportamiento de esta operación. |
+| `values` | Diccionario no vacío con los nombres de las columnas y sus nuevos valores. |
 
 **Resultado:** `int`.
 
@@ -141,5 +143,3 @@ async def run_example():
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 
 [Fachada DB](/es/database/db-facade) · [Consultas ORM](/es/orm/querying) · [Escenario de pruebas](/es/orm/testing)
-
-Los planes de inserción con esquema declarado rechazan nombres de columna desconocidos antes de escribir, incluso claves presentes solo en filas posteriores del lote. No descartan silenciosamente valores desconocidos.

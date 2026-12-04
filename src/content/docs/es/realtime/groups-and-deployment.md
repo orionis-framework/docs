@@ -236,6 +236,15 @@ La afinidad de sesión puede mantener una conexión en su worker. La entrega ent
 
 `register(connection)` registra una instancia de conexión. `unregister(connection)` elimina esa instancia y sus pertenencias a grupos. El gestor integrado ignora una instancia ausente o reemplazada durante la baja. Los destinatarios implementan el protocolo `RealtimeConnectionLike`, que incluye `await sendEncoded(data)` para tramas de texto o binarias.
 
+Importa `RealtimeConnectionLike` e `IConnectionManager` desde `orionis.realtime.contracts` al implementar un registro. La conexión que entrega el runtime expone estos miembros:
+
+| Miembro | Uso en un registro o adaptador de entrega |
+| --- | --- |
+| `context`, `hub` | Usa `context.connection_id` para identificar la conexión y la clase del Hub para delimitar la pertenencia a los grupos. |
+| `ready`, `closing` | El gestor integrado selecciona la conexión para la entrega una vez que está lista y mientras sigue abierta. |
+| `protocol`, `await sendEncoded(data)` | Elige el códec de la conexión y espera la escritura de la trama codificada como `str` o `bytes`. |
+| `await invoke(target, *args, timeout=None)` | Espera el resultado de un cliente, que puede ser `None`. El plazo se expresa en segundos y utiliza por defecto el tiempo configurado para esperar la respuesta del cliente. |
+
 Cuando la aplicación llama a `await target.send(event, *args)`, el destino delega en `await manager.broadcast(hub, connection_ids, envelope)`. El contrato recibe la clase del hub, una tupla de identificadores de conexión y un mensaje de protocolo que los códecs de los clientes seleccionados puedan codificar. Devuelve un `BroadcastResult` con los contadores `sent` y `failed`. La codificación puede lanzar `TypeError` o `ValueError` antes de la entrega. La cancelación se propaga al llamador.
 
 El gestor nativo intenta una entrega por cada aparición de un identificador en la tupla y cuenta los identificadores no disponibles como fallos. Una tupla vacía devuelve cero en ambos contadores. El selector `clients(ids)` de la aplicación elimina los identificadores repetidos antes de llamar al gestor.

@@ -17,7 +17,7 @@ For application operations, use the [facade or ICacheManager](/en/cache/manager-
 | `ICacheRepository` | Fifteen asynchronous operations: the fourteen value proxies plus `replace()`. |
 | `IFileBasedCache` | Synchronous `get() -> dict \| None`, `save(data: dict) -> tuple[int, str]` and `clear() -> bool`. |
 
-Both contracts expose the synchronous `lock(key, timeout=None) -> CacheLock` factory. `ICacheManager.lock()` delegates to the default store. A custom repository must implement `lock()` to support it, because the base method raises `NotImplementedError`. The native provider registers `ICacheManager` for injection.
+The native provider registers `ICacheManager` for injection. Its contract forwards `lock()` and `rememberOnce()` to `store()`. When implementing `ICacheRepository`, override `lock()` to return an asynchronous context manager and `rememberOnce()` to coordinate concurrent cache misses. The contract supplies concrete defaults for these two methods, so an otherwise complete repository can be instantiated while still raising `NotImplementedError` on either operation.
 
 <a id="backend-file"></a>
 

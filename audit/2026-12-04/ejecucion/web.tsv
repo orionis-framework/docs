@@ -1,0 +1,713 @@
+página	ordinal	sha256_actual	estado	evidencia	condición
+en/authentication	1	62a57860b027197d40b03b525a900a37bf14a9cc051fb38ab0fa3426cc927789	ejecutado	AuthStatusController.show → HTTP 200, 69 bytes	
+en/authentication	2	570f52dc8bd21ff1af98a883e1d61a814b6c1d3d460d0a529c2afcd605d0c8d2	declaración	Router.export() contiene 1 registros: GET /authentication/status	
+en/authentication/account-recovery	1	b4649a19088f31f8b240661a27c95e6466453786aaa387e0b796ad3d6b53dbfc	declaración	Router.export() contiene 10 registros: GET /login, POST /login, GET /sign-up, POST /sign-up, GET /forgot-password, POST /forgot-password	
+en/authentication/account-recovery	2	2cae6e9e34f2b1adb19cd17aa164e3645c7bf69fcfa9cba51e458f8f10eefc74	ejecutado	El controlador devolvió 202; su tarea guardó un mensaje .eml en el proyecto temporal. Se verificó el destinatario, se validó el enlace, el reset devolvió 200 y su reutilización devolvió 400.	
+en/authentication/account-recovery	3	bed3c48d4dfdc25e00dcc582434a5be9d4d9ee90fa74268cb49de6b17e592234	declaración	Router.export() contiene 3 registros: POST /account/password/requests, GET /account/password/valid, POST /account/password/reset	
+en/authentication/account-recovery	4	f26152d1a7d1d582355b26f840e76b8120ac06a00ba1056468f0c54120a8c245	declaración	User: bases Model, Authenticatable, Authorizable, MustVerifyEmail, atributos table_definition, casts, hidden, fillable	
+en/authentication/account-recovery	5	1962b1ff35b901da4a60ed6c909779d168b88803ab5bc79f1c27fc7d5de58cd4	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /forgot-password → 200. Se comprobó el contenido renderizado.	
+en/authentication/account-recovery	6	2f783a15121d2ecba08ee3dbc00bd8ae79e29bead807f6b3f420e2044f7f47cf	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /forgot-password → 200. Se comprobó el contenido renderizado.	
+en/authentication/authorization	1	759c340afed594747452e9f720d32cef679028bb2241cbd2401c394223cb67ed	ejecutado	EditorAuthorizationSeeder.run → None	
+en/authentication/authorization	2	a9d4f65b2bd7a24a872e9c049871a894522cfd115e3a8da6afb0df3af574a365	ejecutado	AccessController.__call__ → HTTP 200, 313 bytes	
+en/authentication/authorization	3	fb865b12f0b6584a6debc9185e3a1f5083516c643078456d8e5e978d1680026b	declaración	Router.export() contiene 1 registros: GET /access	
+en/authentication/authorization	4	a19c74bd0c6fb479976ece728e3460c9c5d40cebb324a780eededde5d4940309	ejecutado	PublishArticleController.__call__ → HTTP 200, 20 bytes	
+en/authentication/authorization	5	cbe6e9adb1807745d9cf5053ef88760e19f6e20ef6e413af8d5578920665664c	ejecutado	EditorialAccessController.grant → HTTP 200, 28 bytes; EditorialAccessController.revoke → HTTP 200, 28 bytes	
+en/authentication/authorization	6	1b34dd163e59175e5ae8a99002e523c264c4004d7f0df4ccd0c8e230c56276cf	declaración	Router.export() contiene 2 registros: POST /members/{user_id:int}/editorial-access, DELETE /members/{user_id:int}/editorial-access	
+en/authentication/authorization	7	562c5722bb1b6b15f17d8a346971ceddb596665f589db56812568d9b21effc15	ejecutado	EditorialPermissions.update → None	
+en/authentication/authorization	8	453aeef886a5a66fb848fdf58e3ae411d3a54c61dcc6f134a1a9d2ed549feccb	ejecutado	UserRoles.replace → None	
+en/authentication/authorization	9	f456b163b291bcb450e2f7744efd0028250922ba865e94ad842cdde3dba72dfd	ejecutado	ReplaceMemberRolesController.__call__ → HTTP 200, 28 bytes	
+en/authentication/authorization	10	8b47e5e530f565c147416417558fed4628e32e7f167d9a3adef2360f174e8537	ejecutado	MemberAccessController.__call__ → HTTP 200, 51 bytes	
+en/authentication/authorization	11	c2992778e7d470edb72f00f3152a3645fd8c726ba71a21f27bc1494705f026bc	declaración	CanPublishArticles: bases RequirePermissionMiddleware, atributos permissions, requires_all; CanReadArticles: bases RequirePermissionMiddleware, atributos permissions, requires_all; IsEditorialStaff: bases RequireRoleMiddleware, atributos roles, requires_all	
+en/authentication/authorization	12	aa05b8a279f3cb41a2aa30d3b359c0f7a13584be7c3313495e4b9bd5fd881ff6	declaración	Router.export() contiene 1 registros: POST /articles/publish	
+en/authentication/configuration-and-guards	1	187d835069ff01657ff7154b2bd4571aa8f17960ae86ac8a3d15484edd70ebfa	declaración	BootstrapAppAuth construida y validada con su configuración	
+en/authentication/middleware	1	93473c210499e3613966903045c88363eca7910b461ca1a83cca762870309dc6	ejecutado	AccessExamplesController.profile → HTTP 200, 13 bytes; AccessExamplesController.reports → HTTP 200, 30 bytes; AccessExamplesController.guestOffer → HTTP 200, 29 bytes	
+en/authentication/middleware	2	6c8ae29e98cd27639dabab77440f0b75bd2de23d48b429c48241ca45582dbc08	declaración	Router.export() contiene 2 registros: GET /account/profile, GET /guest-offer	
+en/authentication/middleware	3	48e83a96f3697364f01e329d979e8d7d8238860c96afa697456e45939f58a130	declaración	CanReadReports: bases RequirePermissionMiddleware, atributos permissions, requires_all	
+en/authentication/middleware	4	48655b9ee1efea31a27acd6112ca58d69dde0446cf550b51f11ea8adb17340f9	declaración	Router.export() contiene 1 registros: GET /api/reports	
+en/authentication/middleware	5	10d559ce0e11b39878a8e14871b68ddd3354dda9a8013352ba17f9d8d94182ff	declaración	EditorsOnly: bases RequireRoleMiddleware, atributos roles, requires_all	
+en/authentication/personal-access-tokens	1	5ee33840109f4738ac67f8c40872fe3b475ddae5e3cebb9fb823878daee8228f	ejecutado	AccessTokenController.store → HTTP 201, 370 bytes	
+en/authentication/personal-access-tokens	2	02a5b18649150a38a4b84650f081d0becc453d496532755c9abe77fc91815f2e	declaración	Router.export() contiene 1 registros: POST /account/tokens	
+en/authentication/personal-access-tokens	3	3a3fccb644698bfc819dc34a41293e140942d7b8bec6ca7c3535962d1374c3d3	ejecutado	TokenReportController.index → HTTP 200, 60 bytes; TokenReportController.revoke → HTTP 200, 17 bytes	
+en/authentication/personal-access-tokens	4	79c44a8c5ae170654444d221ac879fe446f4d15f82c731d0afecc8fe406c0a19	declaración	Router.export() contiene 2 registros: GET /api/token-reports, DELETE /api/current-token	
+en/authentication/personal-access-tokens	5	ac4266f113d78ad49f042b32af8fc11b5053895974fde55724adb66a7052edd1	ejecutado	AccountTokenController.index → HTTP 200, 157 bytes; AccountTokenController.destroy → HTTP 404, 29 bytes; AccountTokenController.revokeAll → HTTP 200, 19 bytes	
+en/authentication/personal-access-tokens	6	18a9b4d7c71611585f7dd5b1c85c946a0eb6fc7c9e8eb3a3d27a5e75bd5f7b3a	declaración	Router.export() contiene 3 registros: GET /account/tokens, DELETE /account/tokens/{token_id:int}, POST /account/tokens/revoke-all	
+en/authentication/personal-access-tokens	7	72ea3ff9bd8c55f29ab6ed926a98346cc58193ebb91c721d91ed82cca8fe94af	ejecutado	TokenMaintenance.purge → int 1	
+en/authentication/policies	1	2ab4df6c002f53e9167d519893b918ca05f70ee3ddaf524759c1cf34f561f96f	ejecutado	UserPolicy.view → bool True; UserPolicy.update → bool True; UserPolicy.create → bool True	
+en/authentication/policies	2	50493d59b8407dcafbf8a204f7affdf937b15fa478fb9007c0e92d347557d7ce	ejecutado	AuthorizationProvider.boot → None	
+en/authentication/policies	3	1d42290783a63cd67351e87d26851cfd0f8a2a1044747f9b41c0f006d7bb4cee	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withProviders.	
+en/authentication/policies	4	dbe84de6a9e8a997edd92faf6d902157d186859f55828f1ef9caa57310a7f6db	ejecutado	MemberController.show → HTTP 200, 24 bytes; MemberController.capabilities → HTTP 200, 41 bytes	
+en/authentication/policies	5	b855fe3c42a3997a85e4ec2a2886031612f4a35d2ee3336fe8ed210cd44d5a34	declaración	Router.export() contiene 2 registros: GET /members/{user_id:int}, GET /members/{user_id:int}/capabilities	
+en/authentication/policies	6	3e6033ff311f33e7b0673762a8092b53cdce4731900c69524b02aaa84660e601	ejecutado	OwnProfileController.__call__ → HTTP 200, 26 bytes	
+en/authentication/policies	7	50354622cbcb83dc7adfb9d8d1ac90beba1b34ac9ecb55f62a0bdf18749548f8	declaración	CanCreateMembers: bases RequirePolicyMiddleware, atributos ability, resource	
+en/authentication/policies	8	a2e6566e55686b036ce75764dc6d07c5fc51cafc04f107e0c0e83306d79af68a	ejecutado	Router.export() contiene 1 registros: GET /members/create; member_creation_form → HTTP 200, 38 bytes	
+en/authentication/policies	9	5d0cb1d6b731347a2bea07e9c92160c3f63793f6378c52a3bc5335c5016f81dc	ejecutado	ActiveAccountPolicy.before → None	
+en/authentication/session-authentication	1	8e3548f074b80106022201fb7c35193398924fc872808475aafd27b103fa6599	declaración	User: bases Model, Authenticatable, Authorizable, MustVerifyEmail, atributos table_definition, casts, hidden, fillable	
+en/authentication/session-authentication	2	d738dbf84d2155a023f3df869626e22b0e902954f09a5a38e4496833bfa5ffc2	ejecutado	AccountCreator.create → User	
+en/authentication/session-authentication	3	b0eee7eafd03b7e3bb26ccaae4e6946eba0bd00ae8c496d75dd5f59f70f8f604	declaración	LoginSchema: campos email, password, remember	
+en/authentication/session-authentication	4	0fa23d2c22b8d15642279d66b33ed9c7cdd840ff5bc51dcdd5677c6df5eaa3dd	ejecutado	SessionController.loginForm → HTTP 200, 59 bytes; SessionController.login → HTTP 303, 20 bytes; SessionController.home → HTTP 200, 379 bytes; SessionController.logout → HTTP 303, 21 bytes	
+en/authentication/session-authentication	5	790fcf6cd8d5dbcef65bcc6fcd47ed5cac23f982705d1adfed87533876a4ff4c	declaración	Router.export() contiene 4 registros: GET /login, POST /login, GET /home, POST /logout	
+en/authentication/session-authentication	6	ea30ff60a322954f8b1877fce942c98c7cec81a13a2376de338ebb2f1d0ad7b7	ejecutado	SessionStatusController.show → HTTP 200, 55 bytes	
+en/authentication/session-authentication	7	d819d2f90454bcce8f1ff7018cc64de624aed1f23957d4087d5c062ef5711e9f	declaración	Router.export() contiene 1 registros: GET /account/session	
+en/authentication/session-authentication	8	c962c93808e4b3be043faeedb7922f5a013b63fc93dbfad2ec49b934d402bb26	declaración	Router.export() contiene 10 registros: GET /login, POST /login, GET /sign-up, POST /sign-up, GET /forgot-password, POST /forgot-password	
+en/authentication/session-authentication	9	fdee1d0be5509d9a2cdfa65b8822908cf4e2aeb8c2d66ed6f37f57fbcafd3324	declaración	Router.export() contiene 2 registros: GET /profile, POST /profile/password	
+en/http	1	10aca098651f88e68c6f15560689ee6705ec13b34b058eaddc766b5eaf8f08c5	ejecutado	Prueba ASGI/MCP de repetir.py web. GET /greetings/Ada devolvió 200 y el saludo Hello, Ada.	
+en/http/controllers	1	83953fef7333c675fc282ec9d0b48c441a491ec66e0bb0f99aafee9c6edd9675	ejecutado	UserController.index → HTTP 200, 12 bytes; UserController.show → HTTP 200, 8 bytes	
+en/http/controllers	2	7b5395193a0b4c19a5f5d3274342355c91b3e4605204fa20ad246e2e8ea3f48e	declaración	Router.export() contiene 2 registros: GET /users, GET /users/{user_id:int}	
+en/http/controllers	3	9614e930a9080bec0c516d0b32b710529be3329dd2bde1269a1b554d71a713be	ejecutado	UserController.__call__ → HTTP 200, 19 bytes	
+en/http/controllers	4	4a9874caebf53062d10efc5ad8ab6531e7fdd233092d44e8c8007043bcbe2045	declaración	Router.export() contiene 1 registros: GET /user-summary	
+en/http/controllers	5	dd4e11dde7991a1da33d8d789c9cfd4c1cade14ebb932711481a36a920077ec6	ejecutado	StatusController.__call__ → HTTP 200, 18 bytes	
+en/http/controllers	6	69916ab642e55d9fdf2f73a58c0ee7848e9e92d75aeb8e0bdb00aa98fae59711	declaración	Router.export() contiene 1 registros: GET /status	
+en/http/controllers	7	30b5ba38ceac23d83314b9ace8a4b52db67bf0091b0192b7d2cfe09032cd0edc	ejecutado	UserLabelService.label → str User 2; UserAuditService.recordView → None	
+en/http/controllers	8	9a49335a59d460bfe2823ecc97dc63aae41b7be2ed2747175525e8b065a2b4f5	ejecutado	ShowUserController.__call__ → HTTP 200, 40 bytes	
+en/http/controllers	9	35251168ea24c1511460a21cec5f46276998d1ffa14411a2638a363e7abbec14	declaración	Router.export() contiene 1 registros: GET /users/{user_id:int}	
+en/http/controllers	10	f7802e61983ad33d1b34dc7b78eaea307fa41b4cd00467a8f98527d947140c4c	ejecutado	FeedPolicy.before → HTTP 400, 28 bytes; FeedPolicy.response → HTTP 200, 11 bytes; FeedPolicy.exception → HTTP 500, 23 bytes; FeedController.__call__ → HTTP 200, 14 bytes	
+en/http/controllers	11	f0f29397acfb15ddcf7c2ba4efc120e10eb8b00328bf46914abe47ea48f410a8	declaración	Router.export() contiene 1 registros: GET /feed	
+en/http/exceptions	1	d6574d8e314c376702b4c86da69fd1ee91fdbcf43c0f22b102d35d4bd465d2ba	ejecutado	HttpErrorDemoController.__call__ → ValueError de conversión previsto por la guía	
+en/http/exceptions	2	4da0fb71561761410bb4db9e58ccab28617e89717f23ab6f6389a631dda70753	declaración	Router.export() contiene 1 registros: GET /http-error-demo	
+en/http/middleware	1	afc1ef15cc78175dae6bce40f210ba362f3cc3809c240111698c0f6cb0381c48	ejecutado	GlobalMiddleware.handle → HTTP 200, 11 bytes	
+en/http/middleware	2	b1b7fe500e41c73f186e0a642d58b70c28d01b428b1389a14e8c9b907a001bc4	ejecutado	ClientContextMiddleware.handle → HTTP 400, 38 bytes	
+en/http/middleware	3	8ecdc28ed068d46c577fd7a4092155f2bb1709bca24cfcdb9402482b695e2058	ejecutado	ResponseHeaderMiddleware.handle → HTTP 200, 11 bytes	
+en/http/middleware	4	4efa389c8d218085c489f0aa3f6dcab25e1ceedf700a786d311376dbabd6dfde	ejecutado	TimingMiddleware.handle → HTTP 200, 11 bytes	
+en/http/middleware	5	4ccb599c0260fa44d99c686373ff61665c8483f4d3bebc47473e9ebb6408260f	ejecutado	DurationFormatter.milliseconds → str 1500.000	
+en/http/middleware	6	255b543806f2a3927920d1700007868c1976b68d86cf64a7a756e5efd41b4858	ejecutado	TimedResponseMiddleware.handle → HTTP 200, 11 bytes	
+en/http/middleware	7	42672474ab6e3e45aff31420f4ae1f04c7a2e4638361ffe0f95528f75445494f	ejecutado	Router.export() contiene 1 registros: GET /timed-status; timed_status → HTTP 200, 15 bytes	
+en/http/middleware	8	cf1c152675a2a0756fcc38b3a69d1c2fda147eec101a17a4205a388fd2069c08	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withMiddleware.	
+en/http/middleware	9	cecc6c5eaaabadff432032332c567b1a4fe9f37e4fa16d2aa08c0b4eeaf40838	declaración	BootstrapHTTP construida y validada con su configuración	
+en/http/middleware	10	39a48688bbfe1891f9362326bd1477fe5caf1b23123154131ff2d247e7c4c4b4	declaración	BootstrapHTTP construida y validada con su configuración	
+en/http/middleware	11	b2e3f3ea5e472bceb4ac20ba2cb3ada979c9368e26d05f25bc7ad3e5bb548ee5	ejecutado	Router.export() contiene 1 registros: GET /client; client_profile → HTTP 200, 30 bytes	
+en/http/middleware	12	5f5a9b6e0b60eaea78c3e4be5eebe050fb8ca7260f79a4068ac2ff154f633ad7	ejecutado	Router.export() contiene 2 registros: GET /client/profile, GET /client/orders; profile → HTTP 200, 30 bytes; orders → HTTP 200, 42 bytes	
+en/http/requests	1	b1902aaa43bc38f3a4a4fc11e09d96fbd7ce7cbaa7959a3585af9dd222003176	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/preview → 200, 14 bytes	
+en/http/requests	2	fce75c1b04ab592123264e54e95823f0d18a4d8d1a74678b8da3859492f58084	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/json-object → 200, 45 bytes	
+en/http/requests	3	285fa92f29fd9df814fdc3259665b93fd6703a47b33bdb5390bb05812c499793	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/json-value → 200, 15 bytes	
+en/http/requests	4	1e20f60e339bd94c244086b4cc5ff0495a7ccd6072be67260eaba3f7fbb91537	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/urlencoded → 200, 54 bytes	
+en/http/requests	5	e73917f6eea94e19f93c04da4de5eb0168d379326dc3ca9e55f1fc8090f16960	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/attachments → 200, 121 bytes	
+en/http/requests	6	e380fa8b3593483c16280ddf0f4a242decb5869060d65b6e562838a0fd4e921f	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/attachments/save → 201, 77 bytes	
+en/http/requests	7	537dc09d504576208759feb0494a10ed2c033f3d17a0eb34656a4a3f2ad2abb0	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/msgpack → 200, 24 bytes	
+en/http/requests	8	cfcd8f9b3167126c2d5b9d009a1c7bafae5a40a80b296ed97d2cde7b6b6b432b	ejecutado	El cliente construyó su POST MessagePack. Un transporte en memoria entregó los bytes al handler del bloque anterior y se comprobó name=Ada en la respuesta JSON.	
+en/http/requests	9	16101cb0c4757991c3eb9f96e4ee42f639bc5b777a606fcc9f9bf2fe024505dc	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/xml → 200, 42 bytes	
+en/http/requests	10	bbfd9970b0adb02d6bcd26be31d453d8538136c50da09e878c10a287549ed80a	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/text → 200, 30 bytes	
+en/http/requests	11	b2bffa5684b481959440a1be9ee595d86d0570d846072b8362221af25478cbb5	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/binary → 200, 86 bytes	
+en/http/requests	12	53e990f4c0dec383470bb82e8306ebd16cf9f3d9db2ec734d4b4a146ab6e4af5	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/stream → 200, 86 bytes	
+en/http/requests	13	22e921eef8d64167ec0e807060023514a501dfbe4bafb1734a25ec7c99c9a09f	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /request-info/7 → 200, 444 bytes	
+en/http/requests	14	1663b1c18de4c95638c349a00f1ce0eae506761bf15f1ec67bac2af0f771864e	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/registered → 200, 25 bytes	
+en/http/requests	15	100dbbc2abe59b675605299379c5f6fe9d8bd0fa192c801009b44d78aef65153	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/checked-json → 200, 11 bytes, JSON mal formado → 400	
+en/http/responses	1	13a4a04c29fb6fba23625104946397ee4cf8fb5af4e66d9e72b9620dad889da7	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/products → 201, 26 bytes	
+en/http/responses	2	290194f7eed64ea3bf05dfac720ad5e23567c1423b0b93928313ce453c8194e4	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/products → 200, 50 bytes	
+en/http/responses	3	bc8a5a7cf897742fa5d5d558cb8534f23e9deb70564f95ccaa605db593678ccc	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/formatted-product → 200, 43 bytes	
+en/http/responses	4	9a54739fa13b576991f8696a08a45d9ba62183cfaee6ed6c65cc12a3f46fe540	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/products/7 → 200, 26 bytes, POST /responses/schema-product → 201, 26 bytes, GET /responses/checked-product → 200, 26 bytes	
+en/http/responses	5	1f90f1261de29a6960cefd7901e02a6cc7f9c21fb29ab38f998038c3e61137a7	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/text → 200, 5 bytes, GET /responses/html → 200, 14 bytes, DELETE /responses/example → 204, 0 bytes	
+en/http/responses	6	625106c12864a372c126840b807007095b4f280ba737b5d766c1cd3f14a6dca3	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/xml → 200, 68 bytes, GET /responses/msgpack → 200, 19 bytes, GET /responses/binary → 200, 3 bytes	
+en/http/responses	7	e60f6e98b8915ff356c72c0b16bbaddec56d6f6d827a872257be276188f02d2f	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/product-page → 200, 52 bytes	
+en/http/responses	8	7a3d5859a496539f7b5b6ee627eb74232ca92518ede08fd578d42e28785eddae	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/go-to-product → 303, 36 bytes	
+en/http/responses	9	8fc19ab1cc3573e21413c8cc272a450a38637712878f6be069378635ae378bae	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/review-profile → 303, 23 bytes	
+en/http/responses	10	7405d57feddcaf486c4a39070028bfdd97069eff26d22727a88f5dfbfe3a1fc7	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/metadata → 202, 14 bytes	
+en/http/responses	11	72bd7d543d2230fa0084f4c2af9810f749ce61216c95353390d4cfb2dad3c276	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/accepted → 202, 17 bytes	
+en/http/responses	12	ddda779b1256f2a58263a5eb3f5303585db53879630ebe820404afd5e96cb2ae	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/preferences → 200, 14 bytes	
+en/http/responses	13	38736e1d37d395a905777e713f35c3ffbde7db677e1f6954979df789e4608fae	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/report → 200, 14 bytes, GET /responses/report/download → 200, 14 bytes	
+en/http/responses	14	659f4034f6e26e63849d358c9b0aa88f90f7b6f8514555a35ebf38ba5ba57690	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/export → 200, 19 bytes	
+en/http/responses	15	c5dd9cf14651e3dc5bcbc44306955da49b2ec3ce77b63f6c73d342d4f24681f3	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/progress → 200, 171 bytes	
+en/http/responses	16	c067354728fa1f6f648bbfce0614f472b16633651e09eefa7942659e7c1005ec	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/background → 200, 14 bytes, GET /responses/background/multiple → 200, 14 bytes	
+en/http/responses	17	b1ccc0adaa1fad07ade52f8c0c05e967f183390513999b7df8d0e7ec7cbcc5d0	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/template → 200, 5 bytes	
+en/http/routing	1	91187145f4bd7f4a73d7e4c9440eeba3a470ae8b23606a288d7d3283aba716af	declaración	Se ejecutaron las instrucciones de nivel de módulo y se resolvieron 1 nombres importados.	
+en/http/routing	2	cee619bc4c7d7fd55e980d8c1ddc728444a01cb257763a2fe6d5f87749edc26c	ejecutado	Router.export() contiene 1 registros: GET /products; list_products → HTTP 200, 15 bytes	
+en/http/routing	3	724e2deccde492f8cec647c331581ee7969386fa6d931fd01161f89ca3ae1a91	ejecutado	ProductController.index → HTTP 200, 15 bytes; ProductController.show → HTTP 200, 8 bytes	
+en/http/routing	4	140b8f2ccb37121e653d97940cb2814b747ce1789c9de300638e3263f73fc444	declaración	Router.export() contiene 2 registros: GET /products, GET /products/{product_id:int}	
+en/http/routing	5	7fba1207bb1e4129ebf133e31cab39300e729f9605c6fea446ba798b1ecd79e9	ejecutado	ShowProductController.__call__ → HTTP 200, 8 bytes	
+en/http/routing	6	e2a20020d31c8d082134605b2ef4c3b1681642800e5d2c3bd9a1a4824bfb31be	declaración	Router.export() contiene 1 registros: GET /products/{product_id:int}	
+en/http/routing	7	42701de676dc78f1bac23eebb831cef94f1a87e6b1e38bcbabc0a7c6e9aad685	ejecutado	Router.export() contiene 1 registros: GET /products/{product_id:int}; show_product → HTTP 200, 8 bytes	
+en/http/routing	8	9b65ccfb2445e3b9e79d88c1b0b26e2b3ae438cfcd63c66b95c471f287618e7d	declaración	Router.export() contiene 2 registros: GET /api/products, GET /api/products/{product_id:int}	
+en/http/routing	9	85d41a9950884ee0ef9e2bc1a287abe0c8425032e7c75a2ab9a20cbf0909e8d1	ejecutado	Router.export incluyó fallback; not_found → HTTP 404, 32 bytes	
+en/http/validation	1	cfe03b9b861fa98e9769832b2a6c3574713f2858eb3433eb24481e4f6980955f	ejecutado	ProfileInput: campos name; ProfileOutput: campos name; ProfileController.__call__ → ProfileOutput	
+en/localization	1	3040e2202e8643e2b3b514f314be1074ed0e6b1898866450de77702fe65cfad3	ejecutado	QuickTranslationController.show → HTTP 200, 33 bytes	
+en/localization	2	c4cd88961f038add2689d9dda0690109d4e674b55a0c8dbd57f7064f413643d0	declaración	Router.export() contiene 1 registros: GET /hello/{language:slug}	
+en/localization/application-and-views	1	621800ab86393f01aadaae70175837073a705b88fc9778e6ca78059e54928fc6	ejecutado	El catálogo vacío pasó a contener {} y un salto de línea. El catálogo existente conservó su traducción.	
+en/localization/application-and-views	2	0e33b25d18d976f73a7832aef0df42a206409e324f5a309da978be097f7e5109	declaración	Se ejecutaron las instrucciones de nivel de módulo y se resolvieron 1 nombres importados.	
+en/localization/application-and-views	3	14858ae9bcb0ee390dbdba3c6e6d9e9f9460e699bcce316fe08d7dc2f32e5ebc	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports/es → 200, GET /reports/en → 200, GET /reports/fr → 404, GET /greeting/es → 200, GET /report-summary/es → 200. Se comprobó el contenido renderizado.	
+en/localization/application-and-views	4	5d782bfa5f150f94f55ae2d77ad3330373b176b33bb086d451e7b86b6a08a145	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports/es → 200, GET /reports/en → 200, GET /reports/fr → 404, GET /greeting/es → 200, GET /report-summary/es → 200. Se comprobó el contenido renderizado.	
+en/localization/application-and-views	5	2cf9784a7d4ce1aa34b9227541356a987c088424b7f5f4719b86f95d52c24c84	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports/es → 200, GET /reports/en → 200, GET /reports/fr → 404, GET /greeting/es → 200, GET /report-summary/es → 200. Se comprobó el contenido renderizado.	
+en/localization/application-and-views	6	d8cb3806f89971748d0683da29e9313ca3b90548b6d1648ad4441b33c69929f9	ejecutado	ReportNotification.subject → str 2 informes; build_notification_subject → str 3 informes	
+en/localization/messages-and-locales	1	14488d5486d388f3b368e47d83ef8c31cbabd328b626575d704365dc1a357e34	declaración	BootstrapApp construida y validada con su configuración	
+en/localization/messages-and-locales	2	241d9e22900a835827a9e1f955178ca2d19233c1e735755b3105b0cd796696d3	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withConfigApp.	
+en/localization/messages-and-locales	3	92aecf9864f5eb88933c111cf5fde501d34b2e2a78dd8e75119cf08b048414f7	ejecutado	build_translator → Translator	
+en/localization/translating-content	1	a738e9d1881a69fdc7ea70a9058013e01b9b4ca1dde03614d60ebc1e82602c89	ejecutado	WelcomeMessages.forUser → diccionario con greeting, title	
+en/localization/translating-content	2	414cb399ecaf0f9fd5f4dfc400fd7c0dd68586e91a3b6fe7c262110d924438e1	ejecutado	ContactMessages.preview → diccionario con contact, pending, variants	
+en/localization/translating-content	3	e739d58bc472386df5b59ffb58be0a55beda8cac73ee0614764ae85bc0ed5b2c	ejecutado	TranslationStatus.inspect → diccionario con available, missing, missing_exists, text, translated_here	
+en/localization/translating-content	4	8848bd9060bfc1e8f7d9ecc643850de77ec2775a41d45b1c89e3bf0e6ae70adf	ejecutado	ReportMessages.summary → str 2 informes	
+en/localization/translating-content	5	ed5363085b5b3f018e6af545e7b41615b4da22555c35a046bbc2235caac4370d	ejecutado	InventoryMessages.stock → str Pocas existencias: 4; InventoryMessages.notifications → str 4 mensajes	
+en/localization/translating-content	6	5f531c27461a48f7e55d488e2b6849601fa2cc253b8e4959451cc63c7370afe0	ejecutado	ItemMessages.summary → str 2 artículos	
+en/mcp/advanced-workflows	1	928e26906c6c2e693518d8dfce20aa4de1189effd1ce4ea6dbfb44dfdc80bc94	ejecutado	ReportSource.collect → list; ReportTool.handle → iterador, 4 elementos; ReportsServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/advanced-workflows	2	9dd5a955696d73ac899ef62438943b9541eaee7cb301d730192f14cc691e2472	ejecutado	ConfirmExportInput: campos report_id; ConfirmExportTool.handle → InputRequiredResult; ExportServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/advanced-workflows	3	861bf7938fb6557a426ac931bbf794a4a01886abf931af68d728af0a27b2fa3f	ejecutado	ReportStatusResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; StatusServer: catálogo compilado con 0 herramientas, 1 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/advanced-workflows	4	e2accd26855ee24b7e6010a6dc0c36c834921ba43127318a1abd2efa54b14ea7	ejecutado	notify_report_status_changed → None	
+en/mcp/advanced-workflows	5	da398712fa9a18efa4bcf6d7e306b55e383c15eb306fa6416b99cdc6f009f54c	ejecutado	ProductSearchInput: campos query; SearchProductsTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; CatalogServer: catálogo compilado con 2 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/advanced-workflows	6	76dcf3f8d6d08d0318889ad3876c91857b828f4504f8d666647643295dfd3a98	ejecutado	EchoParams: bases RequestParams, atributos value; EchoResult: bases CompleteResult, atributos value; echo → EchoResult; ExtendedServer: catálogo compilado con 0 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/prompts	1	a56edd4e91877e5be6ffea0bf3872be4e89fb704c5e332a68be2734f7ef4e8fd	ejecutado	GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/prompts	2	8dc3e8504642569026c075b3462497ada64a9b6f53cf9b47579cdbb0bc26d9a1	ejecutado	GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingPrompt.complete → Completion	
+en/mcp/prompts	3	98712fbd590ce7870c146e86fec182fa8a90e6cd5c512cc1c213651338adac28	ejecutado	ReviewPrompt.handle → tuple	
+en/mcp/prompts	4	d9ef19021b7209522e704661bab50dd64af28c5c2c8cdbb98a9e6d64e04dc3d9	declaración	GreetingServer: catálogo compilado con 0 herramientas, 0 recursos fijos, 0 plantillas de URI y 1 prompts	
+en/mcp/prompts	5	8c4e027c54fe85984e649532264a95e3c78c56d375bd0df9ba4bcbb12f7b0417	declaración	Mcp.servers() contiene http /mcp/greeting: GreetingServer	
+en/mcp/resources	1	ad2b057102bf3ac7bb0a84a82ded0f2ef1ec3839d7d2ee3e37d2e906dc443a6a	ejecutado	GuideResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+en/mcp/resources	2	5e25e01e29cc9103dd60623e6291e43d4486f5885b89a5905e0fa75fbd279bc3	ejecutado	GuideResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+en/mcp/resources	3	008cbf78ea988eaed1403e7410280fc459f48ecd095be9d847dc6a44b0e5111f	ejecutado	GreetingResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingResource.complete → Completion	
+en/mcp/resources	4	b2ce57efa264505991ccd2475b24b86136b989fe65f4282c9f7d6b110bdfeaf5	ejecutado	SearchResource.match → None; SearchResource.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/resources	5	5d301637dcb6826febaafe904585bb7399f80dca1649ae3750d479ee679257e9	ejecutado	GreetingJsonResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+en/mcp/resources	6	653206a7e77b43ab33ae62457449bccfe899a19e6e91796fa35d1bcc620f6427	ejecutado	BinaryResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+en/mcp/resources	7	1112bdacaf72f099ceb3a652cb8b164e97a6bc7d6d242f10198e298af8a6615c	declaración	DirectoryServer: catálogo compilado con 0 herramientas, 1 recursos fijos, 1 plantillas de URI y 0 prompts	
+en/mcp/resources	8	a8ea9e58608f47777e28814eb8c02125df91a10a17690f3989f6a084121f9c84	declaración	Mcp.servers() contiene http /mcp/directory: DirectoryServer	
+en/mcp/resources	9	fa7e36ef39d87f96a9051672bdc5d8cee7f011fb84bca8ac741aa30badca0b2e	ejecutado	PrivateGuideResource.authorize → bool False; PrivateGuideResource.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/resources	10	088fc49b8ea5ad91f5ada87668630c0e8bf90559b12e8aa1e99a429ccef878ae	declaración	DirectoryServer: catálogo compilado con 0 herramientas, 1 recursos fijos, 1 plantillas de URI y 0 prompts	
+en/mcp/resources	11	8e12cde6eae8c91e79a9682ea5ccc3783b2076a55fdb4579908740b7545701cb	ejecutado	publish_greeting_change → None	
+en/mcp/responses-and-content	1	a1283d6777a07409bf7277d8a7fb9b97af2f329e1a8cc886861e1b8ab37b49ef	ejecutado	ReportSummaryTool.handle → list	
+en/mcp/responses-and-content	2	927e30cc5e2f7cebfc625e7714c4342257d6142463c64a3fb4daf7aea6939403	ejecutado	OrderSummaryInput: campos order_id; OrderSummaryOutput: campos order_id, status, total; OrderSummaryTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/responses-and-content	3	f669bb8e98dfa3896a53934e9da8e89f9c70101e1bf623f867096d7b42339038	ejecutado	BrandAssetsTool.handle → list	
+en/mcp/responses-and-content	4	75a0a5e93d964fdaeb743bf30a7fce5cdb27a343300b7509b95eac91465d9c2f	ejecutado	Pasaron las tres aserciones del ejemplo sobre el valor JSON, el binario MessagePack codificado en base64 y la cabecera CSV.	
+en/mcp/responses-and-content	5	60d9382095fb857c6ad0cbc1d28175b90741451dcd859504793612392eeea983	ejecutado	ReviewOrderPrompt.handle → list	
+en/mcp/responses-and-content	6	342ab44fd6b89a94045c086b9d086f2585dc395082340f4ecbc047426ca66f14	ejecutado	OrderLookupInput: campos order_id; FindOrderTool.handle → McpResponse, rol user, contenido TextContent, is_error=True	
+en/mcp/responses-and-content	7	5fb46f99c552cb3c1e4231904a974e86a86a038b7f0994c4fbb1aa1de52f88ab	ejecutado	Se verificaron las aserciones de metadatos de respuesta y de contenido, la prioridad 0.8 y que el original conserva los metadatos vacíos.	
+en/mcp/responses-and-content	8	faadde3e0b7bb6e50ba5efe3a299d0ea659507359b01136a3c7b147ba2d56d59	ejecutado	StoreHoursTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; PublicCatalogResource.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/responses-and-content	9	4540126bac71d3897e9228ec5b6a0de32ac00b0b020830428c039c537f859217	ejecutado	ExplicitResultTool.handle → CallToolResult	
+en/mcp/servers-and-routes	1	40dded986642e8a56773014c7875be04a5d83dd14027f951e4dc57b9eeeadb43	declaración	DemoServer: catálogo compilado con 0 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/servers-and-routes	2	e4ca80568c08a297c6827587397667d831af04fa88af2078d45bde76609c0cab	ejecutado	GreetInput: campos name; GreetTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False; DemoServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 1 plantillas de URI y 1 prompts	
+en/mcp/servers-and-routes	3	2414584ab5ce487f13feae7066223aaec78bc5aee3062832785ecafa7ad9ada5	declaración	Mcp.servers() contiene http /mcp/demo: DemoServer, stdio demo: DemoServer	
+en/mcp/servers-and-routes	4	bf12ce4ceb286c2c2c2c948b2023e11b7076c124e4f076d1bf392ff1fb6cc045	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+en/mcp/servers-and-routes	5	a5d644fa8ae702752d5a67a34999bf0410d3441d05613c0476fb0e30e8ab3a36	declaración	SupportServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/mcp/servers-and-routes	6	7feeec7960ee025a555d95c5c864f98fbf71eb2f1a93a9d3c124b3591d7ef60c	declaración	Mcp.servers() contiene http /mcp/demo: DemoServer, http /mcp/support: SupportServer, stdio demo: DemoServer, stdio support: SupportServer	
+en/mcp/servers-and-routes	7	65df08c66b7a92911f3dd77830e8786ad7ab6d42c8de940f75b5e9362e791573	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+en/mcp/servers-and-routes	8	9110fcf15d959309a3814d298c3ce8a31ac60750bdd49fa8b5d96ee95551caa9	declaración	DemoServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 1 plantillas de URI y 1 prompts	
+en/mcp/stdio-and-configuration	1	39888913bfe04bd02e923b631dabb3dc6eb587d75f6f356d7f8c9ba1712b35bb	declaración	Mcp.servers() contiene stdio demo: DemoServer	
+en/mcp/stdio-and-configuration	2	cab9d31b12fec4bf9ad1d51e537ce546599195d6253dbd81aab32121cf77a1af	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withConfigMcp.	
+en/mcp/stdio-and-configuration	3	00708f6de0b5bc5c43aafd3dabb28a806be60e5c5406291c954cf9eb01354005	declaración	BootstrapMcp construida y validada con su configuración	
+en/mcp/testing	1	3b67b5d3c672237b1547383093d0198f3e0ed0084e9558d3693bd8dce76154d0	ejecutado	Prueba ASGI/MCP de repetir.py web. Reactor ejecutó TestGreetingServer con el McpTestClient, su servidor y su herramienta; pasaron sus aserciones de protocolo.	
+en/mcp/tools	1	98160d0d77af56e644799f234ebd21381a2ab9a452d80fe6a45392da2a339ed2	ejecutado	EchoToolInput: campos message; EchoTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/tools	2	c7ba8ace54123d6c0848f7556babe64e544c77869e362af80ce89ac25e22381d	ejecutado	GreetInput: campos name; GreetTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/tools	3	0b9eeb9884913da6dfb6255c336375808cc3952711d33096f3015d26da74276c	ejecutado	SummaryInput: campos values; SummaryOutput: campos count, total; SummaryTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/tools	4	1a44acf8c30e9d66a0276adfc3ffdecce360677d1defce92522513e83896f88c	ejecutado	GreetingService.greet → str Hello, Ada!; NameFormatter.normalize → str Ada; GreetInput: campos name; GreetTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False; DemoServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 1 plantillas de URI y 1 prompts	
+en/mcp/tools	5	a750671191df37b429f7e17119c4e55dab4a010b76c3fe1dfea2d04e94676591	ejecutado	PrivateInput: campos message; PrivateTool.shouldRegister → bool False; PrivateTool.authorize → bool False; PrivateTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/mcp/tools	6	d62691ba72f31bb07e5c54d913a82685ff06da96e7d561b3a9083c1bdf987ace	ejecutado	main → None	
+en/realtime/chat	1	74ed93beccfdf51aa59714d599e2196f76503e941db6dd5ac1908b9e84b70071	ejecutado	Prueba ASGI/MCP de repetir.py web. Un peer ASGI abrió el Hub, recibió ready y llamó a publish. Se observaron la entrega al grupo, delivered=1, failed=0 y la finalización.	
+en/realtime/chat	2	a7885996de6956af955ed8e5bf937b33f8e463f5d9bec26827e846334034bb05	ejecutado	Prueba ASGI/MCP de repetir.py web. El peer conectó la ruta /realtime/chat/docs, invocó publish y recibió el evento y la finalización.	
+en/realtime/chat	3	f6336b0022c81264598c1b6d1f7c01663cc1000c77242fba1d00241541dc8bb5	declaración	Router.export() contiene 1 registros: GET /chat	
+en/realtime/groups-and-deployment	1	3316bd75404fa32db32122d769ef0955ac826e74db8dc2d47cd3bf8dca99f888	ejecutado	Hub compilado: announce; NotificationHub.announce → diccionario con failed, sent; eventos del peer ASGI: websocket.accept	
+en/realtime/groups-and-deployment	2	ff4c04ca15b0f5ebbce23b709516ba3bceeb508521c9c7af6953db904bfd1cff	ejecutado	Hub compilado: join, leave; RoomHub.join → None; RoomHub.leave → None; eventos del peer ASGI: websocket.accept	
+en/realtime/groups-and-deployment	3	e0a7b46ed89b574726c9e5ac72b7a320eae15b4de2123db76367e3fc6a8f7a70	ejecutado	RoomNotifier.announce → diccionario con failed, sent	
+en/realtime/groups-and-deployment	4	c7150efc890468962fe22374c1a9aa93943642ea1f3b1397b132fd22a14a74a5	ejecutado	RoomRefresh.send → int 0	
+en/realtime/groups-and-deployment	5	36c9aefc1a2294aab3a6e90497b67d2dcdc76f70452e0248c03f2698a4985cad	ejecutado	RoomPresence.counts → diccionario con hub, room	
+en/realtime/hubs-and-methods	1	0be7ba8130e09e7006655f657b79110005b1793ac019d4a0138f01ec313af1db	ejecutado	Hub compilado: echo; ChatHub.echo → str Sample; eventos del peer ASGI: websocket.accept	
+en/realtime/hubs-and-methods	2	7d006f7b869266d244bc74d4a309f5cf0d1a6626f66d4895870c72b729275389	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/echo	
+en/realtime/hubs-and-methods	3	ebe31373af8a165faddebdf46801c532d1a295008da50d7a7702d5ae1d90c107	ejecutado	Hub compilado: sum; MathHub.add → int 9; eventos del peer ASGI: websocket.accept	
+en/realtime/hubs-and-methods	4	2045652e96c3c4861e773d84f5a0a43fabc384b273c853afb802e91a5a50c755	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/math	
+en/realtime/hubs-and-methods	5	a2dac2eb633fb3d1d18d04dc9b054785acfc936eb1d1acc91596d92fe810d239	ejecutado	Hub compilado: search; SearchHub.search → diccionario con limit, term; eventos del peer ASGI: websocket.accept	
+en/realtime/hubs-and-methods	6	27f8781d3738c3b704ea0df03d85ad1ee9d539c0d71d9342f03cb75531eb2464	ejecutado	ProfileInput: campos display_name; Hub compilado: preview; ProfileHub.preview → diccionario con display_name; eventos del peer ASGI: websocket.accept	
+en/realtime/hubs-and-methods	7	8fb151a2d23ab9ff1908125aa28d87595881da1bca167feaf0ffde36d44df3c7	ejecutado	MessageFormatter.format → str Sample	
+en/realtime/hubs-and-methods	8	9865653d0b99a25ee00977c8646ede5df7e94979fdf7d5b58a3564ae5cf198d4	ejecutado	Hub compilado: preview, previewOnce; PreviewHub.preview → str Sample; PreviewHub.previewOnce → str Sample; eventos del peer ASGI: websocket.accept	
+en/realtime/hubs-and-methods	9	5275434aeb8c59307c1b94ab4ee8eb33d4149ee8f7419d2b04246259cee1bc73	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/preview	
+en/realtime/hubs-and-methods	10	aeb1a91e3f410bdce942b596e34fbe6c69e09b975c5c40f22512f72772ba1ce5	ejecutado	Hub compilado: current; ProjectHub.current → diccionario con project_id; eventos del peer ASGI: websocket.accept	
+en/realtime/hubs-and-methods	11	fea0c67570a338325a87fe067df6b8f3f8be00c58e7161fb4799e2af1f38e152	ejecutado	Hub compilado: cancel; OrderHub.cancel → diccionario con cancelled; eventos del peer ASGI: websocket.accept	
+en/realtime/javascript-client	1	6c2ed14e9ab981f9caade74205c987f135706940795dc72d258996b03a481e44	ejecutado	Router.export() contiene 1 registros: GET /assets/orionis-realtime.js; realtime_client_module → HTTP 200, 17 bytes	
+en/realtime/protocol-and-streaming	1	6cc6bfc77759df95832d70d1877b5993d4f8ac06cea7913b369fdd95c5b1935d	ejecutado	Hub compilado: updates; FeedHub.updates → iterador, 2 elementos; eventos del peer ASGI: websocket.accept	
+en/realtime/protocol-and-streaming	2	f178736363ecd26bc37f703dbf1f500563c484a6f4b32b738323200e31c07e9d	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/feed	
+en/realtime/protocol-and-streaming	3	a7c3769e950e932f55e72cb9df9676ce94db9df09341e91173882d541d0c1bbf	ejecutado	Hub compilado: ask; ConfirmationHub.ask → bool True; eventos del peer ASGI: websocket.accept, websocket.send	
+en/realtime/routing-and-lifecycle	1	89c77f0119b31cb00fd4536d6cd99462a894785861814aa52c43a2cc820e3501	ejecutado	LiveDemoController.socket → None; LiveDemoController.progress → HTTP 200, 184 bytes; eventos del peer ASGI: websocket.accept, websocket.send	
+en/realtime/routing-and-lifecycle	2	d5f64ff63a83c51c8a33ec8d3a44049c4b6d428eb8d6bfa6d2b0a8c6ca778f36	ejecutado	Hub compilado: where; StatusHub.where → diccionario con channel, connection_id; eventos del peer ASGI: websocket.accept	
+en/realtime/routing-and-lifecycle	3	e2f929feb039a4bec3ba3515d8113ebccbd387b7b3d271872298c0f54cd700de	declaración	Router.export() contiene 2 registros: WEBSOCKET /live/socket/{channel:slug}, WEBSOCKET /live/hubs/{channel:slug}	
+en/realtime/routing-and-lifecycle	4	3bb71454f1803ebefc4471983d5d038e326d5fd8015055876e43dbc7fcae7216	declaración	Router.export() contiene 1 registros: GET /live/jobs/{job_id:int}/events	
+en/realtime/routing-and-lifecycle	5	f347b668a5cf1923990b6f2d5a799e61515d2d88d7dfed2133f64671096cf2ae	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+en/realtime/routing-and-lifecycle	6	7707da73cba27ca0c4ae5c9f8c8b1e403b65c5acafb8d98144e6b44170d38395	declaración	La lista de archivos declarada conserva routes/websocket.py y routes/realtime.py en ese orden.	
+en/realtime/streaming-and-sse	1	0466cd04999efd00db2243fe277f0897d482e507e9e17a0560db92a44e943208	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+en/realtime/streaming-and-sse	2	0ec333f67ce5f782d43d48c05dd35701dca05b3861b22c766946d2ececeaf673	ejecutado	"ReportEventFormatter.format → str {""report_id"": 7, ""percent"": 7}; ReportProgressSource.percentages → iterador, 4 elementos"	
+en/realtime/streaming-and-sse	3	c341176bc7bb97008eac74f11605aae6c0b8b6de7aecaf51679064df6a867b52	ejecutado	InjectedReportController.events → HTTP 200, 249 bytes	
+en/realtime/streaming-and-sse	4	dfc2ddf8e0a50b73fbaac958318d58f4a77419fd7985c8eb4c3d72d6115016bb	declaración	Router.export() contiene 1 registros: GET /reports/{report_id:int}/dependency-events	
+en/realtime/streaming-and-sse	5	f913f611680639645f9539d913bd04051c20b39d64daeb22cae3c13aac53a643	ejecutado	ReportProgressController.events → HTTP 200, 310 bytes	
+en/realtime/streaming-and-sse	6	b6895e8fab883f5aeb2d691f4206196a5ffc5d9bd80a5e84464b916f38143b31	declaración	Router.export() contiene 2 registros: GET /reports/{report_id:int}, GET /reports/{report_id:int}/events	
+en/realtime/streaming-and-sse	7	6f058c379d3b6b420274c3ca0beddd133334d11195f0cb81a2de8ec26d61a3bb	ejecutado	La fachada y el constructor directo produjeron los mismos dos eventos SSE. Se compararon los bytes de los campos event y data y el separador de cada evento.	
+en/realtime/streaming-and-sse	8	bd37be4f611dd27c109acbd5d4d2d8e20c00883ad6eb6738df875a12005ea981	ejecutado	Pasaron las cinco aserciones del ejemplo sobre el evento notice, el identificador 42, la terminación, los datos multilínea y el heartbeat.	
+en/realtime/streaming-and-sse	9	6521cb4a685e1d5350111dfa83ee0d0dcaac80637eb8b815549d37b4eb96efbe	ejecutado	queue_events → iterador, 8 elementos	
+en/realtime/streaming-and-sse	10	d1a7a027726444be918e6e5cbdceff35d6ba5cc050f35a8206f0318552a21c54	ejecutado	ReportExportController.__call__ → HTTP 200, 59 bytes	
+en/realtime/streaming-and-sse	11	2b609b224e0bdf0be1b5f78ca990c11d3e31f338b0afda1572a7fe5ce1b1d466	declaración	Router.export() contiene 1 registros: GET /reports/{report_id:int}/export	
+en/realtime/websocket	1	c9b8b6edc72a32adeb29edba64fd7ef82e1e4112c8f7d9cec49ded99f2904ca9	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+en/realtime/websocket	2	427bcb6917091e3a7b4bebb388787b8b7f59e5fa1fb3ec86846f71d77f6ae2f0	ejecutado	ChatSocket.__call__ → None; eventos del peer ASGI: websocket.accept, websocket.send	
+en/realtime/websocket	3	ede961b7d0f791710807217486fe6ff925cfcf4dcc7e614a7bb6c3203f591113	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/chat	
+en/realtime/websocket	4	bab2103f706c271d81ea1e6ce04329195824ce0223cd6ce9fedd46196aa62e4b	ejecutado	MessageFormatter.format → str [lobby] Sample; ConnectionTimer.elapsedMs → float 0.08	
+en/realtime/websocket	5	592bf8bf25b1566b459a72bc2ce6c29406a365c567f4b9b6f680600d1dff49d0	ejecutado	DependencySocketController.__call__ → None; eventos del peer ASGI: websocket.accept, websocket.send	
+en/realtime/websocket	6	62e299756ea0c640bcb8bfa2b2211734290d050c1f7e674db1ee454d3c0d3a32	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/dependencies/{room:slug}	
+en/realtime/websocket	7	d8f7e5357087e97fdeac0278adc81cff31786d6f78794fbc61e043f3cbbf8624	ejecutado	dependency_status → None; eventos del peer ASGI: websocket.accept, websocket.send, websocket.close	
+en/realtime/websocket	8	29fa4d3a8fd646bc38d1cea5bcfea8d36d3e426b80b972a7fc0714aecd71ee98	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/dependency-status	
+en/realtime/websocket	9	a429c418a893c1a7467b730af453fb13708951d401de86cfe35298a5172ffa10	declaración	SocketMessage: campos text	
+en/realtime/websocket	10	8104b061662dbb5b0359ed4f4a55d1ec676ebfe23c7b814d4f3f43af8dd83d14	ejecutado	MessageSocketController.__call__ → None; eventos del peer ASGI: websocket.accept, websocket.send, websocket.send	
+en/realtime/websocket	11	751f98975129fb27a60ab586cae063890e01d34cdf1077936371eb75d9f04ffe	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/rooms/{room:slug}	
+en/realtime/websocket	12	d05c5b924d9fdb5aee42630e94888a401bd7e4fe3cd4b6977cb1a633daf792e6	declaración	Router.export() contiene 1 registros: GET /socket-demo	
+en/realtime/websocket	13	f545950ce714956cf585eb24f1a4e384f229a999d962a9382d9cd71213834e2d	ejecutado	mixed_echo → None; eventos del peer ASGI: websocket.accept, websocket.send	
+en/realtime/websocket	14	169c786299940f74f7239d8297a38422b5aaee345d1ca5e92b6cb55802284eb4	ejecutado	ConnectionDurationMiddleware.handle → None	
+en/realtime/websocket	15	5bf0e35dcf892dce0bfb41db3362fb58cfea2772eb69e61b97509bbc180a1b63	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/dependencies/{room:slug}	
+en/realtime/websocket	16	bbad465c397d14ead4b70a3a994fd336057fb1ca4e468224d93340e110c3cebd	ejecutado	RoomSocketMiddleware.handle → None	
+en/realtime/websocket	17	ce32a4f77ac89f061ab914cb16df69060dd8a3d27beff8694830a7d741845782	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/rooms/{room:slug}	
+en/realtime/websocket	18	ec10174961393a868b97a6b6f4f9e44a0d78994d99afe9be1ed51a70d89fb1b3	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/rooms/{room:slug}	
+en/realtime/websocket	19	a1b317ad1c966a1116304a44a2cd830739316923945272c131764702bc99b91a	ejecutado	close_for_policy → None; eventos del peer ASGI: websocket.close	
+en/realtime/websocket	20	8dc2247fa9bb32d987a61f3f64964b2a24b2cfaf137c46648210f850e3825c30	declaración	La configuración HTTPWebSocket conservó 128 conexiones, 1 MiB por mensaje y el origen http://localhost:5173.	
+en/sessions	1	816fd87926834b7b7848429d6f125cc9cac46439380c46416d44f1b6ec718417	ejecutado	Prueba ASGI/MCP de repetir.py web. El formulario emitió un campo CSRF, el POST respondió 303 y la preferencia dark persistió después de que el flash de confirmación caducara.	
+en/sessions	2	854f7cc2768c677c34758a5ef0067d48c1a9212f58421102130463e5606c3784	ejecutado	Prueba ASGI/MCP de repetir.py web. Las dos rutas GET y POST registradas sirvieron el formulario, guardaron la preferencia dark y conservaron el flash una sola visita.	
+en/sessions/configuration-and-security	1	44baad5c226593d1c91a0f9e3e18fd70d8667d9b02b92b22a9a2b0187cd43833	ejecutado	Router.export() contiene 2 registros: POST /session/rotate, POST /session/reset; SessionLifecycleController.rotate → HTTP 200, 41 bytes; SessionLifecycleController.reset → HTTP 200, 30 bytes	
+en/sessions/state-and-flash	1	91ff37ea760e9954cff329de03c97ccbba80a758b58a617085fc5d1e784d9bd0	ejecutado	PreferencesController.show → HTTP 200, 34 bytes	
+en/sessions/state-and-flash	2	6877e4965844c3968f0ce74b213a3284738248cfa144363c27ea9b08a4a9f0db	ejecutado	LocaleController.choose → HTTP 303, 24 bytes	
+en/sessions/state-and-flash	3	d45d0477dbf842d46b94ba9eaa2cfde4ae90b90f8507c1668c28ee9193d3ddc0	ejecutado	LocaleSummaryController.show → HTTP 200, 15 bytes	
+en/sessions/state-and-flash	4	846bcc2248364ce347faff60b295fd60566a64986cb1bb82fef1d88e2b58d4bc	ejecutado	SessionSummaryController.show → HTTP 200, 15 bytes	
+en/sessions/state-and-flash	5	77a3cd09cab2305c35a246b3be2afd7b6c349162a660447b71be74389dea8086	ejecutado	WizardController.advance → HTTP 303, 31 bytes; WizardController.restart → HTTP 303, 22 bytes	
+en/sessions/state-and-flash	6	38d141b2ab5a1a2a76f43c31313a990c6ce49cf54d5a98b7d260e77f989bc722	ejecutado	NoticeController.publish → HTTP 303, 23 bytes; NoticeController.show → HTTP 200, 27 bytes	
+en/sessions/state-and-flash	7	19910a789d7754a15cc336585ab157270c33acd2435aa33d77ee477f8a4af73b	ejecutado	DraftController.edit → HTTP 200, 733 bytes; DraftController.save → HTTP 303, 21 bytes; DraftController.discard → HTTP 303, 21 bytes	
+en/sessions/state-and-flash	8	83110dfc055e6b18ab14198a8fc2ce69e0a939af8555781756890407ca10374f	declaración	Router.export() contiene 3 registros: GET /draft, POST /draft, POST /draft/discard	
+en/sessions/state-and-flash	9	a066b20c0de2ed60d965cafdae5505c5f2fc48ed5237a5772dd10c5933ea9c7c	ejecutado	DraftPreviewController.show → HTTP 422, 884 bytes	
+en/sessions/stores-and-concurrency	1	4afaa579807587f3f8dde2810fae030bdbffc7b92e3361fd2e7b3fb043e99925	ejecutado	DisplayPreferencesController.compact → HTTP 200, 64 bytes; DisplayPreferencesController.show → HTTP 200, 64 bytes	
+en/sessions/stores-and-concurrency	2	f7c62ac89dddbdd9fee8b111ee43733c34575a51f20fa14605fa98a85f0d4781	declaración	Router.export() contiene 2 registros: PUT /settings/display/compact, GET /settings/display	
+en/validation	1	26fba29aa3935347632fea15f1992b573cf580b5503ee40ca85f7e6f342bd40d	declaración	UserSchema: campos name, email, age, newsletter	
+en/validation	2	570cb5688e76f1b69e6948f5758147ce9940d4528f3f1ab8c5c90dc1a9208301	ejecutado	PreviewUserController.__call__ → UserSchema	
+en/validation	3	a0fc9b553c4eccfd278f9957f99f099a9dd0f5e9c6c5f05f363ae98f3cd814a6	declaración	Router.export() contiene 1 registros: POST /users/preview	
+en/validation/application-rules	1	84c1c62a2b4d8f288339fbcccb7f8bc0ce873e07b1041d234ce05de02430a4f2	ejecutado	ReservationInput: campos name, reserved; validate_reservation → ReservationInput	
+en/validation/application-rules	2	a0d41b32b0bc4716e9b70bcdc2f42a73283feaad67bb2da6f3224796bec72813	ejecutado	Even.enforce → bool True; Batch: campos quantity; PreviewBatchController.__call__ → Batch	
+en/validation/application-rules	3	5aeff0c7fe2fff4dc33cf9fb1e7428bbe947b484960919734c7b5c41db0044e1	declaración	Router.export() contiene 1 registros: POST /batches/preview	
+en/validation/application-rules	4	0ce73d672eeaeb4d298ddaa5ae6b9a9edccea87d34ccf96df2a7b19207ca475c	ejecutado	ResolvableHost.enforce → bool False; Server: campos host; CheckServerController.__call__ → Server	
+en/validation/application-rules	5	413f6b75a88985a6be4e4fbd62c53ed428c9388f77dc96e9f2ddfd615bb4fdcf	declaración	Router.export() contiene 1 registros: POST /servers/check	
+en/validation/constraints-and-reference	1	49133dc6d3a969eb71eae10f15cea3cea16c2a8d3144aa8ce491c1d4539ead8d	declaración	Se ejecutaron las instrucciones de nivel de módulo y se resolvieron 6 nombres importados.	
+en/validation/constraints-and-reference	2	ff3bcd9ec3a51802e5c354d2a69981337057a23461223e38ae116d99ee2428b0	declaración	Router.export() contiene 1 registros: POST /validation/example	
+en/validation/constraints-and-reference	27	ca2bd35bb7032ad83efd8b00ae0b3be069975f6652ac26aee1ab151e28bf3763	ejecutado	ReferenceSchema aceptó los datos válidos y devolvió ValidationException para reference.	
+en/validation/constraints-and-reference	31	abcd3e3c4b7fefde20cb975bb0f3cc1c94d7647014e58858f6bf3307f8562eea	ejecutado	RangeSchema aceptó los datos válidos y devolvió ValidationException para minimum, maximum, value.	
+en/validation/constraints-and-reference	36	e0ce9e55c561943be2de5c1e7663bb5f5053299f2a12077f558d94decfe70e6b	ejecutado	BookingSchema aceptó los datos válidos y devolvió ValidationException para start, end.	
+en/validation/constraints-and-reference	46	a9832432e3f413e0b6696f2c1dfaa4ac243cfe39a309276a69c9a5ff36301985	ejecutado	PasswordSchema aceptó los datos válidos y devolvió ValidationException para password, password_confirmation.	
+en/validation/constraints-and-reference	51	148866be09a33415f9a5282823c865d7d39e70395173d149a473b4bc76490f08	ejecutado	AvatarSchema aceptó un PNG nativo de 128 × 128 px y más de 1 KiB. El nombre del archivo entregado como texto produjo ValidationException.	
+en/validation/constraints-and-reference	56	a6d4d203ba22168a624366e8c9801aac7a55dfae912d8238d4c6d7f45d4e31af	ejecutado	CreateUserSchema aceptó los datos válidos y devolvió ValidationException para email. UpdateUserSchema aceptó los datos válidos y devolvió ValidationException para email.	
+en/validation/constraints-and-reference	58	12949a3906408cbf126f04f2dc9201b180bf625f3d9e8fccc7eab45cd537d5c9	ejecutado	QuantitySchema aceptó los datos válidos y devolvió ValidationException para quantity.	
+en/validation/controllers-and-http	1	c848335673877d5cbde1b0ea5d99b69d7ff26438f36b299c3d195f6f29d8efce	declaración	CreateUserSchema: campos name, email, age	
+en/validation/controllers-and-http	2	588a560aa6a25905b673275608bb154065e541ac184725775a9ea727fcaf0ce8	declaración	UserPreviewSchema: campos name, email, age	
+en/validation/controllers-and-http	3	e18a7dffb33c677141cbe97e15f38e056e9b031a69274143b48a898f8929d0d7	ejecutado	PreviewUserController.__call__ → UserPreviewSchema	
+en/validation/controllers-and-http	4	a0fc9b553c4eccfd278f9957f99f099a9dd0f5e9c6c5f05f363ae98f3cd814a6	declaración	Router.export() contiene 1 registros: POST /users/preview	
+en/validation/controllers-and-http	5	c324bf02f4a9b42375f72e98c6263c032a6220230c14d12fc8458fee802f70e3	ejecutado	QuantityInput: campos quantity; QuantityPreviewController.__call__ → diccionario con quantity	
+en/validation/controllers-and-http	6	b4ccf67cf73e8144e03b4e827f93ebed40c256510c9d0de77329d5cd3c9448ab	declaración	Router.export() contiene 1 registros: POST /quantities/preview	
+en/validation/controllers-and-http	7	9633e4f79279ddf60ff168e6de151dc3a0f4b296c9c7a103898a32e625deda8b	ejecutado	Router.export() contiene 1 registros: GET /stock; StockOutput: campos quantity; StockController.__call__ → StockOutput	
+en/validation/controllers-and-http	8	37a7ec7b3aa7e3f294182b8a084cbd93b44aeac67fc86f75e029b680dca768ad	ejecutado	PreviewUserController.__call__ → UserPreviewSchema	
+en/validation/controllers-and-http	9	0b82955f1edcfeb0bf0de6f76abbb2c5efe885cb6780abd7ef3049600d435e87	ejecutado	UserImportService.validateRecord → CreateUserSchema	
+en/validation/declaring-schemas	1	dab58e0a8c27071590e5c1041bbb68e82cf2b6cc154eac6a758094f89f4d4254	declaración	UserSchema: campos 	
+en/validation/declaring-schemas	2	a63cfb3c9578dfe7e939bf1b354ac8c71464929c7c551e2b7be3291300568df9	declaración	UserSchema: campos name, email, age, nickname, newsletter	
+en/validation/declaring-schemas	3	00afb09f4b0fef2af9bf467b9eb4820719f0d64c3a2c233fb6e11ad3115dbaee	ejecutado	PreviewUserController.__call__ → diccionario con age, email, name, newsletter, nickname	
+en/validation/declaring-schemas	4	a0fc9b553c4eccfd278f9957f99f099a9dd0f5e9c6c5f05f363ae98f3cd814a6	declaración	Router.export() contiene 1 registros: POST /users/preview	
+en/validation/declaring-schemas	5	d7d75489131beec08929e73a4f56df23d8a50bb8b54c3fc6c4670d5b04cb9084	declaración	PresenceSchema: campos required_nullable, optional_nullable, optional_name	
+en/validation/declaring-schemas	6	d0af2f97693260daf2730b7f1d24e046f87ccb173a746dd8e55afaed97d2fb33	declaración	Router.export() contiene 1 registros: POST /validation/alias-example	
+en/validation/declaring-schemas	7	4c9a971c92a90412d605dc540261317757cfe30a0798e7bd2eacd3ce2e3bee71	ejecutado	DisplayNameSchema: campos name; AliasExampleController.__call__ → diccionario con name	
+en/validation/declaring-schemas	8	25cfc54fda62a41bfa3b76f5ebd3335f0470d726a48e9b06d8b1e2d4208aabc7	ejecutado	TicketSchema: campos priority; AliasExampleController.__call__ → diccionario con priority	
+en/validation/declaring-schemas	9	155fe30c4f43b4b4803016cd10c369af97831a7f3d2d41dbb81e882ffddb9dd6	ejecutado	ProfileSchema: campos display_name, nickname; AliasExampleController.__call__ → diccionario con display_name, nickname	
+en/validation/declaring-schemas	10	1703559024af19c3dcabb894dcc430aaac423abcd3413b55547516ae74752963	ejecutado	LookupSchema: campos reference; AliasExampleController.__call__ → diccionario con reference	
+en/validation/declaring-schemas	11	fe5fe22b9bc7a4047b69bf0c0e6a4eabebc26c8469291a2208aa3b1a28c544ef	ejecutado	PaginationSchema: campos page_size; AliasExampleController.__call__ → diccionario con page_size	
+en/validation/declaring-schemas	12	6e5baf4e6d80e0cefcf4ddfca351ff59dda29954f72f6118d4c944d4f4bedc34	ejecutado	CreateProfileSchema: campos name; RenameProfileSchema: campos new_name; AliasExampleController.__call__ → diccionario con name; AliasExampleController.rename → diccionario con new_name	
+en/validation/declaring-schemas	13	18e8de8dd06445770c005c69c7bafc8ef0a96061baa59e9d50f4464fe8291010	declaración	Router.export() contiene 1 registros: POST /validation/alias-rename	
+en/validation/declaring-schemas	14	51c91c1aedde89435887d127780aee5db74e5adae093ffb3aba938d710c2dfbd	ejecutado	EventSchema: campos event; AliasExampleController.__call__ → diccionario con payload, source	
+en/validation/declaring-schemas	15	26d3564c9258c4c2827f58008439ccd9f7d4bf1f7394083f42192559e8f39472	ejecutado	Search: campos name, reference, nickname, priority, page_size; main() finalizó al ejecutar el bloque	
+en/validation/declaring-schemas	16	27bd05cf17d9c55244853206a05013b6c34e75a2a2e736f2d7435745969e754e	ejecutado	Quantities: campos items, limit; main() finalizó al ejecutar el bloque	
+en/validation/declaring-schemas	17	42d5e42dad40c942a2efc3076efef63516a2e5d9bb673d2563eab55b3334c28a	ejecutado	QuantityInput: campos quantity; parse_quantity → QuantityInput	
+en/validation/declaring-schemas	18	00f71d12df4ef882bc7e71d6bce21df5effd9bab10e264d831ea426110460313	ejecutado	ConvertedValues: campos price, enabled, amount; parse_values → ConvertedValues	
+en/validation/declaring-schemas	19	bc8b196c6e5c13d93f8b8a15ebf0c2a87c1bc41a4caaf88641ddfc9487ea12ec	declaración	Quantity: campos quantity; BatchInput: campos items, by_name, strict_count, limit	
+en/validation/declaring-schemas	20	637aa7628a9b6ea99ba48aa74a2953b6a75be608a2021ea12a1fea1070badf1f	ejecutado	TypedValues: campos id, joined_on, scores; TypedValuesController.__call__ → diccionario con id, joined_on, total_score	
+en/validation/declaring-schemas	21	56b1b92d3307607008f70bb7e30efcec146fe246a1da7047806901d2149d09a4	declaración	Router.export() contiene 1 registros: POST /typed-values	
+en/validation/declaring-schemas	22	7980af2087950dd9c150e4e38e18e3a15b8dc9855cce7b83d8a7e93d7bc31a92	ejecutado	ContactSchema: campos email; AccountSchema: campos contact; AccountController.__call__ → diccionario con contact	
+en/validation/declaring-schemas	23	5efb8e16d0c06d1ecc573c013e0470b44d31244730fa5c925ab21977903b0034	declaración	Router.export() contiene 1 registros: POST /accounts/preview	
+en/validation/declaring-schemas	24	8ca122ea89a646555ebd44e3e3ad10546a8dcfef4d97b48da68cf335325156fd	ejecutado	ContactListSchema: campos contacts; PreviewContactsController.__call__ → ContactListSchema	
+en/validation/declaring-schemas	25	a1bfb817a2c98edf82d8179d18ba190a0d5393e256fd977dc6514b8d72ee8a92	declaración	Router.export() contiene 1 registros: POST /contacts/preview	
+en/validation/declaring-schemas	26	c4bfa8b43dfa62fc97b46605b7995c06cb3ff4c0c3ca461ee9197918a3aa0790	ejecutado	validate_imported_user → UserSchema	
+en/validation/integrations	1	5facb12d396f85e3df80a40cbc8d1aad7082eea986ff583bcf5f32a727d9f48f	declaración	ContactSchema: campos email	
+en/validation/integrations	2	27ccdf0146dfca23dc487c30c48c5ee4520b3fde0dafd664d942cbef6d8404c6	ejecutado	ContactController.preview → ContactSchema	
+en/validation/integrations	3	4732150baf60cc7363908d539071b17639df3940e793a2eea3c1b1d8694625a4	ejecutado	Router.export() contiene 2 registros: POST /contacts/preview, POST /contacts/function-preview; preview_contact → ContactSchema	
+en/validation/integrations	4	3714050bc922f8dbbd8183ffe9d09394bf3b61fd27b6677695711e0f761bb340	ejecutado	ContactTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; ContactServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+en/validation/integrations	5	5909d5aba3ee2bf69dbbf203a4ba52dab0c82885f5058a418a9d65d6cba77426	declaración	Mcp.servers() contiene http /mcp/contacts: ContactServer	
+en/validation/integrations	6	ef14afdfdbc19006cbad0de4c848169981f05903dd50fc98f502c49651b8256e	declaración	Mcp.servers() contiene stdio contacts: ContactServer	
+en/validation/integrations	7	d02bd606238a4dab91b9c75c1bc9e67c20a62e4bc80900db62515b4e70a1ddf9	ejecutado	ContactsSchema: campos contacts; ContactsTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+en/validation/integrations	8	f3ae07958ab5b7ea2b6aef6c11c3413959299ed7535aba067e26d429e7da35a7	ejecutado	Hub compilado: preview; ContactHub.preview → ContactSchema; eventos del peer ASGI: websocket.accept	
+en/validation/integrations	9	f942708cf005d7ad6e05cbe3b5a47241d7124068f424d7c1abcd8edc4d746367	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/contacts	
+en/validation/integrations	10	8456301c2e9e2840e2e2c4526684e5d1ca7f987972bb5ae7b06813d546b733fd	ejecutado	contact_socket → None; eventos del peer ASGI: websocket.accept, websocket.send, websocket.close	
+en/validation/integrations	11	90387f8bae3c22bcc82f851bfa81a2dd83f479dc1a76d93fdcc67ab36d240e4d	ejecutado	ContactService.preview → ContactSchema	
+en/validation/validation-and-errors	1	3f973c1a386d6c8ebdf2d560c722de7748f8c2863add8af46d69f0cf3bfb5210	ejecutado	ItemInput: campos name, quantity, reserved; OrderInput: campos items; example → OrderInput	
+en/validation/validation-and-errors	2	1a7970f3f7bc05ae5ab873eac134a0d26d67359db86ddb3a1caa64e703bb61c6	ejecutado	Contact: campos email; Order: campos quantity, reference, contact; PreviewOrderController.__call__ → Order	
+en/validation/validation-and-errors	3	d77c2cb2743efb3aed69bdff2c861519eb093855e2b90788d264bb14797c9f3f	declaración	Router.export() contiene 1 registros: POST /orders/preview	
+en/validation/validation-and-errors	4	9ab9a6a783d289a13186f3a697f17b0e5a30f57fdb39be0bca4cb878b6811c6a	ejecutado	Reference: campos value; main() finalizó al ejecutar el bloque	
+en/validation/validation-and-errors	5	f139a3957f65e6cb1b5bb241e8a75532d397bf148e1f1defb85b4a94af0f26ce	ejecutado	ImportContact: campos email, nickname; ContactBatch: campos contacts, count; PreviewContactsController.__call__ → ContactBatch	
+en/validation/validation-and-errors	6	a1bfb817a2c98edf82d8179d18ba190a0d5393e256fd977dc6514b8d72ee8a92	declaración	Router.export() contiene 1 registros: POST /contacts/preview	
+en/validation/validation-and-errors	7	8f2c4ccd82f209770268eb63115ad42c5770b89115e640e8e4268bdc2a9d80f8	ejecutado	ImportOrderController.__call__ → HTTP 422, 340 bytes	
+en/views	1	cdd9e07716936bd44c02e3ac8831bc3b35e685c96d210cf0847c2fa3abdc8097	ejecutado	Prueba ASGI/MCP de repetir.py web. La ruta del controlador renderizó la plantilla y devolvió 200 con Welcome to Orionis.	
+en/views	2	8805b40af985a00641e12e46e7ba1602afa5488f05a70e1b69d4215a331a62c7	ejecutado	Prueba ASGI/MCP de repetir.py web. GET /welcome-page llegó al controlador registrado y devolvió el HTML esperado.	
+en/views/configuration-and-cache	1	db08e93228b088c91766ec6dc2c6a50768666a123ee42a8f32ac6453be6bb859	declaración	BootstrapView construida y validada con su configuración	
+en/views/configuration-and-cache	2	aab3b2edd6d2808f1ac4023f08e92fcd26dfecbca9acf289bc259bc7ff189d40	ejecutado	prepare_views → None	
+en/views/globals	1	ea746544059a199f4f333f70e767630cfae5099952a389040d899fc2a9850f20	ejecutado	DashboardController.__call__ → HTTP 200, 82 bytes	
+en/views/globals	2	e13ed58e6bc0b115114590b5a78449f48ee19e60410407b558b06c1d8075ec38	ejecutado	Router.export() contiene 1 registros: GET /reports/{report_id:int}; show_report → HTTP 200, 8 bytes	
+en/views/globals	3	fd83b61b1709740f4454e02b558a67048795f71f5be741180569e4f8b260ff2a	ejecutado	RequestContextController.__call__ → HTTP 200, 26 bytes	
+en/views/globals	4	f2f7cf3f9171b534c6681cbe8423372a04e187b0b00bfc2e5cfe254f2cc23121	declaración	Router.export() contiene 1 registros: GET /request-context	
+en/views/providers-and-extensions	1	ff4d4259b02763bf3414e585bccd797b8e958f0c4e0f284ac77cd6551851896e	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+en/views/providers-and-extensions	2	a9cf9f5ac6460faef78d03bbd5eb7de3cff6a530416b87271edc16fe0934d324	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+en/views/providers-and-extensions	3	550c472967085f95146d8861c0352ec6fe249e0682536999c7cd6a556a555959	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+en/views/providers-and-extensions	4	583913d9ef0cf429218ef32495b7f7bef606aef83fdfe51e1e471a77074e68fa	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+en/views/providers-and-extensions	5	c61d49186c403ac8fb8f37c94ac4839dea80ca96a667d41f3b90f80081c4f263	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+en/views/rendering-templates	1	2a677ec598e8a748d3b8b31468126906d8d5ca8892b0cc269e9941285230bb42	ejecutado	ProfileController.show → HTTP 200, 374 bytes	
+en/views/rendering-templates	2	0bea05d4dd80db17b9fbb6f62240332657da1c107de008884b90050a5a45cfc8	declaración	Router.export() contiene 1 registros: GET /users/{user_id:int}	
+en/views/rendering-templates	3	36df636d01ae2db4658c7c61f3d134b11c334a42224d4ddc0624e22a496b9028	ejecutado	WelcomeController.__call__ → HTTP 200, 350 bytes	
+en/views/rendering-templates	4	9a3112c483771c2a521f2c40b0e3f08aaa39cecd1acbc475b8ac9e4277bb4981	ejecutado	Router.export() contiene 2 registros: GET /welcome, GET /guest; guest_profile → HTTP 200, 325 bytes	
+en/views/rendering-templates	5	8d66346b059983551d2b22f26260abc3210e67485cb0d976ba4eb6cbbe115d16	ejecutado	prepared_profile → HTTP 200, 342 bytes	
+en/views/rendering-templates	6	7d4214cf42cad69d9d2ce2ea5b755a3baa81e052e4370c8ad3d55c5e3a0cab47	ejecutado	ProfileData: campos id, name, active; schema_profile → HTTP 200, 343 bytes	
+en/views/rendering-templates	7	20e9ec08f66a61fd5546f8d13cac9c7d300d804bc58db26ec469bf80cd30c0ef	ejecutado	private_profile → HTTP 200, 358 bytes	
+en/views/rendering-templates	8	845d9f1bd0bf0acf2f3a17ce0a2a2a7f55809c369046d9622a9344f5359a82c5	ejecutado	created_profile → HTTP 201, 358 bytes	
+en/views/rendering-templates	9	4226d1e7eafdcb3f7c7c3617626fe165485f4d07e5f8e5cdbefda845bcf0b559	ejecutado	invalid_login → HTTP 422, 160 bytes	
+en/views/rendering-templates	10	4a99bb7f023a58794f3dc9c07caee3185941de6f95bdbf38facb38dcaf2b65b5	ejecutado	ProfilePreviewController.preview → HTTP 200, 345 bytes; ProfilePreviewController.fragment → HTTP 200, 359 bytes	
+en/views/rendering-templates	11	e767b13b8a71df87dff5f99b0050eb959a5b1f808746a4e0a20260cf7cd50cf9	declaración	Router.export() contiene 2 registros: GET /profile-preview, GET /profile-fragment	
+en/views/rendering-templates	12	d78cb5373642d952baf4ffe515410f19342d10ab77abfaa01d352ffa49bcc7e6	declaración	Router.export() contiene 1 registros: GET /about	
+en/views/template-language	1	a8870bd2b327024b499dc64c3895ad1fdf20bc71f0769e3b4a744deda71e3cfb	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports → 200. Se comprobó el contenido renderizado.	
+en/views/template-language	2	aa8e349bc06f7d1d8d06fecf20b4679a4c9bc2a316d5b667e5f3343e905857fa	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports → 200. Se comprobó el contenido renderizado.	
+es/authentication	1	62a57860b027197d40b03b525a900a37bf14a9cc051fb38ab0fa3426cc927789	ejecutado	AuthStatusController.show → HTTP 200, 69 bytes	
+es/authentication	2	570f52dc8bd21ff1af98a883e1d61a814b6c1d3d460d0a529c2afcd605d0c8d2	declaración	Router.export() contiene 1 registros: GET /authentication/status	
+es/authentication/account-recovery	1	b4649a19088f31f8b240661a27c95e6466453786aaa387e0b796ad3d6b53dbfc	declaración	Router.export() contiene 10 registros: GET /login, POST /login, GET /sign-up, POST /sign-up, GET /forgot-password, POST /forgot-password	
+es/authentication/account-recovery	2	2cae6e9e34f2b1adb19cd17aa164e3645c7bf69fcfa9cba51e458f8f10eefc74	ejecutado	El controlador devolvió 202; su tarea guardó un mensaje .eml en el proyecto temporal. Se verificó el destinatario, se validó el enlace, el reset devolvió 200 y su reutilización devolvió 400.	
+es/authentication/account-recovery	3	bed3c48d4dfdc25e00dcc582434a5be9d4d9ee90fa74268cb49de6b17e592234	declaración	Router.export() contiene 3 registros: POST /account/password/requests, GET /account/password/valid, POST /account/password/reset	
+es/authentication/account-recovery	4	f26152d1a7d1d582355b26f840e76b8120ac06a00ba1056468f0c54120a8c245	declaración	User: bases Model, Authenticatable, Authorizable, MustVerifyEmail, atributos table_definition, casts, hidden, fillable	
+es/authentication/account-recovery	5	1962b1ff35b901da4a60ed6c909779d168b88803ab5bc79f1c27fc7d5de58cd4	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /forgot-password → 200. Se comprobó el contenido renderizado.	
+es/authentication/account-recovery	6	2f783a15121d2ecba08ee3dbc00bd8ae79e29bead807f6b3f420e2044f7f47cf	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /forgot-password → 200. Se comprobó el contenido renderizado.	
+es/authentication/authorization	1	759c340afed594747452e9f720d32cef679028bb2241cbd2401c394223cb67ed	ejecutado	EditorAuthorizationSeeder.run → None	
+es/authentication/authorization	2	a9d4f65b2bd7a24a872e9c049871a894522cfd115e3a8da6afb0df3af574a365	ejecutado	AccessController.__call__ → HTTP 200, 313 bytes	
+es/authentication/authorization	3	fb865b12f0b6584a6debc9185e3a1f5083516c643078456d8e5e978d1680026b	declaración	Router.export() contiene 1 registros: GET /access	
+es/authentication/authorization	4	a19c74bd0c6fb479976ece728e3460c9c5d40cebb324a780eededde5d4940309	ejecutado	PublishArticleController.__call__ → HTTP 200, 20 bytes	
+es/authentication/authorization	5	cbe6e9adb1807745d9cf5053ef88760e19f6e20ef6e413af8d5578920665664c	ejecutado	EditorialAccessController.grant → HTTP 200, 28 bytes; EditorialAccessController.revoke → HTTP 200, 28 bytes	
+es/authentication/authorization	6	1b34dd163e59175e5ae8a99002e523c264c4004d7f0df4ccd0c8e230c56276cf	declaración	Router.export() contiene 2 registros: POST /members/{user_id:int}/editorial-access, DELETE /members/{user_id:int}/editorial-access	
+es/authentication/authorization	7	562c5722bb1b6b15f17d8a346971ceddb596665f589db56812568d9b21effc15	ejecutado	EditorialPermissions.update → None	
+es/authentication/authorization	8	453aeef886a5a66fb848fdf58e3ae411d3a54c61dcc6f134a1a9d2ed549feccb	ejecutado	UserRoles.replace → None	
+es/authentication/authorization	9	f456b163b291bcb450e2f7744efd0028250922ba865e94ad842cdde3dba72dfd	ejecutado	ReplaceMemberRolesController.__call__ → HTTP 200, 28 bytes	
+es/authentication/authorization	10	8b47e5e530f565c147416417558fed4628e32e7f167d9a3adef2360f174e8537	ejecutado	MemberAccessController.__call__ → HTTP 200, 51 bytes	
+es/authentication/authorization	11	c2992778e7d470edb72f00f3152a3645fd8c726ba71a21f27bc1494705f026bc	declaración	CanPublishArticles: bases RequirePermissionMiddleware, atributos permissions, requires_all; CanReadArticles: bases RequirePermissionMiddleware, atributos permissions, requires_all; IsEditorialStaff: bases RequireRoleMiddleware, atributos roles, requires_all	
+es/authentication/authorization	12	aa05b8a279f3cb41a2aa30d3b359c0f7a13584be7c3313495e4b9bd5fd881ff6	declaración	Router.export() contiene 1 registros: POST /articles/publish	
+es/authentication/configuration-and-guards	1	187d835069ff01657ff7154b2bd4571aa8f17960ae86ac8a3d15484edd70ebfa	declaración	BootstrapAppAuth construida y validada con su configuración	
+es/authentication/middleware	1	93473c210499e3613966903045c88363eca7910b461ca1a83cca762870309dc6	ejecutado	AccessExamplesController.profile → HTTP 200, 13 bytes; AccessExamplesController.reports → HTTP 200, 30 bytes; AccessExamplesController.guestOffer → HTTP 200, 29 bytes	
+es/authentication/middleware	2	6c8ae29e98cd27639dabab77440f0b75bd2de23d48b429c48241ca45582dbc08	declaración	Router.export() contiene 2 registros: GET /account/profile, GET /guest-offer	
+es/authentication/middleware	3	48e83a96f3697364f01e329d979e8d7d8238860c96afa697456e45939f58a130	declaración	CanReadReports: bases RequirePermissionMiddleware, atributos permissions, requires_all	
+es/authentication/middleware	4	48655b9ee1efea31a27acd6112ca58d69dde0446cf550b51f11ea8adb17340f9	declaración	Router.export() contiene 1 registros: GET /api/reports	
+es/authentication/middleware	5	10d559ce0e11b39878a8e14871b68ddd3354dda9a8013352ba17f9d8d94182ff	declaración	EditorsOnly: bases RequireRoleMiddleware, atributos roles, requires_all	
+es/authentication/personal-access-tokens	1	5ee33840109f4738ac67f8c40872fe3b475ddae5e3cebb9fb823878daee8228f	ejecutado	AccessTokenController.store → HTTP 201, 370 bytes	
+es/authentication/personal-access-tokens	2	02a5b18649150a38a4b84650f081d0becc453d496532755c9abe77fc91815f2e	declaración	Router.export() contiene 1 registros: POST /account/tokens	
+es/authentication/personal-access-tokens	3	3a3fccb644698bfc819dc34a41293e140942d7b8bec6ca7c3535962d1374c3d3	ejecutado	TokenReportController.index → HTTP 200, 60 bytes; TokenReportController.revoke → HTTP 200, 17 bytes	
+es/authentication/personal-access-tokens	4	79c44a8c5ae170654444d221ac879fe446f4d15f82c731d0afecc8fe406c0a19	declaración	Router.export() contiene 2 registros: GET /api/token-reports, DELETE /api/current-token	
+es/authentication/personal-access-tokens	5	ac4266f113d78ad49f042b32af8fc11b5053895974fde55724adb66a7052edd1	ejecutado	AccountTokenController.index → HTTP 200, 157 bytes; AccountTokenController.destroy → HTTP 404, 29 bytes; AccountTokenController.revokeAll → HTTP 200, 19 bytes	
+es/authentication/personal-access-tokens	6	18a9b4d7c71611585f7dd5b1c85c946a0eb6fc7c9e8eb3a3d27a5e75bd5f7b3a	declaración	Router.export() contiene 3 registros: GET /account/tokens, DELETE /account/tokens/{token_id:int}, POST /account/tokens/revoke-all	
+es/authentication/personal-access-tokens	7	72ea3ff9bd8c55f29ab6ed926a98346cc58193ebb91c721d91ed82cca8fe94af	ejecutado	TokenMaintenance.purge → int 1	
+es/authentication/policies	1	2ab4df6c002f53e9167d519893b918ca05f70ee3ddaf524759c1cf34f561f96f	ejecutado	UserPolicy.view → bool True; UserPolicy.update → bool True; UserPolicy.create → bool True	
+es/authentication/policies	2	50493d59b8407dcafbf8a204f7affdf937b15fa478fb9007c0e92d347557d7ce	ejecutado	AuthorizationProvider.boot → None	
+es/authentication/policies	3	1d42290783a63cd67351e87d26851cfd0f8a2a1044747f9b41c0f006d7bb4cee	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withProviders.	
+es/authentication/policies	4	dbe84de6a9e8a997edd92faf6d902157d186859f55828f1ef9caa57310a7f6db	ejecutado	MemberController.show → HTTP 200, 24 bytes; MemberController.capabilities → HTTP 200, 41 bytes	
+es/authentication/policies	5	b855fe3c42a3997a85e4ec2a2886031612f4a35d2ee3336fe8ed210cd44d5a34	declaración	Router.export() contiene 2 registros: GET /members/{user_id:int}, GET /members/{user_id:int}/capabilities	
+es/authentication/policies	6	3e6033ff311f33e7b0673762a8092b53cdce4731900c69524b02aaa84660e601	ejecutado	OwnProfileController.__call__ → HTTP 200, 26 bytes	
+es/authentication/policies	7	50354622cbcb83dc7adfb9d8d1ac90beba1b34ac9ecb55f62a0bdf18749548f8	declaración	CanCreateMembers: bases RequirePolicyMiddleware, atributos ability, resource	
+es/authentication/policies	8	a2e6566e55686b036ce75764dc6d07c5fc51cafc04f107e0c0e83306d79af68a	ejecutado	Router.export() contiene 1 registros: GET /members/create; member_creation_form → HTTP 200, 38 bytes	
+es/authentication/policies	9	5d0cb1d6b731347a2bea07e9c92160c3f63793f6378c52a3bc5335c5016f81dc	ejecutado	ActiveAccountPolicy.before → None	
+es/authentication/session-authentication	1	8e3548f074b80106022201fb7c35193398924fc872808475aafd27b103fa6599	declaración	User: bases Model, Authenticatable, Authorizable, MustVerifyEmail, atributos table_definition, casts, hidden, fillable	
+es/authentication/session-authentication	2	d738dbf84d2155a023f3df869626e22b0e902954f09a5a38e4496833bfa5ffc2	ejecutado	AccountCreator.create → User	
+es/authentication/session-authentication	3	b0eee7eafd03b7e3bb26ccaae4e6946eba0bd00ae8c496d75dd5f59f70f8f604	declaración	LoginSchema: campos email, password, remember	
+es/authentication/session-authentication	4	0fa23d2c22b8d15642279d66b33ed9c7cdd840ff5bc51dcdd5677c6df5eaa3dd	ejecutado	SessionController.loginForm → HTTP 200, 59 bytes; SessionController.login → HTTP 303, 20 bytes; SessionController.home → HTTP 200, 379 bytes; SessionController.logout → HTTP 303, 21 bytes	
+es/authentication/session-authentication	5	790fcf6cd8d5dbcef65bcc6fcd47ed5cac23f982705d1adfed87533876a4ff4c	declaración	Router.export() contiene 4 registros: GET /login, POST /login, GET /home, POST /logout	
+es/authentication/session-authentication	6	ea30ff60a322954f8b1877fce942c98c7cec81a13a2376de338ebb2f1d0ad7b7	ejecutado	SessionStatusController.show → HTTP 200, 55 bytes	
+es/authentication/session-authentication	7	d819d2f90454bcce8f1ff7018cc64de624aed1f23957d4087d5c062ef5711e9f	declaración	Router.export() contiene 1 registros: GET /account/session	
+es/authentication/session-authentication	8	c962c93808e4b3be043faeedb7922f5a013b63fc93dbfad2ec49b934d402bb26	declaración	Router.export() contiene 10 registros: GET /login, POST /login, GET /sign-up, POST /sign-up, GET /forgot-password, POST /forgot-password	
+es/authentication/session-authentication	9	fdee1d0be5509d9a2cdfa65b8822908cf4e2aeb8c2d66ed6f37f57fbcafd3324	declaración	Router.export() contiene 2 registros: GET /profile, POST /profile/password	
+es/http	1	10aca098651f88e68c6f15560689ee6705ec13b34b058eaddc766b5eaf8f08c5	ejecutado	Prueba ASGI/MCP de repetir.py web. GET /greetings/Ada devolvió 200 y el saludo Hello, Ada.	
+es/http/controllers	1	83953fef7333c675fc282ec9d0b48c441a491ec66e0bb0f99aafee9c6edd9675	ejecutado	UserController.index → HTTP 200, 12 bytes; UserController.show → HTTP 200, 8 bytes	
+es/http/controllers	2	7b5395193a0b4c19a5f5d3274342355c91b3e4605204fa20ad246e2e8ea3f48e	declaración	Router.export() contiene 2 registros: GET /users, GET /users/{user_id:int}	
+es/http/controllers	3	9614e930a9080bec0c516d0b32b710529be3329dd2bde1269a1b554d71a713be	ejecutado	UserController.__call__ → HTTP 200, 19 bytes	
+es/http/controllers	4	4a9874caebf53062d10efc5ad8ab6531e7fdd233092d44e8c8007043bcbe2045	declaración	Router.export() contiene 1 registros: GET /user-summary	
+es/http/controllers	5	dd4e11dde7991a1da33d8d789c9cfd4c1cade14ebb932711481a36a920077ec6	ejecutado	StatusController.__call__ → HTTP 200, 18 bytes	
+es/http/controllers	6	69916ab642e55d9fdf2f73a58c0ee7848e9e92d75aeb8e0bdb00aa98fae59711	declaración	Router.export() contiene 1 registros: GET /status	
+es/http/controllers	7	30b5ba38ceac23d83314b9ace8a4b52db67bf0091b0192b7d2cfe09032cd0edc	ejecutado	UserLabelService.label → str User 2; UserAuditService.recordView → None	
+es/http/controllers	8	9a49335a59d460bfe2823ecc97dc63aae41b7be2ed2747175525e8b065a2b4f5	ejecutado	ShowUserController.__call__ → HTTP 200, 40 bytes	
+es/http/controllers	9	35251168ea24c1511460a21cec5f46276998d1ffa14411a2638a363e7abbec14	declaración	Router.export() contiene 1 registros: GET /users/{user_id:int}	
+es/http/controllers	10	f7802e61983ad33d1b34dc7b78eaea307fa41b4cd00467a8f98527d947140c4c	ejecutado	FeedPolicy.before → HTTP 400, 28 bytes; FeedPolicy.response → HTTP 200, 11 bytes; FeedPolicy.exception → HTTP 500, 23 bytes; FeedController.__call__ → HTTP 200, 14 bytes	
+es/http/controllers	11	f0f29397acfb15ddcf7c2ba4efc120e10eb8b00328bf46914abe47ea48f410a8	declaración	Router.export() contiene 1 registros: GET /feed	
+es/http/exceptions	1	d6574d8e314c376702b4c86da69fd1ee91fdbcf43c0f22b102d35d4bd465d2ba	ejecutado	HttpErrorDemoController.__call__ → ValueError de conversión previsto por la guía	
+es/http/exceptions	2	4da0fb71561761410bb4db9e58ccab28617e89717f23ab6f6389a631dda70753	declaración	Router.export() contiene 1 registros: GET /http-error-demo	
+es/http/middleware	1	afc1ef15cc78175dae6bce40f210ba362f3cc3809c240111698c0f6cb0381c48	ejecutado	GlobalMiddleware.handle → HTTP 200, 11 bytes	
+es/http/middleware	2	b1b7fe500e41c73f186e0a642d58b70c28d01b428b1389a14e8c9b907a001bc4	ejecutado	ClientContextMiddleware.handle → HTTP 400, 38 bytes	
+es/http/middleware	3	8ecdc28ed068d46c577fd7a4092155f2bb1709bca24cfcdb9402482b695e2058	ejecutado	ResponseHeaderMiddleware.handle → HTTP 200, 11 bytes	
+es/http/middleware	4	4efa389c8d218085c489f0aa3f6dcab25e1ceedf700a786d311376dbabd6dfde	ejecutado	TimingMiddleware.handle → HTTP 200, 11 bytes	
+es/http/middleware	5	4ccb599c0260fa44d99c686373ff61665c8483f4d3bebc47473e9ebb6408260f	ejecutado	DurationFormatter.milliseconds → str 1500.000	
+es/http/middleware	6	255b543806f2a3927920d1700007868c1976b68d86cf64a7a756e5efd41b4858	ejecutado	TimedResponseMiddleware.handle → HTTP 200, 11 bytes	
+es/http/middleware	7	42672474ab6e3e45aff31420f4ae1f04c7a2e4638361ffe0f95528f75445494f	ejecutado	Router.export() contiene 1 registros: GET /timed-status; timed_status → HTTP 200, 15 bytes	
+es/http/middleware	8	cf1c152675a2a0756fcc38b3a69d1c2fda147eec101a17a4205a388fd2069c08	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withMiddleware.	
+es/http/middleware	9	cecc6c5eaaabadff432032332c567b1a4fe9f37e4fa16d2aa08c0b4eeaf40838	declaración	BootstrapHTTP construida y validada con su configuración	
+es/http/middleware	10	39a48688bbfe1891f9362326bd1477fe5caf1b23123154131ff2d247e7c4c4b4	declaración	BootstrapHTTP construida y validada con su configuración	
+es/http/middleware	11	b2e3f3ea5e472bceb4ac20ba2cb3ada979c9368e26d05f25bc7ad3e5bb548ee5	ejecutado	Router.export() contiene 1 registros: GET /client; client_profile → HTTP 200, 30 bytes	
+es/http/middleware	12	5f5a9b6e0b60eaea78c3e4be5eebe050fb8ca7260f79a4068ac2ff154f633ad7	ejecutado	Router.export() contiene 2 registros: GET /client/profile, GET /client/orders; profile → HTTP 200, 30 bytes; orders → HTTP 200, 42 bytes	
+es/http/requests	1	b1902aaa43bc38f3a4a4fc11e09d96fbd7ce7cbaa7959a3585af9dd222003176	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/preview → 200, 14 bytes	
+es/http/requests	2	fce75c1b04ab592123264e54e95823f0d18a4d8d1a74678b8da3859492f58084	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/json-object → 200, 45 bytes	
+es/http/requests	3	285fa92f29fd9df814fdc3259665b93fd6703a47b33bdb5390bb05812c499793	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/json-value → 200, 15 bytes	
+es/http/requests	4	1e20f60e339bd94c244086b4cc5ff0495a7ccd6072be67260eaba3f7fbb91537	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/urlencoded → 200, 54 bytes	
+es/http/requests	5	e73917f6eea94e19f93c04da4de5eb0168d379326dc3ca9e55f1fc8090f16960	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/attachments → 200, 121 bytes	
+es/http/requests	6	e380fa8b3593483c16280ddf0f4a242decb5869060d65b6e562838a0fd4e921f	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/attachments/save → 201, 77 bytes	
+es/http/requests	7	537dc09d504576208759feb0494a10ed2c033f3d17a0eb34656a4a3f2ad2abb0	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/msgpack → 200, 24 bytes	
+es/http/requests	8	cfcd8f9b3167126c2d5b9d009a1c7bafae5a40a80b296ed97d2cde7b6b6b432b	ejecutado	El cliente construyó su POST MessagePack. Un transporte en memoria entregó los bytes al handler del bloque anterior y se comprobó name=Ada en la respuesta JSON.	
+es/http/requests	9	16101cb0c4757991c3eb9f96e4ee42f639bc5b777a606fcc9f9bf2fe024505dc	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/xml → 200, 42 bytes	
+es/http/requests	10	bbfd9970b0adb02d6bcd26be31d453d8538136c50da09e878c10a287549ed80a	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/text → 200, 30 bytes	
+es/http/requests	11	b2bffa5684b481959440a1be9ee595d86d0570d846072b8362221af25478cbb5	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/binary → 200, 86 bytes	
+es/http/requests	12	53e990f4c0dec383470bb82e8306ebd16cf9f3d9db2ec734d4b4a146ab6e4af5	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/stream → 200, 86 bytes	
+es/http/requests	13	22e921eef8d64167ec0e807060023514a501dfbe4bafb1734a25ec7c99c9a09f	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /request-info/7 → 200, 444 bytes	
+es/http/requests	14	1663b1c18de4c95638c349a00f1ce0eae506761bf15f1ec67bac2af0f771864e	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/registered → 200, 25 bytes	
+es/http/requests	15	100dbbc2abe59b675605299379c5f6fe9d8bd0fa192c801009b44d78aef65153	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /payloads/checked-json → 200, 11 bytes, JSON mal formado → 400	
+es/http/responses	1	13a4a04c29fb6fba23625104946397ee4cf8fb5af4e66d9e72b9620dad889da7	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/products → 201, 26 bytes	
+es/http/responses	2	290194f7eed64ea3bf05dfac720ad5e23567c1423b0b93928313ce453c8194e4	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/products → 200, 50 bytes	
+es/http/responses	3	bc8a5a7cf897742fa5d5d558cb8534f23e9deb70564f95ccaa605db593678ccc	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/formatted-product → 200, 43 bytes	
+es/http/responses	4	9a54739fa13b576991f8696a08a45d9ba62183cfaee6ed6c65cc12a3f46fe540	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/products/7 → 200, 26 bytes, POST /responses/schema-product → 201, 26 bytes, GET /responses/checked-product → 200, 26 bytes	
+es/http/responses	5	1f90f1261de29a6960cefd7901e02a6cc7f9c21fb29ab38f998038c3e61137a7	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/text → 200, 5 bytes, GET /responses/html → 200, 14 bytes, DELETE /responses/example → 204, 0 bytes	
+es/http/responses	6	625106c12864a372c126840b807007095b4f280ba737b5d766c1cd3f14a6dca3	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/xml → 200, 68 bytes, GET /responses/msgpack → 200, 19 bytes, GET /responses/binary → 200, 3 bytes	
+es/http/responses	7	e60f6e98b8915ff356c72c0b16bbaddec56d6f6d827a872257be276188f02d2f	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/product-page → 200, 52 bytes	
+es/http/responses	8	7a3d5859a496539f7b5b6ee627eb74232ca92518ede08fd578d42e28785eddae	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/go-to-product → 303, 36 bytes	
+es/http/responses	9	8fc19ab1cc3573e21413c8cc272a450a38637712878f6be069378635ae378bae	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/review-profile → 303, 23 bytes	
+es/http/responses	10	7405d57feddcaf486c4a39070028bfdd97069eff26d22727a88f5dfbfe3a1fc7	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/metadata → 202, 14 bytes	
+es/http/responses	11	72bd7d543d2230fa0084f4c2af9810f749ce61216c95353390d4cfb2dad3c276	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/accepted → 202, 17 bytes	
+es/http/responses	12	ddda779b1256f2a58263a5eb3f5303585db53879630ebe820404afd5e96cb2ae	ejecutado	Aplicación ASGI temporal con el módulo literal. POST /responses/preferences → 200, 14 bytes	
+es/http/responses	13	38736e1d37d395a905777e713f35c3ffbde7db677e1f6954979df789e4608fae	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/report → 200, 14 bytes, GET /responses/report/download → 200, 14 bytes	
+es/http/responses	14	659f4034f6e26e63849d358c9b0aa88f90f7b6f8514555a35ebf38ba5ba57690	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/export → 200, 19 bytes	
+es/http/responses	15	c5dd9cf14651e3dc5bcbc44306955da49b2ec3ce77b63f6c73d342d4f24681f3	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/progress → 200, 171 bytes	
+es/http/responses	16	c067354728fa1f6f648bbfce0614f472b16633651e09eefa7942659e7c1005ec	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/background → 200, 14 bytes, GET /responses/background/multiple → 200, 14 bytes	
+es/http/responses	17	b1ccc0adaa1fad07ade52f8c0c05e967f183390513999b7df8d0e7ec7cbcc5d0	ejecutado	Aplicación ASGI temporal con el módulo literal. GET /responses/template → 200, 5 bytes	
+es/http/routing	1	91187145f4bd7f4a73d7e4c9440eeba3a470ae8b23606a288d7d3283aba716af	declaración	Se ejecutaron las instrucciones de nivel de módulo y se resolvieron 1 nombres importados.	
+es/http/routing	2	cee619bc4c7d7fd55e980d8c1ddc728444a01cb257763a2fe6d5f87749edc26c	ejecutado	Router.export() contiene 1 registros: GET /products; list_products → HTTP 200, 15 bytes	
+es/http/routing	3	724e2deccde492f8cec647c331581ee7969386fa6d931fd01161f89ca3ae1a91	ejecutado	ProductController.index → HTTP 200, 15 bytes; ProductController.show → HTTP 200, 8 bytes	
+es/http/routing	4	140b8f2ccb37121e653d97940cb2814b747ce1789c9de300638e3263f73fc444	declaración	Router.export() contiene 2 registros: GET /products, GET /products/{product_id:int}	
+es/http/routing	5	7fba1207bb1e4129ebf133e31cab39300e729f9605c6fea446ba798b1ecd79e9	ejecutado	ShowProductController.__call__ → HTTP 200, 8 bytes	
+es/http/routing	6	e2a20020d31c8d082134605b2ef4c3b1681642800e5d2c3bd9a1a4824bfb31be	declaración	Router.export() contiene 1 registros: GET /products/{product_id:int}	
+es/http/routing	7	42701de676dc78f1bac23eebb831cef94f1a87e6b1e38bcbabc0a7c6e9aad685	ejecutado	Router.export() contiene 1 registros: GET /products/{product_id:int}; show_product → HTTP 200, 8 bytes	
+es/http/routing	8	9b65ccfb2445e3b9e79d88c1b0b26e2b3ae438cfcd63c66b95c471f287618e7d	declaración	Router.export() contiene 2 registros: GET /api/products, GET /api/products/{product_id:int}	
+es/http/routing	9	85d41a9950884ee0ef9e2bc1a287abe0c8425032e7c75a2ab9a20cbf0909e8d1	ejecutado	Router.export incluyó fallback; not_found → HTTP 404, 32 bytes	
+es/http/validation	1	cfe03b9b861fa98e9769832b2a6c3574713f2858eb3433eb24481e4f6980955f	ejecutado	ProfileInput: campos name; ProfileOutput: campos name; ProfileController.__call__ → ProfileOutput	
+es/localization	1	3040e2202e8643e2b3b514f314be1074ed0e6b1898866450de77702fe65cfad3	ejecutado	QuickTranslationController.show → HTTP 200, 33 bytes	
+es/localization	2	c4cd88961f038add2689d9dda0690109d4e674b55a0c8dbd57f7064f413643d0	declaración	Router.export() contiene 1 registros: GET /hello/{language:slug}	
+es/localization/application-and-views	1	621800ab86393f01aadaae70175837073a705b88fc9778e6ca78059e54928fc6	ejecutado	El catálogo vacío pasó a contener {} y un salto de línea. El catálogo existente conservó su traducción.	
+es/localization/application-and-views	2	0e33b25d18d976f73a7832aef0df42a206409e324f5a309da978be097f7e5109	declaración	Se ejecutaron las instrucciones de nivel de módulo y se resolvieron 1 nombres importados.	
+es/localization/application-and-views	3	14858ae9bcb0ee390dbdba3c6e6d9e9f9460e699bcce316fe08d7dc2f32e5ebc	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports/es → 200, GET /reports/en → 200, GET /reports/fr → 404, GET /greeting/es → 200, GET /report-summary/es → 200. Se comprobó el contenido renderizado.	
+es/localization/application-and-views	4	5d782bfa5f150f94f55ae2d77ad3330373b176b33bb086d451e7b86b6a08a145	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports/es → 200, GET /reports/en → 200, GET /reports/fr → 404, GET /greeting/es → 200, GET /report-summary/es → 200. Se comprobó el contenido renderizado.	
+es/localization/application-and-views	5	2cf9784a7d4ce1aa34b9227541356a987c088424b7f5f4719b86f95d52c24c84	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports/es → 200, GET /reports/en → 200, GET /reports/fr → 404, GET /greeting/es → 200, GET /report-summary/es → 200. Se comprobó el contenido renderizado.	
+es/localization/application-and-views	6	d8cb3806f89971748d0683da29e9313ca3b90548b6d1648ad4441b33c69929f9	ejecutado	ReportNotification.subject → str 2 informes; build_notification_subject → str 3 informes	
+es/localization/messages-and-locales	1	14488d5486d388f3b368e47d83ef8c31cbabd328b626575d704365dc1a357e34	declaración	BootstrapApp construida y validada con su configuración	
+es/localization/messages-and-locales	2	241d9e22900a835827a9e1f955178ca2d19233c1e735755b3105b0cd796696d3	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withConfigApp.	
+es/localization/messages-and-locales	3	92aecf9864f5eb88933c111cf5fde501d34b2e2a78dd8e75119cf08b048414f7	ejecutado	build_translator → Translator	
+es/localization/translating-content	1	a738e9d1881a69fdc7ea70a9058013e01b9b4ca1dde03614d60ebc1e82602c89	ejecutado	WelcomeMessages.forUser → diccionario con greeting, title	
+es/localization/translating-content	2	414cb399ecaf0f9fd5f4dfc400fd7c0dd68586e91a3b6fe7c262110d924438e1	ejecutado	ContactMessages.preview → diccionario con contact, pending, variants	
+es/localization/translating-content	3	e739d58bc472386df5b59ffb58be0a55beda8cac73ee0614764ae85bc0ed5b2c	ejecutado	TranslationStatus.inspect → diccionario con available, missing, missing_exists, text, translated_here	
+es/localization/translating-content	4	8848bd9060bfc1e8f7d9ecc643850de77ec2775a41d45b1c89e3bf0e6ae70adf	ejecutado	ReportMessages.summary → str 2 informes	
+es/localization/translating-content	5	ed5363085b5b3f018e6af545e7b41615b4da22555c35a046bbc2235caac4370d	ejecutado	InventoryMessages.stock → str Pocas existencias: 4; InventoryMessages.notifications → str 4 mensajes	
+es/localization/translating-content	6	5f531c27461a48f7e55d488e2b6849601fa2cc253b8e4959451cc63c7370afe0	ejecutado	ItemMessages.summary → str 2 artículos	
+es/mcp/advanced-workflows	1	928e26906c6c2e693518d8dfce20aa4de1189effd1ce4ea6dbfb44dfdc80bc94	ejecutado	ReportSource.collect → list; ReportTool.handle → iterador, 4 elementos; ReportsServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/advanced-workflows	2	9dd5a955696d73ac899ef62438943b9541eaee7cb301d730192f14cc691e2472	ejecutado	ConfirmExportInput: campos report_id; ConfirmExportTool.handle → InputRequiredResult; ExportServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/advanced-workflows	3	861bf7938fb6557a426ac931bbf794a4a01886abf931af68d728af0a27b2fa3f	ejecutado	ReportStatusResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; StatusServer: catálogo compilado con 0 herramientas, 1 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/advanced-workflows	4	e2accd26855ee24b7e6010a6dc0c36c834921ba43127318a1abd2efa54b14ea7	ejecutado	notify_report_status_changed → None	
+es/mcp/advanced-workflows	5	da398712fa9a18efa4bcf6d7e306b55e383c15eb306fa6416b99cdc6f009f54c	ejecutado	ProductSearchInput: campos query; SearchProductsTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; CatalogServer: catálogo compilado con 2 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/advanced-workflows	6	76dcf3f8d6d08d0318889ad3876c91857b828f4504f8d666647643295dfd3a98	ejecutado	EchoParams: bases RequestParams, atributos value; EchoResult: bases CompleteResult, atributos value; echo → EchoResult; ExtendedServer: catálogo compilado con 0 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/prompts	1	a56edd4e91877e5be6ffea0bf3872be4e89fb704c5e332a68be2734f7ef4e8fd	ejecutado	GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/prompts	2	8dc3e8504642569026c075b3462497ada64a9b6f53cf9b47579cdbb0bc26d9a1	ejecutado	GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingPrompt.complete → Completion	
+es/mcp/prompts	3	98712fbd590ce7870c146e86fec182fa8a90e6cd5c512cc1c213651338adac28	ejecutado	ReviewPrompt.handle → tuple	
+es/mcp/prompts	4	d9ef19021b7209522e704661bab50dd64af28c5c2c8cdbb98a9e6d64e04dc3d9	declaración	GreetingServer: catálogo compilado con 0 herramientas, 0 recursos fijos, 0 plantillas de URI y 1 prompts	
+es/mcp/prompts	5	8c4e027c54fe85984e649532264a95e3c78c56d375bd0df9ba4bcbb12f7b0417	declaración	Mcp.servers() contiene http /mcp/greeting: GreetingServer	
+es/mcp/resources	1	ad2b057102bf3ac7bb0a84a82ded0f2ef1ec3839d7d2ee3e37d2e906dc443a6a	ejecutado	GuideResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+es/mcp/resources	2	5e25e01e29cc9103dd60623e6291e43d4486f5885b89a5905e0fa75fbd279bc3	ejecutado	GuideResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+es/mcp/resources	3	008cbf78ea988eaed1403e7410280fc459f48ecd095be9d847dc6a44b0e5111f	ejecutado	GreetingResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingResource.complete → Completion	
+es/mcp/resources	4	b2ce57efa264505991ccd2475b24b86136b989fe65f4282c9f7d6b110bdfeaf5	ejecutado	SearchResource.match → None; SearchResource.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/resources	5	5d301637dcb6826febaafe904585bb7399f80dca1649ae3750d479ee679257e9	ejecutado	GreetingJsonResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+es/mcp/resources	6	653206a7e77b43ab33ae62457449bccfe899a19e6e91796fa35d1bcc620f6427	ejecutado	BinaryResource.handle → McpResponse, rol user, contenido EmbeddedResource, is_error=False	
+es/mcp/resources	7	1112bdacaf72f099ceb3a652cb8b164e97a6bc7d6d242f10198e298af8a6615c	declaración	DirectoryServer: catálogo compilado con 0 herramientas, 1 recursos fijos, 1 plantillas de URI y 0 prompts	
+es/mcp/resources	8	a8ea9e58608f47777e28814eb8c02125df91a10a17690f3989f6a084121f9c84	declaración	Mcp.servers() contiene http /mcp/directory: DirectoryServer	
+es/mcp/resources	9	fa7e36ef39d87f96a9051672bdc5d8cee7f011fb84bca8ac741aa30badca0b2e	ejecutado	PrivateGuideResource.authorize → bool False; PrivateGuideResource.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/resources	10	088fc49b8ea5ad91f5ada87668630c0e8bf90559b12e8aa1e99a429ccef878ae	declaración	DirectoryServer: catálogo compilado con 0 herramientas, 1 recursos fijos, 1 plantillas de URI y 0 prompts	
+es/mcp/resources	11	8e12cde6eae8c91e79a9682ea5ccc3783b2076a55fdb4579908740b7545701cb	ejecutado	publish_greeting_change → None	
+es/mcp/responses-and-content	1	a1283d6777a07409bf7277d8a7fb9b97af2f329e1a8cc886861e1b8ab37b49ef	ejecutado	ReportSummaryTool.handle → list	
+es/mcp/responses-and-content	2	927e30cc5e2f7cebfc625e7714c4342257d6142463c64a3fb4daf7aea6939403	ejecutado	OrderSummaryInput: campos order_id; OrderSummaryOutput: campos order_id, status, total; OrderSummaryTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/responses-and-content	3	f669bb8e98dfa3896a53934e9da8e89f9c70101e1bf623f867096d7b42339038	ejecutado	BrandAssetsTool.handle → list	
+es/mcp/responses-and-content	4	75a0a5e93d964fdaeb743bf30a7fce5cdb27a343300b7509b95eac91465d9c2f	ejecutado	Pasaron las tres aserciones del ejemplo sobre el valor JSON, el binario MessagePack codificado en base64 y la cabecera CSV.	
+es/mcp/responses-and-content	5	60d9382095fb857c6ad0cbc1d28175b90741451dcd859504793612392eeea983	ejecutado	ReviewOrderPrompt.handle → list	
+es/mcp/responses-and-content	6	342ab44fd6b89a94045c086b9d086f2585dc395082340f4ecbc047426ca66f14	ejecutado	OrderLookupInput: campos order_id; FindOrderTool.handle → McpResponse, rol user, contenido TextContent, is_error=True	
+es/mcp/responses-and-content	7	5fb46f99c552cb3c1e4231904a974e86a86a038b7f0994c4fbb1aa1de52f88ab	ejecutado	Se verificaron las aserciones de metadatos de respuesta y de contenido, la prioridad 0.8 y que el original conserva los metadatos vacíos.	
+es/mcp/responses-and-content	8	faadde3e0b7bb6e50ba5efe3a299d0ea659507359b01136a3c7b147ba2d56d59	ejecutado	StoreHoursTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; PublicCatalogResource.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/responses-and-content	9	4540126bac71d3897e9228ec5b6a0de32ac00b0b020830428c039c537f859217	ejecutado	ExplicitResultTool.handle → CallToolResult	
+es/mcp/servers-and-routes	1	40dded986642e8a56773014c7875be04a5d83dd14027f951e4dc57b9eeeadb43	declaración	DemoServer: catálogo compilado con 0 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/servers-and-routes	2	e4ca80568c08a297c6827587397667d831af04fa88af2078d45bde76609c0cab	ejecutado	GreetInput: campos name; GreetTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False; DemoServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 1 plantillas de URI y 1 prompts	
+es/mcp/servers-and-routes	3	2414584ab5ce487f13feae7066223aaec78bc5aee3062832785ecafa7ad9ada5	declaración	Mcp.servers() contiene http /mcp/demo: DemoServer, stdio demo: DemoServer	
+es/mcp/servers-and-routes	4	bf12ce4ceb286c2c2c2c948b2023e11b7076c124e4f076d1bf392ff1fb6cc045	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+es/mcp/servers-and-routes	5	a5d644fa8ae702752d5a67a34999bf0410d3441d05613c0476fb0e30e8ab3a36	declaración	SupportServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/mcp/servers-and-routes	6	7feeec7960ee025a555d95c5c864f98fbf71eb2f1a93a9d3c124b3591d7ef60c	declaración	Mcp.servers() contiene http /mcp/demo: DemoServer, http /mcp/support: SupportServer, stdio demo: DemoServer, stdio support: SupportServer	
+es/mcp/servers-and-routes	7	65df08c66b7a92911f3dd77830e8786ad7ab6d42c8de940f75b5e9362e791573	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+es/mcp/servers-and-routes	8	9110fcf15d959309a3814d298c3ce8a31ac60750bdd49fa8b5d96ee95551caa9	declaración	DemoServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 1 plantillas de URI y 1 prompts	
+es/mcp/stdio-and-configuration	1	39888913bfe04bd02e923b631dabb3dc6eb587d75f6f356d7f8c9ba1712b35bb	declaración	Mcp.servers() contiene stdio demo: DemoServer	
+es/mcp/stdio-and-configuration	2	cab9d31b12fec4bf9ad1d51e537ce546599195d6253dbd81aab32121cf77a1af	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withConfigMcp.	
+es/mcp/stdio-and-configuration	3	00708f6de0b5bc5c43aafd3dabb28a806be60e5c5406291c954cf9eb01354005	declaración	BootstrapMcp construida y validada con su configuración	
+es/mcp/testing	1	3b67b5d3c672237b1547383093d0198f3e0ed0084e9558d3693bd8dce76154d0	ejecutado	Prueba ASGI/MCP de repetir.py web. Reactor ejecutó TestGreetingServer con el McpTestClient, su servidor y su herramienta; pasaron sus aserciones de protocolo.	
+es/mcp/tools	1	98160d0d77af56e644799f234ebd21381a2ab9a452d80fe6a45392da2a339ed2	ejecutado	EchoToolInput: campos message; EchoTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/tools	2	c7ba8ace54123d6c0848f7556babe64e544c77869e362af80ce89ac25e22381d	ejecutado	GreetInput: campos name; GreetTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/tools	3	0b9eeb9884913da6dfb6255c336375808cc3952711d33096f3015d26da74276c	ejecutado	SummaryInput: campos values; SummaryOutput: campos count, total; SummaryTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/tools	4	1a44acf8c30e9d66a0276adfc3ffdecce360677d1defce92522513e83896f88c	ejecutado	GreetingService.greet → str Hello, Ada!; NameFormatter.normalize → str Ada; GreetInput: campos name; GreetTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingResource.handle → McpResponse, rol user, contenido TextContent, is_error=False; GreetingPrompt.handle → McpResponse, rol user, contenido TextContent, is_error=False; DemoServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 1 plantillas de URI y 1 prompts	
+es/mcp/tools	5	a750671191df37b429f7e17119c4e55dab4a010b76c3fe1dfea2d04e94676591	ejecutado	PrivateInput: campos message; PrivateTool.shouldRegister → bool False; PrivateTool.authorize → bool False; PrivateTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/mcp/tools	6	d62691ba72f31bb07e5c54d913a82685ff06da96e7d561b3a9083c1bdf987ace	ejecutado	main → None	
+es/realtime/chat	1	74ed93beccfdf51aa59714d599e2196f76503e941db6dd5ac1908b9e84b70071	ejecutado	Prueba ASGI/MCP de repetir.py web. Un peer ASGI abrió el Hub, recibió ready y llamó a publish. Se observaron la entrega al grupo, delivered=1, failed=0 y la finalización.	
+es/realtime/chat	2	a7885996de6956af955ed8e5bf937b33f8e463f5d9bec26827e846334034bb05	ejecutado	Prueba ASGI/MCP de repetir.py web. El peer conectó la ruta /realtime/chat/docs, invocó publish y recibió el evento y la finalización.	
+es/realtime/chat	3	f6336b0022c81264598c1b6d1f7c01663cc1000c77242fba1d00241541dc8bb5	declaración	Router.export() contiene 1 registros: GET /chat	
+es/realtime/groups-and-deployment	1	3316bd75404fa32db32122d769ef0955ac826e74db8dc2d47cd3bf8dca99f888	ejecutado	Hub compilado: announce; NotificationHub.announce → diccionario con failed, sent; eventos del peer ASGI: websocket.accept	
+es/realtime/groups-and-deployment	2	ff4c04ca15b0f5ebbce23b709516ba3bceeb508521c9c7af6953db904bfd1cff	ejecutado	Hub compilado: join, leave; RoomHub.join → None; RoomHub.leave → None; eventos del peer ASGI: websocket.accept	
+es/realtime/groups-and-deployment	3	e0a7b46ed89b574726c9e5ac72b7a320eae15b4de2123db76367e3fc6a8f7a70	ejecutado	RoomNotifier.announce → diccionario con failed, sent	
+es/realtime/groups-and-deployment	4	c7150efc890468962fe22374c1a9aa93943642ea1f3b1397b132fd22a14a74a5	ejecutado	RoomRefresh.send → int 0	
+es/realtime/groups-and-deployment	5	36c9aefc1a2294aab3a6e90497b67d2dcdc76f70452e0248c03f2698a4985cad	ejecutado	RoomPresence.counts → diccionario con hub, room	
+es/realtime/hubs-and-methods	1	0be7ba8130e09e7006655f657b79110005b1793ac019d4a0138f01ec313af1db	ejecutado	Hub compilado: echo; ChatHub.echo → str Sample; eventos del peer ASGI: websocket.accept	
+es/realtime/hubs-and-methods	2	7d006f7b869266d244bc74d4a309f5cf0d1a6626f66d4895870c72b729275389	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/echo	
+es/realtime/hubs-and-methods	3	ebe31373af8a165faddebdf46801c532d1a295008da50d7a7702d5ae1d90c107	ejecutado	Hub compilado: sum; MathHub.add → int 9; eventos del peer ASGI: websocket.accept	
+es/realtime/hubs-and-methods	4	2045652e96c3c4861e773d84f5a0a43fabc384b273c853afb802e91a5a50c755	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/math	
+es/realtime/hubs-and-methods	5	a2dac2eb633fb3d1d18d04dc9b054785acfc936eb1d1acc91596d92fe810d239	ejecutado	Hub compilado: search; SearchHub.search → diccionario con limit, term; eventos del peer ASGI: websocket.accept	
+es/realtime/hubs-and-methods	6	27f8781d3738c3b704ea0df03d85ad1ee9d539c0d71d9342f03cb75531eb2464	ejecutado	ProfileInput: campos display_name; Hub compilado: preview; ProfileHub.preview → diccionario con display_name; eventos del peer ASGI: websocket.accept	
+es/realtime/hubs-and-methods	7	8fb151a2d23ab9ff1908125aa28d87595881da1bca167feaf0ffde36d44df3c7	ejecutado	MessageFormatter.format → str Sample	
+es/realtime/hubs-and-methods	8	9865653d0b99a25ee00977c8646ede5df7e94979fdf7d5b58a3564ae5cf198d4	ejecutado	Hub compilado: preview, previewOnce; PreviewHub.preview → str Sample; PreviewHub.previewOnce → str Sample; eventos del peer ASGI: websocket.accept	
+es/realtime/hubs-and-methods	9	5275434aeb8c59307c1b94ab4ee8eb33d4149ee8f7419d2b04246259cee1bc73	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/preview	
+es/realtime/hubs-and-methods	10	aeb1a91e3f410bdce942b596e34fbe6c69e09b975c5c40f22512f72772ba1ce5	ejecutado	Hub compilado: current; ProjectHub.current → diccionario con project_id; eventos del peer ASGI: websocket.accept	
+es/realtime/hubs-and-methods	11	fea0c67570a338325a87fe067df6b8f3f8be00c58e7161fb4799e2af1f38e152	ejecutado	Hub compilado: cancel; OrderHub.cancel → diccionario con cancelled; eventos del peer ASGI: websocket.accept	
+es/realtime/javascript-client	1	6c2ed14e9ab981f9caade74205c987f135706940795dc72d258996b03a481e44	ejecutado	Router.export() contiene 1 registros: GET /assets/orionis-realtime.js; realtime_client_module → HTTP 200, 17 bytes	
+es/realtime/protocol-and-streaming	1	6cc6bfc77759df95832d70d1877b5993d4f8ac06cea7913b369fdd95c5b1935d	ejecutado	Hub compilado: updates; FeedHub.updates → iterador, 2 elementos; eventos del peer ASGI: websocket.accept	
+es/realtime/protocol-and-streaming	2	f178736363ecd26bc37f703dbf1f500563c484a6f4b32b738323200e31c07e9d	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/feed	
+es/realtime/protocol-and-streaming	3	a7c3769e950e932f55e72cb9df9676ce94db9df09341e91173882d541d0c1bbf	ejecutado	Hub compilado: ask; ConfirmationHub.ask → bool True; eventos del peer ASGI: websocket.accept, websocket.send	
+es/realtime/routing-and-lifecycle	1	89c77f0119b31cb00fd4536d6cd99462a894785861814aa52c43a2cc820e3501	ejecutado	LiveDemoController.socket → None; LiveDemoController.progress → HTTP 200, 184 bytes; eventos del peer ASGI: websocket.accept, websocket.send	
+es/realtime/routing-and-lifecycle	2	d5f64ff63a83c51c8a33ec8d3a44049c4b6d428eb8d6bfa6d2b0a8c6ca778f36	ejecutado	Hub compilado: where; StatusHub.where → diccionario con channel, connection_id; eventos del peer ASGI: websocket.accept	
+es/realtime/routing-and-lifecycle	3	e2f929feb039a4bec3ba3515d8113ebccbd387b7b3d271872298c0f54cd700de	declaración	Router.export() contiene 2 registros: WEBSOCKET /live/socket/{channel:slug}, WEBSOCKET /live/hubs/{channel:slug}	
+es/realtime/routing-and-lifecycle	4	3bb71454f1803ebefc4471983d5d038e326d5fd8015055876e43dbc7fcae7216	declaración	Router.export() contiene 1 registros: GET /live/jobs/{job_id:int}/events	
+es/realtime/routing-and-lifecycle	5	f347b668a5cf1923990b6f2d5a799e61515d2d88d7dfed2133f64671096cf2ae	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+es/realtime/routing-and-lifecycle	6	7707da73cba27ca0c4ae5c9f8c8b1e403b65c5acafb8d98144e6b44170d38395	declaración	La lista de archivos declarada conserva routes/websocket.py y routes/realtime.py en ese orden.	
+es/realtime/streaming-and-sse	1	0466cd04999efd00db2243fe277f0897d482e507e9e17a0560db92a44e943208	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+es/realtime/streaming-and-sse	2	0ec333f67ce5f782d43d48c05dd35701dca05b3861b22c766946d2ececeaf673	ejecutado	"ReportEventFormatter.format → str {""report_id"": 7, ""percent"": 7}; ReportProgressSource.percentages → iterador, 4 elementos"	
+es/realtime/streaming-and-sse	3	c341176bc7bb97008eac74f11605aae6c0b8b6de7aecaf51679064df6a867b52	ejecutado	InjectedReportController.events → HTTP 200, 249 bytes	
+es/realtime/streaming-and-sse	4	dfc2ddf8e0a50b73fbaac958318d58f4a77419fd7985c8eb4c3d72d6115016bb	declaración	Router.export() contiene 1 registros: GET /reports/{report_id:int}/dependency-events	
+es/realtime/streaming-and-sse	5	f913f611680639645f9539d913bd04051c20b39d64daeb22cae3c13aac53a643	ejecutado	ReportProgressController.events → HTTP 200, 310 bytes	
+es/realtime/streaming-and-sse	6	b6895e8fab883f5aeb2d691f4206196a5ffc5d9bd80a5e84464b916f38143b31	declaración	Router.export() contiene 2 registros: GET /reports/{report_id:int}, GET /reports/{report_id:int}/events	
+es/realtime/streaming-and-sse	7	6f058c379d3b6b420274c3ca0beddd133334d11195f0cb81a2de8ec26d61a3bb	ejecutado	La fachada y el constructor directo produjeron los mismos dos eventos SSE. Se compararon los bytes de los campos event y data y el separador de cada evento.	
+es/realtime/streaming-and-sse	8	bd37be4f611dd27c109acbd5d4d2d8e20c00883ad6eb6738df875a12005ea981	ejecutado	Pasaron las cinco aserciones del ejemplo sobre el evento notice, el identificador 42, la terminación, los datos multilínea y el heartbeat.	
+es/realtime/streaming-and-sse	9	6521cb4a685e1d5350111dfa83ee0d0dcaac80637eb8b815549d37b4eb96efbe	ejecutado	queue_events → iterador, 8 elementos	
+es/realtime/streaming-and-sse	10	d1a7a027726444be918e6e5cbdceff35d6ba5cc050f35a8206f0318552a21c54	ejecutado	ReportExportController.__call__ → HTTP 200, 59 bytes	
+es/realtime/streaming-and-sse	11	2b609b224e0bdf0be1b5f78ca990c11d3e31f338b0afda1572a7fe5ce1b1d466	declaración	Router.export() contiene 1 registros: GET /reports/{report_id:int}/export	
+es/realtime/websocket	1	c9b8b6edc72a32adeb29edba64fd7ef82e1e4112c8f7d9cec49ded99f2904ca9	declaración	El constructor de una aplicación nueva aceptó antes de create() la configuración withRouting.	
+es/realtime/websocket	2	427bcb6917091e3a7b4bebb388787b8b7f59e5fa1fb3ec86846f71d77f6ae2f0	ejecutado	ChatSocket.__call__ → None; eventos del peer ASGI: websocket.accept, websocket.send	
+es/realtime/websocket	3	ede961b7d0f791710807217486fe6ff925cfcf4dcc7e614a7bb6c3203f591113	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/chat	
+es/realtime/websocket	4	bab2103f706c271d81ea1e6ce04329195824ce0223cd6ce9fedd46196aa62e4b	ejecutado	MessageFormatter.format → str [lobby] Sample; ConnectionTimer.elapsedMs → float 0.22	
+es/realtime/websocket	5	592bf8bf25b1566b459a72bc2ce6c29406a365c567f4b9b6f680600d1dff49d0	ejecutado	DependencySocketController.__call__ → None; eventos del peer ASGI: websocket.accept, websocket.send	
+es/realtime/websocket	6	62e299756ea0c640bcb8bfa2b2211734290d050c1f7e674db1ee454d3c0d3a32	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/dependencies/{room:slug}	
+es/realtime/websocket	7	d8f7e5357087e97fdeac0278adc81cff31786d6f78794fbc61e043f3cbbf8624	ejecutado	dependency_status → None; eventos del peer ASGI: websocket.accept, websocket.send, websocket.close	
+es/realtime/websocket	8	29fa4d3a8fd646bc38d1cea5bcfea8d36d3e426b80b972a7fc0714aecd71ee98	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/dependency-status	
+es/realtime/websocket	9	a429c418a893c1a7467b730af453fb13708951d401de86cfe35298a5172ffa10	declaración	SocketMessage: campos text	
+es/realtime/websocket	10	8104b061662dbb5b0359ed4f4a55d1ec676ebfe23c7b814d4f3f43af8dd83d14	ejecutado	MessageSocketController.__call__ → None; eventos del peer ASGI: websocket.accept, websocket.send, websocket.send	
+es/realtime/websocket	11	751f98975129fb27a60ab586cae063890e01d34cdf1077936371eb75d9f04ffe	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/rooms/{room:slug}	
+es/realtime/websocket	12	d05c5b924d9fdb5aee42630e94888a401bd7e4fe3cd4b6977cb1a633daf792e6	declaración	Router.export() contiene 1 registros: GET /socket-demo	
+es/realtime/websocket	13	f545950ce714956cf585eb24f1a4e384f229a999d962a9382d9cd71213834e2d	ejecutado	mixed_echo → None; eventos del peer ASGI: websocket.accept, websocket.send	
+es/realtime/websocket	14	169c786299940f74f7239d8297a38422b5aaee345d1ca5e92b6cb55802284eb4	ejecutado	ConnectionDurationMiddleware.handle → None	
+es/realtime/websocket	15	5bf0e35dcf892dce0bfb41db3362fb58cfea2772eb69e61b97509bbc180a1b63	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/dependencies/{room:slug}	
+es/realtime/websocket	16	bbad465c397d14ead4b70a3a994fd336057fb1ca4e468224d93340e110c3cebd	ejecutado	RoomSocketMiddleware.handle → None	
+es/realtime/websocket	17	ce32a4f77ac89f061ab914cb16df69060dd8a3d27beff8694830a7d741845782	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/rooms/{room:slug}	
+es/realtime/websocket	18	ec10174961393a868b97a6b6f4f9e44a0d78994d99afe9be1ed51a70d89fb1b3	declaración	Router.export() contiene 1 registros: WEBSOCKET /ws/rooms/{room:slug}	
+es/realtime/websocket	19	a1b317ad1c966a1116304a44a2cd830739316923945272c131764702bc99b91a	ejecutado	close_for_policy → None; eventos del peer ASGI: websocket.close	
+es/realtime/websocket	20	8dc2247fa9bb32d987a61f3f64964b2a24b2cfaf137c46648210f850e3825c30	declaración	La configuración HTTPWebSocket conservó 128 conexiones, 1 MiB por mensaje y el origen http://localhost:5173.	
+es/sessions	1	816fd87926834b7b7848429d6f125cc9cac46439380c46416d44f1b6ec718417	ejecutado	Prueba ASGI/MCP de repetir.py web. El formulario emitió un campo CSRF, el POST respondió 303 y la preferencia dark persistió después de que el flash de confirmación caducara.	
+es/sessions	2	854f7cc2768c677c34758a5ef0067d48c1a9212f58421102130463e5606c3784	ejecutado	Prueba ASGI/MCP de repetir.py web. Las dos rutas GET y POST registradas sirvieron el formulario, guardaron la preferencia dark y conservaron el flash una sola visita.	
+es/sessions/configuration-and-security	1	44baad5c226593d1c91a0f9e3e18fd70d8667d9b02b92b22a9a2b0187cd43833	ejecutado	Router.export() contiene 2 registros: POST /session/rotate, POST /session/reset; SessionLifecycleController.rotate → HTTP 200, 41 bytes; SessionLifecycleController.reset → HTTP 200, 30 bytes	
+es/sessions/state-and-flash	1	91ff37ea760e9954cff329de03c97ccbba80a758b58a617085fc5d1e784d9bd0	ejecutado	PreferencesController.show → HTTP 200, 34 bytes	
+es/sessions/state-and-flash	2	6877e4965844c3968f0ce74b213a3284738248cfa144363c27ea9b08a4a9f0db	ejecutado	LocaleController.choose → HTTP 303, 24 bytes	
+es/sessions/state-and-flash	3	d45d0477dbf842d46b94ba9eaa2cfde4ae90b90f8507c1668c28ee9193d3ddc0	ejecutado	LocaleSummaryController.show → HTTP 200, 15 bytes	
+es/sessions/state-and-flash	4	846bcc2248364ce347faff60b295fd60566a64986cb1bb82fef1d88e2b58d4bc	ejecutado	SessionSummaryController.show → HTTP 200, 15 bytes	
+es/sessions/state-and-flash	5	77a3cd09cab2305c35a246b3be2afd7b6c349162a660447b71be74389dea8086	ejecutado	WizardController.advance → HTTP 303, 31 bytes; WizardController.restart → HTTP 303, 22 bytes	
+es/sessions/state-and-flash	6	38d141b2ab5a1a2a76f43c31313a990c6ce49cf54d5a98b7d260e77f989bc722	ejecutado	NoticeController.publish → HTTP 303, 23 bytes; NoticeController.show → HTTP 200, 27 bytes	
+es/sessions/state-and-flash	7	19910a789d7754a15cc336585ab157270c33acd2435aa33d77ee477f8a4af73b	ejecutado	DraftController.edit → HTTP 200, 733 bytes; DraftController.save → HTTP 303, 21 bytes; DraftController.discard → HTTP 303, 21 bytes	
+es/sessions/state-and-flash	8	83110dfc055e6b18ab14198a8fc2ce69e0a939af8555781756890407ca10374f	declaración	Router.export() contiene 3 registros: GET /draft, POST /draft, POST /draft/discard	
+es/sessions/state-and-flash	9	a066b20c0de2ed60d965cafdae5505c5f2fc48ed5237a5772dd10c5933ea9c7c	ejecutado	DraftPreviewController.show → HTTP 422, 884 bytes	
+es/sessions/stores-and-concurrency	1	4afaa579807587f3f8dde2810fae030bdbffc7b92e3361fd2e7b3fb043e99925	ejecutado	DisplayPreferencesController.compact → HTTP 200, 64 bytes; DisplayPreferencesController.show → HTTP 200, 64 bytes	
+es/sessions/stores-and-concurrency	2	f7c62ac89dddbdd9fee8b111ee43733c34575a51f20fa14605fa98a85f0d4781	declaración	Router.export() contiene 2 registros: PUT /settings/display/compact, GET /settings/display	
+es/validation	1	26fba29aa3935347632fea15f1992b573cf580b5503ee40ca85f7e6f342bd40d	declaración	UserSchema: campos name, email, age, newsletter	
+es/validation	2	570cb5688e76f1b69e6948f5758147ce9940d4528f3f1ab8c5c90dc1a9208301	ejecutado	PreviewUserController.__call__ → UserSchema	
+es/validation	3	a0fc9b553c4eccfd278f9957f99f099a9dd0f5e9c6c5f05f363ae98f3cd814a6	declaración	Router.export() contiene 1 registros: POST /users/preview	
+es/validation/application-rules	1	26cf7fc344958b133f27d3f23f3de95493b4ecc254bd1e4831d6f797e0e90957	ejecutado	ReservationInput: campos name, reserved; validate_reservation → ReservationInput	
+es/validation/application-rules	2	a0d41b32b0bc4716e9b70bcdc2f42a73283feaad67bb2da6f3224796bec72813	ejecutado	Even.enforce → bool True; Batch: campos quantity; PreviewBatchController.__call__ → Batch	
+es/validation/application-rules	3	5aeff0c7fe2fff4dc33cf9fb1e7428bbe947b484960919734c7b5c41db0044e1	declaración	Router.export() contiene 1 registros: POST /batches/preview	
+es/validation/application-rules	4	0ce73d672eeaeb4d298ddaa5ae6b9a9edccea87d34ccf96df2a7b19207ca475c	ejecutado	ResolvableHost.enforce → bool False; Server: campos host; CheckServerController.__call__ → Server	
+es/validation/application-rules	5	413f6b75a88985a6be4e4fbd62c53ed428c9388f77dc96e9f2ddfd615bb4fdcf	declaración	Router.export() contiene 1 registros: POST /servers/check	
+es/validation/constraints-and-reference	1	49133dc6d3a969eb71eae10f15cea3cea16c2a8d3144aa8ce491c1d4539ead8d	declaración	Se ejecutaron las instrucciones de nivel de módulo y se resolvieron 6 nombres importados.	
+es/validation/constraints-and-reference	2	ff3bcd9ec3a51802e5c354d2a69981337057a23461223e38ae116d99ee2428b0	declaración	Router.export() contiene 1 registros: POST /validation/example	
+es/validation/constraints-and-reference	27	ca2bd35bb7032ad83efd8b00ae0b3be069975f6652ac26aee1ab151e28bf3763	ejecutado	ReferenceSchema aceptó los datos válidos y devolvió ValidationException para reference.	
+es/validation/constraints-and-reference	31	abcd3e3c4b7fefde20cb975bb0f3cc1c94d7647014e58858f6bf3307f8562eea	ejecutado	RangeSchema aceptó los datos válidos y devolvió ValidationException para minimum, maximum, value.	
+es/validation/constraints-and-reference	36	e0ce9e55c561943be2de5c1e7663bb5f5053299f2a12077f558d94decfe70e6b	ejecutado	BookingSchema aceptó los datos válidos y devolvió ValidationException para start, end.	
+es/validation/constraints-and-reference	46	a9832432e3f413e0b6696f2c1dfaa4ac243cfe39a309276a69c9a5ff36301985	ejecutado	PasswordSchema aceptó los datos válidos y devolvió ValidationException para password, password_confirmation.	
+es/validation/constraints-and-reference	51	148866be09a33415f9a5282823c865d7d39e70395173d149a473b4bc76490f08	ejecutado	AvatarSchema aceptó un PNG nativo de 128 × 128 px y más de 1 KiB. El nombre del archivo entregado como texto produjo ValidationException.	
+es/validation/constraints-and-reference	56	a6d4d203ba22168a624366e8c9801aac7a55dfae912d8238d4c6d7f45d4e31af	ejecutado	CreateUserSchema aceptó los datos válidos y devolvió ValidationException para email. UpdateUserSchema aceptó los datos válidos y devolvió ValidationException para email.	
+es/validation/constraints-and-reference	58	12949a3906408cbf126f04f2dc9201b180bf625f3d9e8fccc7eab45cd537d5c9	ejecutado	QuantitySchema aceptó los datos válidos y devolvió ValidationException para quantity.	
+es/validation/controllers-and-http	1	c848335673877d5cbde1b0ea5d99b69d7ff26438f36b299c3d195f6f29d8efce	declaración	CreateUserSchema: campos name, email, age	
+es/validation/controllers-and-http	2	588a560aa6a25905b673275608bb154065e541ac184725775a9ea727fcaf0ce8	declaración	UserPreviewSchema: campos name, email, age	
+es/validation/controllers-and-http	3	e18a7dffb33c677141cbe97e15f38e056e9b031a69274143b48a898f8929d0d7	ejecutado	PreviewUserController.__call__ → UserPreviewSchema	
+es/validation/controllers-and-http	4	a0fc9b553c4eccfd278f9957f99f099a9dd0f5e9c6c5f05f363ae98f3cd814a6	declaración	Router.export() contiene 1 registros: POST /users/preview	
+es/validation/controllers-and-http	5	c324bf02f4a9b42375f72e98c6263c032a6220230c14d12fc8458fee802f70e3	ejecutado	QuantityInput: campos quantity; QuantityPreviewController.__call__ → diccionario con quantity	
+es/validation/controllers-and-http	6	b4ccf67cf73e8144e03b4e827f93ebed40c256510c9d0de77329d5cd3c9448ab	declaración	Router.export() contiene 1 registros: POST /quantities/preview	
+es/validation/controllers-and-http	7	9633e4f79279ddf60ff168e6de151dc3a0f4b296c9c7a103898a32e625deda8b	ejecutado	Router.export() contiene 1 registros: GET /stock; StockOutput: campos quantity; StockController.__call__ → StockOutput	
+es/validation/controllers-and-http	8	37a7ec7b3aa7e3f294182b8a084cbd93b44aeac67fc86f75e029b680dca768ad	ejecutado	PreviewUserController.__call__ → UserPreviewSchema	
+es/validation/controllers-and-http	9	0b82955f1edcfeb0bf0de6f76abbb2c5efe885cb6780abd7ef3049600d435e87	ejecutado	UserImportService.validateRecord → CreateUserSchema	
+es/validation/declaring-schemas	1	dab58e0a8c27071590e5c1041bbb68e82cf2b6cc154eac6a758094f89f4d4254	declaración	UserSchema: campos 	
+es/validation/declaring-schemas	2	a63cfb3c9578dfe7e939bf1b354ac8c71464929c7c551e2b7be3291300568df9	declaración	UserSchema: campos name, email, age, nickname, newsletter	
+es/validation/declaring-schemas	3	00afb09f4b0fef2af9bf467b9eb4820719f0d64c3a2c233fb6e11ad3115dbaee	ejecutado	PreviewUserController.__call__ → diccionario con age, email, name, newsletter, nickname	
+es/validation/declaring-schemas	4	a0fc9b553c4eccfd278f9957f99f099a9dd0f5e9c6c5f05f363ae98f3cd814a6	declaración	Router.export() contiene 1 registros: POST /users/preview	
+es/validation/declaring-schemas	5	d7d75489131beec08929e73a4f56df23d8a50bb8b54c3fc6c4670d5b04cb9084	declaración	PresenceSchema: campos required_nullable, optional_nullable, optional_name	
+es/validation/declaring-schemas	6	d0af2f97693260daf2730b7f1d24e046f87ccb173a746dd8e55afaed97d2fb33	declaración	Router.export() contiene 1 registros: POST /validation/alias-example	
+es/validation/declaring-schemas	7	4c9a971c92a90412d605dc540261317757cfe30a0798e7bd2eacd3ce2e3bee71	ejecutado	DisplayNameSchema: campos name; AliasExampleController.__call__ → diccionario con name	
+es/validation/declaring-schemas	8	25cfc54fda62a41bfa3b76f5ebd3335f0470d726a48e9b06d8b1e2d4208aabc7	ejecutado	TicketSchema: campos priority; AliasExampleController.__call__ → diccionario con priority	
+es/validation/declaring-schemas	9	155fe30c4f43b4b4803016cd10c369af97831a7f3d2d41dbb81e882ffddb9dd6	ejecutado	ProfileSchema: campos display_name, nickname; AliasExampleController.__call__ → diccionario con display_name, nickname	
+es/validation/declaring-schemas	10	1703559024af19c3dcabb894dcc430aaac423abcd3413b55547516ae74752963	ejecutado	LookupSchema: campos reference; AliasExampleController.__call__ → diccionario con reference	
+es/validation/declaring-schemas	11	fe5fe22b9bc7a4047b69bf0c0e6a4eabebc26c8469291a2208aa3b1a28c544ef	ejecutado	PaginationSchema: campos page_size; AliasExampleController.__call__ → diccionario con page_size	
+es/validation/declaring-schemas	12	6e5baf4e6d80e0cefcf4ddfca351ff59dda29954f72f6118d4c944d4f4bedc34	ejecutado	CreateProfileSchema: campos name; RenameProfileSchema: campos new_name; AliasExampleController.__call__ → diccionario con name; AliasExampleController.rename → diccionario con new_name	
+es/validation/declaring-schemas	13	18e8de8dd06445770c005c69c7bafc8ef0a96061baa59e9d50f4464fe8291010	declaración	Router.export() contiene 1 registros: POST /validation/alias-rename	
+es/validation/declaring-schemas	14	51c91c1aedde89435887d127780aee5db74e5adae093ffb3aba938d710c2dfbd	ejecutado	EventSchema: campos event; AliasExampleController.__call__ → diccionario con payload, source	
+es/validation/declaring-schemas	15	26d3564c9258c4c2827f58008439ccd9f7d4bf1f7394083f42192559e8f39472	ejecutado	Search: campos name, reference, nickname, priority, page_size; main() finalizó al ejecutar el bloque	
+es/validation/declaring-schemas	16	27bd05cf17d9c55244853206a05013b6c34e75a2a2e736f2d7435745969e754e	ejecutado	Quantities: campos items, limit; main() finalizó al ejecutar el bloque	
+es/validation/declaring-schemas	17	42d5e42dad40c942a2efc3076efef63516a2e5d9bb673d2563eab55b3334c28a	ejecutado	QuantityInput: campos quantity; parse_quantity → QuantityInput	
+es/validation/declaring-schemas	18	00f71d12df4ef882bc7e71d6bce21df5effd9bab10e264d831ea426110460313	ejecutado	ConvertedValues: campos price, enabled, amount; parse_values → ConvertedValues	
+es/validation/declaring-schemas	19	bc8b196c6e5c13d93f8b8a15ebf0c2a87c1bc41a4caaf88641ddfc9487ea12ec	declaración	Quantity: campos quantity; BatchInput: campos items, by_name, strict_count, limit	
+es/validation/declaring-schemas	20	637aa7628a9b6ea99ba48aa74a2953b6a75be608a2021ea12a1fea1070badf1f	ejecutado	TypedValues: campos id, joined_on, scores; TypedValuesController.__call__ → diccionario con id, joined_on, total_score	
+es/validation/declaring-schemas	21	56b1b92d3307607008f70bb7e30efcec146fe246a1da7047806901d2149d09a4	declaración	Router.export() contiene 1 registros: POST /typed-values	
+es/validation/declaring-schemas	22	7980af2087950dd9c150e4e38e18e3a15b8dc9855cce7b83d8a7e93d7bc31a92	ejecutado	ContactSchema: campos email; AccountSchema: campos contact; AccountController.__call__ → diccionario con contact	
+es/validation/declaring-schemas	23	5efb8e16d0c06d1ecc573c013e0470b44d31244730fa5c925ab21977903b0034	declaración	Router.export() contiene 1 registros: POST /accounts/preview	
+es/validation/declaring-schemas	24	8ca122ea89a646555ebd44e3e3ad10546a8dcfef4d97b48da68cf335325156fd	ejecutado	ContactListSchema: campos contacts; PreviewContactsController.__call__ → ContactListSchema	
+es/validation/declaring-schemas	25	a1bfb817a2c98edf82d8179d18ba190a0d5393e256fd977dc6514b8d72ee8a92	declaración	Router.export() contiene 1 registros: POST /contacts/preview	
+es/validation/declaring-schemas	26	c4bfa8b43dfa62fc97b46605b7995c06cb3ff4c0c3ca461ee9197918a3aa0790	ejecutado	validate_imported_user → UserSchema	
+es/validation/integrations	1	5facb12d396f85e3df80a40cbc8d1aad7082eea986ff583bcf5f32a727d9f48f	declaración	ContactSchema: campos email	
+es/validation/integrations	2	27ccdf0146dfca23dc487c30c48c5ee4520b3fde0dafd664d942cbef6d8404c6	ejecutado	ContactController.preview → ContactSchema	
+es/validation/integrations	3	4732150baf60cc7363908d539071b17639df3940e793a2eea3c1b1d8694625a4	ejecutado	Router.export() contiene 2 registros: POST /contacts/preview, POST /contacts/function-preview; preview_contact → ContactSchema	
+es/validation/integrations	4	3714050bc922f8dbbd8183ffe9d09394bf3b61fd27b6677695711e0f761bb340	ejecutado	ContactTool.handle → McpResponse, rol user, contenido TextContent, is_error=False; ContactServer: catálogo compilado con 1 herramientas, 0 recursos fijos, 0 plantillas de URI y 0 prompts	
+es/validation/integrations	5	5909d5aba3ee2bf69dbbf203a4ba52dab0c82885f5058a418a9d65d6cba77426	declaración	Mcp.servers() contiene http /mcp/contacts: ContactServer	
+es/validation/integrations	6	ef14afdfdbc19006cbad0de4c848169981f05903dd50fc98f502c49651b8256e	declaración	Mcp.servers() contiene stdio contacts: ContactServer	
+es/validation/integrations	7	d02bd606238a4dab91b9c75c1bc9e67c20a62e4bc80900db62515b4e70a1ddf9	ejecutado	ContactsSchema: campos contacts; ContactsTool.handle → McpResponse, rol user, contenido TextContent, is_error=False	
+es/validation/integrations	8	f3ae07958ab5b7ea2b6aef6c11c3413959299ed7535aba067e26d429e7da35a7	ejecutado	Hub compilado: preview; ContactHub.preview → ContactSchema; eventos del peer ASGI: websocket.accept	
+es/validation/integrations	9	f942708cf005d7ad6e05cbe3b5a47241d7124068f424d7c1abcd8edc4d746367	declaración	Router.export() contiene 1 registros: WEBSOCKET /realtime/contacts	
+es/validation/integrations	10	8456301c2e9e2840e2e2c4526684e5d1ca7f987972bb5ae7b06813d546b733fd	ejecutado	contact_socket → None; eventos del peer ASGI: websocket.accept, websocket.send, websocket.close	
+es/validation/integrations	11	90387f8bae3c22bcc82f851bfa81a2dd83f479dc1a76d93fdcc67ab36d240e4d	ejecutado	ContactService.preview → ContactSchema	
+es/validation/validation-and-errors	1	bc6ffabf05f84970f328f48f0dfafe2ff0a47147b79ab7f6aa6df7e42d543067	ejecutado	ItemInput: campos name, quantity, reserved; OrderInput: campos items; example → OrderInput	
+es/validation/validation-and-errors	2	1a7970f3f7bc05ae5ab873eac134a0d26d67359db86ddb3a1caa64e703bb61c6	ejecutado	Contact: campos email; Order: campos quantity, reference, contact; PreviewOrderController.__call__ → Order	
+es/validation/validation-and-errors	3	d77c2cb2743efb3aed69bdff2c861519eb093855e2b90788d264bb14797c9f3f	declaración	Router.export() contiene 1 registros: POST /orders/preview	
+es/validation/validation-and-errors	4	9ab9a6a783d289a13186f3a697f17b0e5a30f57fdb39be0bca4cb878b6811c6a	ejecutado	Reference: campos value; main() finalizó al ejecutar el bloque	
+es/validation/validation-and-errors	5	f139a3957f65e6cb1b5bb241e8a75532d397bf148e1f1defb85b4a94af0f26ce	ejecutado	ImportContact: campos email, nickname; ContactBatch: campos contacts, count; PreviewContactsController.__call__ → ContactBatch	
+es/validation/validation-and-errors	6	a1bfb817a2c98edf82d8179d18ba190a0d5393e256fd977dc6514b8d72ee8a92	declaración	Router.export() contiene 1 registros: POST /contacts/preview	
+es/validation/validation-and-errors	7	8f2c4ccd82f209770268eb63115ad42c5770b89115e640e8e4268bdc2a9d80f8	ejecutado	ImportOrderController.__call__ → HTTP 422, 340 bytes	
+es/views	1	cdd9e07716936bd44c02e3ac8831bc3b35e685c96d210cf0847c2fa3abdc8097	ejecutado	Prueba ASGI/MCP de repetir.py web. La ruta del controlador renderizó la plantilla y devolvió 200 con Welcome to Orionis.	
+es/views	2	8805b40af985a00641e12e46e7ba1602afa5488f05a70e1b69d4215a331a62c7	ejecutado	Prueba ASGI/MCP de repetir.py web. GET /welcome-page llegó al controlador registrado y devolvió el HTML esperado.	
+es/views/configuration-and-cache	1	db08e93228b088c91766ec6dc2c6a50768666a123ee42a8f32ac6453be6bb859	declaración	BootstrapView construida y validada con su configuración	
+es/views/configuration-and-cache	2	aab3b2edd6d2808f1ac4023f08e92fcd26dfecbca9acf289bc259bc7ff189d40	ejecutado	prepare_views → None	
+es/views/globals	1	ea746544059a199f4f333f70e767630cfae5099952a389040d899fc2a9850f20	ejecutado	DashboardController.__call__ → HTTP 200, 82 bytes	
+es/views/globals	2	e13ed58e6bc0b115114590b5a78449f48ee19e60410407b558b06c1d8075ec38	ejecutado	Router.export() contiene 1 registros: GET /reports/{report_id:int}; show_report → HTTP 200, 8 bytes	
+es/views/globals	3	fd83b61b1709740f4454e02b558a67048795f71f5be741180569e4f8b260ff2a	ejecutado	RequestContextController.__call__ → HTTP 200, 26 bytes	
+es/views/globals	4	f2f7cf3f9171b534c6681cbe8423372a04e187b0b00bfc2e5cfe254f2cc23121	declaración	Router.export() contiene 1 registros: GET /request-context	
+es/views/providers-and-extensions	1	ff4d4259b02763bf3414e585bccd797b8e958f0c4e0f284ac77cd6551851896e	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+es/views/providers-and-extensions	2	a9cf9f5ac6460faef78d03bbd5eb7de3cff6a530416b87271edc16fe0934d324	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+es/views/providers-and-extensions	3	550c472967085f95146d8861c0352ec6fe249e0682536999c7cd6a556a555959	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+es/views/providers-and-extensions	4	583913d9ef0cf429218ef32495b7f7bef606aef83fdfe51e1e471a77074e68fa	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+es/views/providers-and-extensions	5	c61d49186c403ac8fb8f37c94ac4839dea80ca96a667d41f3b90f80081c4f263	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /view-helpers → 200. Se comprobó el contenido renderizado.	
+es/views/rendering-templates	1	2a677ec598e8a748d3b8b31468126906d8d5ca8892b0cc269e9941285230bb42	ejecutado	ProfileController.show → HTTP 200, 374 bytes	
+es/views/rendering-templates	2	0bea05d4dd80db17b9fbb6f62240332657da1c107de008884b90050a5a45cfc8	declaración	Router.export() contiene 1 registros: GET /users/{user_id:int}	
+es/views/rendering-templates	3	36df636d01ae2db4658c7c61f3d134b11c334a42224d4ddc0624e22a496b9028	ejecutado	WelcomeController.__call__ → HTTP 200, 350 bytes	
+es/views/rendering-templates	4	9a3112c483771c2a521f2c40b0e3f08aaa39cecd1acbc475b8ac9e4277bb4981	ejecutado	Router.export() contiene 2 registros: GET /welcome, GET /guest; guest_profile → HTTP 200, 325 bytes	
+es/views/rendering-templates	5	8d66346b059983551d2b22f26260abc3210e67485cb0d976ba4eb6cbbe115d16	ejecutado	prepared_profile → HTTP 200, 342 bytes	
+es/views/rendering-templates	6	7d4214cf42cad69d9d2ce2ea5b755a3baa81e052e4370c8ad3d55c5e3a0cab47	ejecutado	ProfileData: campos id, name, active; schema_profile → HTTP 200, 343 bytes	
+es/views/rendering-templates	7	20e9ec08f66a61fd5546f8d13cac9c7d300d804bc58db26ec469bf80cd30c0ef	ejecutado	private_profile → HTTP 200, 358 bytes	
+es/views/rendering-templates	8	845d9f1bd0bf0acf2f3a17ce0a2a2a7f55809c369046d9622a9344f5359a82c5	ejecutado	created_profile → HTTP 201, 358 bytes	
+es/views/rendering-templates	9	4226d1e7eafdcb3f7c7c3617626fe165485f4d07e5f8e5cdbefda845bcf0b559	ejecutado	invalid_login → HTTP 422, 160 bytes	
+es/views/rendering-templates	10	4a99bb7f023a58794f3dc9c07caee3185941de6f95bdbf38facb38dcaf2b65b5	ejecutado	ProfilePreviewController.preview → HTTP 200, 345 bytes; ProfilePreviewController.fragment → HTTP 200, 359 bytes	
+es/views/rendering-templates	11	e767b13b8a71df87dff5f99b0050eb959a5b1f808746a4e0a20260cf7cd50cf9	declaración	Router.export() contiene 2 registros: GET /profile-preview, GET /profile-fragment	
+es/views/rendering-templates	12	d78cb5373642d952baf4ffe515410f19342d10ab77abfaa01d352ffa49bcc7e6	declaración	Router.export() contiene 1 registros: GET /about	
+es/views/template-language	1	a8870bd2b327024b499dc64c3895ad1fdf20bc71f0769e3b4a744deda71e3cfb	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports → 200. Se comprobó el contenido renderizado.	
+es/views/template-language	2	aa8e349bc06f7d1d8d06fecf20b4679a4c9bc2a316d5b667e5f3343e905857fa	ejecutado	Proyecto temporal con módulos, configuración, rutas y plantillas literales. GET /reports → 200. Se comprobó el contenido renderizado.	

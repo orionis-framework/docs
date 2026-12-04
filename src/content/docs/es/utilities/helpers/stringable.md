@@ -1780,9 +1780,9 @@ assert Stringable('<b>"&"</b>').toHtmlString() == "&lt;b&gt;&quot;&amp;&quot;&lt
 
 <a id="stringable-method-encrypt"></a>
 
-**`encrypt() -> Stringable`**
+**`encrypt() -> str`**
 
-Delega el valor en la fachada pública `Crypt` (`from orionis.support.facades import Crypt`) sin envolver su resultado. En una aplicación inicializada con `app.key` y `app.cipher` configurados, espera esta llamada mientras Crypt use su modo predeterminado sin fijar. El Encrypter estándar devuelve `str` ordinario, pese a la anotación Stringable, y usa un IV aleatorio, por lo que el cifrado varía. Si Crypt está fijada, devuelve sincrónicamente el resultado del servicio. Resolver sin inicializar produce `RuntimeError`; el servicio rechaza texto vacío con `ValueError`.
+El proveedor de cifrado fija `Crypt` durante el arranque. Con `app.key` y `app.cipher` configurados, `encrypt()` devuelve el texto cifrado como `str` de Python. El IV aleatorio permite obtener cifrados distintos para el mismo texto. El servicio rechaza el texto vacío con `ValueError`.
 
 El controlador recibe el texto de quien lo invoca y devuelve su valor cifrado en una respuesta JSON:
 
@@ -1793,7 +1793,7 @@ from orionis.support.types import Stringable
 
 class SecretController:
     async def encrypt(self, plaintext: str) -> JSONResponse:
-        ciphertext = await Stringable(plaintext).encrypt()
+        ciphertext = Stringable(plaintext).encrypt()
         return JSONResponse({"ciphertext": ciphertext})
 ```
 
@@ -1801,9 +1801,9 @@ Para la entrada `"hello"`, la respuesta contiene una cadena cifrada que el mismo
 
 <a id="stringable-method-decrypt"></a>
 
-**`decrypt() -> Stringable`**
+**`decrypt() -> str`**
 
-Delega el valor en `Crypt.decrypt`. En una aplicación inicializada con la configuración de cifrado correspondiente, espera su dispatcher predeterminado sin fijar; una fachada fijada devuelve directamente el resultado de su servicio. El texto del Encrypter estándar es `str` ordinario, pese a la anotación Stringable. Datos inválidos/vacíos producen `ValueError` del servicio; fallos de autenticación o descifrado pueden propagar `RuntimeError`. Construye un Stringable explícitamente para continuar las transformaciones encadenadas.
+El proveedor de cifrado fija `Crypt` durante el arranque. Con la misma `app.key` y el mismo `app.cipher` empleados al cifrar, `decrypt()` devuelve el texto como `str` de Python. Los datos inválidos o vacíos pueden producir `ValueError` y los fallos de autenticación o descifrado pueden producir `RuntimeError`. Construye un `Stringable` con el texto devuelto para usar sus métodos.
 
 Este servicio recibe texto cifrado por la misma aplicación y devuelve el texto original como Stringable:
 
@@ -1813,7 +1813,7 @@ from orionis.support.types import Stringable
 
 class SecretService:
     async def restore(self, ciphertext: str) -> Stringable:
-        plaintext = await Stringable(ciphertext).decrypt()
+        plaintext = Stringable(ciphertext).decrypt()
         return Stringable(plaintext)
 ```
 

@@ -493,6 +493,8 @@ curl "http://localhost:8000/request-info/42?tag=python&tag=api&page=2" -H "X-Cli
 
 `item_id` is the integer `42` converted by the router and passed as an action argument, so it must appear in the signature. `routeParam("item_id")` lets you read it from Request. `page` remains `"2"`, and `tags` contains `["python", "api"]`. See [route parameters](/en/http/routing) for their converters.
 
+Try `GET /request-info/42?tag=python&tag=&page=` with the same route. The response contains `"tags": ["python", ""]` and `"page": ""`. Remove `page` from the URL and `"page"` becomes `"1"`. The default applies when the key is absent.
+
 ### QueryParams, Headers, and Cookies
 
 | Structure | Operations |
@@ -580,6 +582,8 @@ curl -X POST http://localhost:8000/payloads/registered -H "Content-Type: applica
 The registry also accepts a custom parser, such as a function that decodes CSV. The parser must be synchronous: `payload()` calls it directly and does not await a coroutine. It does not change the fixed formats supported by `data()`. `register(media_type, parser)` adds or replaces a parser; `get(media_type)` returns the parser or `None`; both normalize to lowercase. `extend(parsers)` returns another registry without modifying the original and only applies if you pass it to a manually constructed Request; it does not reconfigure the kernel automatically.
 
 ### Constructing Request in adapters
+
+A controller can type its injected argument as `orionis.http.Request`. For a transport integration, the class implements `orionis.http.contracts.request.IRequest`. Multipart forms expose the `IFormData` interface implemented by `FormData`, and a received file implements `IUploadedFile`. Their defining modules are `orionis.http.payload.contracts.form_data` and `orionis.http.payload.contracts.uploaded_file`. The constructor annotates `registry` as `MediaTypeRegistry | None`. The native registry implements `IMediaTypeRegistry` from `orionis.http.payload.contracts.media_types`.
 
 In application code, receive Request through injection. For transport integrations or tests, the constructor accepts `Request(interface, adapter, body_stream=None, *, registry=None, receive_or_protocol=None, params=None, body_limits=None)`:
 

@@ -267,10 +267,10 @@ Si cambias el registro en una aplicación con configuración compilada, revisa l
 
 ## CORS HTTP
 
-La configuración CORS HTTP utiliza estos valores por defecto:
+CORS HTTP permite cualquier origen de forma predeterminada. Si la aplicación también carga la configuración MCP de la plantilla, ambas secciones leen la misma variable de entorno. Indica un origen explícito que ambas acepten, por ejemplo:
 
 ```dotenv
-CORS_ALLOW_ORIGINS=["*"]
+CORS_ALLOW_ORIGINS=["https://app.example.com"]
 CORS_ALLOW_METHODS=["*"]
 CORS_ALLOW_HEADERS=["*"]
 ```

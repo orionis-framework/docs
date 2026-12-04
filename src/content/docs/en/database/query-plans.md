@@ -73,7 +73,7 @@ Plans are dataclasses, rather than complete SQL validators. Supply correct colum
 <a id="constant-supported_operators"></a>
 
 ### `SUPPORTED_OPERATORS`
-
+A tool that inspects basic comparisons can check an operator with `operator.strip().lower() in SUPPORTED_OPERATORS`. The builder uses this read-only set when it validates a comparison.
 ```python
 from orionis.orm.query.expressions import SUPPORTED_OPERATORS
 
@@ -115,7 +115,7 @@ assert WhereType.NOT_EXISTS.value == 'not_exists'
 <a id="constant-columnless_where_types"></a>
 
 ### `COLUMNLESS_WHERE_TYPES`
-
+When inspecting a `WhereClause`, check `clause.where_type in COLUMNLESS_WHERE_TYPES` before treating `clause.column` as a column name. The builder leaves `column` empty for these four kinds.
 ```python
 from orionis.orm.query.expressions import COLUMNLESS_WHERE_TYPES, WhereType
 
@@ -549,8 +549,6 @@ assert len(branch.wheres) == 2
 assert branch.wheres[0] is original.wheres[0]
 assert branch.table is original.table
 ```
-
-<a id="builder-constructors"></a>
 
 ## Builder constructors
 

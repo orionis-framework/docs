@@ -62,7 +62,7 @@ class AppInfoController:
         })
 ```
 
-In an API route file:
+In the [Blank project for this edition](/en/getting-started/installation#obtain-a-stack-manually), add this registration to `routes/api.py`. Its bootstrap already includes the file in `withRouting(api=...)`.
 
 ```python
 from app.http.controllers.app_info_controller import AppInfoController
@@ -72,3 +72,5 @@ Route.get("/app-info", AppInfoController)
 ```
 
 The route passes its class to the container. Do not construct another `Application` inside the handler. The [IApplication reference](/en/application/api) also covers method injection and the limits of shared configuration.
+
+From the project root, run `uv run --locked python -B reactor serve`. Open `/app-info` on the local URL printed by the server. With `APP_NAME=blog`, the response is HTTP 200 with `{"name":"blog","created":true}`. Stop the server with Ctrl+C.

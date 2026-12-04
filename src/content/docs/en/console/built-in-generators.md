@@ -145,12 +145,24 @@ The `.py` facade resolves the service identified by `--accessor`. Bind that iden
 
 **Default destination:** `app/facades`. Class/file suffix: none.
 
-The second example assumes a `Catalog` class defined in `app/services/catalog.py`.
+For the second command, save this service in `app/services/catalog.py` first.
+
+```python
+class Catalog:
+    @property
+    def currency(self) -> str:
+        return "USD"
+
+    def title(self, sku: str) -> str:
+        return f"Product {sku}"
+```
 
 ```shell
 orionis make:facade reporting --accessor app.reporting
 python -B reactor make:facade catalog --accessor app.catalog --contract app.services.catalog.Catalog
 ```
+
+Open `app/facades/catalog.pyi`. The generated facade exposes `currency` as a class attribute of type `str` and `title(sku: str)` as a class method. Its own `resolve()` returns an awaitable for the typed service. The names `resolve`, `pin`, `unpin` and `getFacadeAccessor` belong to the facade. If the service also uses one of those names, call that member on the service obtained with `await Catalog.resolve()` after binding the accessor.
 
 <a id="command-make-factory"></a>
 

@@ -109,6 +109,8 @@ Required fields precede fields with defaults, following the declaration order us
 
 :::note[Module annotations]
 In modules that declare schemas, use Python's native annotations and avoid `from __future__ import annotations`. `SchemaMeta` uses Python's deferred annotation mechanism to compile constraints; turning annotations into strings through that import prevents this compilation.
+
+For extension authors, `orionis.schemas.compiler.MetaCompiler.compile(metadata)` takes a list of Orionis metadata objects and returns a `msgspec.Meta` descriptor. For example, `MetaCompiler.compile([LessThan(10)]).lt` is `10` when `LessThan` is imported from `orionis.schemas.constraints`. Conflicting declarations, such as two `LessThan` entries in one list, raise `orionis.schemas.compiler.MetadataConflictError` (a `ValueError`). Declaring a `Schema` runs the compiler automatically.
 :::
 
 ### Receive the schema in an action
@@ -714,6 +716,8 @@ Route.post("/accounts/preview", AccountController)
 Send `{"contact": {"email": "ada@example.com"}}` to `POST /accounts/preview`. The action receives `payload.contact` as a `ContactSchema` and returns that body as JSON. An invalid email produces an error at `contact.email` before invoking the method.
 
 `toDict()` returns a dictionary and recursively converts child schemas, including those held in dictionary values, lists and tuples. It preserves these containers and other values: dates and UUIDs remain Python objects rather than JSON text. This is data conversion; it runs neither validation nor rules.
+
+When a schema uses `rename="camel"`, input names and dictionary keys can differ. For a field declared as `display_name: str`, send `{"displayName": "Ada"}` to the validator. The resulting instance's `toDict()` returns `{"display_name": "Ada"}`. Use the Python field name when reading this dictionary.
 
 ### Rules inside collections
 

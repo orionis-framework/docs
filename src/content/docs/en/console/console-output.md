@@ -249,7 +249,7 @@ exitSuccess(message: str | None = None) -> None
 exitError(message: str | None = None) -> None
 ```
 
-When `message` contains text, the method first calls `success()` or `error()` with timestamps enabled. It then requests exit with code `0` or `1`. **The implementation catches `SystemExit` and calls `os._exit()`**, terminating the process immediately. These methods do not return a result to Reactor; `finally` blocks and application lifecycle cleanup cannot be relied on.
+A nonempty `message` is written via `success()` or `error()` with a timestamp. The methods then call `sys.exit(0)` or `sys.exit(1)`, respectively. Python raises `SystemExit`, runs pending `finally` blocks and flushes buffered output during normal interpreter shutdown. To report a status to Reactor and continue in the calling application, return an integer from `handle()`.
 
 For ordinary commands, return an integer from `handle()`, as in the previous example. Use these methods only when the entire process running the command, including its other tasks, must terminate:
 
@@ -275,7 +275,7 @@ Defining the class does not run the `terminateProcess()` helper; it terminates t
 <a id="executor-fail"></a>
 ## Execution status helpers
 
-`Executor` implements `IExecutor`. **It does not execute processes and is not inherited by `BaseCommand`**: it displays execution status. Its constructor accepts no arguments, and all three methods return `None`:
+Reactor uses `Executor` to display command status. You can construct `Executor()` directly for custom terminal output. Its `running()`, `done()` and `fail()` methods each return `None`.
 
 ```text
 running(program: str, time: str = "") -> None
@@ -315,7 +315,7 @@ class MeasureCommand(BaseCommand):
 <a id="help-command-printactions"></a>
 ## Inspect and display help
 
-`HelpCommand` implements `IHelpCommand`. It is a static parser helper, not a command superclass:
+Reactor calls the static `HelpCommand.printActions()` helper when rendering argparse help. Display a registered command’s help with `python reactor <signature> --help`. These are the concrete helper’s signatures.
 
 ```text
 HelpCommand.parseActions(actions: list[argparse.Action]) -> dict[str, Any]

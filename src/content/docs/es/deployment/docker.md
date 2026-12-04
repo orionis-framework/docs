@@ -99,7 +99,7 @@ database/*.sqlite-*
 
 Quedan fuera los secretos, entornos locales, archivos de usuarios y cachés de ejecución. La imagen crea un `.env` **vacío** porque el componente de entorno prepara ese archivo al inicializarse, incluso cuando todos los valores se suministran mediante variables del proceso. El usuario 10001 puede acceder a ese archivo y escribir en `storage`; el código y `.venv` permanecen propiedad de root.
 
-Si tu frontend genera assets, compílalos antes de publicar y añádelos explícitamente a la etapa correspondiente de tu imagen o a su mecanismo de publicación. Este `.dockerignore` excluye todo `storage`, incluido su contenido público; no depende de los archivos locales del equipo que construye.
+**SSR o Master con CSS y JavaScript incluidos.** Estos stacks guardan los archivos públicos de la versión en `storage/app/public`. Las reglas anteriores los excluyen y el volumen de Compose cubre ese directorio. Para servirlos desde la imagen, crea `release-public` junto al Dockerfile en un clon limpio. Copia allí el contenido versionado de `storage/app/public/`, incluidas las carpetas `css/`, `js/`, `fonts/`, `images/` y los archivos de su raíz. Define `PUBLIC_PATH=/app/release-public` en `.runtime.env` y cambia `--static-path-mount` en el Dockerfile a `/app/release-public`. Conserva `--static-path-route /static`. Cada imagen incluirá así los recursos de su versión. Usa esta variante cuando el disco público contenga únicamente archivos de la versión. Conserva las cargas de usuarios en un disco persistente separado. [Montajes de volúmenes en Docker](https://docs.docker.com/engine/storage/volumes/#mounting-a-volume-over-existing-data).
 
 <a id="docker-environment"></a>
 
@@ -240,7 +240,7 @@ docker compose ps
 docker compose logs --tail 100 app proxy
 ```
 
-Abre `https://app.example.com/up` y después tu ruta real de aplicación. `/up` comprueba el estado HTTP de Orionis y devuelve 503 en mantenimiento; no prueba automáticamente la conectividad con la base de datos, Redis o una cola. Si cambiaste `withRouting(health=...)`, actualiza también la comprobación de Compose.
+Abre `https://app.example.com/up` y después tu ruta real de aplicación. Si incluiste los recursos de SSR, solicita también `/static/css/styles.css` y comprueba que devuelve HTTP 200 con el CSS de la nueva versión. `/up` comprueba el estado HTTP de Orionis y devuelve 503 en mantenimiento; no prueba automáticamente la conectividad con la base de datos, Redis o una cola. Si cambiaste `withRouting(health=...)`, actualiza también la comprobación de Compose.
 
 La comprobación marca el contenedor como `healthy` o `unhealthy`; `restart: unless-stopped` reinicia un proceso que termina, no un proceso vivo que simplemente queda `unhealthy`. Investiga los logs o integra tu orquestador de recuperación. [Políticas de reinicio de Docker](https://docs.docker.com/engine/containers/start-containers-automatically/). El timeout de cierre de Granian es de 30 segundos en este ejemplo y Compose concede 40; una conexión larga que no finalice puede cerrarse al agotar ese presupuesto.
 

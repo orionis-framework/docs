@@ -263,7 +263,7 @@ assert r.getFile().endswith(".py")
 **`getAnnotations`**
 
 ```text
-getAnnotations(self) -> dict
+getAnnotations(self) -> dict[str, object]
 ```
 
 Devuelve un `dict` de anotaciones de la clase, incluso campos anotados sin valor. Quita el prefijo de clase de los nombres privados y no analiza las anotaciones de métodos.

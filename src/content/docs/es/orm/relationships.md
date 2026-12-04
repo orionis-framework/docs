@@ -9,7 +9,7 @@ Una relación es un **método de instancia síncrono que devuelve un builder esp
 
 Al anotar tipos, `IRelation[ModeloRelacionado, Resultado]` de `orionis.orm.contracts.relation` describe la consulta del modelo relacionado y el resultado de `await relation.getResults()`. Una relación de una fila puede devolver `None`. Una relación múltiple devuelve una colección. Para código que asocia o desasocia filas de la tabla intermedia, usa `IBelongsToManyRelation[ModeloRelacionado]` de `orionis.orm.contracts.belongs_to_many_relation`.
 
-`Model` ya hereda de `RelationsMixin` los métodos para declarar relaciones. `HasOneOrManyRelation` es la base compartida que utilizan `hasOne()` y `hasMany()`. Declara las relaciones en el modelo con esos métodos.
+Declara las relaciones de un `Model` con sus métodos de fábrica. Las integraciones pueden importar dos tipos desde `orionis.orm.relations`. `RelationsMixin` expone los métodos `relationLoaded()` y `getRelation()` del modelo para consultar los valores en caché. `HasOneOrManyRelation` identifica los builders que devuelven `hasOne()` y `hasMany()`, que comparten `create()` y devuelven distinta cantidad de filas.
 
 ## Modelos completos del ejemplo
 

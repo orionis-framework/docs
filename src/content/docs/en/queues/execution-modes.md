@@ -126,10 +126,10 @@ import asyncio
 from orionis.queues.contracts.manager import IQueueManager
 
 
-async def consume_until_stop(
-    queue: IQueueManager, shutdown: asyncio.Event,
-) -> int:
+async def consume_until_stop(queue: IQueueManager, shutdown: asyncio.Event) -> int:
     worker = await queue.worker("database", queues=("records",))
+    if shutdown.is_set():
+        return 0
     task = asyncio.create_task(worker.run())
     try:
         await shutdown.wait()

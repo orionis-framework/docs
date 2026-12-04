@@ -80,7 +80,7 @@ async def deliver_prepared(
     )
 ```
 
-Supply validated settings from `SmtpSettings.fromConfig()` with a finite socket timeout and already prepared messages. The transport opens one connection, negotiates TLS and authenticates once, sends envelopes in order, then closes the connection. Connections are not shared across batches or credentials. Empty input returns `()`; more than 100 messages raises `ValueError` before sending. An iterable is consumed only up to the limit plus one item when checking its size.
+Supply validated settings from `SmtpSettings.fromConfig()` with a finite socket timeout and already prepared messages. The transport opens one connection per nonempty batch, applies the configured encryption mode and authenticates once if credentials are supplied. It sends the envelopes in order, then closes the connection. Connections are not shared across batches or credentials. Empty input returns `()`; more than 100 messages raises `ValueError` before sending. An iterable is consumed only up to the limit plus one item when checking its size.
 
 The dedicated pool allows **4 running and 16 pending batches per process**; saturation raises `WorkQueueFullError`. A recipient-level partial acceptance still produces its normal `MailResult`. If a transaction fails, `MailBatchException.completed` contains earlier confirmed results and `failed_index` identifies the first unsuccessful or uncertain transaction; later messages are not attempted. Import that exception from `orionis.mail.exceptions`.
 

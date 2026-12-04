@@ -162,7 +162,17 @@ class CatalogController:
         return JSONResponse(await catalog.summary())
 ```
 
-The container can resolve the same contract through the controller's constructor or method. Registering a provider does not register endpoints: associate actions in the [appropriate route file](/en/http/routing).
+To exercise both forms of injection in the [Blank project](/en/getting-started/installation#obtain-a-stack-manually), add the actions to `routes/api.py`.
+
+```python
+from app.http.controllers.catalog_controller import CatalogController
+from orionis.support.facades import Route
+
+Route.get("/catalog", [CatalogController, "index"])
+Route.get("/catalog-summary", [CatalogController, "summary"])
+```
+
+Start the server with `uv run --locked python -B reactor serve`. A GET to `/catalog` returns HTTP 200 with `{"products":["book","lamp"]}` through constructor injection. A GET to `/catalog-summary` returns HTTP 200 with `{"products":2}` through method injection. See [routing](/en/http/routing) to change the URLs.
 
 <a id="provider-registration"></a>
 

@@ -1,0 +1,754 @@
+símbolo	pruebas
+orionis.aio.loop.Loop.execute	data-en data-es
+orionis.auth.context.context.AuthenticationContext.guard	web-en web-es logging-en logging-es
+orionis.auth.context.context.AuthenticationContext.identity	web-en web-es logging-en logging-es
+orionis.auth.context.context.AuthenticationContext.isAuthenticated	web-en web-es logging-en logging-es
+orionis.auth.context.context.AuthenticationContext.isGuest	web-en web-es
+orionis.auth.context.functions.bind_auth_context	web-en web-es logging-en logging-es
+orionis.auth.context.functions.current_auth_context	web-en web-es logging-en logging-es
+orionis.auth.guards.session_guard.SessionGuard.name	data-en data-es web-en web-es logging-en logging-es
+orionis.auth.guards.session_guard.SessionGuard.resolve	web-en web-es
+orionis.auth.guards.token_guard.TokenGuard.name	data-en data-es web-en web-es logging-en logging-es
+orionis.auth.guards.token_guard.TokenGuard.resolve	web-en web-es logging-en logging-es
+orionis.auth.middleware.authenticate.AuthenticateMiddleware.handle	web-en web-es
+orionis.auth.middleware.resolve_identity.ResolveIdentityMiddleware.handle	web-en web-es logging-en logging-es
+orionis.auth.middleware.resolve_identity.ResolveSessionIdentityMiddleware.handle	web-en web-es
+orionis.cache.cache_manager.CacheManager.delete	data-en data-es
+orionis.cache.cache_manager.CacheManager.get	data-en data-es
+orionis.cache.cache_manager.CacheManager.remember	data-en data-es
+orionis.cache.cache_manager.CacheManager.set	data-en data-es
+orionis.cache.cache_manager.CacheManager.store	data-en data-es
+orionis.cache.repository.CacheRepository.delete	data-en data-es
+orionis.cache.repository.CacheRepository.get	data-en data-es
+orionis.cache.repository.CacheRepository.remember	data-en data-es
+orionis.cache.repository.CacheRepository.set	data-en data-es
+orionis.cache.stores.file.FileCacheBackend.delete	data-en data-es
+orionis.cache.stores.file.FileCacheBackend.get	data-en data-es
+orionis.cache.stores.file.FileCacheBackend.set	data-en data-es
+orionis.container.container.Container.beginScope	data-en data-es web-en web-es logging-en logging-es
+orionis.container.container.Container.bound	data-en data-es web-en web-es logging-en logging-es
+orionis.container.container.Container.build	data-en data-es web-en web-es logging-en logging-es
+orionis.container.container.Container.call	data-en data-es web-en web-es logging-en logging-es
+orionis.container.container.Container.getCurrentScope	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.container.container.Container.instance	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.container.container.Container.invoke	web-en web-es logging-en logging-es
+orionis.container.container.Container.make	data-en data-es web-en web-es logging-en logging-es
+orionis.container.container.Container.scoped	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.container.container.Container.singleton	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.container.container.Container.transient	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.container.facades.facade.Facade.pin	data-en data-es web-en web-es logging-en logging-es
+orionis.container.facades.facade.Facade.resolve	data-en data-es web-en web-es logging-en logging-es
+orionis.container.facades.facade.ScopedFacade.resolve	web-en web-es
+orionis.container.facades.facade.ScopedFacade.scopedInstance	web-en web-es
+orionis.container.providers.service_provider.ServiceProvider.boot	data-en data-es web-en web-es logging-en logging-es
+orionis.database.compiler.SQLCompiler.compileCreateTable	data-en data-es
+orionis.database.compiler.SQLCompiler.compileDelete	data-en data-es
+orionis.database.compiler.SQLCompiler.compileInsert	data-en data-es
+orionis.database.compiler.SQLCompiler.compileSelect	data-en data-es web-en web-es
+orionis.database.compiler.SQLCompiler.compileUpdate	data-en data-es
+orionis.database.compiler.SQLCompiler.supportsBatchInsert	data-en data-es
+orionis.database.connection.Connection.createTable	data-en data-es
+orionis.database.connection.Connection.delete	data-en data-es
+orionis.database.connection.Connection.disconnect	data-en data-es web-en web-es
+orionis.database.connection.Connection.execute	data-en data-es
+orionis.database.connection.Connection.inTransaction	data-en data-es
+orionis.database.connection.Connection.insert	data-en data-es
+orionis.database.connection.Connection.scalar	data-en data-es
+orionis.database.connection.Connection.select	data-en data-es web-en web-es
+orionis.database.connection.Connection.statement	data-en data-es
+orionis.database.connection.Connection.supportsUniqueConstraints	data-en data-es
+orionis.database.connection.Connection.toSql	data-en data-es
+orionis.database.connection.Connection.update	data-en data-es
+orionis.database.connection_manager.ConnectionManager.connection	data-en data-es web-en web-es
+orionis.database.connection_manager.ConnectionManager.disconnect	data-en data-es web-en web-es
+orionis.database.connection_manager.ConnectionManager.getDefaultName	data-en data-es
+orionis.database.dialect.build_engine_url	data-en data-es web-en web-es
+orionis.database.dialect.configure_engine	data-en data-es web-en web-es
+orionis.database.dialect.engine_options	data-en data-es web-en web-es
+orionis.database.dialect.resolve_driver	data-en data-es web-en web-es
+orionis.database.schema.blueprint.Blueprint.comment	data-en data-es
+orionis.database.schema.blueprint.Blueprint.foreignKey	data-en data-es
+orionis.database.schema.blueprint.Blueprint.index	data-en data-es
+orionis.database.schema.blueprint.Blueprint.primaryKey	data-en data-es
+orionis.database.schema.blueprint.Blueprint.timestamps	data-en data-es
+orionis.database.schema.blueprint.Blueprint.unique	data-en data-es
+orionis.database.schema.column.Column.bigInteger	data-en data-es
+orionis.database.schema.column.Column.boolean	data-en data-es
+orionis.database.schema.column.Column.date	data-en data-es
+orionis.database.schema.column.Column.dateTime	data-en data-es
+orionis.database.schema.column.Column.double	data-en data-es
+orionis.database.schema.column.Column.enum	data-en data-es
+orionis.database.schema.column.Column.float	data-en data-es
+orionis.database.schema.column.Column.id	data-en data-es
+orionis.database.schema.column.Column.integer	data-en data-es
+orionis.database.schema.column.Column.interval	data-en data-es
+orionis.database.schema.column.Column.largeBinary	data-en data-es
+orionis.database.schema.column.Column.matchType	data-en data-es
+orionis.database.schema.column.Column.numeric	data-en data-es
+orionis.database.schema.column.Column.numericCommon	data-en data-es
+orionis.database.schema.column.Column.pickleType	data-en data-es
+orionis.database.schema.column.Column.schemaType	data-en data-es
+orionis.database.schema.column.Column.smallInteger	data-en data-es
+orionis.database.schema.column.Column.strictArray	data-en data-es
+orionis.database.schema.column.Column.strictBigInt	data-en data-es
+orionis.database.schema.column.Column.strictBinary	data-en data-es
+orionis.database.schema.column.Column.strictBlob	data-en data-es
+orionis.database.schema.column.Column.strictChar	data-en data-es
+orionis.database.schema.column.Column.strictClob	data-en data-es
+orionis.database.schema.column.Column.strictDecimal	data-en data-es
+orionis.database.schema.column.Column.strictDoublePrecision	data-en data-es
+orionis.database.schema.column.Column.strictInt	data-en data-es
+orionis.database.schema.column.Column.strictJson	data-en data-es
+orionis.database.schema.column.Column.strictNChar	data-en data-es
+orionis.database.schema.column.Column.strictNVarChar	data-en data-es
+orionis.database.schema.column.Column.strictReal	data-en data-es
+orionis.database.schema.column.Column.strictSmallInt	data-en data-es
+orionis.database.schema.column.Column.strictTimestamp	data-en data-es
+orionis.database.schema.column.Column.strictVarBinary	data-en data-es
+orionis.database.schema.column.Column.strictVarChar	data-en data-es
+orionis.database.schema.column.Column.string	data-en data-es
+orionis.database.schema.column.Column.text	data-en data-es
+orionis.database.schema.column.Column.time	data-en data-es
+orionis.database.schema.column.Column.unicode	data-en data-es
+orionis.database.schema.column.Column.unicodeText	data-en data-es
+orionis.database.schema.column.Column.uuid	data-en data-es
+orionis.encrypter.encrypter.Encrypter.decrypt	data-en data-es
+orionis.encrypter.encrypter.Encrypter.encrypt	data-en data-es
+orionis.environment.dynamic.caster.EnvironmentCaster.get	configuracion
+orionis.environment.dynamic.caster.EnvironmentCaster.parseTyped	configuracion logging-en logging-es
+orionis.environment.facade.Env.all	configuracion
+orionis.environment.facade.Env.get	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.environment.facade.Env.reload	configuracion
+orionis.environment.facade.Env.set	web-en web-es configuracion logging-en logging-es
+orionis.failure.base.handler.BaseExceptionHandler.handleFailure	web-en web-es
+orionis.failure.base.handler.BaseExceptionHandler.isExceptionIgnored	web-en web-es
+orionis.failure.base.handler.BaseExceptionHandler.toThrowable	web-en web-es
+orionis.failure.catch.Catch.exception	web-en web-es
+orionis.failure.entities.handling.FailureHandling.complete	web-en web-es
+orionis.failure.entities.handling.FailureHandling.present	web-en web-es
+orionis.failure.runtime.capture	web-en web-es
+orionis.failure.runtime.operation	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.aclose	data-en data-es
+orionis.foundation.application.Application.basePath	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.boot	data-en data-es
+orionis.foundation.application.Application.compiled	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.config	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.application.Application.create	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.application.Application.getExceptionHandler	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.getMiddleware	web-en web-es logging-en logging-es
+orionis.foundation.application.Application.isBooted	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.isCreated	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.isDebug	web-en web-es logging-en logging-es
+orionis.foundation.application.Application.isProduction	web-en web-es logging-en logging-es
+orionis.foundation.application.Application.on	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.path	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.application.Application.resetRuntimeConfig	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.application.Application.routeHealthCheck	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.routingPaths	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.application.Application.startAt	web-en web-es logging-en logging-es
+orionis.foundation.application.Application.underMaintenance	web-en web-es logging-en logging-es
+orionis.foundation.application.Application.withConfigPaths	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.application.Application.withRouting	data-en data-es web-en web-es logging-en logging-es
+orionis.foundation.config.validation.copy_string_list	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.normalize_enum	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_boolean	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_cookie_name	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_driver	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_integer	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_name	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_seconds	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.config.validation.validate_string	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.foundation.directory.Directory.app	configuracion
+orionis.foundation.directory.Directory.appConsole	configuracion
+orionis.foundation.directory.Directory.appConsoleCommands	configuracion
+orionis.foundation.directory.Directory.appConsoleListeners	configuracion
+orionis.foundation.directory.Directory.appContracts	configuracion
+orionis.foundation.directory.Directory.appExceptions	configuracion
+orionis.foundation.directory.Directory.appFacades	configuracion
+orionis.foundation.directory.Directory.appHttp	configuracion
+orionis.foundation.directory.Directory.appHttpControllers	configuracion
+orionis.foundation.directory.Directory.appHttpMiddleware	configuracion
+orionis.foundation.directory.Directory.appHttpSchemas	configuracion
+orionis.foundation.directory.Directory.appHttpSchemasRules	configuracion
+orionis.foundation.directory.Directory.appJobs	configuracion
+orionis.foundation.directory.Directory.appMcp	configuracion
+orionis.foundation.directory.Directory.appMcpPrompts	configuracion
+orionis.foundation.directory.Directory.appMcpResources	configuracion
+orionis.foundation.directory.Directory.appMcpServers	configuracion
+orionis.foundation.directory.Directory.appMcpTools	configuracion
+orionis.foundation.directory.Directory.appModels	configuracion
+orionis.foundation.directory.Directory.appNotifications	configuracion
+orionis.foundation.directory.Directory.appProviders	configuracion
+orionis.foundation.directory.Directory.appRealtime	configuracion
+orionis.foundation.directory.Directory.appRealtimeHubs	configuracion
+orionis.foundation.directory.Directory.appRealtimeSockets	configuracion
+orionis.foundation.directory.Directory.appServices	configuracion
+orionis.foundation.directory.Directory.bootstrap	configuracion
+orionis.foundation.directory.Directory.config	configuracion
+orionis.foundation.directory.Directory.database	configuracion
+orionis.foundation.directory.Directory.databaseFactories	configuracion
+orionis.foundation.directory.Directory.databaseMigrations	configuracion
+orionis.foundation.directory.Directory.databaseSchemas	configuracion
+orionis.foundation.directory.Directory.databaseSeeders	configuracion
+orionis.foundation.directory.Directory.resources	configuracion
+orionis.foundation.directory.Directory.resourcesCss	configuracion
+orionis.foundation.directory.Directory.resourcesJs	configuracion
+orionis.foundation.directory.Directory.resourcesLang	configuracion
+orionis.foundation.directory.Directory.resourcesViews	configuracion
+orionis.foundation.directory.Directory.root	configuracion
+orionis.foundation.directory.Directory.routes	configuracion
+orionis.foundation.directory.Directory.storage	configuracion
+orionis.foundation.directory.Directory.storageApp	configuracion
+orionis.foundation.directory.Directory.storageAppPrivate	configuracion
+orionis.foundation.directory.Directory.storageAppPublic	configuracion
+orionis.foundation.directory.Directory.storageFramework	configuracion
+orionis.foundation.directory.Directory.storageLogs	configuracion
+orionis.foundation.directory.Directory.tests	configuracion
+orionis.hashing.hash_manager.HashManager.check	data-en data-es
+orionis.hashing.hash_manager.HashManager.driver	data-en data-es
+orionis.hashing.hash_manager.HashManager.make	data-en data-es
+orionis.hashing.hashers.argon2_hasher.Argon2Hasher.check	data-en data-es
+orionis.hashing.hashers.argon2_hasher.Argon2Hasher.make	data-en data-es
+orionis.http.client.manager.HttpManager.client	web-en web-es
+orionis.http.client.manager.HttpManager.execute	web-en web-es
+orionis.http.client.manager.HttpManager.fake	web-en web-es
+orionis.http.client.manager.HttpManager.response	web-en web-es
+orionis.http.client.pending.PendingRequest.delete	web-en web-es
+orionis.http.client.pending.PendingRequest.get	web-en web-es
+orionis.http.client.pending.PendingRequest.head	web-en web-es
+orionis.http.client.pending.PendingRequest.options	web-en web-es
+orionis.http.client.pending.PendingRequest.patch	web-en web-es
+orionis.http.client.pending.PendingRequest.post	web-en web-es
+orionis.http.client.pending.PendingRequest.put	web-en web-es
+orionis.http.client.pending.PendingRequest.query	web-en web-es
+orionis.http.client.pending.PendingRequest.send	web-en web-es
+orionis.http.client.response.ClientResponse.clientError	web-en web-es
+orionis.http.client.response.ClientResponse.failed	web-en web-es
+orionis.http.client.response.ClientResponse.header	web-en web-es
+orionis.http.client.response.ClientResponse.json	web-en web-es
+orionis.http.client.response.ClientResponse.serverError	web-en web-es
+orionis.http.client.response.ClientResponse.status	web-en web-es
+orionis.http.client.response.ClientResponse.throw	web-en web-es
+orionis.http.factory.ResponseFactory.redirect	web-en web-es
+orionis.http.payload.parsers.parse_json	web-en web-es
+orionis.http.payload.uploaded_file.UploadedFile.close	web-en web-es
+orionis.http.payload.uploaded_file.UploadedFile.read	web-en web-es
+orionis.http.payload.uploaded_file.UploadedFile.requiresDiskWrite	web-en web-es
+orionis.http.payload.uploaded_file.UploadedFile.size	web-en web-es
+orionis.http.payload.uploaded_file.UploadedFile.write	web-en web-es
+orionis.http.request.Request.bearerToken	web-en web-es logging-en logging-es
+orionis.http.request.Request.close	web-en web-es logging-en logging-es
+orionis.http.request.Request.cookies	web-en web-es
+orionis.http.request.Request.data	web-en web-es
+orionis.http.request.Request.form	web-en web-es
+orionis.http.request.Request.formUrlEncoded	web-en web-es
+orionis.http.request.Request.headers	web-en web-es logging-en logging-es
+orionis.http.request.Request.interface	web-en web-es
+orionis.http.request.Request.isAjax	web-en web-es
+orionis.http.request.Request.method	web-en web-es
+orionis.http.request.Request.path	web-en web-es
+orionis.http.request.Request.routeParams	web-en web-es logging-en logging-es
+orionis.http.request.Request.scheme	web-en web-es
+orionis.http.request.Request.state	web-en web-es
+orionis.http.request.Request.url	web-en web-es
+orionis.http.request.Request.wantsJson	web-en web-es
+orionis.http.responses.JSONResponse.render	data-en data-es web-en web-es logging-en logging-es
+orionis.http.responses.Response.addHeader	web-en web-es
+orionis.http.responses.Response.getBody	data-en data-es web-en web-es logging-en logging-es
+orionis.http.responses.Response.getFlashData	web-en web-es
+orionis.http.responses.Response.getRawHeaders	web-en web-es logging-en logging-es
+orionis.http.responses.Response.getStatusCode	web-en web-es logging-en logging-es
+orionis.http.responses.Response.getStream	web-en web-es logging-en logging-es
+orionis.http.responses.Response.hasHeader	web-en web-es
+orionis.http.responses.Response.render	web-en web-es
+orionis.http.responses.Response.setCookie	web-en web-es
+orionis.http.responses.Response.setHeader	web-en web-es logging-en logging-es
+orionis.http.websocket.WebSocket.accept	web-en web-es
+orionis.http.websocket.WebSocket.accepted	web-en web-es
+orionis.http.websocket.WebSocket.closed	web-en web-es
+orionis.http.websocket.WebSocket.receive	web-en web-es
+orionis.http.websocket.WebSocket.routeParams	web-en web-es
+orionis.http.websocket.WebSocket.send	web-en web-es
+orionis.http.websocket_message.WebSocketMessage.isDisconnect	web-en web-es
+orionis.http.websocket_message.WebSocketMessage.isText	web-en web-es
+orionis.http.websocket_message.WebSocketMessage.text	web-en web-es
+orionis.introspection.callables.reflection.ReflectionCallable.getSignature	web-en web-es
+orionis.introspection.dependencies.reflection.ReflectDependencies.constructorSignature	data-en data-es web-en web-es logging-en logging-es
+orionis.introspection.dependencies.reflection.ReflectDependencies.methodSignature	data-en data-es web-en web-es logging-en logging-es
+orionis.introspection.modules.inspector.ModuleInspector.discoverFrozenDataclasses	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.introspection.modules.inspector.ModuleInspector.discoverModules	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.introspection.modules.inspector.ModuleInspector.fileImportsAny	web-en web-es logging-en logging-es
+orionis.introspection.modules.inspector.ModuleInspector.loadClass	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.introspection.reflection.Reflection.isAbstract	data-en data-es web-en web-es logging-en logging-es
+orionis.introspection.reflection.Reflection.isConcreteClass	data-en data-es web-en web-es logging-en logging-es
+orionis.introspection.reflection.Reflection.isGeneric	data-en data-es web-en web-es logging-en logging-es
+orionis.introspection.reflection.Reflection.isProtocol	data-en data-es web-en web-es logging-en logging-es
+orionis.introspection.reflection.Reflection.isTypingConstruct	data-en data-es web-en web-es logging-en logging-es
+orionis.localization.manager.LocalizationManager.translator	data-en data-es web-en web-es logging-en logging-es
+orionis.localization.validators.validate_locale	data-en data-es web-en web-es logging-en logging-es
+orionis.logging.handlers.daily_suffix_resolver.DailySuffixResolver.getSuffix	logging-en logging-es
+orionis.logging.handlers.rotating_handler_factory.RotatingHandlerFactory.createHandler	logging-en logging-es
+orionis.logging.logger.Logger.aclose	data-en data-es web-en web-es logging-en logging-es
+orionis.logging.logger.Logger.close	data-en data-es web-en web-es logging-en logging-es
+orionis.logging.logger.Logger.getLogger	web-en web-es
+orionis.logging.logger.Logger.info	logging-en logging-es
+orionis.mail.composer.MailComposer.prepare	data-en data-es
+orionis.mail.entities.address.Address.asHeader	data-en data-es
+orionis.mail.entities.address.addresses	data-en data-es
+orionis.mail.entities.address.one_address	data-en data-es
+orionis.mail.entities.envelope.Envelope.recipients	data-en data-es
+orionis.mail.entities.options.MailOptions.envelope	data-en data-es
+orionis.mail.functions.freeze_owned	data-en data-es
+orionis.mail.functions.header_value	data-en data-es
+orionis.mail.message.Message.subject	data-en data-es
+orionis.mail.message.Message.to	data-en data-es
+orionis.mail.pending.PendingMail.mailer	data-en data-es
+orionis.mail.pending.PendingMail.raw	data-en data-es
+orionis.mail.pending.PendingMail.subject	data-en data-es
+orionis.mail.pending.PendingMail.to	data-en data-es
+orionis.mail.transports.file.FileTransport.send	data-en data-es
+orionis.mail.transports.file.create_file_transport	data-en data-es
+orionis.orm.factories.factory.Factory.fake	faker
+orionis.orm.metaclass.pluralize	faker
+orionis.orm.metaclass.snake_case	faker
+orionis.orm.model.Model.find	data-en data-es
+orionis.orm.model.Model.getConnection	data-en data-es
+orionis.orm.model.Model.query	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.adoptConnection	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.count	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.crossJoin	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.fullJoin	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.groupBy	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.having	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.havingRaw	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.insert	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.join	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.joinSub	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.leftJoin	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.leftJoinSub	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.limit	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orHaving	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhere	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereColumn	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereExists	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereIn	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereNotExists	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereNotIn	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereNotNull	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereNull	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orWhereRaw	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.orderBy	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.rightJoin	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.rightJoinSub	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.select	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.selectRaw	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.selectSub	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.toPlan	data-en data-es web-en web-es
+orionis.orm.query.base_builder.QueryBuilderBase.union	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.unionAll	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.where	data-en data-es web-en web-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereBetween	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereColumn	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereContains	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereEndsWith	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereExists	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereILike	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereIn	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereLike	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNotBetween	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNotExists	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNotILike	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNotIn	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNotLike	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNotNull	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereNull	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereRaw	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereRegexpMatch	data-en data-es
+orionis.orm.query.base_builder.QueryBuilderBase.whereStartsWith	data-en data-es
+orionis.orm.query.builder.ModelQueryBuilder.find	data-en data-es
+orionis.orm.query.builder.ModelQueryBuilder.first	data-en data-es
+orionis.orm.query.expressions.SelectPlan.clone	data-en data-es
+orionis.orm.query.join_clause.JoinClause.conditions	data-en data-es
+orionis.orm.query.join_clause.JoinClause.on	data-en data-es
+orionis.orm.query.join_clause.JoinClause.orOn	data-en data-es
+orionis.orm.resolver.ConnectionResolver.connection	data-en data-es web-en web-es
+orionis.orm.resolver.ConnectionResolver.manager	data-en data-es web-en web-es
+orionis.orm.resolver.ConnectionResolver.setManager	data-en data-es web-en web-es logging-en logging-es
+orionis.orm.schema.column.definition.ColumnDefinition.autoIncrement	platform data-en data-es faker
+orionis.orm.schema.column.definition.ColumnDefinition.comment	platform data-en data-es
+orionis.orm.schema.column.definition.ColumnDefinition.default	data-en data-es
+orionis.orm.schema.column.definition.ColumnDefinition.foreign	data-en data-es
+orionis.orm.schema.column.definition.ColumnDefinition.hasDefault	data-en data-es
+orionis.orm.schema.column.definition.ColumnDefinition.index	data-en data-es
+orionis.orm.schema.column.definition.ColumnDefinition.nullable	data-en data-es
+orionis.orm.schema.column.definition.ColumnDefinition.primary	platform data-en data-es faker
+orionis.orm.schema.column.definition.ColumnDefinition.unique	platform data-en data-es
+orionis.orm.schema.constraints.foreign_reference.ForeignReference.parse	data-en data-es
+orionis.queues.context.JobContext.delete	data-en data-es
+orionis.queues.context.JobContext.finished	data-en data-es
+orionis.queues.drivers.database.eligible_clauses	data-en data-es
+orionis.queues.functions.current_time	data-en data-es
+orionis.queues.functions.validate_name	data-en data-es
+orionis.queues.functions.validate_seconds	data-en data-es
+orionis.queues.job.BaseJob.retryUntil	data-en data-es
+orionis.queues.manager.QueueManager.boot	data-en data-es web-en web-es logging-en logging-es
+orionis.queues.manager.QueueManager.close	data-en data-es web-en web-es logging-en logging-es
+orionis.queues.manager.QueueManager.connection	data-en data-es
+orionis.queues.manager.QueueManager.dispatch	data-en data-es
+orionis.queues.manager.QueueManager.migrate	data-en data-es
+orionis.queues.manager.QueueManager.worker	data-en data-es
+orionis.queues.pending.PendingDispatch.onConnection	data-en data-es
+orionis.queues.pending.PendingDispatch.onQueue	data-en data-es
+orionis.realtime.clients.HubClients.group	web-en web-es
+orionis.realtime.decorators.remote	web-en web-es
+orionis.realtime.groups.HubGroups.join	web-en web-es
+orionis.realtime.hub.Hub.onDisconnect	web-en web-es
+orionis.realtime.manager.ConnectionManager.broadcast	web-en web-es
+orionis.realtime.manager.ConnectionManager.config	web-en web-es
+orionis.realtime.manager.ConnectionManager.get	web-en web-es
+orionis.realtime.manager.ConnectionManager.groupIds	web-en web-es
+orionis.realtime.manager.ConnectionManager.join	web-en web-es
+orionis.realtime.manager.ConnectionManager.register	web-en web-es
+orionis.realtime.manager.ConnectionManager.unregister	web-en web-es
+orionis.realtime.protocol.HubProtocol.decode	web-en web-es
+orionis.realtime.protocol.HubProtocol.encode	web-en web-es
+orionis.schemas.compiler.MetaCompiler.compile	web-en web-es
+orionis.schemas.exceptions.validation.ValidationException.error	web-en web-es
+orionis.schemas.rule.Rule.validate	web-en web-es
+orionis.schemas.rules.accepted.Accepted.enforce	web-en web-es
+orionis.schemas.rules.active_url.ActiveUrl.enforce	web-en web-es
+orionis.schemas.rules.after.After.enforce	web-en web-es
+orionis.schemas.rules.after_or_equal.AfterOrEqual.enforce	web-en web-es
+orionis.schemas.rules.alpha.Alpha.enforce	web-en web-es
+orionis.schemas.rules.ascii.Ascii.enforce	web-en web-es
+orionis.schemas.rules.before.Before.enforce	web-en web-es
+orionis.schemas.rules.before_or_equal.BeforeOrEqual.enforce	web-en web-es
+orionis.schemas.rules.between.Between.enforce	web-en web-es
+orionis.schemas.rules.confirm_password.ConfirmPassword.enforce	web-en web-es
+orionis.schemas.rules.date_format.DateFormat.enforce	web-en web-es
+orionis.schemas.rules.decimal_places.DecimalPlaces.enforce	web-en web-es
+orionis.schemas.rules.different.Different.enforce	web-en web-es
+orionis.schemas.rules.dimensions.Dimensions.enforce	web-en web-es
+orionis.schemas.rules.doesnt_end_with.DoesntEndWith.enforce	web-en web-es
+orionis.schemas.rules.doesnt_start_with.DoesntStartWith.enforce	web-en web-es
+orionis.schemas.rules.email.Email.enforce	web-en web-es
+orionis.schemas.rules.empty.Empty.enforce	web-en web-es
+orionis.schemas.rules.encoding.Encoding.enforce	web-en web-es
+orionis.schemas.rules.ends_with.EndsWith.enforce	web-en web-es
+orionis.schemas.rules.file.File.enforce	web-en web-es
+orionis.schemas.rules.greater_than_or_equal_field.GreaterThanOrEqualField.enforce	web-en web-es
+orionis.schemas.rules.image.Image.enforce	web-en web-es
+orionis.schemas.rules.integer.Integer.enforce	web-en web-es
+orionis.schemas.rules.ip_address.IpAddress.enforce	web-en web-es
+orionis.schemas.rules.json_string.Json.enforce	web-en web-es
+orionis.schemas.rules.less_than_or_equal_field.LessThanOrEqualField.enforce	web-en web-es
+orionis.schemas.rules.lowercase.Lowercase.enforce	web-en web-es
+orionis.schemas.rules.mac_address.MacAddress.enforce	web-en web-es
+orionis.schemas.rules.max_digits.MaxDigits.enforce	web-en web-es
+orionis.schemas.rules.mime_types.MimeTypes.enforce	web-en web-es
+orionis.schemas.rules.no_empty.NoEmpty.enforce	web-en web-es
+orionis.schemas.rules.size.Size.enforce	web-en web-es
+orionis.schemas.rules.starts_with.StartsWith.enforce	web-en web-es
+orionis.schemas.rules.strong_password.StrongPassword.enforce	web-en web-es
+orionis.schemas.rules.ulid.Ulid.enforce	web-en web-es
+orionis.schemas.rules.unique.Unique.enforce	web-en web-es
+orionis.schemas.rules.uppercase.Uppercase.enforce	web-en web-es
+orionis.schemas.rules.uuid_string.Uuid.enforce	web-en web-es
+orionis.schemas.validator.Schema.validate	web-en web-es
+orionis.storage.disk.Disk.file	data-en data-es
+orionis.storage.disk.Disk.put	data-en data-es
+orionis.storage.drivers.local.LocalStorageDriver.exists	data-en data-es
+orionis.storage.drivers.local.LocalStorageDriver.read	data-en data-es
+orionis.storage.drivers.local.LocalStorageDriver.size	data-en data-es
+orionis.storage.drivers.local.LocalStorageDriver.write	data-en data-es
+orionis.storage.file.File.exists	data-en data-es
+orionis.storage.file.File.path	data-en data-es
+orionis.storage.file.File.read	data-en data-es
+orionis.storage.file.File.size	data-en data-es
+orionis.storage.file.File.write	data-en data-es
+orionis.storage.manager.StorageManager.disk	data-en data-es
+orionis.support.concurrency.BoundedExecutor.run	data-en data-es web-en web-es
+orionis.support.concurrency.complete_on_cancel	data-en data-es web-en web-es logging-en logging-es
+orionis.support.concurrency.threaded	data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.support.entities.base.BaseEntity.getFields	platform
+orionis.support.entities.base.BaseEntity.toDict	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.support.facades.auth.Auth.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.cache.Cache.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.catch.Catch.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.datetime.DateTime.add	platform
+orionis.support.facades.datetime.DateTime.addDays	platform
+orionis.support.facades.datetime.DateTime.addMinutes	platform
+orionis.support.facades.datetime.DateTime.datetime	web-en web-es
+orionis.support.facades.datetime.DateTime.diffInDays	platform
+orionis.support.facades.datetime.DateTime.diffInHours	platform
+orionis.support.facades.datetime.DateTime.fromDatetime	platform web-en web-es
+orionis.support.facades.datetime.DateTime.fromFormat	platform web-en web-es
+orionis.support.facades.datetime.DateTime.fromTimestamp	platform
+orionis.support.facades.datetime.DateTime.getTimezone	platform data-en data-es web-en web-es faker logging-en logging-es
+orionis.support.facades.datetime.DateTime.getZoneInfo	platform web-en web-es faker logging-en logging-es
+orionis.support.facades.datetime.DateTime.interval	platform
+orionis.support.facades.datetime.DateTime.now	platform data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.datetime.DateTime.parse	platform web-en web-es
+orionis.support.facades.datetime.DateTime.startOf	platform
+orionis.support.facades.datetime.DateTime.startOfDay	platform
+orionis.support.facades.datetime.DateTime.startOfMonth	platform
+orionis.support.facades.db.DB.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.debug.Debug.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.encrypter.Crypt.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.hash.Hash.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.http.Http.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.lang.Lang.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.logger.Log.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.mail.Mail.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.mcp.Mcp.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.queue.Queue.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.reactor.Reactor.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.realtime.Realtime.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.router.Route.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.schedule.Schedule.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.session.Session.getFacadeAccessor	web-en web-es
+orionis.support.facades.storage.Storage.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.facades.view.View.getFacadeAccessor	data-en data-es web-en web-es logging-en logging-es
+orionis.support.performance.counter.PerformanceCounter.elapsedTime	platform
+orionis.support.performance.counter.PerformanceCounter.getMicroseconds	platform
+orionis.support.performance.counter.PerformanceCounter.getMilliseconds	platform
+orionis.support.performance.counter.PerformanceCounter.getMinutes	platform
+orionis.support.performance.counter.PerformanceCounter.getSeconds	platform
+orionis.support.performance.counter.PerformanceCounter.restart	platform
+orionis.support.performance.counter.PerformanceCounter.start	platform
+orionis.support.performance.counter.PerformanceCounter.stop	platform
+orionis.support.structures.freezer.FreezeThaw.freeze	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.support.structures.freezer.FreezeThaw.thaw	platform data-en data-es web-en web-es configuracion logging-en logging-es
+orionis.support.system.workers.Workers.calculate	platform
+orionis.support.system.workers.Workers.setRamPerWorker	platform
+orionis.support.types.collection.Collection.addRelation	platform
+orionis.support.types.collection.Collection.all	platform data-en data-es
+orionis.support.types.collection.Collection.avg	platform
+orionis.support.types.collection.Collection.chunk	platform
+orionis.support.types.collection.Collection.collapse	platform
+orionis.support.types.collection.Collection.contains	platform
+orionis.support.types.collection.Collection.count	platform
+orionis.support.types.collection.Collection.diff	platform
+orionis.support.types.collection.Collection.each	platform
+orionis.support.types.collection.Collection.every	platform
+orionis.support.types.collection.Collection.filter	platform
+orionis.support.types.collection.Collection.first	platform
+orionis.support.types.collection.Collection.flatten	platform
+orionis.support.types.collection.Collection.forPage	platform
+orionis.support.types.collection.Collection.forget	platform
+orionis.support.types.collection.Collection.get	platform
+orionis.support.types.collection.Collection.groupBy	platform
+orionis.support.types.collection.Collection.implode	platform
+orionis.support.types.collection.Collection.isEmpty	platform
+orionis.support.types.collection.Collection.last	platform
+orionis.support.types.collection.Collection.map	platform
+orionis.support.types.collection.Collection.mapInto	platform
+orionis.support.types.collection.Collection.max	platform
+orionis.support.types.collection.Collection.merge	platform
+orionis.support.types.collection.Collection.min	platform
+orionis.support.types.collection.Collection.pluck	platform
+orionis.support.types.collection.Collection.pop	platform
+orionis.support.types.collection.Collection.prepend	platform
+orionis.support.types.collection.Collection.pull	platform
+orionis.support.types.collection.Collection.push	platform
+orionis.support.types.collection.Collection.put	platform
+orionis.support.types.collection.Collection.random	platform
+orionis.support.types.collection.Collection.reduce	platform
+orionis.support.types.collection.Collection.reject	platform
+orionis.support.types.collection.Collection.reverse	platform
+orionis.support.types.collection.Collection.serialize	platform
+orionis.support.types.collection.Collection.setAppends	platform
+orionis.support.types.collection.Collection.shift	platform
+orionis.support.types.collection.Collection.sort	platform
+orionis.support.types.collection.Collection.sum	platform
+orionis.support.types.collection.Collection.take	platform
+orionis.support.types.collection.Collection.toJson	platform
+orionis.support.types.collection.Collection.transform	platform
+orionis.support.types.collection.Collection.unique	platform
+orionis.support.types.collection.Collection.where	platform
+orionis.support.types.collection.Collection.whereIn	platform
+orionis.support.types.collection.Collection.whereNotIn	platform
+orionis.support.types.collection.Collection.zip	platform
+orionis.support.types.dot_dict.DotDict.copy	platform
+orionis.support.types.dot_dict.DotDict.export	platform
+orionis.support.types.dot_dict.DotDict.get	platform
+orionis.support.types.std.StdClass.fromDict	platform
+orionis.support.types.std.StdClass.remove	platform
+orionis.support.types.std.StdClass.toDict	platform
+orionis.support.types.std.StdClass.update	platform
+orionis.support.types.stringable.Stringable.after	platform
+orionis.support.types.stringable.Stringable.afterLast	platform
+orionis.support.types.stringable.Stringable.apa	platform
+orionis.support.types.stringable.Stringable.append	platform
+orionis.support.types.stringable.Stringable.ascii	platform
+orionis.support.types.stringable.Stringable.basename	platform
+orionis.support.types.stringable.Stringable.before	platform
+orionis.support.types.stringable.Stringable.beforeLast	platform
+orionis.support.types.stringable.Stringable.between	platform
+orionis.support.types.stringable.Stringable.betweenFirst	platform
+orionis.support.types.stringable.Stringable.camel	platform
+orionis.support.types.stringable.Stringable.charAt	platform
+orionis.support.types.stringable.Stringable.chopEnd	platform
+orionis.support.types.stringable.Stringable.chopStart	platform
+orionis.support.types.stringable.Stringable.contains	platform
+orionis.support.types.stringable.Stringable.containsAll	platform
+orionis.support.types.stringable.Stringable.convertCase	platform
+orionis.support.types.stringable.Stringable.deduplicate	platform
+orionis.support.types.stringable.Stringable.dirname	platform
+orionis.support.types.stringable.Stringable.doesntContain	platform
+orionis.support.types.stringable.Stringable.doesntEndWith	platform
+orionis.support.types.stringable.Stringable.doesntStartWith	platform
+orionis.support.types.stringable.Stringable.endsWith	platform
+orionis.support.types.stringable.Stringable.exactly	platform
+orionis.support.types.stringable.Stringable.excerpt	platform
+orionis.support.types.stringable.Stringable.explode	platform
+orionis.support.types.stringable.Stringable.finish	platform
+orionis.support.types.stringable.Stringable.fromBase64	platform
+orionis.support.types.stringable.Stringable.hash	platform
+orionis.support.types.stringable.Stringable.headline	platform
+orionis.support.types.stringable.Stringable.isAlnum	platform
+orionis.support.types.stringable.Stringable.isAlpha	platform
+orionis.support.types.stringable.Stringable.isAscii	platform
+orionis.support.types.stringable.Stringable.isDecimal	platform
+orionis.support.types.stringable.Stringable.isDigit	platform
+orionis.support.types.stringable.Stringable.isEmpty	platform
+orionis.support.types.stringable.Stringable.isIdentifier	platform
+orionis.support.types.stringable.Stringable.isJson	platform
+orionis.support.types.stringable.Stringable.isLower	platform
+orionis.support.types.stringable.Stringable.isMatch	platform
+orionis.support.types.stringable.Stringable.isNotEmpty	platform
+orionis.support.types.stringable.Stringable.isNumeric	platform
+orionis.support.types.stringable.Stringable.isPattern	platform
+orionis.support.types.stringable.Stringable.isPrintable	platform
+orionis.support.types.stringable.Stringable.isSpace	platform
+orionis.support.types.stringable.Stringable.isTitle	platform
+orionis.support.types.stringable.Stringable.isUlid	platform
+orionis.support.types.stringable.Stringable.isUpper	platform
+orionis.support.types.stringable.Stringable.isUrl	platform
+orionis.support.types.stringable.Stringable.isUuid	platform
+orionis.support.types.stringable.Stringable.jsonSerialize	platform
+orionis.support.types.stringable.Stringable.kebab	platform
+orionis.support.types.stringable.Stringable.lStrip	platform
+orionis.support.types.stringable.Stringable.lcfirst	platform
+orionis.support.types.stringable.Stringable.length	platform
+orionis.support.types.stringable.Stringable.limit	platform
+orionis.support.types.stringable.Stringable.lower	platform
+orionis.support.types.stringable.Stringable.ltrim	platform
+orionis.support.types.stringable.Stringable.mask	platform
+orionis.support.types.stringable.Stringable.match	platform
+orionis.support.types.stringable.Stringable.matchAll	platform
+orionis.support.types.stringable.Stringable.md5	platform
+orionis.support.types.stringable.Stringable.newLine	platform
+orionis.support.types.stringable.Stringable.numbers	platform
+orionis.support.types.stringable.Stringable.offsetExists	platform
+orionis.support.types.stringable.Stringable.offsetGet	platform
+orionis.support.types.stringable.Stringable.padBoth	platform
+orionis.support.types.stringable.Stringable.padLeft	platform
+orionis.support.types.stringable.Stringable.padRight	platform
+orionis.support.types.stringable.Stringable.parseCallback	platform
+orionis.support.types.stringable.Stringable.pascal	platform
+orionis.support.types.stringable.Stringable.pipe	platform
+orionis.support.types.stringable.Stringable.plural	platform
+orionis.support.types.stringable.Stringable.pluralPascal	platform
+orionis.support.types.stringable.Stringable.pluralStudly	platform
+orionis.support.types.stringable.Stringable.position	platform
+orionis.support.types.stringable.Stringable.prepend	platform
+orionis.support.types.stringable.Stringable.rStrip	platform
+orionis.support.types.stringable.Stringable.remove	platform
+orionis.support.types.stringable.Stringable.repeat	platform
+orionis.support.types.stringable.Stringable.replace	platform
+orionis.support.types.stringable.Stringable.replaceArray	platform
+orionis.support.types.stringable.Stringable.replaceEnd	platform
+orionis.support.types.stringable.Stringable.replaceFirst	platform
+orionis.support.types.stringable.Stringable.replaceLast	platform
+orionis.support.types.stringable.Stringable.replaceMatches	platform
+orionis.support.types.stringable.Stringable.replaceStart	platform
+orionis.support.types.stringable.Stringable.reverse	platform
+orionis.support.types.stringable.Stringable.rtrim	platform
+orionis.support.types.stringable.Stringable.scan	platform
+orionis.support.types.stringable.Stringable.sha1	platform
+orionis.support.types.stringable.Stringable.sha256	platform
+orionis.support.types.stringable.Stringable.singular	platform
+orionis.support.types.stringable.Stringable.slug	platform
+orionis.support.types.stringable.Stringable.snake	platform
+orionis.support.types.stringable.Stringable.split	platform
+orionis.support.types.stringable.Stringable.squish	platform
+orionis.support.types.stringable.Stringable.start	platform
+orionis.support.types.stringable.Stringable.startsWith	platform
+orionis.support.types.stringable.Stringable.stripTags	platform
+orionis.support.types.stringable.Stringable.studly	platform
+orionis.support.types.stringable.Stringable.substr	platform
+orionis.support.types.stringable.Stringable.substrCount	platform
+orionis.support.types.stringable.Stringable.substrReplace	platform
+orionis.support.types.stringable.Stringable.swap	platform
+orionis.support.types.stringable.Stringable.swapCase	platform
+orionis.support.types.stringable.Stringable.take	platform
+orionis.support.types.stringable.Stringable.tap	platform
+orionis.support.types.stringable.Stringable.test	platform
+orionis.support.types.stringable.Stringable.title	platform
+orionis.support.types.stringable.Stringable.toBase64	platform
+orionis.support.types.stringable.Stringable.toBoolean	platform
+orionis.support.types.stringable.Stringable.toDate	platform
+orionis.support.types.stringable.Stringable.toFloat	platform
+orionis.support.types.stringable.Stringable.toHtmlString	platform
+orionis.support.types.stringable.Stringable.toInteger	platform
+orionis.support.types.stringable.Stringable.transliterate	platform
+orionis.support.types.stringable.Stringable.trim	platform
+orionis.support.types.stringable.Stringable.ucfirst	platform
+orionis.support.types.stringable.Stringable.ucsplit	platform
+orionis.support.types.stringable.Stringable.unwrap	platform
+orionis.support.types.stringable.Stringable.upper	platform
+orionis.support.types.stringable.Stringable.value	platform
+orionis.support.types.stringable.Stringable.when	platform
+orionis.support.types.stringable.Stringable.whenContains	platform
+orionis.support.types.stringable.Stringable.whenContainsAll	platform
+orionis.support.types.stringable.Stringable.whenDoesntEndWith	platform
+orionis.support.types.stringable.Stringable.whenDoesntStartWith	platform
+orionis.support.types.stringable.Stringable.whenEmpty	platform
+orionis.support.types.stringable.Stringable.whenEndsWith	platform
+orionis.support.types.stringable.Stringable.whenExactly	platform
+orionis.support.types.stringable.Stringable.whenIs	platform
+orionis.support.types.stringable.Stringable.whenIsAscii	platform
+orionis.support.types.stringable.Stringable.whenIsUlid	platform
+orionis.support.types.stringable.Stringable.whenIsUuid	platform
+orionis.support.types.stringable.Stringable.whenNotEmpty	platform
+orionis.support.types.stringable.Stringable.whenNotExactly	platform
+orionis.support.types.stringable.Stringable.whenStartsWith	platform
+orionis.support.types.stringable.Stringable.whenTest	platform
+orionis.support.types.stringable.Stringable.wordCount	platform
+orionis.support.types.stringable.Stringable.wordWrap	platform
+orionis.support.types.stringable.Stringable.words	platform
+orionis.support.types.stringable.Stringable.wrap	platform
+orionis.support.types.stringable.Stringable.zFill	platform
+orionis.view.extensions.csrf.CsrfExtension.parse	web-en web-es
+orionis.view.filters.json._filter_json	data-en data-es web-en web-es logging-en logging-es
+orionis.view.filters.markdown._filter_markdown	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.app._global_app	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.asset._global_asset	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.asset._global_secure_asset	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.auth._global_auth	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.bcrypt._global_decrypt	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.bcrypt._global_encrypt	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.cache._global_cache	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.collection._global_collect	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.config._global_config	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.csrf._global_csrf_field	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.csrf._global_csrf_token	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.datetime._global_now	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.datetime._global_today	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.dump._global_dump	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.errors._global_errors	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.flash._global_flash	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.lang._global_choice	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.lang._global_locale	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.lang._global_locales	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.lang._global_trans	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.old._global_old	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.request._global_request	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.route._global_route	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.session._global_session	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.stringable._global_stringable	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.url._global_secure_url	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.url._global_url	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.version._global_framework_version	data-en data-es web-en web-es logging-en logging-es
+orionis.view.globals.version._global_python_version	data-en data-es web-en web-es logging-en logging-es

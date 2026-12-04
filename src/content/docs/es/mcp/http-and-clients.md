@@ -26,6 +26,8 @@ Todas las operaciones se envían mediante **POST al mismo endpoint**. Para lista
 
 `server/discover` permite inspeccionar las capacidades, pero no inicializa una sesión ni es un requisito previo para cada operación. Orionis implementa únicamente [MCP `2026-07-28`](/es/mcp#revisión-del-protocolo-admitida).
 
+Orionis exporta `MCP_PROTOCOL_VERSION` desde `orionis.mcp`. Un cliente Python puede importarlo para asignar el mismo valor a los dos campos de versión.
+
 ## Cabeceras y metadatos obligatorios
 
 | Elemento | Valor y finalidad |

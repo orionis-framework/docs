@@ -57,7 +57,7 @@ En un controlador async, llama directamente con `await`. Tanto `run()` como `run
 
 ### Propiedad de recursos
 
-`getEventLoop()` reutiliza el loop activo o el loop abierto registrado con `asyncio` en ese hilo. Si debe crear uno, su cierre queda a cargo del llamador. `eventLoopContext()` toma prestado un loop ya registrado sin cancelar tareas ni cerrarlo; si no existe uno abierto, crea y administra su propio loop mediante `asyncio.Runner`. `Loop.run()` también administra un loop propio y restaura el registro anterior al terminar. Conserva una referencia a cada tarea y espera o cancela su resultado; crear una tarea no añade persistencia, reintentos ni un supervisor.
+`getEventLoop()` reutiliza el loop activo o el loop abierto registrado con `asyncio` en ese hilo. Si debe crear uno, su cierre queda a cargo del llamador. `eventLoopContext()` toma prestado un loop ya registrado sin cancelar tareas ni cerrarlo; si no existe uno abierto, crea y administra su propio loop mediante `asyncio.Runner`. `Loop.run()` también administra un loop propio y restaura el registro anterior al terminar. Conserva una referencia a cada tarea y espérala cuando necesites su resultado. En el contexto de una operación de fallos activa de Orionis, `Loop.createTask()` registra la tarea en ese runtime. Durante el cierre, el runtime solicita la cancelación del trabajo pendiente y espera su limpieza. Sin un runtime activo en el contexto actual, Orionis delega en `asyncio.create_task()`.
 
 Usa [colas](/es/queues) cuando el trabajo deba sobrevivir a un reinicio; una tarea de asyncio no se persiste. Para trabajo ligado a una respuesta HTTP, consulta las [tareas en segundo plano](/es/queues/background-tasks/response-tasks).
 

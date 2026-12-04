@@ -83,6 +83,8 @@ async def article_page(page_number: int = 1):
     return page.toDict()
 ```
 
+`paginate()` also sets the limit and offset on the builder you called it on. A subsequent `get()` on that same builder reads only that page. To reuse the entire filtered query, use `page = await query.clone().paginate(page=2, per_page=20)` and keep `query` for the full result.
+
 Order by a deterministic key, especially across pages. Pagination uses offset, not cursor/keyset. Out-of-range pages return empty items and keep the requested page number. COUNT and items can observe concurrent changes; use a transaction with appropriate engine isolation when a consistent view is required.
 
 ## Paginator API

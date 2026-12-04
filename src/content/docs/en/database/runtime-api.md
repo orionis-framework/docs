@@ -683,7 +683,7 @@ They do not replace the `DB` business API. The final example uses the adapter wi
 
 ```text
 async def connect(self) -> ThreadedConnection:
-async def begin(self) -> AsyncIterator[ThreadedConnection]:
+async def begin(self) -> AsyncGenerator[ThreadedConnection]:
 async def dispose(self) -> None:
 ```
 

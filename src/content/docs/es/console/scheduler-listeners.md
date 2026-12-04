@@ -11,6 +11,8 @@ El scheduler emite eventos sobre su propio ciclo de vida y sobre cada tarea. Un 
 
 <a id="listener-construction"></a>
 
+`BaseTaskListener` implementa `IBaseTaskListener` del módulo `orionis.console.base.contracts.listener`. Sus siete hooks asíncronos tienen implementaciones predeterminadas. Sobrescribe los de los eventos de tarea que atienda tu aplicación.
+
 ```shell
 orionis make:console-listener report
 python -B reactor make:console-listener report

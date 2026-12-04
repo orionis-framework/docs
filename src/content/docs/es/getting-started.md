@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Crea tu aplicación con el instalador oficial de Orionis y elige el stack que necesite tu proyecto. El archivo generado `bootstrap/app.py` conecta la aplicación, el kernel y el contenedor de servicios.
+El esqueleto oficial proporciona los archivos iniciales de la aplicación. Elige un stack para tu proyecto o sigue el tutorial de Blank que aparece a continuación. El archivo generado `bootstrap/app.py` conecta la aplicación, el kernel y el contenedor de servicios.
 
 Este manual cubre **Orionis Framework 1.10.3** y requiere Python 3.14 o posterior. Desde la raíz de la aplicación puedes comprobar qué versión ejecuta tu proyecto.
 
@@ -15,7 +15,7 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Tu primera sesión de desarrollo
 
-1. [Crea un proyecto con el instalador](/es/getting-started/installation#ejecutar-con-uvx). Ejecuta el instalador con `uvx` y elige el stack Blank para esta guía.
+1. [Crea el proyecto Blank para Orionis 1.10.3](/es/getting-started/installation#obtener-un-stack-manualmente). Fija la revisión del esqueleto y la versión del framework y ejecuta las dos pruebas de ejemplo.
 2. [Arranca la aplicación y devuelve JSON](/es/getting-started/quick-start). Abre `/up` en el servidor local para comprobar su estado, añade `/greeting` y verifica que devuelve `Hello`.
 3. [Configura la aplicación](/es/application/configuration): utiliza `.env` para los valores de cada entorno y `config/` para los ajustes tipados.
 4. [Añade parámetros a una ruta o asígnale un nombre](/es/http/routing). Usa [plantillas](/es/views) para servir HTML junto a tu endpoint JSON.
@@ -39,7 +39,7 @@ Un archivo de rutas registrado en `bootstrap/app.py` debe existir y puede estar 
 
 ## Recorrido del módulo
 
-- [Referencia de API: clases, métodos y firmas](https://api.orionis-framework.com/)
+- [Referencia de API: clases, métodos y firmas](https://api.orionis-framework.com/) corresponde a la versión vigente del framework. Para comprobar una firma de esta edición, consulta el [código de 1.10.3](https://github.com/orionis-framework/framework/tree/v1.10.3/orionis).
 - [Arquitectura y ciclo de vida de la aplicación](/es/getting-started/architecture-and-lifecycle)
 - [Ciclo de vida y recursos de aplicación](/es/application/lifecycle)
 - [Configuración tipada y valores en ejecución](/es/application/configuration)

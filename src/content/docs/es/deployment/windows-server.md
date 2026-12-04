@@ -106,6 +106,7 @@ La configuración predeterminada publica `storage/app/public` en `/static`. Si m
 Desde la raíz, inicia temporalmente el mismo proceso que utilizará el servicio:
 
 ```powershell
+$env:PYTHONUTF8 = "1"
 & .\.venv\Scripts\python.exe -B -m granian `
     --interface asgi `
     --host 127.0.0.1 `
@@ -119,6 +120,8 @@ Desde la raíz, inicia temporalmente el mismo proceso que utilizará el servicio
     --static-path-dir-to-file index.html `
     bootstrap.app:app
 ```
+
+Los workers de Granian heredan `PYTHONUTF8`. Configurarla en esta sesión de PowerShell permite escribir los mensajes de arranque de Orionis al redirigir los registros. El servicio WinSW establece la misma variable más adelante.
 
 El target es la instancia `app` exportada por `bootstrap/app.py`. ASGI ejecuta el lifespan de arranque y cierre. Puedes elegir `--interface rsgi` conservando el mismo target; en ese caso se utilizan los hooks RSGI. No añadas `--factory`: el bootstrap exporta una instancia, no una factory. Más detalles en [ASGI y RSGI](/es/application/server-entrypoints).
 

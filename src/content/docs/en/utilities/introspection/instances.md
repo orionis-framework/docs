@@ -440,6 +440,8 @@ def getAttributeDocstring(self, name: str) -> str | None: ...
 
 Read the attribute value’s `__doc__`, or `None`; this does not extract declaration comments. `name` is required and accepts own private names. Missing attributes raise `AttributeError`.
 
+The concrete `ReflectionInstance` used at the start of this guide exposes this method. The `IReflectionInstance` contract returned by `Reflection.instance(...)` omits it in 1.10.3. For statically typed code that needs this accessor, construct `ReflectionInstance(service)` directly.
+
 ```python
 assert reflected.getAttributeDocstring("title") == str.__doc__
 ```

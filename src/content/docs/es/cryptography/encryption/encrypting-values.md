@@ -16,7 +16,7 @@ Los ajustes pertenecen a `config/app.py`. `config/hashing.py` configura los hash
 | `app.cipher` | `APP_CIPHER` | Identificador del cifrado. Predeterminado: `AES-256-GCM`. |
 | `app.key` | `APP_KEY` | Clave compartida por los procesos que deban descifrar los mismos valores. |
 
-Los identificadores se escriben exactamente así:
+Puedes consultar los identificadores en tiempo de ejecución con `Encrypter.SUPPORTED_CIPHERS` tras importar `Encrypter` desde `orionis.encrypter`. Este atributo de clase es un `frozenset` con las dos cadenas de la tabla. Usa esa misma grafía en `app.cipher`.
 
 | Cifrado | Clave | IV por operación | Autenticación del contenido |
 | --- | --- | --- | --- |
@@ -237,6 +237,8 @@ Guarda el token completo. Sus campos en Base64 contienen el IV de 12 bytes, el t
 El token ocupa más espacio que el texto original por el IV, el tag, JSON y Base64. No contiene la clave, un identificador de clave, una fecha de caducidad ni una lista de claves anteriores. El campo `cipher` debe coincidir con el de la instancia que lo descifra; no cambia automáticamente su configuración.
 
 ## Errores de entrada y descifrado
+
+`encrypt("")` lanza `ValueError`. Los espacios son texto válido y se conservan al descifrar. Por ejemplo, `Crypt.decrypt(Crypt.encrypt("  "))` devuelve los dos espacios originales. Si un formulario requiere texto visible, valida ese campo antes de cifrarlo.
 
 | Situación | Excepción pública |
 | --- | --- |

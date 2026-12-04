@@ -18,7 +18,7 @@ Types define value storage; modifiers describe nullability, generation, defaults
 ### primary
 
 ```text
-primary() -> ColumnDefinition
+primary() -> Self
 ```
 
 Mark a primary key column. is_primary initially equals False. SQL translation enforces NOT NULL even when nullable() was also called. This does not generate values: combine autoIncrement for generated integer keys, or use id().
@@ -35,7 +35,7 @@ value = Integer().primary()
 ### nullable
 
 ```text
-nullable() -> ColumnDefinition
+nullable() -> Self
 ```
 
 Allow SQL NULL, initially disallowed. This accepts no boolean and cannot switch back to NOT NULL using nullable(False). JSON distinguishes SQL NULL from JSON null with none_as_null.
@@ -52,7 +52,7 @@ value = String(120).nullable()
 ### default
 
 ```text
-default(value: Any) -> ColumnDefinition
+default(value: Any) -> Self
 ```
 
 Register a value or a zero argument callable. Static non-None values also become DDL server_default values; callables execute for typed inserts and create no SQL DEFAULT. default(None) counts as a declared default but emits no explicit DEFAULT NULL. A lambda returning CURRENT_TIMESTAMP is a string, not a SQL expression.
@@ -69,7 +69,7 @@ value = String(36).default(lambda: "pending")
 ### unique
 
 ```text
-unique() -> ColumnDefinition
+unique() -> Self
 ```
 
 Mark a single column UNIQUE constraint. No name or additional columns are accepted; use table.unique for named or composite uniqueness. Actual enforcement depends on the backend: Redshift does not enforce uniqueness.
@@ -86,7 +86,7 @@ value = String(160).unique()
 ### index
 
 ```text
-index() -> ColumnDefinition
+index() -> Self
 ```
 
 Request a single column index, initially disabled. Combining unique() may represent uniqueness as a unique index through the toolkit. Physical support is backend dependent; Redshift does not provide traditional secondary indexes.
@@ -103,7 +103,7 @@ value = String(80).index()
 ### foreign
 
 ```text
-foreign(reference: str) -> ColumnDefinition
+foreign(reference: str) -> Self
 ```
 
 Accept exactly table.column with two nonempty segments; other formats raise `ValueError`. No cascade actions, name, or update options are accepted. For a database schema, use a qualified ref_table on `CompositeForeignKey`. This configures neither an ORM relationship nor a Python check for referenced data.
@@ -120,7 +120,7 @@ value = Integer().foreign("users.id")
 ### autoIncrement
 
 ```text
-autoIncrement() -> ColumnDefinition
+autoIncrement() -> Self
 ```
 
 Request automatic generation on an appropriate column, normally an integer primary key. This does not validate backend support for every combination. Oracle receives Identity; SQL Server disables implicit IDENTITY for integer keys without this marker. SQLite changes generated primary BIGINT into INTEGER. Redshift uses identity=(1,1) but does not return the generated identifier to the model.
@@ -137,7 +137,7 @@ value = Integer().primary().autoIncrement()
 ### comment
 
 ```text
-comment(text: str) -> ColumnDefinition
+comment(text: str) -> Self
 ```
 
 Convert text to a string, trim its ends, and retain the comment. Persistence depends on the backend: SQLite does not store column comments through generated DDL. This changes no record data.

@@ -257,7 +257,7 @@ assert address.asHeader().display_name == "Ana López"
 assert address.asHeader().addr_spec == "Ana@example.com"
 ```
 
-El alias `Recipients`, definido en `orionis.mail.types`, acepta `str | Address | list[str | Address] | tuple[str | Address, ...]`. No admite sets, generadores ni `None`. Una tupla `(email, nombre)` significa dos entradas de destinatarios, no una pareja buzón/nombre: utiliza `Address` para eso.
+El alias `Recipients`, definido en `orionis.mail.entities.address` y reexportado por `orionis.mail.types`, acepta `str | Address | list[str | Address] | tuple[str | Address, ...]`. No admite sets, generadores ni `None`. Una tupla `(email, nombre)` significa dos entradas de destinatarios, no una pareja buzón/nombre: utiliza `Address` para eso.
 
 <a id="address-one_address"></a>
 ### `one_address(value: str | Address, name: str | None = None) -> Address`

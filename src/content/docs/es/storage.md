@@ -83,13 +83,19 @@ class ReportController:
         return JSONResponse({"path": file.path(), "size": await file.size()})
 ```
 
-Guárdalo en `app/http/controllers/report_controller.py` y registra su acción en el archivo de rutas API configurado:
+Guarda el controlador en `app/http/controllers/report_controller.py`. Añade la ruta a nivel de módulo en el archivo registrado por `withRouting(api=...)`, normalmente `routes/api.py`. Si la colocas dentro de un grupo, incluye su prefijo en la URL de la petición.
 
 ```python
 from app.http.controllers.report_controller import ReportController
 from orionis.support.facades import Route
 
 Route.post("/storage/reports", [ReportController, "store"])
+```
+
+Inicia el servidor local desde la raíz del proyecto con `uv run python -B reactor serve`. En otra terminal, ejecuta el siguiente comando con el puerto que indique el servidor.
+
+```shell
+uv run python -c "from urllib.request import Request, urlopen; print(urlopen(Request('http://127.0.0.1:8000/storage/reports', data=b'')).read().decode())"
 ```
 
 Un `POST /storage/reports` devuelve `{"path": "reports/42.txt", "size": 12}`. La aplicación ya registra `IStorageManager`; no necesitas registrar manualmente el provider nativo. En la guía de inyección encontrarás la alternativa con el contrato y un ejemplo completo de escritura y lectura.

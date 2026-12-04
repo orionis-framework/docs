@@ -323,7 +323,7 @@ class ReportRelocation:
         }
 ```
 
-Elige origen y destino diferentes. La API no rechaza rutas iguales; mover a la misma clave en memoria elimina la entrada. En una copia local utiliza un archivo de destino, no un directorio existente, que la operación subyacente interpreta como contenedor.
+Mover un archivo existente a la misma ruta normalizada en el disco de memoria conserva su contenido. S3, Azure y GCS comprueban que el objeto existe antes de finalizar un movimiento a la misma ruta. En una copia local, indica el nombre completo del archivo de destino. Si pasas un directorio existente, la operación de copia coloca el archivo dentro de él.
 
 Los movimientos cloud copian y después eliminan; no son renombrados atómicos. Si falla la eliminación, pueden quedar ambas copias. Se pueden sobrescribir destinos existentes; conservar fechas, visibilidad y metadatos del proveedor depende del backend. Reaplica la visibilidad requerida cuando esté soportado.
 

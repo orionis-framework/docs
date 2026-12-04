@@ -156,7 +156,7 @@ schedule.command("reports:build").endDate(2030, 12, 31, 23, 59, 59).dailyAt(2, 3
 randomDelay(max_seconds: int=10) -> Self
 ```
 
-Muestrea con `secrets.randbelow(max_seconds + 1)` un entero entre `0` y el máximo, y lo usa como límite de jitter del trigger. Exige entero entre `0` y `120`; `0` lo desactiva. El máximo del setter y el valor muestreado no son necesariamente iguales. Los triggers compatibles aplican después su propio retraso aleatorio hasta ese valor.
+Indica un entero entre `0` y `120`. Para un máximo positivo, `randomDelay()` toma una muestra entera entre cero y ese máximo con `secrets.randbelow(max_seconds + 1)`. La muestra fija el retraso máximo en segundos por ejecución para un trigger compatible. Un máximo o una muestra de cero desactiva el jitter de la tarea, incluido el valor global. [Límites y jitter](#límites-y-jitter)
 
 
 ```python
@@ -465,7 +465,7 @@ schedule.command("reports:build").everyMinutes(7)
 everyMinuteAt(seconds: int) -> bool
 ```
 
-Calendario cron: cada minuto en el segundo indicado (`0..59`). A diferencia de `everySeconds(60)`, alinea el momento con el reloj. Este constructor no pasa jitter al trigger.
+Calendario cron: cada minuto en el segundo indicado (`0..59`). A diferencia de `everySeconds(60)`, alinea el momento con el reloj. Una muestra positiva del retraso de la tarea produce `ValueError` para este horario exacto.
 
 
 ```python
@@ -481,7 +481,7 @@ schedule.command("reports:build").everyMinuteAt(15)
 everyMinutesAt(minutes: int, seconds: int) -> bool
 ```
 
-Calendario cron con `minute="*/minutes"` y segundo fijo (`0..59`). `minutes` debe ser positivo y su paso debe ser válido para el campo cron; se reinicia dentro de cada hora. Por ejemplo, un paso de `25` produce minutos `00`, `25` y `50`, no intervalos continuos de 25 minutos. Este constructor no pasa jitter al trigger.
+Calendario cron con `minute="*/minutes"` y segundo fijo (`0..59`). `minutes` debe ser positivo y su paso debe ser válido para el campo cron; se reinicia dentro de cada hora. Por ejemplo, un paso de `25` produce minutos `00`, `25` y `50`, no intervalos continuos de 25 minutos. Una muestra positiva del retraso de la tarea produce `ValueError` para este horario exacto.
 
 
 ```python
@@ -513,7 +513,7 @@ schedule.command("reports:build").everyFiveMinutes()
 everyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(5, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(5, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -545,7 +545,7 @@ schedule.command("reports:build").everyTenMinutes()
 everyTenMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(10, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(10, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -577,7 +577,7 @@ schedule.command("reports:build").everyFifteenMinutes()
 everyFifteenMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(15, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(15, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -609,7 +609,7 @@ schedule.command("reports:build").everyTwentyMinutes()
 everyTwentyMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(20, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(20, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -641,7 +641,7 @@ schedule.command("reports:build").everyTwentyFiveMinutes()
 everyTwentyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(25, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(25, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -673,7 +673,7 @@ schedule.command("reports:build").everyThirtyMinutes()
 everyThirtyMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(30, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(30, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -705,7 +705,7 @@ schedule.command("reports:build").everyThirtyFiveMinutes()
 everyThirtyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(35, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(35, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -737,7 +737,7 @@ schedule.command("reports:build").everyFortyMinutes()
 everyFortyMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(40, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(40, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -769,7 +769,7 @@ schedule.command("reports:build").everyFortyFiveMinutes()
 everyFortyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(45, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(45, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -801,7 +801,7 @@ schedule.command("reports:build").everyFiftyMinutes()
 everyFiftyMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(50, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(50, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -833,7 +833,7 @@ schedule.command("reports:build").everyFiftyFiveMinutes()
 everyFiftyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Atajo exacto de `everyMinutesAt(55, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyMinutesAt(55, seconds)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -996,7 +996,7 @@ schedule.command("reports:build").everyThreeHours()
 everyThreeHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(3, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(3, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1028,7 +1028,7 @@ schedule.command("reports:build").everyFourHours()
 everyFourHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(4, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(4, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1060,7 +1060,7 @@ schedule.command("reports:build").everyFiveHours()
 everyFiveHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(5, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(5, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1092,7 +1092,7 @@ schedule.command("reports:build").everySixHours()
 everySixHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(6, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(6, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1124,7 +1124,7 @@ schedule.command("reports:build").everySevenHours()
 everySevenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(7, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(7, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1156,7 +1156,7 @@ schedule.command("reports:build").everyEightHours()
 everyEightHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(8, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(8, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1188,7 +1188,7 @@ schedule.command("reports:build").everyNineHours()
 everyNineHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(9, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(9, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1220,7 +1220,7 @@ schedule.command("reports:build").everyTenHours()
 everyTenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(10, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(10, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1252,7 +1252,7 @@ schedule.command("reports:build").everyElevenHours()
 everyElevenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(11, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(11, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1284,7 +1284,7 @@ schedule.command("reports:build").everyTwelveHours()
 everyTwelveHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyHoursAt(12, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyHoursAt(12, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1383,7 +1383,7 @@ schedule.command("reports:build").everyTwoDays()
 everyTwoDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyDaysAt(2, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyDaysAt(2, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1415,7 +1415,7 @@ schedule.command("reports:build").everyThreeDays()
 everyThreeDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyDaysAt(3, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyDaysAt(3, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1447,7 +1447,7 @@ schedule.command("reports:build").everyFourDays()
 everyFourDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyDaysAt(4, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyDaysAt(4, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1479,7 +1479,7 @@ schedule.command("reports:build").everyFiveDays()
 everyFiveDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyDaysAt(5, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyDaysAt(5, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1511,7 +1511,7 @@ schedule.command("reports:build").everySixDays()
 everySixDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyDaysAt(6, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyDaysAt(6, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1543,7 +1543,7 @@ schedule.command("reports:build").everySevenDays()
 everySevenDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Atajo exacto de `everyDaysAt(7, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
+Llama a `everyDaysAt(7, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
 
 
 ```python
@@ -1811,9 +1811,9 @@ Las fechas usan la zona de la aplicación y deben representar días existentes. 
 
 ### Límites y jitter
 
-`startDate()` y `endDate()` deben preceder al método de frecuencia: el trigger captura esas fechas al construirse. No se reconstruye automáticamente por cambiar después la entidad informativa. `randomDelay()` sí actualiza un trigger existente si tiene atributo `jitter`, pero no vuelve a ejecutar las validaciones del selector; configura las opciones antes de la frecuencia para obtener el comportamiento validado.
+Configura `startDate()` y `endDate()` antes de seleccionar la frecuencia para que el trigger capture esos límites. Una frecuencia compatible admite `randomDelay()` antes o después de la selección. Si se llama después, actualiza el trigger existente.
 
-`onceAt()` y `everySeconds()` rechazan un jitter positivo que ya esté establecido. `everyMinuteAt()` y `everyMinutesAt()` no pasan jitter al crear el trigger. Los restantes constructores de intervalo y cron lo reciben cuando está configurado. El default global de `jitter` no modifica el trigger, como se explica en [configuración](/es/console/scheduler-configuration#alcance-real-de-jitter).
+`onceAt()`, `everySeconds()`, `everyMinuteAt()`, `everyMinutesAt()`, `hourlyAt()` y `everyHoursAt()` y sus atajos usan jitter cero. Para estas frecuencias, una muestra positiva de `randomDelay()` produce `ValueError` en cualquiera de los dos órdenes. Las demás frecuencias usan la muestra de la tarea o, si carece de un ajuste local, el [jitter global del programador](/es/console/scheduler-configuration#alcance-real-de-jitter).
 
 <a id="task-entity-data"></a>
 
@@ -1827,7 +1827,7 @@ Las fechas usan la zona de la aplicación y deben representar días existentes. 
 | `args` | `list[str] \| None`, lista nueva `[]`. Tokens para Reactor. |
 | `kwargs` | `dict \| None`, diccionario nuevo `{}`. Metadato; el ejecutor no lo envía al comando. |
 | `purpose` | `str \| None = None`. Etiqueta. |
-| `random_delay` | `int \| None = None`. Jitter informativo o configurado en la tarea. |
+| `random_delay` | `int \| None = None`. Límite efectivo de retraso en segundos tras aplicar el valor de la tarea o del programador. Los horarios exactos usan cero. |
 | `start_date`, `end_date` | `datetime \| None = None`. Límites temporales. |
 | `trigger` | Objeto de calendario cron, fecha única o intervalo; inicialmente `None`. Permite calcular las próximas ejecuciones. |
 | `details` | `str \| None = None`. Descripción generada por el selector. |

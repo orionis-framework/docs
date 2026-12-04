@@ -109,6 +109,8 @@ Los campos obligatorios aparecen antes de los campos con valor predeterminado, s
 
 :::note[Anotaciones del módulo]
 En los módulos que declaran schemas, utiliza las anotaciones nativas de Python y evita `from __future__ import annotations`. `SchemaMeta` utiliza el mecanismo de anotaciones diferidas de Python para compilar las restricciones; convertirlas en cadenas mediante ese import impide esa compilación.
+
+Para autores de extensiones, `orionis.schemas.compiler.MetaCompiler.compile(metadata)` recibe una lista de metadatos de Orionis y devuelve un descriptor `msgspec.Meta`. Por ejemplo, `MetaCompiler.compile([LessThan(10)]).lt` vale `10` si importas `LessThan` desde `orionis.schemas.constraints`. Dos declaraciones incompatibles, como dos entradas `LessThan` en la misma lista, lanzan `orionis.schemas.compiler.MetadataConflictError` (subclase de `ValueError`). Al declarar un `Schema` el compilador se ejecuta automáticamente.
 :::
 
 ### Recibir el schema en una acción
@@ -714,6 +716,8 @@ Route.post("/accounts/preview", AccountController)
 Envía `{"contact": {"email": "ada@example.com"}}` a `POST /accounts/preview`. La acción recibe `payload.contact` como `ContactSchema` y devuelve ese cuerpo como JSON. Un correo inválido produce un error en `contact.email` antes de ejecutar el método.
 
 `toDict()` devuelve un diccionario y convierte recursivamente los schemas hijos, incluidos los contenidos en valores de diccionarios, listas y tuplas. Conserva esos contenedores y los demás valores: las fechas y los UUID siguen siendo objetos Python, no texto JSON. Es una conversión de datos; no ejecuta validaciones ni reglas.
+
+Cuando el esquema utiliza `rename="camel"`, los nombres de entrada pueden diferir de las claves del diccionario. Para un campo declarado como `display_name: str`, envía `{"displayName": "Ada"}` al validador. Al llamar a `toDict()` en la instancia resultante, obtendrás `{"display_name": "Ada"}`. Usa el nombre del campo Python al leer este diccionario.
 
 ### Reglas dentro de colecciones
 

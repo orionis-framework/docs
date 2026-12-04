@@ -267,10 +267,10 @@ When changing registrations in an application with compiled configuration, revie
 
 ## HTTP CORS
 
-HTTP CORS uses these defaults:
+HTTP CORS allows wildcard origins by default. When the application also loads the bundled MCP configuration, both sections read the same environment variable. Set an explicit browser origin that both accept, for example:
 
 ```dotenv
-CORS_ALLOW_ORIGINS=["*"]
+CORS_ALLOW_ORIGINS=["https://app.example.com"]
 CORS_ALLOW_METHODS=["*"]
 CORS_ALLOW_HEADERS=["*"]
 ```

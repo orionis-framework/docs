@@ -7,21 +7,14 @@ lastUpdated: false
 
 ## 1. Install the project
 
-This tutorial starts with a Blank application. If you already created `blog`, open a terminal in that directory. To create it now, install uv and Git, then run the official installer.
-
-```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog --stack blank --no-interaction
-cd blog
-```
-
-The installer creates `.venv` and a private `.env` with six entries for this Blank project, including its generated key and the browser-origin setting for MCP. Keep the full `.env.reference` for additional options. For prerequisites and the interactive setup, see [Run with uvx](/en/getting-started/installation#run-with-uvx).
+Use the [Blank project for Orionis 1.10.3](/en/getting-started/installation#obtain-a-stack-manually). It includes the route file and uses local services. After the two sample tests pass, keep your terminal in the directory containing `reactor` and `pyproject.toml`. If you used the installer, check `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"` to see which framework it resolved.
 
 ## 2. Start the development server
 
 From the generated project root, start the server in the project environment.
 
 ```bash
-uv run python -B reactor serve
+uv run --locked python -B reactor serve
 ```
 
 If the project environment is already active, the installed `orionis serve` command starts the same server.
@@ -50,7 +43,7 @@ class GreetingController:
         return JSONResponse({"message": "Hello", "app": app.config("app.name")})
 ```
 
-In the web route file registered with `withRouting(web=...)`, usually `routes/web.py`, add this route at module level. Restart the development server after saving both files.
+In the web route file registered with `withRouting(web=...)`, usually `routes/web.py`, add this route at module level. After saving both files, press Ctrl+C in the server terminal and run the same `serve` command again.
 
 ```python
 from app.http.controllers.greeting_controller import GreetingController
@@ -64,7 +57,37 @@ Open `/greeting` on the local server. The JSON object contains `"message": "Hell
 With the server still running, open a second terminal in the project root and check the response without a browser:
 
 ```bash
-uv run python -c "import json; from urllib.request import urlopen; print(json.load(urlopen('http://127.0.0.1:8000/greeting'))['message'])"
+uv run --locked python -c "import json; from urllib.request import urlopen; print(json.load(urlopen('http://127.0.0.1:8000/greeting'))['message'])"
 ```
 
 Expect `Hello`. If you selected a different port for `serve`, use it in the URL.
+
+## Test the controller
+
+Stop the server with Ctrl+C. Create `tests/test_greeting.py`. Reactor supplies the same configured application that the HTTP action receives. The test calls the action directly and checks its status and decoded body.
+
+```python
+import json
+
+from app.http.controllers.greeting_controller import GreetingController
+from orionis import IApplication
+from orionis.test import TestCase
+
+
+class TestGreeting(TestCase):
+    async def testGreeting(self, app: IApplication) -> None:
+        response = await GreetingController().show(app)
+        self.assertEqual(response.getStatusCode(), 200)
+        self.assertEqual(
+            json.loads(response.getBody()),
+            {"message": "Hello", "app": app.config("app.name")},
+        )
+```
+
+From the project root, run the command below. Python’s `-X utf8` keeps the test report readable when its output is redirected on Windows.
+
+```shell
+uv run --locked python -X utf8 -B reactor test --start-dir tests --file-pattern test_greeting.py
+```
+
+Expect one passing test. Running `uv run --locked python -X utf8 -B reactor test` also runs the two tests supplied with this Blank revision. Learn how to [organize and select tests](/en/testing/writing-and-running-tests).

@@ -1,0 +1,3 @@
+página	ordinal	sha256_actual	estado	evidencia	condición
+en/deployment	5	fa88d446799b1b019a1fc68ade3bef16ad8b9c104648847515d0670aaa1f990f	ejecutado	Se inició reactor serve --interface asgi --log con puerto disponible y host de loopback. Granian completó el arranque, curl obtuvo HTTP 200 de /up y se detuvo el proceso de ensayo.	
+es/deployment	5	fa88d446799b1b019a1fc68ade3bef16ad8b9c104648847515d0670aaa1f990f	ejecutado	Se inició reactor serve --interface asgi --log con puerto disponible y host de loopback. Granian completó el arranque, curl obtuvo HTTP 200 de /up y se detuvo el proceso de ensayo.	

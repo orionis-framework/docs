@@ -87,8 +87,6 @@ class ReportsQueueService:
 
 The application must be initialized. `manager.worker` creates an independent `Worker`; it does not start consumption. Driver and serializer services remain managed by the existing application. See [manager and injection](/en/queues/manager-and-injection) for constructor or method injection.
 
-<a id="worker-construction"></a>
-
 ## Worker construction
 
 ```text

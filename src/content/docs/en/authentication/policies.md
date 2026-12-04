@@ -99,6 +99,8 @@ Integrate these lines into the existing bootstrap; `app` is the configured `Appl
 
 The default implementation of `IAuthorizer` exposes `registry()`. Its `PolicyRegistry.policyFor(resource_class)` returns the policy class selected through the resource’s MRO or `None`; `bindings()` returns a shallow copy of explicit registrations. Application providers can use `Auth.registerPolicy()` directly.
 
+An authorization extension can depend on `IAuthorizer` from `orionis.auth.contracts`. Its asynchronous `allows(context, ability, resource)`, `can(context, permission)`, `canAny(context, permissions)`, `canAll(context, permissions)` and `hasRole(context, role)` take an explicit `IAuthenticationContext`. The corresponding `Auth` calls supply the current request's context for you. Policy registration through `registerPolicy(resource, policy)` is synchronous.
+
 Registration associates a resource class with a class implementing `IPolicy`; `Policy` already implements that contract. Policy lookup also walks the resource's base classes, so a subclass may use its ancestor's policy. Registering a new association replaces the previous one for that type.
 
 ## Authorize a resource in a controller

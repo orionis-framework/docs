@@ -41,13 +41,19 @@ class WelcomeMailController:
         })
 ```
 
-Asocia una ruta en el archivo API configurado:
+Añade la ruta a nivel de módulo en el archivo registrado por `withRouting(api=...)`, normalmente `routes/api.py`. Si la colocas dentro de un grupo, incluye su prefijo en la URL de la petición.
 
 ```python
 from app.http.controllers.welcome_mail_controller import WelcomeMailController
 from orionis.support.facades import Route
 
 Route.post("/mail-preview", WelcomeMailController)
+```
+
+Inicia el servidor local desde la raíz del proyecto con `uv run python -B reactor serve`. En otra terminal, ejecuta el siguiente comando con el puerto que indique el servidor.
+
+```shell
+uv run python -c "from urllib.request import Request, urlopen; print(urlopen(Request('http://127.0.0.1:8000/mail-preview', data=b'')).read().decode())"
 ```
 
 Envía un `POST /mail-preview` sin cuerpo. La respuesta contiene `message_id` y `"status": "stored"`. Abre el nuevo `.eml` en `storage/mail` para comprobar destinatario, asunto y cuerpo. Dentro del controlador, `result.file_path` contiene su ruta en disco. El transporte de archivos termina al guardar el mensaje. Configura el remitente global del ejemplo antes del arranque para que el mensaje tenga remitente y destinatario.

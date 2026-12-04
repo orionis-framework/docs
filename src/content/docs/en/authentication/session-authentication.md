@@ -348,6 +348,12 @@ See the [built-in routes and screens](/en/authentication/account-recovery) and [
 
 For this example, check that your application provides `app.models.user.User` and the `resources/views/profile/index.html` template. The stock controller imports that model as soon as Python loads the routes. If your identity model lives elsewhere and your project has no module at that path, register your own controller before starting the server.
 
+From the application root, the following command checks the import and the default template path. For the sample layout it prints `ProfileController True`. A `ModuleNotFoundError` naming `app.models.user` identifies the missing application module.
+
+```sh
+uv run python -c "from pathlib import Path; from orionis.http.default.controllers.profile_controller import ProfileController; print(ProfileController.__name__, Path('resources/views/profile/index.html').is_file())"
+```
+
 The optional `ProfileController` reads the current identity from the session. Its `index` action passes `name` and `email` to `resources/views/profile/index.html`. Its `changePassword` action verifies the current password, hashes the new one and saves the account. These endpoints have their own routes. If your application already declares the profile routes, edit those declarations. Otherwise, add the following to `routes/web.py`:
 
 ```python
@@ -369,3 +375,11 @@ Route.group(
 The controller expects the application’s `app.models.user.User` model with writable `password` and `remember_token` attributes. The profile form submits `current_password`, `password` and `password_confirmation` by POST and includes `{% csrf %}`. All three fields are required and accept up to 1,024 characters. The new password needs at least eight characters, including an ASCII uppercase letter, lowercase letter and digit. The confirmation must match.
 
 An incorrect current password redirects to `/profile` with an error for `current_password`. A successful save clears the stored remember token and logs the identity back in, rotating the session ID and CSRF token. The redirect carries the flash key `success`.
+
+## Integrate authentication with a scope
+
+Controllers normally read `Auth.context()` or inject `IAuthenticationContext`. Integrations that own a container scope can import `bind_auth_context` and `current_auth_context` from `orionis.auth.context`.
+
+`bind_auth_context(context)` publishes an already resolved `IAuthenticationContext` in the active scope. An authentication adapter must verify the credential before publishing an identity. Calling the function without an active scope raises `AuthException`.
+
+`current_auth_context()` reads that binding synchronously and returns the same object as `Auth.context()`. It returns a guest context when there is no active scope or the active scope has no authentication context.

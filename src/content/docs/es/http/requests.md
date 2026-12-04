@@ -493,6 +493,8 @@ curl "http://localhost:8000/request-info/42?tag=python&tag=api&page=2" -H "X-Cli
 
 `item_id` es el entero `42` convertido por el router y también llega como argumento de la acción; por eso se declara en su firma. `routeParam("item_id")` permite consultarlo desde Request. `page` sigue siendo `"2"` y `tags` contiene `["python", "api"]`. Consulta [parámetros de ruta](/es/http/routing) para sus convertidores.
 
+Prueba `GET /request-info/42?tag=python&tag=&page=` en la misma ruta. La respuesta contiene `"tags": ["python", ""]` y `"page": ""`. Si quitas `page` de la URL, `"page"` pasa a valer `"1"`. El valor predeterminado se aplica cuando la clave está ausente.
+
 ### QueryParams, Headers y Cookies
 
 | Estructura | Operaciones |
@@ -580,6 +582,8 @@ curl -X POST http://localhost:8000/payloads/registered -H "Content-Type: applica
 El registro también admite un parser propio, como una función que decodifique CSV. El parser debe ser síncrono: `payload()` lo llama directamente y no espera una corrutina. No cambia los formatos fijos de `data()`. `register(media_type, parser)` añade o reemplaza; `get(media_type)` devuelve el parser o `None`; ambos normalizan a minúsculas. `extend(parsers)` devuelve otro registro sin modificar el original y sólo se aplica si lo pasas al Request construido manualmente; no reconfigura el kernel automáticamente.
 
 ### Construcción de Request en adaptadores
+
+En un controlador puedes anotar el argumento inyectado como `orionis.http.Request`. Para una integración de transporte, la clase implementa `orionis.http.contracts.request.IRequest`. Los formularios multipart exponen la interfaz `IFormData` que implementa `FormData`, y cada archivo recibido implementa `IUploadedFile`. Sus módulos son `orionis.http.payload.contracts.form_data` y `orionis.http.payload.contracts.uploaded_file`. La anotación de `registry` en el constructor es `MediaTypeRegistry | None`. El registro nativo implementa `IMediaTypeRegistry` de `orionis.http.payload.contracts.media_types`.
 
 En código de aplicación, recibe Request por inyección. Para integraciones de transporte o pruebas, el constructor admite `Request(interface, adapter, body_stream=None, *, registry=None, receive_or_protocol=None, params=None, body_limits=None)`:
 

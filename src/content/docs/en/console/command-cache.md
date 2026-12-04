@@ -112,4 +112,4 @@ class CommandInspector:
         return sorted(commands)
 ```
 
-The Reactor provider resolves the concrete `Loader` class; it does not itself register an `ILoader -> Loader` binding. To inject that contract into your component, declare the binding in a provider or receive `Loader` directly. The [reference](/en/console/api-reference) details native services and their contracts.
+Reactor receives the concrete `Loader` in its constructor. `ILoader` describes that implementation internally. Register application commands through command classes and Reactor’s fluent API. A binding for `ILoader` in an application provider affects only consumers that request that interface. See the [console service reference](/en/console/api-reference).

@@ -253,6 +253,8 @@ Los atributos de configuración anteriores son accesibles en el handler, al igua
 
 ## Vaciar el logging pendiente durante el apagado
 
+La aplicación cierra el logger registrado cuando termina el último entorno de ejecución activo, tanto con canales síncronos como con cola. En una prueba ASGI, envía el evento de apagado del ciclo de vida y espera `lifespan.shutdown.complete` antes de borrar el directorio temporal de logs. Si la prueba también llamó a `await app.boot()`, libera ese uso independiente con `await app.aclose()`. Cada entorno libera su propio ciclo de vida.
+
 `await logger.aclose()` está disponible en `ILogger` y `Logger`. Detiene la admisión a la cola, espera los registros aceptados, cierra sus handlers e informa los fallos del destino después de limpiar los recursos. `close()` sigue siendo síncrono; utiliza `aclose()` desde un event loop.
 
 ```python

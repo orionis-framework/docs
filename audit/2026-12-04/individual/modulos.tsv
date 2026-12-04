@@ -1,0 +1,121 @@
+módulo	nivel_individual	entradas
+Jinja	fallo de plantilla comprobado	1
+Jinja	plantilla renderizada con aserción	31
+aio	comportamiento verificado en proyecto temporal	3
+auth	aserción localizada en caso aprobado del tag	16
+auth	caso aprobado del tag y guía contrastados	23
+auth	comportamiento en prueba del tag	1
+auth	comportamiento observado	4
+auth	contrato e implementación comparados por firma	99
+auth	herencia y guard contrastados	3
+auth	implementación concreta del contrato comprobada	20
+auth	resultado o representación verificados por aserción	20
+auth	valor de clase contrastado	14
+background	comportamiento verificado en proyecto temporal	6
+cache	comportamiento observado	3
+cache	contrato contrastado con su implementación	3
+cache	firma documental contrastada	88
+console	aserción del tag observada y localizada en ambas guías	121
+console	contrato e implementación cotejados por miembro	198
+console	resultado local comprobado	7
+container	comportamiento verificado en proyecto temporal	30
+database	alias resuelto y contrastado	1
+database	campo y tipo contrastados	5
+database	comportamiento observado	9
+database	contrato contrastado con su implementación	6
+database	contrato de subclase contrastado	2
+database	estructura de datos contrastada	2
+database	firma documental contrastada	83
+database	jerarquía e importación contrastadas	7
+encrypter	contrato e implementación comparados por firma	4
+encrypter	implementación concreta del contrato comprobada	1
+encrypter	resultado o representación verificados por aserción	1
+env	lectura desde plantilla y conversión comprobadas	233
+environment	comportamiento verificado en proyecto temporal	21
+failure	aserción del tag observada y localizada en ambas guías	33
+failure	contrato e implementación cotejados por miembro	6
+failure	resultado local comprobado	8
+foundation	campo construido y valor serializado	258
+foundation	comportamiento verificado en proyecto temporal	114
+foundation	default de la tabla bilingüe verificado en ejecución	117
+foundation	entidad construida y serializada	74
+foundation	valores del enum reconstruidos	27
+hashing	aserción localizada en caso aprobado del tag	2
+hashing	contrato e implementación comparados por firma	24
+hashing	implementación concreta del contrato comprobada	5
+http	aserción localizada en caso aprobado del tag	32
+http	contrato e implementación comparados por firma	192
+http	implementación concreta del contrato comprobada	15
+http	resultado o representación verificados por aserción	141
+introspection	aserciones de la guía ejecutadas en EN/ES	288
+introspection	comportamiento verificado en proyecto temporal	17
+localization	aserción localizada en caso aprobado del tag	4
+localization	contrato e implementación comparados por firma	36
+localization	implementación concreta del contrato comprobada	8
+localization	resultado o representación verificados por aserción	3
+logging	aserción del tag observada y localizada en ambas guías	17
+logging	contrato e implementación cotejados por miembro	18
+logging	resultado local comprobado	3
+mail	alias resuelto y contrastado	3
+mail	campo y tipo contrastados	29
+mail	comportamiento observado	19
+mail	contrato contrastado con su implementación	4
+mail	contrato de subclase contrastado	1
+mail	estructura de datos contrastada	5
+mail	firma documental contrastada	44
+mail	firma y contrato contrastados	2
+mail	identidad de reexportación comprobada	1
+mail	valores de enumeración contrastados	2
+mcp	aserción localizada en caso aprobado del tag	2
+mcp	contrato e implementación comparados por firma	13
+mcp	implementación concreta del contrato comprobada	1
+mcp	resultado o representación verificados por aserción	127
+orm	alias resuelto y contrastado	2
+orm	campo y tipo contrastados	109
+orm	comportamiento observado	27
+orm	contrato contrastado con su implementación	6
+orm	ejemplo de columna ejecutado EN/ES	39
+orm	estructura de datos contrastada	18
+orm	firma documental contrastada	209
+orm	firma y comportamiento contrastados	5
+orm	firma y contrato contrastados	2
+orm	jerarquía e importación contrastadas	13
+orm	valores de enumeración ejecutados EN/ES	5
+queues	alias resuelto y contrastado	3
+queues	campo y tipo contrastados	27
+queues	comportamiento observado	8
+queues	contrato contrastado con su implementación	7
+queues	contrato de subclase contrastado	1
+queues	estructura de datos contrastada	3
+queues	firma documental contrastada	43
+queues	firma y contrato contrastados	2
+reactor	argumento posicional comprobado en argparse	32
+realtime	aserción localizada en caso aprobado del tag	14
+realtime	contrato e implementación comparados por firma	22
+realtime	implementación concreta del contrato comprobada	2
+realtime	resultado o representación verificados por aserción	25
+schemas	aserción localizada en caso aprobado del tag	1
+schemas	contrato e implementación comparados por firma	4
+schemas	implementación concreta del contrato comprobada	2
+schemas	resultado o representación verificados por aserción	45
+schemas	retornos y respuestas ASGI comprobados en EN/ES	39
+session	contrato e implementación comparados por firma	26
+session	implementación concreta del contrato comprobada	2
+storage	campo y tipo contrastados	9
+storage	comportamiento observado	4
+storage	contrato contrastado con su implementación	8
+storage	estructura de datos contrastada	1
+storage	firma documental contrastada	275
+storage	jerarquía e importación contrastadas	2
+storage	valores de enumeración contrastados	1
+support	aserción de ejemplo ejecutada EN/ES	210
+support	aserción del tag observada y localizada en ambas guías	18
+support	contrato e implementación cotejados por miembro	76
+support	herencia y obligaciones de implementación verificadas	4
+support	resolución o despacho de fachada ejercitado	334
+support	resultado local comprobado	11
+test	aserción del tag observada y localizada en ambas guías	31
+test	contrato e implementación cotejados por miembro	1
+test	resultado comprobado en prueba del tag	4
+view	contrato e implementación comparados por firma	8
+view	implementación concreta del contrato comprobada	3

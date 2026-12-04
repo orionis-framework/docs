@@ -216,6 +216,8 @@ Filenames combine the timestamp with a unique identifier, so runs in the same se
 
 Within an initialized application, resolve the contract and configure execution:
 
+To reproduce both calls below, place the [price test](/en/testing/writing-and-running-tests#write-a-complete-first-test) in `tests/unit/test_price.py`. The first function selects its `testTotal` method. With only that file in `tests/unit`, the second function runs both price tests.
+
 ```python
 from orionis.foundation.contracts.application import IApplication
 from orionis.test.contracts.engine import ITestingEngine
@@ -226,7 +228,7 @@ async def run_selected_tests(app: IApplication) -> list[TestResult]:
     engine = await app.make(ITestingEngine)
     engine.setStartDir("tests/unit")
     engine.setFilePattern("test_*.py")
-    engine.setMethodPattern("testCalculate*")
+    engine.setMethodPattern("testTotal")
     engine.setVerbosity(0)
     engine.setFailFast(fail_fast=True)
     engine.withoutPanel()
@@ -241,7 +243,9 @@ from orionis.support.facades import Test
 
 async def run_unit_suite():
     engine = await Test.resolve()
-    engine.setStartDir("tests/unit").setVerbosity(1).withoutPanel()
+    engine.setStartDir("tests/unit")
+    engine.setFilePattern("test_*.py").setMethodPattern("test*")
+    engine.setFailFast(fail_fast=False).setVerbosity(1).withoutPanel()
     return await Test.run()
 ```
 

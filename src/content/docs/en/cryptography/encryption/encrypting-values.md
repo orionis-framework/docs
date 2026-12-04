@@ -16,7 +16,7 @@ These settings belong to `config/app.py`. `config/hashing.py` configures passwor
 | `app.cipher` | `APP_CIPHER` | Cipher identifier. Default: `AES-256-GCM`. |
 | `app.key` | `APP_KEY` | Key shared by the processes that must decrypt the same values. |
 
-Write the identifiers exactly as shown:
+You can read the identifiers at runtime with `Encrypter.SUPPORTED_CIPHERS` after importing `Encrypter` from `orionis.encrypter`. This class attribute is a `frozenset` containing the two strings below. Use their exact spelling in `app.cipher`.
 
 | Cipher | Key | IV per operation | Content authentication |
 | --- | --- | --- | --- |
@@ -237,6 +237,8 @@ Save the complete token. Its Base64-encoded fields carry the 12-byte IV, ciphert
 The token takes more space than the original text because of the IV, tag, JSON, and Base64. It contains no key, key identifier, expiration date, or list of previous keys. Its `cipher` field must match the decrypting instance; it does not automatically change that instance's configuration.
 
 ## Input and decryption errors
+
+`encrypt("")` raises `ValueError`. Whitespace is valid plaintext and survives the round trip. For example, `Crypt.decrypt(Crypt.encrypt("  "))` returns the original two spaces. If a form requires visible text, validate that field before encrypting it.
 
 | Situation | Public exception |
 | --- | --- |

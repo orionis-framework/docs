@@ -93,6 +93,7 @@ Middleware adds that attribute; constructing a `Request` does not make it availa
 
 | Operation | Result |
 | --- | --- |
+| `session.started` | Boolean property. A fresh session stays inactive on a missing-key read. The first write activates it. A session restored from its store is already active. |
 | `get(key, default=None)` | Reads the exact key; returns `default` when it is absent. |
 | `put(key, value)` | Stores a value. Activates the session if it has not started. |
 | `has(key)` | Checks whether the key exists, including when its value is `None`. |

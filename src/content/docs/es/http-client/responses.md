@@ -39,6 +39,8 @@ Con esos datos, al pasar el identificador 42 obtienes el diccionario del product
 - `json()` interpreta los bytes como JSON independientemente del tipo de contenido. Un cuerpo vacío, un JSON inválido o constantes no estándar como `NaN` producen `HttpDecodeException`. Cada llamada vuelve a decodificar el cuerpo; si necesitas muchos campos, guarda el documento decodificado.
 - `json("data.name")` recorre claves de diccionario. Para acceder a una posición de una lista, obtén la lista e indéxala en Python. Si falta una clave o se intenta recorrer un valor que no es un diccionario, se lanza `KeyError`. `default=` aporta un valor si falta la ruta. Un `null` presente devuelve `None` y un JSON inválido sigue produciendo una excepción.
 
+Un punto en la ruta separa claves. Para una clave literal como `"build.id"`, decodifica el objeto completo y lee `result.json()["build.id"]`. Omitir la ruta o pasar `None` devuelve el documento completo. Pasar `""` busca una clave vacía.
+
 ## Leer cabeceras y conservar valores repetidos
 
 `headers()` devuelve una tupla ordenada con todos los pares nombre/valor. `header(name, default=None)` devuelve la primera coincidencia y `headerValues(name)` todas las coincidencias en orden, o una tupla vacía. Ambas búsquedas ignoran mayúsculas y minúsculas. Para varias cookies usa `headerValues("Set-Cookie")`; un diccionario perdería las repeticiones. El cliente no guarda esas cookies para futuros envíos.

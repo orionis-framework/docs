@@ -53,7 +53,7 @@ La firma declarada es:
 ```text
 Env.set(
     key: str,
-    value: str | float | bool | list | dict | tuple | set,
+    value: object,
     type_hint: str | EnvironmentValueType | None = None,
     *,
     only_os: bool = False,
@@ -67,7 +67,7 @@ Env.set(
 | `type_hint` | Opcional, `None`. Un nombre de tipo o miembro de `EnvironmentValueType` selecciona la serialización explícita con prefijo. |
 | `only_os` | Solo por nombre, `False`. Con `True`, actualiza únicamente `os.environ`; no escribe el archivo ni el snapshot de `all()`. |
 
-Sin `type_hint`, los strings se recortan con `strip()`, los booleanos se escriben como `true`/`false`, los números como texto y las colecciones mediante `repr()`. Aunque la anotación no enumera `int` ni `None`, el serializador real admite enteros y convierte `None` en `null` cuando no se proporciona un hint. Para los demás objetos existe un fallback a `str()`; no lo uses para asumir que conservarán su tipo al leerlos.
+Sin `type_hint`, el serializador recorta las cadenas con `strip()`, escribe los booleanos como `true`/`false`, convierte los números a texto y usa `repr()` para las colecciones. Escribe `None` como `null`. Para los demás objetos almacena el resultado de `str()`, de modo que una lectura posterior puede devolver un tipo distinto.
 
 Con un hint, `ValidateTypes` admite valores `str`, `int`, `float`, `bool`, `list`, `dict`, `tuple` y `set`. Por ejemplo, `"INT"` se normaliza a `"int"`; los espacios en el nombre no se eliminan. Los valores `None`, `Path` o `bytes` se rechazan por ese validador cuando se proporciona un hint, aunque el conversor de menor nivel tenga otras capacidades. Para `path` o `base64`, utiliza texto compatible. Los [diez tipos y el conversor](/es/environment/typed-configuration) detallan sus restricciones.
 
@@ -137,7 +137,7 @@ Un valor inválido del archivo puede hacer fallar la conversión del conjunto co
 Env.reload() -> bool
 ```
 
-Vuelve a cargar el mismo archivo con precedencia sobre valores de proceso y reconstruye el snapshot; conserva la instancia y la ruta seleccionada. La operación satisfactoria devuelve `True`. Si falla la recarga, `DotEnv.reload()` envuelve el error en `RuntimeError`, que la fachada deja propagarse. La fachada devuelve `False` únicamente si obtener o construir el singleton falla con `OSError` o `ValueError` antes de llamar a su recarga.
+Vuelve a leer el archivo seleccionado y actualiza su snapshot. En la recarga también se aplican las [reglas de precedencia entre archivo y proceso](#dotenv-service). La operación devuelve `True` si termina correctamente. Si falla la recarga, `DotEnv.reload()` envuelve el error en `RuntimeError` y la fachada lo propaga. La fachada devuelve `False` únicamente si obtener o construir el singleton produce `OSError` o `ValueError` antes de la recarga.
 
 ```python
 from orionis.environment import Env
@@ -158,7 +158,9 @@ DotEnv(path: str | None = None) -> None
 
 La implementación está en `orionis.environment.core.dot_env`. El primer acceso crea una única instancia por proceso. Sin ruta usa `.env` del directorio de trabajo; una ruta explícita se expande y resuelve. Si falta el archivo, intenta crearlo; no crea automáticamente sus directorios padres.
 
-Carga el archivo con `override=True` y prepara su snapshot. Las llamadas posteriores reutilizan la instancia: pasar otra ruta no selecciona un segundo archivo. `Env` y `env()` comparten esa selección. La fachada no expone un argumento para elegir archivos diferentes por consulta; mantén el proceso en la raíz del proyecto al preparar su configuración.
+Arranca la aplicación desde la raíz del proyecto para que `Env` y `env()` seleccionen su `.env` en el primer acceso. Las llamadas posteriores reutilizan ese archivo. Al arrancar y al llamar a `Env.reload()`, las asignaciones del archivo normalmente reemplazan las variables del proceso con el mismo nombre. Una línea con solo la clave conserva el valor del proceso. Una asignación vacía como `REPORT_REGION=` lo cambia a una cadena vacía. `Env.get()` convierte ese valor vacío en `None`. Usa `REPORT_REGION=str:` si la configuración necesita una cadena vacía.
+
+Si el gestor del servicio proporciona los valores, define `PYTHON_DOTENV_DISABLED=1` **en el entorno del proceso antes del arranque** para conservarlos. Orionis sigue leyendo el archivo para `Env.all()`. Por ejemplo, con `REPORT_REGION=west` en el proceso y `REPORT_REGION=east` en el archivo, la configuración obtiene `"west"` de `Env.get("REPORT_REGION")` y `"east"` de `Env.all()["REPORT_REGION"]`. El interruptor también acepta `true`, `t`, `yes` e `y`, sin distinguir mayúsculas.
 
 `DotEnv` ofrece los mismos cinco métodos `get`, `set`, `unset`, `all` y `reload`; sus parámetros y efectos corresponden a los descritos arriba. Su `all()` está anotado como `dict`, y su `reload()` propaga `RuntimeError` sin el tratamiento adicional de la fachada. Un `threading.Lock` serializa estas operaciones dentro del proceso; no es un lock distribuido. El componente no ofrece una API HTTP, async, de inyección por petición ni un sistema de configuración recargable durante runtime.
 

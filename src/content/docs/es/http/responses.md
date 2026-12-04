@@ -744,6 +744,8 @@ La plantilla es inmutable y expone `body`, `status_code` y `media_type`. Cada `m
 
 ## Inspeccionar una respuesta
 
+El contrato `orionis.http.contracts.response.IResponse` define las operaciones de respuesta que utilizan el middleware y los adaptadores de transporte. La clase pública `Response` implementa este contrato. Por ejemplo, `getHeader(key)` permite consultar los valores repetidos de una cabecera en la respuesta que recibe el middleware.
+
 Los métodos de lectura permiten comprobar el resultado antes de entregarlo, por ejemplo desde middleware o pruebas:
 
 | Método | Resultado |

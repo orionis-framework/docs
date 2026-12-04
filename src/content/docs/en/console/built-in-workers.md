@@ -32,7 +32,7 @@ Start a local MCP server over STDIO.
 
 | Argument or option | Type and presence | Effective value when omitted | Purpose |
 |---|---|---|---|
-| `name` | str, required | — | File/class name; generators support nested directories. |
+| `name` | str, required | — | Local server handle registered with `Mcp.local()`. |
 
 `name` is a required local MCP handle, not a URL or class. Check it exists and execute `IMcpManager.startLocal(name)`. A missing/invalid handle returns `1`; normal completion returns `0`. STDIN/STDOUT carry the protocol while startup/command/shutdown diagnostics are redirected to STDERR. This does not start HTTP and has no `--host`, `--port` or `--transport`. See the MCP guide for handle registration and the implemented protocol revision.
 

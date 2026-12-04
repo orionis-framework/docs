@@ -11,7 +11,15 @@ The router registers favicon, `robots.txt`, `sitemap.xml` and the application's 
 
 Health returns 200 normally and 503 during maintenance. `Accept: application/json` requests JSON with a state message; HTML shows the corresponding page. This reports application state rather than automatically checking every database, queue or external dependency.
 
-A service that injects `IDefaultResponses` can also call `await pages.favicon()`, `await pages.robotsTxt()` or `await pages.sitemapXml()`. Each returns a file response when a candidate exists, otherwise an HTTP error response.
+With a local server running, request its configured health path. In PowerShell use `curl.exe` for the same arguments.
+
+```shell
+curl -i -H "Accept: application/json" http://127.0.0.1:8000/up
+```
+
+With the built-in handler, the response is HTTP 200 with `{"message":"Online Application"}`. In a disposable local project, `reactor down` changes it to HTTP 503 with `{"message":"Application in Maintenance"}`. Use `uv run python -B reactor down` and `uv run python -B reactor up` from the same project root. Each worker refreshes its maintenance marker at most once per 100 milliseconds. A probe should check the status code, which is independent of the language.
+
+A service that receives an `IDefaultResponses` instance can call `await pages.health(request)` to obtain the same negotiated response as the health route. For site files, `await pages.favicon()`, `await pages.robotsTxt()` and `await pages.sitemapXml()` each return a file response when a candidate exists, otherwise an HTTP error response.
 
 ### Publish crawler files and a favicon
 
@@ -37,9 +45,11 @@ async def unavailable(pages: IDefaultResponses):
     )
 ```
 
-The container must resolve `IDefaultResponses` in a booted application. `error` accepts an integer/`HTTPStatus` between 100 and 599 and text or dictionary content. HTML escapes descriptions; JSON preserves values. The example returns both `Retry-After: 30` and `Cache-Control: no-cache, no-store, must-revalidate`. The service adds that cache policy whenever a caller omits `Cache-Control` and preserves a caller-supplied value.
+In a booted application, import `DefaultResponses` from `orionis.http.default.responses` and call `await unavailable(await app.build(DefaultResponses))`. The HTTP kernel builds the same concrete class. To inject `IDefaultResponses` by type, register that binding in an application provider. `error` accepts an integer/`HTTPStatus` between 100 and 599 and text or dictionary content. HTML escapes descriptions; JSON preserves values. The example returns both `Retry-After: 30` and `Cache-Control: no-cache, no-store, must-revalidate`. The service adds that cache policy whenever a caller omits `Cache-Control` and preserves a caller-supplied value.
 
 Exception pages contain traceback/context and may include an assistance link encoding diagnostic information in a URL. Review what your handler exposes and configure debug for the environment. The `exception()` method does not itself authorize access to diagnostic details.
+
+The default response service also supplies two operations used by the kernel. `pages.asset(path)` takes an exact asset name relative to the framework’s reserved asset prefix and returns a `FileResponse` for a packaged file on the allowlist, or a 404 response if the name is unknown or the file is missing. `await pages.dump(content)` wraps the escaped HTML fragment produced by `VarDumper.toHtml()` in a diagnostic page with `Cache-Control: no-store`. The renderer trusts that fragment. The kernel checks debug mode before calling it.
 
 ## Enabling optional authentication pages
 

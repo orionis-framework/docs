@@ -683,7 +683,7 @@ No sustituyen el API de negocio de `DB`. El ejemplo final usa el mismo adaptador
 
 ```text
 async def connect(self) -> ThreadedConnection:
-async def begin(self) -> AsyncIterator[ThreadedConnection]:
+async def begin(self) -> AsyncGenerator[ThreadedConnection]:
 async def dispose(self) -> None:
 ```
 

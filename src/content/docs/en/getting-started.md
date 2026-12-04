@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Create your application with the official Orionis installer and select the stack your project needs. The generated `bootstrap/app.py` connects the application, kernel, and service container.
+The official skeleton supplies your application’s initial files. Choose a stack for your project or follow the Blank tutorial below. The generated `bootstrap/app.py` connects the application, kernel, and service container.
 
 This manual covers **Orionis Framework 1.10.3** and requires Python 3.14 or newer. From the application root, check which framework your project runs:
 
@@ -15,7 +15,7 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Your first development session
 
-1. [Create a project with the installer](/en/getting-started/installation#run-with-uvx). Run the installer with `uvx` and select the Blank stack for this guide.
+1. [Create the Blank project for Orionis 1.10.3](/en/getting-started/installation#obtain-a-stack-manually). Pin both the skeleton revision and the framework, then run the two sample tests.
 2. [Start the application and return JSON](/en/getting-started/quick-start). Open `/up` on the local server to check its health, then add `/greeting` and verify that it returns `Hello`.
 3. [Configure the application](/en/application/configuration): use `.env` for deployment values and `config/` for typed settings.
 4. [Add route parameters or name a route](/en/http/routing). Use [templates](/en/views) to serve HTML alongside your JSON endpoint.
@@ -39,7 +39,7 @@ A route file you register in `bootstrap/app.py` must exist. It may be empty. Whe
 
 ## Module learning path
 
-- [API reference: classes, methods, and signatures](https://api.orionis-framework.com/)
+- [API reference: classes, methods, and signatures](https://api.orionis-framework.com/) follows the current framework release. For signatures in this manual, see the [1.10.3 source](https://github.com/orionis-framework/framework/tree/v1.10.3/orionis).
 - [Application architecture and lifecycle](/en/getting-started/architecture-and-lifecycle)
 - [Application lifecycle and resource ownership](/en/application/lifecycle)
 - [Typed configuration and runtime values](/en/application/configuration)
