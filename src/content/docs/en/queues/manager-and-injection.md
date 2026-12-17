@@ -44,10 +44,19 @@ It does not reread configuration or start consumers. Avoid job modules with impo
 ## Prepare and submit: dispatch()
 
 ```text
-def dispatch(self, job: BaseJob) -> PendingDispatch: ...
+def dispatch(
+    self,
+    job: BaseJob,
+    *,
+    timeout: float | None = None,
+    retry_after: float | None = None,
+    backoff: float | tuple[float, ...] | list[float] | None = None,
+) -> PendingDispatch: ...
 ```
 
-Accepts a `BaseJob` **instance**; passing a class or another object raises `QueueConfigurationError`. Returns a configurable operation without I/O. When awaited, it registers and serializes the class, applies job policy or worker defaults, and sends the envelope to the driver. The result is a `str` containing the job ID.
+Both `IQueueManager.dispatch()` and `Queue.dispatch()` accept a `BaseJob` **instance** and return a configurable operation without I/O. Passing a class or another object raises `QueueConfigurationError`. Awaiting the operation registers the class, serializes the job, submits the envelope and returns the job ID as a `str`.
+
+Set [timing options](/en/queues/jobs-and-dispatch#pending-timing) by keyword or chain `.timeout()`, `.retryAfter()`, and `.backoff()`. A value on this submission overrides the class setting, which in turn overrides configuration. Omit a keyword or pass `None` to inherit that setting. You can [submit the same instance twice](/en/queues/jobs-and-dispatch#per-job-timing) with different policies.
 
 `onConnection()` selects a configured connection, `onQueue()` a logical channel, and `delay()` the seconds before availability. The `sync` driver rejects nonzero delay. Configuration, serialization, or storage errors occur while preparing or awaiting the operation, depending on the validation. With `sync`, an exception from `handle()` may also propagate; persistent drivers handle it later in the worker.
 

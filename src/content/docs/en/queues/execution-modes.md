@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Choose the execution mode from the queue connections the application already has. The literal `queues_demo` examples are the [optional isolated SQL check](/en/queues#queues-demo), not a replacement for its default. To reproduce those commands exactly, use its owned job/profile; otherwise select the existing connection and compatible job policy. A sync connection must have `retry_after` above the submitted job timeout.
+Choose the execution mode from the queue connections the application already has. The literal `queues_demo` examples are the [optional isolated SQL check](/en/queues#queues-demo), not a replacement for its default. To reproduce those commands exactly, use its owned job/profile; otherwise select the existing connection and compatible job policy. The `sync` driver also requires `timeout < retry_after` and uses the job's reservation duration when specified.
 
 ## Choose where work executes
 

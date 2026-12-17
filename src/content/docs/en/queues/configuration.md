@@ -124,7 +124,9 @@ The table stores the recoverable envelope and exception diagnostics. See [failur
 
 `BaseJob.tries`, `timeout`, and `backoff` override these defaults when not `None`. Consequently, changing defaults does not rewrite execution budgets in previously stored envelopes.
 
-`worker.timeout` must be **strictly below** `retry_after` for **every** declared connection, including `sync`, even when it is not the default. The manager also checks that relationship against each job's effective timeout during submission. Increase reservation duration when a job needs a longer timeout; reservations are not renewed automatically during execution.
+`worker.timeout` must be **strictly below** `retry_after` for **every** declared connection, including `sync`, even when it is not the default.
+
+A [single dispatch](/en/queues/jobs-and-dispatch#per-job-timing) can override `timeout`, `retry_after`, and `backoff` independently of class and configuration defaults. When awaited, the manager checks the effective `timeout` against the effective `retry_after`. This lets a job run longer than the connection's default reservation allows. Leave time for cleanup and acknowledgement because the worker cannot renew a reservation.
 
 These are configuration keys, not instructions to overwrite `.env`. Keep existing `APP_KEY`, `DB_CONNECTION`, queue values and defaults. For a deliberate environment adjustment, `QUEUE_WORKER_BACKOFF="(1.0, 5.0, 15.0)"` is a collection literal; `"1,5,15"` is not the required list or tuple.
 

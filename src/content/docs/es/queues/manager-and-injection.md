@@ -44,10 +44,19 @@ No vuelve a leer la configuración ni arranca consumidores. Evita importar módu
 ## Preparar y enviar: dispatch()
 
 ```text
-def dispatch(self, job: BaseJob) -> PendingDispatch: ...
+def dispatch(
+    self,
+    job: BaseJob,
+    *,
+    timeout: float | None = None,
+    retry_after: float | None = None,
+    backoff: float | tuple[float, ...] | list[float] | None = None,
+) -> PendingDispatch: ...
 ```
 
-Recibe una **instancia** de `BaseJob`; pasar una clase u otro objeto produce `QueueConfigurationError`. Devuelve una operación configurable sin E/S. Al esperarla, registra y serializa la clase, aplica la política del job o los valores del worker y envía el envelope al driver. El resultado es un `str` con el ID del job.
+Tanto `IQueueManager.dispatch()` como `Queue.dispatch()` reciben una **instancia** de `BaseJob` y devuelven una operación configurable sin E/S. Pasar una clase u otro objeto produce `QueueConfigurationError`. Al esperar la operación, el manager registra la clase, serializa el job, envía el envelope al driver y devuelve el ID del job como `str`.
+
+Define los [tiempos del envío](/es/queues/jobs-and-dispatch#pending-timing) por nombre o encadena `.timeout()`, `.retryAfter()` y `.backoff()`. Cada valor del envío tiene prioridad sobre el de la clase y este sobre la configuración. Omite el argumento o pasa `None` para heredarlo. Puedes [enviar la misma instancia dos veces](/es/queues/jobs-and-dispatch#per-job-timing) con políticas distintas.
 
 `onConnection()` selecciona una conexión configurada, `onQueue()` un canal lógico y `delay()` los segundos antes de estar disponible. El driver `sync` rechaza una demora distinta de cero. Los errores de configuración, serialización o almacenamiento se producen al preparar o esperar la operación, según la validación. Con `sync` también puede propagarse la excepción de `handle()`; con un driver persistente se gestiona después en el worker.
 

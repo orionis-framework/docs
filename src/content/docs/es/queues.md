@@ -9,6 +9,8 @@ Un **job** declara una tarea y los datos que necesita para ejecutarse. Una **col
 
 Usa los jobs, la selección de cola y la política de workers de tu aplicación existente. El job y la acción siguientes solicitan un informe mediante esa configuración. Conserva `.env`, claves, versión de dependencias, modelos, rutas y base de datos actuales. Más abajo se ofrece un perfil SQLite separado y módulos CLI/pruebas solo como comprobación reproducible opcional.
 
+En **Orionis 1.16.1** puedes [enviar la misma instancia dos veces a una cola](/es/queues/jobs-and-dispatch#per-job-timing) con tiempos distintos. `timeout` limita cada intento, `backoff` fija la espera tras un fallo y `retry_after` determina cuándo otro worker puede recuperar una reserva abandonada. También puedes definir los tres valores en la clase del job.
+
 ## Elegir el mecanismo
 
 | Mecanismo | Cuándo se ejecuta | Persistencia y uso |
@@ -287,7 +289,9 @@ def __post_init__(self: QueueConfig) -> None:
 ```
 
 
-`QueueConfig.__post_init__(self)` valida todas las conexiones después de combinarlas. La llamada explícita funciona también con la dataclass `slots=True` de la plantilla. El método no modifica `default`, `failed` ni `worker`. **Comprueba que el timeout actual del worker es menor que 90 segundos**; si es mayor o igual, aumenta `retry_after` de esta entrada por encima de ese timeout y del timeout de los jobs que envíes. Conserva las políticas de las demás conexiones.
+`QueueConfig.__post_init__(self)` valida todas las conexiones después de combinarlas. La llamada explícita funciona también con la dataclass `slots=True` de la plantilla. El método conserva `default`, `failed` y `worker`.
+
+El `retry_after` de esta conexión debe superar `worker.timeout` y el timeout de los jobs que hereden su reserva. Si solo un job necesita más tiempo, puedes ampliar su reserva [en la clase o al enviarlo](/es/queues/jobs-and-dispatch#pending-timing) y mantener los 90 segundos para los demás.
 
 Reinicia los procesos productores y consumidores después de cambiar configuración o clases. Si utilizas bootstrap compilado, sigue el [procedimiento de actualización de caché](/es/application/paths-and-caching). Los procesos deben cargar el mismo código importable y la misma configuración.
 
@@ -526,6 +530,7 @@ Las tres pruebas deben pasar dentro de la aplicación actual. Las dos primeras u
 | Comparar persistencia, tablas y requisitos | [Drivers y persistencia](/es/queues/drivers-and-configuration) |
 | Configurar conexiones, canales y políticas | [Configuración](/es/queues/configuration) |
 | Declarar datos, serialización y opciones de envío | [Escribir y enviar jobs](/es/queues/jobs-and-dispatch) |
+| Reintentar a los 5 o 240 segundos en la misma cola | [Tiempos por envío](/es/queues/jobs-and-dispatch#per-job-timing) |
 | Elegir ejecución inmediata o consumidores | [Formas de ejecución](/es/queues/execution-modes) |
 | Gestionar consumidores, reservas y señales | [Workers](/es/queues/workers) |
 | Interpretar errores y reencolar un fallo propio | [Reintentos y excepciones](/es/queues/failures-and-retries) |

@@ -134,7 +134,9 @@ Consume persisted jobs from a queue connection.
 
 `connection` is an optional positional string (`None`: default connection). `--queue` takes comma-separated names, trimming surrounding whitespace and preserving priority order. Omission uses the connection's configured queue. `--concurrency` is an optional positive integer (default `queue.worker.concurrency`); `--max-jobs` limits reserved attempts using a positive integer, with no limit when omitted. Enable `--stop-when-empty` (default `False`) to stop when no work is ready at polling time: delayed or reserved jobs may remain.
 
-The `sync` connection cannot create workers. Signal handlers request graceful shutdown. Successful completion prints the attempt count and returns `0`; `QueueError` returns `1`. This command has no `--tries`, `--timeout`, `--backoff`, `--sleep` or `--retry-after` options: these come from configuration and job policy.
+The `sync` connection cannot create workers. Signal handlers request graceful shutdown. The command prints the attempt count and returns `0` on success or `1` if it catches a `QueueError`.
+
+The command has no `--tries`, `--timeout`, `--backoff`, `--sleep` or `--retry-after` options. Set defaults in [queue configuration](/en/queues/configuration). Starting with Orionis 1.16.1, you can set `timeout`, `backoff` and `retry_after` on the job class or [per dispatch](/en/queues/jobs-and-dispatch#pending-timing).
 
 ```shell
 uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty

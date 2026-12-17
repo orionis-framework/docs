@@ -75,7 +75,7 @@ async def reserve(
 ) -> ReservedJob | None: ...
 ```
 
-Checks channels in priority order and returns a reservation for the first eligible message, or `None`. `retry_after` is a positive duration in seconds for retaining it. Database uses a conditional update and Redis uses Lua scripts; a reservation includes a new token and increments `attempts`. Delayed messages and messages with an active reservation are ineligible. Sync always returns `None`.
+Checks channels in priority order and returns a reservation for the first eligible message, or `None`. The positive `retry_after` argument supplies the default lease in seconds. An explicit `JobEnvelope.retry_after` overrides it for that job. Database uses a conditional update and Redis uses Lua scripts; a reservation includes a new token and increments `attempts`. Delayed messages and messages with an active reservation are ineligible. Sync always returns `None`.
 
 Database rejects reservation inside an active transaction on the connection in the current context: it must publish the reservation immediately. It does not hold a SQL lock throughout `handle()`. There is no automatic lease renewal. The [reservation](/en/queues/workers#reserved-job) reference describes every field, and the [worker](/en/queues/workers) manages execution.
 
@@ -185,9 +185,11 @@ Uses the application's `DateTime.now().timestamp()` and returns epoch seconds. U
 
 ## Callback types
 
-| Public alias | Signature and purpose |
+| Public type | Signature and purpose |
 | --- | --- |
-| `orionis.queues.types.DispatchCallback` | `Callable[[BaseJob, str \| None, str \| None, float], Awaitable[str]]`: job, connection, channel, and delay; used by `PendingDispatch`. |
+| `orionis.queues.types.DispatchCallback` | `Callable[[BaseJob, str \| None, str \| None, float], Awaitable[str]]` for `(job, connection, queue, delay)` without timing overrides. |
+| `orionis.queues.types.TimedDispatchCallback` | Protocol for the same callback with `**timing: Unpack[DispatchTiming]`. [`PendingDispatch`](/en/queues/jobs-and-dispatch#pending-construction) passes only the options explicitly set on that submission. |
+| `orionis.queues.types.DispatchTiming` | `TypedDict` with optional keys `timeout: float`, `retry_after: float`, and `backoff: tuple[float, ...]`. |
 | `orionis.queues.context.FailureCallback` | `Callable[[ReservedJob, Exception], Awaitable[bool]]`: records a failure and finishes a reservation. |
 | `orionis.queues.worker.FailedResolver` | `Callable[[], Awaitable[IFailedJobRepository]]`: obtains the failure repository when needed. |
 

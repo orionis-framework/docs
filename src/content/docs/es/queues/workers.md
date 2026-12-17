@@ -61,7 +61,7 @@ Los `QueueError` capturados se muestran como errores y devuelven `1`. Las demás
 
 `--stop-when-empty` significa «no hay trabajo listo ahora». Pueden quedar jobs retrasados o reservados por otros workers. Sirve para un drenado o ejecución programada; no afirma que el backend esté vacío.
 
-El comando no incluye opciones `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-after`. Configura esos valores mediante [configuración de colas](/es/queues/configuration) o las declaraciones admitidas del job, según corresponda.
+El comando no incluye opciones `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-after`. Usa la [configuración de colas](/es/queues/configuration) o las declaraciones admitidas del job. También puedes definir `timeout`, `backoff` y `retry_after` [en cada envío](/es/queues/jobs-and-dispatch#pending-timing).
 
 ## Crear un worker desde la aplicación
 
@@ -152,7 +152,7 @@ WorkerOptions(
 | `connection` | Nombre lógico obligatorio de conexión de colas. Sigue las reglas de nombres anteriores. |
 | `queues` | Tupla no vacía de nombres en orden de prioridad. Se rechaza una lista o tupla vacía. |
 | `concurrency` | `int` positivo; rechaza booleanos. Cantidad de tareas consumidoras creadas por `run`. |
-| `retry_after` | Segundos finitos positivos del lease de una reserva. Es distinto del backoff y del timeout de ejecución. |
+| `retry_after` | Duración predeterminada de la reserva en segundos positivos y finitos. Tiene prioridad el `retry_after` explícito del sobre. |
 | `sleep` | Segundos finitos no negativos entre consultas sin trabajo. El evento de parada puede interrumpir esta espera. |
 
 Una configuración inválida genera `QueueConfigurationError`. Las duraciones admiten enteros o flotantes, pero no booleanos, infinito, NaN ni valores negativos.
@@ -233,7 +233,7 @@ Antes de invocar el job, el worker:
 
 1. Omite una reserva que ya expiró.
 2. Decodifica el sobre y comprueba ID, cola, conexión y un conteo de intentos positivo que comienza en uno.
-3. Exige un timeout finito del job estrictamente menor que `retry_after` del worker.
+3. Exige un timeout positivo y finito, estrictamente menor que el `retry_after` del job o, si se omite, el valor predeterminado del worker.
 4. Rechaza intentos superiores a `max_tries` y un `retry_until` vencido.
 5. Crea un scope DI aislado, registra `JobContext`, restaura el job y llama `handle` mediante el contenedor.
 

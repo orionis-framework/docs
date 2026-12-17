@@ -16,15 +16,16 @@ El despacho almacena estos ajustes en el sobre:
 | Ajuste | Significado |
 | --- | --- |
 | `max_tries` | Presupuesto total de reservas, incluido el primer intento. Procede de `tries` del job o de los predeterminados al despachar. |
-| `backoff` | Tupla no vacía de segundos no negativos entre intentos fallidos reintentables. Procede del job o de los predeterminados al despachar. |
-| `timeout` | Límite cooperativo de ejecución. Debe ser positivo, finito y menor que `retry_after` de la conexión. |
+| `backoff` | Tupla no vacía de segundos no negativos entre intentos fallidos reintentables. Al enviar, una demora individual o una lista se convierte en tupla y tiene prioridad sobre los valores de la clase y del worker. |
+| `timeout` | Límite cooperativo de ejecución. Debe ser positivo, finito y menor que el `retry_after` efectivo. |
+| `retry_after` | Duración opcional de la reserva en segundos. Si el envío y la clase la omiten, el driver usa el valor predeterminado de la conexión. |
 | `retry_until` | Deadline epoch absoluto opcional devuelto por `retryUntil()`. No es un retraso relativo. |
 
 `tries=3` permite un intento inicial y hasta dos reintentos automáticos. `JobContext.attempts` cuenta reservas, incluidas las recuperadas tras una caída; no coincide necesariamente con llamadas completadas a `handle`.
 
 Con `backoff=(1.0, 5.0)`, el reintento del intento 1 espera un segundo, el del intento 2 espera cinco y los posteriores que sigan siendo elegibles reutilizan cinco. El índice es `min(attempts - 1, len(backoff) - 1)`.
 
-Backoff, `delay` inicial y lease `retry_after` tienen funciones diferentes. Backoff programa otro intento tras un error; delay pospone la disponibilidad inicial; `retry_after` limita la propiedad de una reserva.
+`delay` pospone la disponibilidad inicial. `backoff` determina la espera tras un fallo reintentable. `retry_after` empieza a contar al reservar el job y determina cuándo otro worker puede recuperar un intento abandonado. Consulta el ejemplo de [dos tiempos de reintento en una misma cola](/es/queues/jobs-and-dispatch#per-job-timing).
 
 ### Qué reintenta automáticamente el worker
 
@@ -462,7 +463,7 @@ Llama a `retryFailed(failed_id: str) -> str` del manager:
 4. Elimina ese evento de fallo **después** de una inserción exitosa.
 5. Devuelve el ID conservado del job; el estado de intentos del backend vuelve al inicial de una inserción.
 
-El sobre conserva datos del job, ID, máximo de intentos, timeout, backoff y deadline. Cambiar los predeterminados actuales no reemplaza esos valores. Un payload corrupto, conexión no configurada, deadline vencido o inserción fallida conserva el registro para inspección.
+El sobre conserva los datos del job, ID, máximo de intentos, timeout, backoff, deadline y el `retry_after` si se definió. Cambiar los predeterminados actuales no reemplaza esos valores. Un payload corrupto, conexión no configurada, deadline vencido o inserción fallida conserva el registro para inspección.
 
 El comando imprime `Job JOB_ID queued for retry.` y devuelve `0`; un `QueueError` capturado devuelve `1`. No ejecuta inmediatamente un job persistente: debe consumirlo un worker. Una conexión original `sync` es la excepción porque su `push` ejecuta en ese momento.
 

@@ -16,15 +16,16 @@ Dispatch stores these settings in the envelope:
 | Setting | Meaning |
 | --- | --- |
 | `max_tries` | Total reservation budget, including the first attempt. Comes from the job's `tries` or worker defaults at dispatch. |
-| `backoff` | Nonempty tuple of nonnegative seconds between retryable failed attempts. Comes from the job or dispatch-time defaults. |
-| `timeout` | Cooperative execution limit. Must be positive, finite, and below the connection's `retry_after`. |
+| `backoff` | Nonempty tuple of nonnegative seconds between retryable failed attempts. A single delay or list supplied at dispatch becomes a tuple and takes precedence over the class and worker settings. |
+| `timeout` | Cooperative execution limit. Must be positive, finite, and below the effective `retry_after`. |
+| `retry_after` | Optional lease duration in seconds. The driver uses the connection default if neither the dispatch nor the class sets it. |
 | `retry_until` | Optional absolute epoch deadline returned by `retryUntil()`. It is not a relative delay. |
 
 `tries=3` permits an initial attempt and up to two automatic retries. `JobContext.attempts` counts reservations, including reservations recovered after a crash; it is not necessarily the number of completed calls to `handle`.
 
 With `backoff=(1.0, 5.0)`, attempt 1's retry waits one second, attempt 2's retry waits five, and any later eligible retry reuses five. The index is `min(attempts - 1, len(backoff) - 1)`.
 
-Backoff, initial dispatch `delay`, and lease `retry_after` serve different purposes. Backoff schedules a retry after an error; dispatch delay postpones initial availability; `retry_after` limits ownership of one reservation.
+`delay` postpones initial availability. `backoff` determines the wait after a retryable failure. `retry_after` starts when the driver reserves the job and determines when another worker can recover an abandoned attempt. See [two retry schedules on one queue](/en/queues/jobs-and-dispatch#per-job-timing).
 
 ### What the worker retries automatically
 
@@ -462,7 +463,7 @@ It calls `retryFailed(failed_id: str) -> str` on the manager:
 4. Forget that failure event **after** successful push.
 5. Return the preserved job ID; backend attempt state starts over from its initial push state.
 
-The envelope keeps its job data, ID, max tries, timeout, backoff, and deadline. Editing current defaults does not replace these values. A corrupt payload, unknown configured connection, expired deadline, or failed push leaves the failure record available.
+The envelope keeps its job data, ID, max tries, timeout, backoff, deadline, and any explicit `retry_after`. Editing current defaults does not replace these values. A corrupt payload, unknown configured connection, expired deadline, or failed push leaves the failure record available.
 
 The command prints `Job JOB_ID queued for retry.` and returns `0`; a caught `QueueError` returns `1`. It does not run a persistent job immediately: a worker must consume it. An original `sync` connection is the exception because its `push` executes immediately.
 

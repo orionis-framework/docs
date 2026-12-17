@@ -61,7 +61,7 @@ Caught `QueueError` instances are printed as errors and return `1`. Other infras
 
 `--stop-when-empty` means “no work ready now.” Delayed jobs and jobs reserved by other workers may remain. It is useful for a drain or scheduled invocation, not a promise that the backend contains no jobs.
 
-There are no `--tries`, `--timeout`, `--backoff`, `--sleep`, or `--retry-after` options on this command. Configure those values through [queue settings](/en/queues/configuration) or supported job declarations, as appropriate.
+There are no `--tries`, `--timeout`, `--backoff`, `--sleep`, or `--retry-after` options on this command. Use [queue settings](/en/queues/configuration) or supported job declarations. You can also set `timeout`, `backoff`, and `retry_after` [per submission](/en/queues/jobs-and-dispatch#pending-timing).
 
 ## Create a worker from application code
 
@@ -151,7 +151,7 @@ WorkerOptions(
 | `connection` | Required logical queue connection name. Follows the name rules above. |
 | `queues` | Nonempty tuple of queue names, in priority order. A list or empty tuple is rejected. |
 | `concurrency` | Positive `int`; booleans are rejected. Number of consumer tasks created by `run`. |
-| `retry_after` | Positive finite seconds for a reservation lease. Distinct from retry backoff and execution timeout. |
+| `retry_after` | Default reservation duration, in positive finite seconds. An explicit `retry_after` in the envelope takes precedence. |
 | `sleep` | Nonnegative finite seconds between empty polls. A stop event can interrupt this wait. |
 
 Invalid settings raise `QueueConfigurationError`. Numeric durations accept integers or floats, but not booleans, infinity, NaN, or negative values.
@@ -232,7 +232,7 @@ Before invoking a job, the worker:
 
 1. Skips an already expired reservation.
 2. Decodes the envelope and checks job ID, queue, connection, and a positive one-based attempt count.
-3. Requires a finite job timeout strictly below the worker's `retry_after`.
+3. Requires a positive, finite timeout strictly below the job's `retry_after` or, when omitted, the worker's default.
 4. Rejects attempts above `max_tries` and an expired `retry_until`.
 5. Creates an isolated DI scope, binds `JobContext`, restores the registered job, and invokes `handle` through the application container.
 

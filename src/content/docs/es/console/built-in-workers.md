@@ -134,7 +134,9 @@ Consume jobs persistidos en una conexión de colas.
 
 `connection` es una cadena posicional opcional (`None`: conexión predeterminada). `--queue` acepta una cadena de nombres separados por comas; se eliminan espacios alrededor de cada nombre y se conserva el orden de prioridad. Omitida usa la cola configurada en la conexión. `--concurrency` es un entero positivo opcional (por defecto `queue.worker.concurrency`); `--max-jobs` limita la cantidad de intentos reservados con un entero positivo, y omitido no fija un límite. `--stop-when-empty` (`False` por defecto) termina cuando no hay trabajo listo en el momento de consultar: puede dejar jobs retrasados o reservados pendientes.
 
-La conexión `sync` no permite crear workers. Se instalan handlers de señales para solicitar una parada ordenada. El resultado exitoso muestra el número de intentos y devuelve `0`; un `QueueError` devuelve `1`. `--tries`, `--timeout`, `--backoff`, `--sleep` y `--retry-after` no son opciones de este comando: se resuelven desde configuración y política del job.
+La conexión `sync` no permite crear workers. Los handlers de señales solicitan una parada ordenada. El comando muestra el número de intentos y devuelve `0` al terminar correctamente o `1` si captura un `QueueError`.
+
+El comando no admite `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-after`. Define los valores predeterminados en la [configuración de colas](/es/queues/configuration). Desde Orionis 1.16.1 puedes ajustar `timeout`, `backoff` y `retry_after` en la clase del job o [en cada envío](/es/queues/jobs-and-dispatch#pending-timing).
 
 ```shell
 uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty

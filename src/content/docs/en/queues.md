@@ -9,6 +9,8 @@ A **job** declares a task and the data needed to execute it. A **persistent queu
 
 Use your existing application's job, queue selection and worker policy. The job and action below submit one report through that configuration. Keep the current `.env`, keys, dependency version, models, routes and database. A separate SQLite profile and CLI/test modules appear later only as an optional reproducible check.
 
+In **Orionis 1.16.1**, you can [dispatch the same instance twice to one queue](/en/queues/jobs-and-dispatch#per-job-timing) with different timings. `timeout` limits each attempt, `backoff` sets the wait after a failure, and `retry_after` determines when another worker can reclaim an abandoned reservation. You can also set all three on the job class.
+
 ## Choose the mechanism
 
 | Mechanism | Execution time | Persistence and use |
@@ -287,7 +289,9 @@ def __post_init__(self: QueueConfig) -> None:
 ```
 
 
-`QueueConfig.__post_init__(self)` validates every connection after merging them. The explicit call also works with the template's `slots=True` dataclass. The method changes neither `default`, `failed` nor `worker`. **Check that the current worker timeout is below 90 seconds**; if it is greater or equal, increase this entry's `retry_after` above that timeout and the timeouts of jobs you submit. Preserve other connections' policies.
+`QueueConfig.__post_init__(self)` validates every connection after merging them. The explicit call also works with the template's `slots=True` dataclass. The method preserves `default`, `failed` and `worker`.
+
+This connection's `retry_after` must exceed `worker.timeout` and the timeout of jobs that inherit its reservation duration. If only one job needs more time, you can extend its reservation [on the class or at dispatch](/en/queues/jobs-and-dispatch#pending-timing) and keep the 90-second default for other jobs.
 
 Restart producer and consumer processes after changing configuration or classes. When using compiled bootstrap, follow the [cache update procedure](/en/application/paths-and-caching). Processes must load the same importable code and configuration.
 
@@ -526,6 +530,7 @@ All three tests must pass inside the current application. The first two own thei
 | Compare persistence, tables and requirements | [Drivers and persistence](/en/queues/drivers-and-configuration) |
 | Configure connections, channels and policies | [Configuration](/en/queues/configuration) |
 | Declare state, serialization and dispatch options | [Writing and dispatching jobs](/en/queues/jobs-and-dispatch) |
+| Retry after 5 or 240 seconds on the same queue | [Per-dispatch timing](/en/queues/jobs-and-dispatch#per-job-timing) |
 | Choose immediate execution or consumers | [Execution modes](/en/queues/execution-modes) |
 | Manage consumers, reservations and signals | [Workers](/en/queues/workers) |
 | Interpret errors and replay an owned failure | [Retries and exceptions](/en/queues/failures-and-retries) |

@@ -124,7 +124,9 @@ La tabla contiene el envelope recuperable y los datos de la excepción. Consulta
 
 Las opciones `tries`, `timeout` y `backoff` de `BaseJob` sustituyen estos defaults cuando no son `None`. Por eso, cambiar los defaults no reescribe el presupuesto de ejecución de los envelopes que ya están guardados.
 
-`worker.timeout` debe ser **estrictamente menor** que el `retry_after` de **todas** las conexiones declaradas, incluida `sync`, incluso si no es la predeterminada. Además, el manager comprueba la misma relación con el timeout efectivo de cada job en el momento del envío. Aumenta la reserva si un job necesita un timeout mayor; una reserva no se renueva automáticamente mientras el job trabaja.
+`worker.timeout` debe ser **estrictamente menor** que el `retry_after` de **todas** las conexiones declaradas, incluida `sync`, incluso si no es la predeterminada.
+
+Puedes ajustar `timeout`, `retry_after` y `backoff` para [un solo envío](/es/queues/jobs-and-dispatch#per-job-timing) sin modificar la clase ni la configuración. Al hacer `await`, el manager compara el `timeout` efectivo con el `retry_after` efectivo. Así, el job puede ejecutarse más tiempo del que permitiría la reserva predeterminada de la conexión. Deja margen para la limpieza y la confirmación porque el worker no puede renovar la reserva.
 
 Estas claves describen la configuración; no son instrucciones para sustituir `.env`. Conserva `APP_KEY`, `DB_CONNECTION`, las opciones de cola y los valores predeterminados existentes. Para un ajuste deliberado, `QUEUE_WORKER_BACKOFF="(1.0, 5.0, 15.0)"` es un literal de colección; `"1,5,15"` no es la lista o tupla requerida.
 

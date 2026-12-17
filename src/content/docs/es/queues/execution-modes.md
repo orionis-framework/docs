@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Elige el modo de ejecución entre las conexiones de cola que ya tiene la aplicación. Los ejemplos literales con `queues_demo` son la [comprobación SQL aislada opcional](/es/queues#queues-demo), no sustituyen su predeterminado. Para reproducir esos comandos exactamente, usa su job/perfil propios; en otro caso selecciona la conexión existente y una política de job compatible. Una conexión sync requiere `retry_after` superior al timeout del job enviado.
+Elige el modo de ejecución entre las conexiones de cola que ya tiene la aplicación. Los ejemplos literales con `queues_demo` son la [comprobación SQL aislada opcional](/es/queues#queues-demo), no sustituyen su predeterminado. Para reproducir esos comandos exactamente, usa su job/perfil propios; en otro caso selecciona la conexión existente y una política de job compatible. El driver `sync` también exige `timeout < retry_after` y usa la duración de reserva del job cuando este la define.
 
 ## Elegir dónde se ejecuta el trabajo
 

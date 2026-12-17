@@ -135,7 +135,7 @@ class UtilitiesMetadataCommand(BaseCommand):
 uv run orionis docs:utilities-metadata
 ```
 
-The result distinguishes `runtime_version`, `distribution_version` and `versions_match`, alongside origin and the ten constants. In a consistent installation of this release, both versions are `1.16.0`; in a checkout without distribution metadata, the second value and comparison are `null`.
+The result distinguishes `runtime_version`, `distribution_version` and `versions_match`, alongside origin and the ten constants. In a consistent Orionis 1.16.1 installation, both versions are `1.16.1`. In a checkout without distribution metadata, the second value and comparison are `null`.
 
 ### Verify diagnostics
 

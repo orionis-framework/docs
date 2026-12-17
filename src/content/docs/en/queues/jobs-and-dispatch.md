@@ -1,11 +1,15 @@
 ---
 title: "Write and dispatch jobs"
-description: "Generate async jobs, declare persistent state, inject execution-time services, and configure submissions through PendingDispatch."
+description: "Set timeout, retry_after, and backoff per job or per dispatch in Orionis 1.16.1 and use different timings on the same queue."
 editUrl: true
 lastUpdated: false
 ---
 
 A job represents a unit of work with its own data and an asynchronous `handle()` method. The producer constructs the instance and submits its data; the consumer restores that state and invokes `handle()` through the container. The connection determines whether this happens during submission (`sync`) or in a separate worker (`database` or `redis`).
+
+:::note[Orionis 1.16.1 compatibility]
+`BaseJob.retry_after` and [per-dispatch timing](#per-job-timing) require **1.16.1 or later**. Check the version on the producer and workers with `uv run --no-sync python -c "from orionis.metadata import VERSION; print(VERSION)"`. Upgrade workers before sending messages with an explicit `retry_after`. Existing messages continue to use the connection's reservation duration.
+:::
 
 <a id="job-construction"></a>
 
@@ -13,17 +17,18 @@ A job represents a unit of work with its own data and an asynchronous `handle()`
 
 Import `BaseJob` from `orionis.queues` and extend it with a concrete, importable class defined outside local functions. `BaseJob` declares no constructor arguments of its own; each job defines `__init__()` to retain the data it needs later.
 
-`__slots__` declares instance fields and avoids an instance attribute dictionary when the hierarchy does not provide one either. Public annotations also declare persistent fields; inherited slots and annotations are collected together. `ClassVar` identifies class data that must stay outside the message.
+`__slots__` declares instance fields and avoids an instance attribute dictionary when the hierarchy does not provide one either. Public annotations also declare persistent fields; inherited slots and annotations are collected together. `ClassVar` excludes class attributes from the serialized instance state.
 
 | Class option | Value on `BaseJob` | Purpose |
 | --- | --- | --- |
 | `tries: ClassVar[int \| None]` | `None` | Maximum reservations/attempts. A positive integer; `True` and `False` are invalid. |
 | `timeout: ClassVar[float \| None]` | `None` | Positive, finite execution duration in seconds. |
+| `retry_after: ClassVar[float \| None]` | `None` | Positive, finite reservation duration in seconds. |
 | `backoff: ClassVar[tuple[float, ...] \| None]` | `None` | Nonempty tuple of finite, nonnegative delays between attempts. |
 
-`None` selects the corresponding `queue.worker` option during dispatch. Worker defaults are `tries=3`, `timeout=60.0`, and `backoff=(0.0,)`; the generated template sets timeout to `30.0` and backoff to `(1.0, 5.0)` for that class.
+For `tries`, `timeout`, and `backoff`, `None` selects the `queue.worker` defaults at dispatch. They default to `3`, `60.0`, and `(0.0,)` respectively. The generated template sets `timeout=30.0` and `backoff=(1.0, 5.0)`.
 
-These options become part of the envelope when submission starts. Later changes to the class or `config/queue.py` do not rewrite persisted messages. Do not declare `tries`, `timeout`, or `backoff` as instance slots.
+Set `retry_after` on the class or [when dispatching](#per-job-timing) to store a specific reservation duration in the envelope for every attempt. If neither sets a duration, the driver uses the connection default at reservation time. Keep all four options out of instance slots.
 
 <a id="job-handle"></a>
 
@@ -39,11 +44,11 @@ The worker waits for `handle()` to finish. Its return value is not a retrievable
 
 Return an absolute Unix timestamp in seconds, or `None` for no additional deadline. The manager calls this method during submission and persists its result. The worker checks the deadline before execution and before scheduling a retry.
 
-A deadline does not replace `tries`: both constraints apply. An expired value may prevent even the first attempt. Store the deadline as persistent data when it should represent a limit decided at job creation, as in the following example. It must be a finite number, not a relative duration, `datetime`, or boolean.
+The deadline and `tries` both apply. An expired deadline may prevent even the first attempt. If you set the deadline when creating the job, store it as a finite number of seconds since the Unix epoch.
 
 ### Timeout, backoff, and reservation
 
-The effective timeout must be shorter than the connection's `retry_after`. Submission rejects an equal or greater timeout. During execution, the worker also caps it at 95% of the reservation's remaining lifetime; dependency resolution is included in this duration.
+At dispatch, the manager takes each option from the submission, the job class, or the configuration, in that order. The worker reads the stored policy and uses the connection's reservation duration if the message omits `retry_after`. Both require `timeout < retry_after`. The worker also caps execution at 95% of the remaining reservation time, including dependency resolution.
 
 The first exception uses the first backoff entry; subsequent failures advance through the tuple and reuse its last value when no more entries remain. `tries` counts reservations, including the first, rather than retries alone. See [retries and failures](/en/queues/failures-and-retries) for the full decision process.
 
@@ -107,7 +112,84 @@ class QueuesDemoJob(BaseJob):
 
 The producer calls the constructor normally. The consumer restores `record_id` through `object.__new__` and field assignment: it does not run `__init__`. Therefore `handle()` validates the UUID again. Only that string travels in the message; DI resolves `IApplication` for each attempt inside an isolated scope. Other concrete services may receive their own constructor dependencies.
 
-The local path comes from `app.path("storage")`; each run owns a UUID and repetition writes the same content. This demonstrates a repeatable effect, not an atomic transaction with backend acknowledgement. Keep clients, live models, requests and credentials out of job state. A direct Python call to `handle` does not activate the queue runtime.
+The local path comes from `app.path("storage")`. Reusing a record UUID writes the same content to the same file. This demonstrates a repeatable effect, not an atomic transaction with backend acknowledgement. Keep clients, live models, requests and credentials out of job state. A direct Python call to `handle` does not activate the queue runtime.
+
+<a id="per-job-timing"></a>
+
+### Dispatch the same instance twice to one queue
+
+Call `Queue.dispatch()` once per message. The first call below uses keyword arguments and the second chains methods on `PendingDispatch`. Each has its own settings and ID. Both use the same `QueuesDemoJob` instance and inherit `tries=3`.
+
+```python
+from uuid import uuid4
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.support.facades import Queue
+
+
+async def submit_twice() -> tuple[str, str]:
+    job = QueuesDemoJob(str(uuid4()))
+
+    slow = (
+        Queue.dispatch(job, timeout=180, retry_after=210, backoff=240)
+        .onConnection("queues_demo")
+        .onQueue("queues_demo")
+    )
+    quick = (
+        Queue.dispatch(job)
+        .onConnection("queues_demo")
+        .onQueue("queues_demo")
+        .timeout(10)
+        .retryAfter(30)
+        .backoff(5)
+    )
+    return await slow, await quick
+```
+
+Call `await submit_twice()` in an async command using the [isolated SQL profile](/en/queues#queues-demo). Both messages refer to the same record. The demo handler writes the same content twice, so use the two returned IDs to tell the messages apart.
+
+| Submission | Execution limit | Reservation from the start of each attempt | Wait after a retryable failure or timeout |
+| --- | --- | --- | --- |
+| `slow` | 180 s | 210 s | 240 s |
+| `quick` | 10 s | 30 s | 5 s |
+
+**The retry delay can exceed the reservation duration.** If `slow` fails, the worker releases the reservation and schedules the next attempt for 240 seconds after the failure. If the worker crashes without releasing it, another worker can reclaim the message 210 seconds after the original reservation, without waiting another 240 seconds.
+
+The settings stay on each submission. A later `Queue.dispatch(job)` inherits the class defaults again. Awaiting the same `PendingDispatch` twice returns the same ID and submits only one message.
+
+### Set defaults by job class
+
+To try two policies with the same handler, save the following module as `app/jobs/report_jobs.py` alongside `QueuesDemoJob`. Call `await submit_reports()` from an async command with the [isolated SQL profile](/en/queues#queues-demo) and a worker consuming `queues_demo`.
+
+```python
+from uuid import uuid4
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.support.facades import Queue
+
+
+class BatchReportJob(QueuesDemoJob):
+    tries = 3
+    timeout = 180.0
+    retry_after = 210.0
+    backoff = (240.0,)
+
+
+class QuickReportJob(QueuesDemoJob):
+    tries = 3
+    timeout = 10.0
+    retry_after = 30.0
+    backoff = (5.0,)
+
+
+async def submit_reports() -> None:
+    for job_type in (BatchReportJob, QuickReportJob):
+        await (
+            Queue.dispatch(job_type(str(uuid4())))
+            .onConnection("queues_demo")
+            .onQueue("queues_demo")
+        )
+```
+
+After a retryable failure or timeout, `BatchReportJob` becomes eligible again after 240 seconds and `QuickReportJob` after 5. Each allows up to two retries. If the worker crashes without releasing the job, the reservation expires 210 or 30 seconds **after the attempt started**. The driver can then reclaim it without adding `backoff`.
 
 <a id="dispatch-from-a-controller"></a>
 
@@ -199,9 +281,9 @@ The command's `handle(manager: IQueueManager, app: IApplication)` receives both 
 
 ## `PendingDispatch` reference
 
-`Queue.dispatch(job: BaseJob) -> PendingDispatch` is synchronous: it retains the instance and returns the configurable operation. Construction does not serialize the job, open a backend, or submit anything. An instance that does not extend `BaseJob` raises `QueueConfigurationError` immediately.
+`Queue.dispatch(job, *, timeout=None, retry_after=None, backoff=None) -> PendingDispatch` is synchronous. It retains the instance and returns a configurable operation. Construction does not serialize the job, open a backend, or submit anything. An instance that does not extend `BaseJob` raises `QueueConfigurationError` immediately.
 
-The technical constructor is `PendingDispatch(submit: DispatchCallback, job: BaseJob) -> None`. `submit` is the manager's async callback with signature `(job, connection, queue, delay) -> Awaitable[str]`. Normally obtain this object through `dispatch()`.
+Normally use `dispatch()`. If you construct `PendingDispatch(submit: DispatchCallback, job: BaseJob)` directly, the async callback receives four positional arguments `(job, connection, queue, delay)` and returns the job ID. Only explicit timing options add keyword arguments. For example, `.retryAfter(30).backoff(5)` also passes `retry_after=30.0` and `backoff=(5.0,)`. The callback must accept the keywords used.
 
 <a id="pending-onconnection"></a>
 
@@ -224,6 +306,22 @@ Connection and queue names contain 1–128 characters, start with an ASCII lette
 Set a finite, nonnegative delay relative to submission time. Accepts `int` or `float`, but not booleans. The initial value is `0.0`; subsequent calls replace it.
 
 Try the complete command with `uv run --no-sync orionis queues:demo dispatch --delay 2`. For `database` and `redis` this controls when a message becomes available; it does not guarantee execution at that exact instant. `sync` rejects nonzero delays with `QueueDispatchError`. Zero means immediately available; only `sync` executes it during that submission.
+
+<a id="pending-timing"></a>
+
+### Per-submission execution and retry settings
+
+The facade and [`IQueueManager.dispatch()`](/en/queues/manager-and-injection#manager-dispatch) accept the same keyword-only options. Each corresponding method returns the same `PendingDispatch` for chaining.
+
+| Keyword | Method | Accepted values in seconds |
+| --- | --- | --- |
+| `timeout` | `.timeout(180)` | Positive finite execution limit. |
+| `retry_after` | `.retryAfter(210)` | Positive finite reservation duration. |
+| `backoff` | `.backoff(240)` | A finite nonnegative delay or a nonempty tuple or list of such delays. The operation copies the values into a tuple. |
+
+Each setting is independent. An omitted keyword or `None` inherits the class setting, then the worker default for `timeout` and `backoff` or the connection default for `retry_after`. The last value for each option wins. For example, `Queue.dispatch(job, backoff=240).backoff([5, 15])` uses `(5.0, 15.0)` for that message.
+
+Each supplied value is validated immediately. Booleans are invalid. The manager checks `timeout < retry_after` when you await the operation, once it knows both effective values. Invalid settings raise `QueueConfigurationError`.
 
 <a id="pending-__await__"></a>
 
@@ -377,7 +475,7 @@ class TestQueuePending(TestCase):
 uv run --no-sync orionis tests --start-dir tests/test_queue_pending.py --no-panel --verbosity 1
 ```
 
-Repeated awaiters, including concurrent ones, share the result or error of one submission. Once the first `await` starts, changing connection, queue, or delay raises `QueueDispatchError`; an error does not make the object mutable again. Create another operation to submit another message.
+Repeated awaiters, including concurrent ones, share the result or error of one submission. Once the first `await` starts, changing any option raises `QueueDispatchError`. The operation stays immutable even if submission fails. Create another operation to submit another message.
 
 The job is retained by reference until submission starts: do not mutate it while it is being submitted. Cancelling a later awaiter does not cancel the initial submission; cancelling the initiator leaves that operation cancelled without an automatic second push. If cancellation interrupts persistence, the producer may not know whether the backend accepted it; creating a new submission requires accounting for duplicates.
 
@@ -398,7 +496,7 @@ Annotations are checked strictly: `"42"` does not satisfy an `int` field. Unsupp
 
 Postponed annotations, including `from __future__ import annotations`, are resolved in the registered class module. `ClassVar` remains excluded and resolved persistent types retain strict validation. This evaluates trusted application declarations, not names supplied by a message. `Any` is unsupported; use concrete types such as `int | None`. The test above verifies postponed annotations and rejects a string in an `int` field.
 
-Private fields, slots named `tries` / `timeout` / `backoff`, and undeclared instance attributes are rejected. All persistent fields must exist during encoding. `ClassVar` stays outside the payload.
+Private fields, slots named `tries` / `timeout` / `retry_after` / `backoff`, and undeclared instance attributes are rejected. All persistent fields must exist during encoding. `ClassVar` stays outside the payload.
 
 ### Format, size, and discovery
 
@@ -472,8 +570,11 @@ The manager constructs `JobEnvelope` with keyword arguments. It is an immutable 
 | `max_tries` | `int`, required | Positive maximum attempt count. |
 | `timeout` | `float \| None`, required | Execution duration; the manager always supplies a positive number. |
 | `backoff` | `tuple[float, ...]`, required | Nonnegative delays; must not be empty. |
+| `retry_after` | `float \| msgspec.UnsetType = msgspec.UNSET` | Reservation duration in seconds. Omitted from JSON when unset. |
 | `retry_until` | `float \| None = None` | Finite absolute deadline. |
 | `version` | `int = 1` | Internal envelope format version. |
+
+Workers older than 1.16.1 reject unknown fields. The optional field requires no table or message migration. If a job class used `retry_after` as instance data, rename that field and drain messages using the old format before deploying the updated class.
 
 The constructor accepts `timeout=None` at the format level, but the worker rejects it when validating a reservation. Normal dispatch policy prevents this case. The envelope version describes its storage format, not a framework version you must pin in application code.
 
