@@ -13,22 +13,21 @@ lastUpdated: false
 
 SSE uses an ordinary HTTP `GET` route. It does not require `Route.websocket()` or `Route.hub()`. Import `Route` from `orionis.support.facades`.
 
-These examples use `routes/api.py`. Confirm that file appears in the existing `bootstrap/app.py` call, before `app.create()`:
+Place these actions in the application's existing API context, using its configured route file rather than assuming the filename. The fragment below is a registration reference only if that context is missing; retain every other bootstrap setting.
 
 ```python
 app.withRouting(
-    ai="routes/ai.py",
     api="routes/api.py",
-    console="routes/console.py",
-    web="routes/web.py",
-    websocket="routes/websocket.py",
     health="/up",
 )
 ```
 
-Keep the other arguments your application uses. The API context selects the HTTP flow without WEB sessions; it does not add an `/api` prefix. Global, context, and route [HTTP middleware](/en/http/middleware) apply as with other HTTP routes. A WEB route can also return SSE if you need its session context.
+Preserve the other arguments already enabled by your application when editing its existing call. The API context selects the HTTP flow without WEB sessions; it does not add an `/api` prefix. Global, context, and route [HTTP middleware](/en/http/middleware) apply as with other HTTP routes. A WEB route can also return SSE if you need its session context.
 
 `{report_id:int}` converts the segment to `int` and passes it to the controller by name. You can also use `str`, `slug`, and `uuid`; see [HTTP routes](/en/http/routing). The [routes and lifecycles](/en/realtime/routing-and-lifecycle) guide compares this registration with WebSocket and Realtime.
+
+The current HTTP runtime serves the controller after the usual code reload. A browser consumes SSE from that application's origin; no additional server or event loop is needed. Terminal clients later in this page are optional format checks.
+
 
 ## Constructor and action injection
 
@@ -43,12 +42,37 @@ from collections.abc import AsyncIterator
 
 
 class ReportEventFormatter:
+    """Format a report progress payload."""
+
     def format(self, report_id: int, percent: int) -> str:
+        """Format the values for the client.
+
+        Parameters
+        ----------
+        report_id : int
+            Report identifier converted from the route parameter.
+        percent : int
+            Completed percentage included in the event payload.
+
+        Returns
+        -------
+        str
+            Formatted text ready for the client.
+        """
         return json.dumps({"report_id": report_id, "percent": percent})
 
 
 class ReportProgressSource:
+    """Produce the demonstration report percentages."""
+
     async def percentages(self) -> AsyncIterator[int]:
+        """Yield the demonstration report percentages.
+
+        Yields
+        ------
+        int
+            Next value from this producer.
+        """
         for percent in (25, 50, 75, 100):
             await asyncio.sleep(0.5)
             yield percent
@@ -65,7 +89,21 @@ from orionis.http.base import BaseController
 
 
 class InjectedReportController(BaseController):
+    """Stream report progress using injected services."""
+
     def __init__(self, formatter: ReportEventFormatter) -> None:
+        """Initialize the injected services or connection timer.
+
+        Parameters
+        ----------
+        formatter : ReportEventFormatter
+            Formatter supplied by the container.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         self._formatter = formatter
 
     async def events(
@@ -73,7 +111,28 @@ class InjectedReportController(BaseController):
         report_id: int,
         source: ReportProgressSource,
     ) -> EventStreamResponse:
+        """Prepare the report event stream.
+
+        Parameters
+        ----------
+        report_id : int
+            Report identifier converted from the route parameter.
+        source : ReportProgressSource
+            Progress source supplied by the container.
+
+        Returns
+        -------
+        EventStreamResponse
+            Lazily delivered report events.
+        """
         async def progress() -> AsyncIterator[ServerSentEvent]:
+            """Yield report progress followed by its terminal event.
+
+            Yields
+            ------
+            ServerSentEvent
+                Next value from this producer.
+            """
             async for percent in source.percentages():
                 yield ServerSentEvent(
                     event="progress",
@@ -121,12 +180,27 @@ from orionis.http.base import BaseController
 
 
 class ReportProgressController(BaseController):
+    """Stream progress after validating the resume cursor."""
 
     async def events(
         self,
         request: Request,
         report_id: int,
     ) -> EventStreamResponse | JSONResponse:
+        """Prepare the report event stream.
+
+        Parameters
+        ----------
+        request : Request
+            Active request supplying the resume header.
+        report_id : int
+            Report identifier converted from the route parameter.
+
+        Returns
+        -------
+        EventStreamResponse | JSONResponse
+            Report events or a rejected cursor response.
+        """
         cursor = request.headers.get("last-event-id", "0")
 
         # Validate before returning the response, while its status can change.
@@ -145,6 +219,13 @@ class ReportProgressController(BaseController):
 
         async def progress() -> AsyncIterator[ServerSentEvent]:
             # This controls browser reconnection, not server-side retries.
+            """Yield report progress followed by its terminal event.
+
+            Yields
+            ------
+            ServerSentEvent
+                Next value from this producer.
+            """
             yield ServerSentEvent(retry=1500)
 
             for step in range(last_step + 1, 5):
@@ -255,13 +336,13 @@ Create `resources/views/reports/progress.html`:
 </html>
 ```
 
-With the development server running, open `http://localhost:8000/reports/7` —or the address printed in your console—. You will see `25%`, `50%`, `75%`, and `100%`. `done` closes the client to prevent another connection.
+On the application's current HTTP origin, open the registered `/reports/7` page, retaining any deployment prefix. It displays `25%`, `50%`, `75%` and `100%`; `done` closes this client stream to prevent another connection.
 
 To inspect the format from a terminal, `-N` disables curl's output buffering:
 
 ```bash
-curl -N http://localhost:8000/reports/7/events
-curl -N -H "Last-Event-ID: 2" http://localhost:8000/reports/7/events
+curl -N http://127.0.0.1:8000/reports/7/events
+curl -N -H "Last-Event-ID: 2" http://127.0.0.1:8000/reports/7/events
 ```
 
 The second request emits only steps `3` and `4`, followed by `done`. An invalid cursor receives JSON `400` before opening the stream.
@@ -334,7 +415,7 @@ The browser delivers unnamed events to `onmessage` and named events to `addEvent
 
 ## Reconnection and authentication
 
-`EventSource` reconnects when an SSE response ends or the connection breaks. `events.close()` stops it. After receiving an `id`, the browser sends it as `Last-Event-ID` when reconnecting; read it with `request.headers.get("last-event-id")`. `retry` adjusts the client's wait. [HTML reconnection model](https://html.spec.whatwg.org/multipage/server-sent-events.html#processing-model).
+`EventSource` reconnects when an SSE response ends or the connection breaks. `events.close()` stops it. An HTTP `204` response also tells the browser to stop reconnecting. After receiving an `id`, the browser sends it as `Last-Event-ID` when reconnecting; read it with `request.headers.get("last-event-id")`. `retry` adjusts the client's wait. [HTML reconnection model](https://html.spec.whatwg.org/multipage/server-sent-events.html#processing-model).
 
 **Orionis does not store or replay events automatically.** The example reconstructs a deterministic sequence. For a real history, decide how to retain events or states, validate cursors, authorize the resource, and handle expired cursors. The client can receive duplicate data; avoid irreversible consumer effects.
 
@@ -384,6 +465,18 @@ from orionis.http import ServerSentEvent
 
 
 async def queue_events(queue: asyncio.Queue[str]) -> AsyncIterator[ServerSentEvent]:
+    """Yield queued notices or idle heartbeat comments.
+
+    Parameters
+    ----------
+    queue : asyncio.Queue[str]
+        Subscription-owned queue containing notice payloads.
+
+    Yields
+    ------
+    ServerSentEvent
+        Next value from this producer.
+    """
     while True:
         try:
             async with asyncio.timeout(15):
@@ -397,7 +490,7 @@ async def queue_events(queue: asyncio.Queue[str]) -> AsyncIterator[ServerSentEve
 The queue should belong to an individual subscription: sharing one queue distributes items among consumers rather than broadcasting to everyone. If the subscription comes from a broker, create and release it inside the generator with `try/finally` and bound its capacity. Do not catch `CancelledError` to keep producing.
 
 - Consume required request body data **before returning SSE**. On ASGI, delivery uses `receive` to observe disconnects and drains pending request body messages.
-- `HEAD` sends metadata only and closes the SSE source without starting iteration.
+- `HEAD` sends metadata only and closes the SSE source without starting iteration. A Python generator that has never started does not run its body or `finally` block. Acquire resources inside the producer, or provide an owned source object with `aclose()`/`close()` when resources are acquired earlier.
 - `HTTP_MONITOR_DISCONNECTS` adds monitoring during HTTP execution. SSE already observes disconnects during delivery; enabling this setting is not required to close an idle producer.
 - Synchronous iterables run directly on the event loop. Avoid blocking reads or `time.sleep()`; use asynchronous I/O or explicitly delegate the work.
 - Every SSE occupies a `http.body_limits.max_concurrent_requests` slot until completion. The default is `128` per kernel. Excess requests receive `503` and `Retry-After: 1`; size that limit alongside other requests.
@@ -415,9 +508,29 @@ from orionis.http.base import BaseController
 
 
 class ReportExportController(BaseController):
+    """Export report rows as a byte stream."""
 
     async def __call__(self, report_id: int) -> StreamingResponse:
+        """Handle the connection or prepare its response stream.
+
+        Parameters
+        ----------
+        report_id : int
+            Report identifier converted from the route parameter.
+
+        Returns
+        -------
+        StreamingResponse
+            Lazily delivered CSV bytes.
+        """
         async def rows() -> AsyncIterator[bytes]:
+            """Yield the CSV header and report rows.
+
+            Yields
+            ------
+            bytes
+                Next value from this producer.
+            """
             yield b"id,name\n"
             for number in range(1, 4):
                 await asyncio.sleep(0.1)
@@ -466,7 +579,7 @@ try {
 }
 ```
 
-Generic streaming does not install SSE's own disconnect watcher: it depends on transport failures, server cancellation, or configured HTTP monitoring. Adapters close the asynchronous sending iterator. Do not assume `EventStreamResponse` ownership and cleanup guarantees for an arbitrary synchronous iterable wrapped in `StreamingResponse`. For existing files, see [file and download responses](/en/http/responses).
+Generic streaming relies on transport failures, server cancellation, or configured HTTP monitoring to detect interruption. The adapters close the active asynchronous iterator. For a synchronous source, Orionis retains it in an owned wrapper and closes its source before iteration or its active iterator afterward, using the available `aclose()` or `close()` hook. For existing files, see [file and download responses](/en/http/responses).
 
 ## Errors and verification
 

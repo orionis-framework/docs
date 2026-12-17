@@ -9,15 +9,33 @@ Al esperar el envío con `await`, Orionis devuelve un `ClientResponse` si recibe
 
 ## Devolver un producto o tratar un 404 esperado
 
-Usa el [perfil del catálogo](/es/http-client/configuration). Imagina que el endpoint devuelve `{"data": {"id": 42, "name": "Notebook"}}` y responde 404 si el producto no existe. Trata ese caso de forma explícita antes de propagar otros errores.
+Usa el [perfil de integración existente](/es/http-client/configuration) de tu aplicación; aquí `catalog` es su nombre ilustrativo. Imagina que el endpoint devuelve `{"data": {"id": 42, "name": "Notebook"}}` y responde 404 si el producto no existe. Trata ese caso de forma explícita antes de propagar otros errores.
 
 ```python
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
+from http import HTTPStatus
 from orionis.http.client import IHttpManager
 
 
-async def product_or_none(http: IHttpManager, product_id: int) -> dict | None:
+async def product_or_none(http: IHttpManager, product_id: int) -> object:
+    """Read a product or handle its expected missing status.
+
+    Parameters
+    ----------
+    http : IHttpManager
+    Application-managed outbound client supplied by the container.
+    product_id : int
+    Identifier accepted by the catalog endpoint.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     result = await http.client("catalog").get(f"/products/{product_id}")
-    if result.status() == 404:
+    if result.status() == HTTPStatus.NOT_FOUND:
         return None
     return result.throw().json("data")
 ```
@@ -45,26 +63,39 @@ Un punto en la ruta separa claves. Para una clave literal como `"build.id"`, dec
 
 `headers()` devuelve una tupla ordenada con todos los pares nombre/valor. `header(name, default=None)` devuelve la primera coincidencia y `headerValues(name)` todas las coincidencias en orden, o una tupla vacía. Ambas búsquedas ignoran mayúsculas y minúsculas. Para varias cookies usa `headerValues("Set-Cookie")`; un diccionario perdería las repeticiones. El cliente no guarda esas cookies para futuros envíos.
 
-El ejemplo genera una respuesta local y la inspecciona después de salir del contexto de prueba. Ejecútalo en una aplicación arrancada con el perfil del catálogo.
+Esta prueba nativa opcional proporciona una respuesta local y la inspecciona después de salir de la simulación. Añádela en una ruta de test libre de la aplicación existente y ejecuta `uv run orionis tests`. Adapta su URL simulada al perfil de integración actual.
 
 ```python
+# ruff: noqa: PT009
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.test import TestCase
 from orionis.support.facades import Http
 
 
-async def inspect_product() -> None:
-    url = "https://catalog.example.com/products/42"
-    payload = {"data": {"name": "Notebook", "tags": ["paper"], "owner": None}}
-    fixture = Http.response(payload, headers=[("X-Tag", "new"), ("X-Tag", "sale")])
+class TestResponseDetails(TestCase):
+    """Verify the existing application's controlled HTTP integration."""
 
-    async with Http.fake({("GET", url): fixture}):
-        result = await Http.client("catalog").get("/products/42")
+    async def testResponseDetails(self) -> None:
+        """Inspect a detached response after its fake scope closes.
 
-    assert result.ok() and result.successful()
-    assert result.json("data.tags")[0] == "paper"
-    assert result.json("data.owner", default="guest") is None
-    assert result.json("data.currency", default="USD") == "USD"
-    assert result.header("x-tag") == "new"
-    assert result.headerValues("X-Tag") == ("new", "sale")
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
+        url = "https://catalog.example.com/products/42"
+        payload = {"data": {"name": "Notebook", "tags": ["paper"], "owner": None}}
+        fixture = Http.response(payload, headers=[("X-Tag", "new"), ("X-Tag", "sale")])
+        async with Http.fake({("GET", url): fixture}):
+            result = await Http.client("catalog").get("/products/42")
+        self.assertTrue(result.ok() and result.successful())
+        self.assertEqual(result.json("data.tags")[0], "paper")
+        self.assertIs(result.json("data.owner", default="guest"), None)
+        self.assertEqual(result.json("data.currency", default="USD"), "USD")
+        self.assertEqual(result.header("x-tag"), "new")
+        self.assertEqual(result.headerValues("X-Tag"), ("new", "sale"))
 ```
 
 ## Diagnosticar el fallo por su excepción
@@ -75,7 +106,7 @@ Importa las excepciones desde `orionis.http.client.exceptions`. Todas las clases
 | --- | --- | --- |
 | `HttpConfigurationException` | Configuración de salida inválida o perfil desconocido. | Revisa el nombre del perfil, el origen permitido y los límites. |
 | `HttpRequestException` | Argumentos, cabeceras, credenciales, combinación de cuerpos o tiempos inválidos. | Corrige la construcción o los argumentos del envío. |
-| `HttpDestinationException` | Destino HTTPS inválido o intento de usar otro origen no autorizado. Deriva de `HttpRequestException`. | Comprueba el origen del perfil y si el endpoint es una ruta relativa. |
+| `HttpDestinationException` | Destino HTTP o HTTPS inválido o intento de usar otro origen no autorizado. Deriva de `HttpRequestException`. | Comprueba el origen del perfil y si el endpoint es una ruta relativa. |
 | `HttpStatusException` | Llamaste a `throw()` en una respuesta 4xx o 5xx. | Lee `error.response.status()` y trata los estados que distinga tu integración. |
 | `HttpTimeoutException` | Se agotó un plazo. Deriva de `HttpTransportException`. | `error.phase` distingue `connect`, `read`, `write`, `pool` o `deadline`. Captúrala antes de la excepción general de transporte. |
 | `HttpTransportException` | Fallo de conexión, TLS, lectura, escritura o protocolo HTTP. | `error.category` distingue `connect`, `read`, `write` o `protocol`; para un timeout vale `timeout`. Tras un fallo de escritura, el resultado remoto puede ser desconocido. |

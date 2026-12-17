@@ -5,296 +5,215 @@ editUrl: true
 lastUpdated: false
 ---
 
-Una fachada ofrece acceso a un servicio del contenedor mediante una clase, por ejemplo `Storage`, `Mail` o `Cache`. Su `getFacadeAccessor()` identifica el contrato o alias que debe resolver; los métodos de negocio siguen perteneciendo al servicio.
+Una fachada reenvía llamadas de clase a un servicio de la **aplicación actual**. Su accessor selecciona el contrato o alias; el servicio conserva sus métodos y estado. La inyección declara dependencias en la firma del consumidor; una fachada accede al mismo binding sin añadir ese parámetro. Ambas respetan la duración del binding salvo que fijes explícitamente una instancia en la fachada.
 
-Importa las fachadas del framework desde su módulo público:
-
-```python
-from orionis.support.facades import Cache, Mail, Storage
-```
-
-Para servicios propios, puedes elegir entre inyección de dependencias y una fachada. La inyección hace visible el contrato en el constructor o método del consumidor; la fachada permite acceder al mismo binding sin declarar ese parámetro. Ninguna de las dos alternativas cambia por sí sola el ciclo de vida registrado.
-
-El proveedor fija la fachada nativa `Http` durante el arranque. Después del inicio, `Http.client("catalog")` devuelve un cliente configurado de forma síncrona y su método de envío requiere `await`. [Cliente HTTP saliente](/es/http-client/integrations)
+Las fachadas del framework se importan desde `orionis.support.facades`. Sigue la forma de llamada documentada por cada componente: algunos proveedores del framework fijan sus servicios de proceso. Usa las reglas generales siguientes para tus propias fachadas; no desfijes fachadas del framework para experimentar.
 
 ## Crear una fachada
 
-El generador necesita un nombre y el identificador del servicio:
+Completa primero el [ejemplo del catálogo con proveedor](/es/application/container/providers#ejemplo-completo-contrato-implementación-y-consumidor): aporta `app/services/provider_catalog.py` y `DocsCatalogProvider` en la aplicación existente. Conserva su bootstrap y registros. El generador de fachadas requiere nombre y accessor:
 
-```bash
-orionis make:facade catalog --accessor catalog
-```
-
-```bash
-python -B reactor make:facade catalog --accessor catalog
+```shell
+uv run --no-sync orionis make:facade docs_provider_catalog --accessor docs.provider.catalog
 ```
 
 <a id="facade-generator"></a>
 
-| Argumento u opción | Requisito y efecto |
+| Entrada | Comportamiento |
 | --- | --- |
-| `name` | Obligatorio. Nombre del archivo y la clase. Admite subdirectorios relativos. |
-| `--accessor`, `-a` | Obligatorio. Cadena que identifica el servicio en el contenedor. No tiene valor predeterminado. |
-| `-h`, `--help` | Muestra la ayuda del comando. |
+| `name` | Obligatorio; admite subdirectorios relativos y palabras separadas por guiones bajos. |
+| `--accessor`, `-a` | Clave de cadena obligatoria registrada por un proveedor. |
+| `--contract` | Clase de servicio cualificada opcional, como `app.services.provider_catalog.ProviderCatalog`; genera firmas tipadas de métodos, incluidos los heredados y las sobrecargas. |
+| `-h`, `--help` | Muestran la ayuda. |
 
-Se generan `app/facades/catalog.py` y `app/facades/catalog.pyi`, ambos con la clase `Catalog`. Los nombres con guiones bajos se convierten en nombres de clase por palabras y los directorios se normalizan a minúsculas. Por ejemplo, `billing/invoice_catalog` crea la clase `InvoiceCatalog` dentro de `app/facades/billing/invoice_catalog.py` y su archivo `.pyi`.
-
-El `.py` utiliza el template de `Facade`; su contenido funcional es:
-
-```python
-from orionis.container.facades.facade import Facade
-
-
-class Catalog(Facade):
-    @classmethod
-    def getFacadeAccessor(cls) -> str:
-        return "catalog"
-```
-
-El archivo `.pyi` declara una interfaz con el mismo nombre, basada en `IFacade`. Puedes completarla con las firmas de los métodos del servicio para el autocompletado y análisis de tipos; no es una implementación ejecutable y no registra servicios.
-
-El generador crea directorios y rechaza rutas absolutas o componentes inseguros. No sobrescribe archivos y no ofrece `--force`. Crea primero el `.py` y luego el `.pyi`: si el segundo ya existe, el primero puede haber quedado creado; revisa ambos archivos antes de repetir el comando.
+Crea `app/facades/docs_provider_catalog.py` y `.pyi`, que declaran `DocsProviderCatalog`. El stub permite autocompletado y análisis de tipos; no registra ni ejecuta el servicio. Sin `--contract`, añade tú las firmas de los métodos del servicio cuando sea necesario. El generador crea directorios, rechaza rutas inseguras y nunca sobrescribe archivos. Escribe primero `.py`; si crear `.pyi` produce `OSError`, `TypeError` o `ValueError`, elimina ese `.py` recién creado y propaga el fallo. Conserva los archivos existentes. No existe `--force`.
 
 <a id="facade-accessor"></a>
 
 ## Elegir el accessor y registrar el servicio
 
-```python
-@classmethod
-def getFacadeAccessor(cls) -> str | type:
-    ...
-```
-
-El método debe devolver un alias o una clase utilizada como contrato. La implementación base de `Facade` lanza `NotImplementedError` si no lo defines. No debe ejecutar trabajo asíncrono: se necesita una clave inmediata para `app.make(...)`.
-
-El generador construye un accessor de cadena. También puedes modificarlo para devolver `ICatalog` si prefieres resolver directamente por contrato. Una cadena como `"catalog"` es un alias: escribir el nombre de un módulo no importa o registra automáticamente su servicio.
-
-El ejemplo utiliza el contrato y `MemoryCatalog` de la [guía de proveedores](/es/application/container/providers). Completa el proveedor así:
+Reemplaza `app/facades/docs_provider_catalog.py` con esta implementación completa:
 
 ```python
-from app.facades.catalog import Catalog
-from app.services.catalog import ICatalog, MemoryCatalog
-from orionis.container.providers import ServiceProvider
+"""Expose the application's catalog through its registered alias."""
+
+from orionis.container.facades import Facade
 
 
-class CatalogProvider(ServiceProvider):
-    def register(self) -> None:
-        self.app.singleton(ICatalog, MemoryCatalog, alias="catalog")
+class DocsProviderCatalog(Facade):
+    """Forward calls to the provider catalog."""
 
-    async def boot(self) -> None:
-        await Catalog.pin()
+    @classmethod
+    def getFacadeAccessor(cls) -> str:
+        """Return the alias registered by DocsCatalogProvider.
+
+        Returns
+        -------
+        str
+            Catalog binding alias.
+        """
+        return "docs.provider.catalog"
 ```
 
-El descubrimiento del proveedor registra el singleton. Su `boot()` fija la instancia en la fachada para permitir acceso directo a los métodos síncronos. Esto sucede cuando el arranque espera los proveedores; una llamada aislada a `app.create()` todavía puede dejar ese hook pendiente.
+`getFacadeAccessor()` puede devolver un contrato de clase o un alias de cadena registrado. Debe coincidir con el binding del proveedor. Este accessor selecciona el singleton registrado como `"docs.provider.catalog"`; no crea un binding. El inicio habitual de CLI prepara el catálogo antes de ejecutar el comando siguiente.
 
 <a id="facade-dispatch"></a>
 <a id="facade-meta"></a>
 
 ## Cuándo utilizar `await`
 
-El comportamiento depende de si la fachada tiene una instancia fijada mediante `pin()` o utiliza resolución diferida. **No depende de que exista o no un bucle de eventos en el punto de llamada.** La fachada no ejecuta un bucle por ti ni convierte métodos síncronos en trabajo de fondo.
-
-| Estado de la fachada | Método síncrono del servicio | Método asíncrono del servicio |
-| --- | --- | --- |
-| Con instancia fijada | Devuelve el resultado directamente: `Catalog.names()`. | Devuelve la corrutina del servicio: `await Catalog.summary()`. |
-| Sin instancia fijada | Devuelve una llamada diferida que debes esperar: `await Catalog.names()`. | Devuelve una llamada diferida que resuelve y espera el resultado: `await Catalog.summary()`. |
-| `ScopedFacade` con servicio disponible | Acceso directo a la instancia del scope. | Acceso directo; espera el método si es asíncrono. |
+| Acceso | Método síncrono del servicio | Método asíncrono del servicio | Atributo simple |
+| --- | --- | --- | --- |
+| `Facade` ordinaria sin fijar | `await MyFacade.names()` | `await MyFacade.summary()` | `await MyFacade.ready()` |
+| `Facade` fijada | `MyFacade.names()` | `await MyFacade.summary()` | `MyFacade.ready` |
+| `ScopedFacade` | `MyFacade.method()` | `await MyFacade.asyncMethod()` | `MyFacade.value` |
 
 ### Fachada fijada: conserva la API del servicio
 
-Con el proveedor anterior, después de completar el arranque:
-
-```python
-from app.facades.catalog import Catalog
-from orionis.http import JSONResponse
-
-
-class CatalogController:
-    async def index(self) -> JSONResponse:
-        names = Catalog.names()
-        summary = await Catalog.summary()
-        return JSONResponse({"names": names, "summary": summary})
-```
-
-`names()` es síncrono en `MemoryCatalog`, mientras que `summary()` es asíncrono. Fijar la fachada no espera automáticamente los métodos asíncronos ni transforma el resultado síncrono en awaitable. `await Catalog.names()` intentaría esperar una lista y produciría `TypeError`.
-
-Una llamada a un método síncrono fijado también funciona desde una función síncrona fuera de un bucle, siempre que la aplicación y el proveedor ya hayan terminado su arranque. Un método asíncrono sigue necesitando un llamador que espere su corrutina.
+`await MyFacade.pin()` resuelve y conserva una instancia en esa clase de fachada. Los miembros reenviados se comportan entonces como el acceso directo a la instancia. Fija solo un servicio compartido deliberadamente durante el proceso, después de su inicialización necesaria. Fijar un transitorio conserva una resolución; fijar un servicio de ámbito permite que escape de ese ámbito. Mantén el estado de ámbito en una `ScopedFacade`.
 
 ### Fachada sin fijar: resolver al esperar la llamada
 
-Si el proveedor registra el binding pero no llama a `pin()`, los dos métodos se consumen con `await`:
+Construir `MyFacade.names()` produce un despachador diferido; el servicio se resuelve al esperarlo o entrar como gestor de contexto asíncrono. Cada despacho vuelve a resolver mediante la aplicación. Las cachés singleton y de ámbito pertenecen al contenedor; el despachador no guarda instancias del servicio. Un binding transitorio produce por tanto instancias nuevas entre llamadas separadas.
 
-```python
-from app.facades.catalog import Catalog
-from orionis.http import JSONResponse
-
-
-class CatalogController:
-    async def index(self) -> JSONResponse:
-        names = await Catalog.names()
-        summary = await Catalog.summary()
-        return JSONResponse({"names": names, "summary": summary})
-```
-
-Leer `Catalog.names` devuelve un dispatcher. Llamarlo construye una operación diferida; todavía no resuelve el servicio ni ejecuta `names()`. Al esperar esa operación, la fachada obtiene el binding, llama al método y espera su resultado si es awaitable.
-
-Esto conserva los ciclos de vida: cada llamada diferida consulta el contenedor. Un binding `transient` puede producir una instancia distinta por llamada; un `singleton` conserva la suya. La caché de dispatchers evita recrear las funciones de despacho por atributo, pero no es una caché de respuestas ni convierte un transient en singleton.
-
-Desde una función síncrona, una fachada sin fijar devuelve igualmente una operación pendiente. No la trates como un resultado ni supongas que se ejecutará sola. Usa un consumidor asíncrono, inyecta el servicio en el componente o fija deliberadamente un servicio de proceso durante el arranque.
-
-```mermaid
-flowchart TD
-    A["Catalog.method(...) "] --> B{"¿Hay instancia fijada?"}
-    B -->|Sí| C["Acceso directo al atributo del servicio"]
-    C --> D["Método sync: valor / método async: corrutina"]
-    B -->|No| E["Construir llamada diferida"]
-    E --> F["await o entrada al contexto async"]
-    F --> G["await Catalog.resolve()"]
-    G --> H["Invocar atributo del servicio"]
-    H --> I["Esperar resultado si es awaitable"]
-```
+La metaclase guarda funciones de despacho para hasta 1.024 pares de clase de fachada y miembro. Esa caché no convierte el servicio en singleton. Los nombres de protocolo Python ausentes, como `__wrapped__`, producen `AttributeError`.
 
 ### Atributos y gestores de contexto
 
-Con una instancia fijada, los atributos no invocables también se leen directamente. Sin fijación, el dispatcher sigue siendo una función: para obtener un atributo del servicio sin estas diferencias, resuelve la instancia y lee su atributo allí.
+Un atributo simple sin fijar usa sintaxis de llamada, como `await DocsProviderCatalog.ready()`. Después de fijar la fachada, léelo directamente como `DocsProviderCatalog.ready`.
 
-```python
-from app.facades.catalog import Catalog
-
-
-async def catalog_names() -> list[str]:
-    service = await Catalog.resolve()
-    return service.names()
-```
-
-Una llamada diferida también admite `async with` cuando el método del servicio devuelve directamente un gestor de contexto asíncrono. La fachada resuelve el servicio y delega sus métodos `__aenter__()` y `__aexit__()`; no convierte un contexto síncrono ni una corrutina cualquiera en uno asíncrono.
-
-Por ejemplo, si un servicio propio define:
-
-```python
-from contextlib import asynccontextmanager
-from collections.abc import AsyncGenerator
-
-
-class CatalogSession:
-    @asynccontextmanager
-    async def open(self) -> AsyncGenerator[dict[str, bool]]:
-        state = {"active": True}
-        try:
-            yield state
-        finally:
-            state["active"] = False
-```
-
-Una fachada cuyo accessor resuelva `CatalogSession` permite `async with CatalogSessionFacade.open() as state:`. El método `open()` del ejemplo devuelve el gestor directamente porque está decorado con `asynccontextmanager`; no necesita esperarse antes de entrar al contexto. El registro completo de una fachada que use ese servicio sigue el mismo patrón del ejemplo de `Catalog`.
+Para un método que **devuelve directamente** un gestor de contexto asíncrono, el despachador sin fijar permite `async with MyFacade.open(...) as resource:`. Una fábrica decorada con `@asynccontextmanager` tiene esa forma. Esta vía entra directamente en el gestor devuelto; no espera primero una corrutina que devolvería un gestor. Tras fijar la fachada, sigue la API de contexto del servicio.
 
 <a id="facade-resolve"></a>
 
 ## `resolve()`: obtener la instancia del contenedor
 
-```python
-@classmethod
-async def resolve(cls, *args: object, **kwargs: object) -> object:
-    ...
-```
-
-Delega en `await app.make(accessor, *args, **kwargs)` y devuelve el servicio. Los argumentos adicionales pertenecen a la resolución o construcción del servicio, no a uno de sus métodos. Las llamadas habituales `Catalog.names(...)` envían sus argumentos al método; no los usan para construir la instancia.
-
-`resolve()` conserva el ciclo de vida del binding y sigue consultando el contenedor incluso cuando la fachada está fijada. Por tanto, resolver explícitamente y acceder a un atributo fijado son caminos diferentes; reemplazar un binding no actualiza por sí solo la instancia ya fijada.
-
-La fachada obtiene de forma diferida la aplicación compartida y comprueba `app.isBooted`. Si todavía no se ha creado, lanza `RuntimeError` con la indicación de iniciar la aplicación. Ese indicador confirma el registro y la configuración: para necesitar servicios listos después de `boot()`, espera el arranque completo del componente que los utiliza.
-
-Un alias desconocido produce el error de resolución del contenedor; una dependencia inválida o un método ausente propagan sus errores. La fachada no transforma esos errores en respuestas HTTP ni los oculta.
+`await MyFacade.resolve(*args, **kwargs)` llama `make(accessor, *args, **kwargs)` de la aplicación actual **cada vez, incluso si está fijada**. Devuelve el servicio, no la fachada. La resolución requiere una aplicación creada y produce `RuntimeError` en caso contrario. La comprobación de creación no espera el inicio de proveedores inmediatos; usa el ciclo de vida CLI/HTTP o el inicio completado del host cuando se necesite inicialización. La resolución diferida espera la inicialización de su proveedor según la [guía de proveedores](/es/application/container/providers#provider-deferred).
 
 <a id="facade-pin"></a>
 
 ## `pin()`: fijar una instancia de proceso
 
-```python
-@classmethod
-async def pin(cls) -> None:
-    ...
-```
-
-Resuelve el servicio sin argumentos y conserva esa instancia en la clase de la fachada. Las siguientes lecturas de atributos acceden directamente a ella. Devuelve `None` y propaga los errores de resolución.
-
-Úsalo en `async boot()` del proveedor cuando el servicio deba reutilizarse como estado de proceso y su API incluya métodos síncronos. Registrar un servicio como singleton **no fija automáticamente una fachada propia**; el proveedor del ejemplo realiza ambos pasos.
-
-No fijes en una `Facade` normal un servicio dependiente de la solicitud o del comando. Incluso si su binding es `transient` o `scoped`, la fijación conserva una sola instancia y la expondría en llamadas posteriores. Elige una fachada sin fijar para respetar resoluciones independientes o `ScopedFacade` para estado publicado en un scope.
+El comando siguiente fija temporalmente solo la fachada personalizada del catálogo y la restaura en `finally`. Un proveedor puede fijar su singleton durante `boot()` asíncrono si todos los consumidores necesitan acceso directo; preparar ese servicio sigue siendo responsabilidad del proveedor.
 
 <a id="facade-unpin"></a>
 
 ## `unpin()`: volver al despacho diferido
 
-```python
-@classmethod
-def unpin(cls) -> None:
-    ...
-```
-
-Borra únicamente la referencia fijada de esa fachada y devuelve `None`. Puede llamarse repetidamente. No elimina el binding, no libera recursos del servicio y no borra el singleton que conserve el contenedor. Una llamada posterior vuelve a resolver según el ciclo de vida registrado.
-
-Durante una prueba que cambie un binding, utiliza `unpin()` y vuelve a fijar la instancia cuando corresponda, o utiliza `resolve()` explícitamente. No hay un método público `Facade.reset()` que reinicie globalmente la aplicación y todos sus servicios.
+`MyFacade.unpin()` es síncrono y borra la referencia retenida por la fachada. No elimina el binding del contenedor, no vacía su caché singleton ni cierra el servicio. Las llamadas reenviadas posteriores vuelven a resolver de forma diferida. Se puede repetir en una fachada ordinaria que ya esté sin fijar.
 
 <a id="scoped-facade"></a>
 <a id="scoped-facade-meta"></a>
 
 ## Fachadas del scope: `ScopedFacade`
 
-Importa esta base desde su módulo:
+`ScopedFacade` lee una instancia **ya publicada** bajo la clave exacta de su accessor en el ámbito activo actual. No llama `make()` ni busca alias globales por ti. El proveedor del catálogo registró `ProviderOperation` como servicio de ámbito; materialízalo dentro del ámbito existente del comando antes de acceder a la fachada.
+
+Guarda `app/facades/docs_provider_operation.py`:
 
 ```python
+"""Read the state already materialized in the command scope."""
+
+from app.services.provider_catalog import ProviderOperation
 from orionis.container.facades.facade import ScopedFacade
+
+
+class DocsProviderOperation(ScopedFacade):
+    """Expose the current command's operation state."""
+
+    @classmethod
+    def getFacadeAccessor(cls) -> type[ProviderOperation]:
+        """Return the exact key stored in the current scope.
+
+        Returns
+        -------
+        type[ProviderOperation]
+            Scoped binding contract.
+        """
+        return ProviderOperation
 ```
 
-`ScopedFacade` busca un servicio **ya publicado** bajo su accessor en el scope activo. No llama a `make()`, no autoconstruye servicios y no conserva una instancia global. Este es el mecanismo utilizado por la fachada de sesión HTTP para leer la sesión de la solicitud actual.
-
-El siguiente ejemplo independiente muestra el ciclo manual de un scope. En HTTP y CLI habituales, el kernel ya gestiona [sus propios scopes](/es/application/container/scopes-and-concurrency).
+Guarda `app/console/commands/docs_provider_facades_command.py`:
 
 ```python
-from orionis.container.facades.facade import ScopedFacade
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Compare unpinned, pinned and scoped custom facades."""
+
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+from app.facades.docs_provider_operation import DocsProviderOperation
+from app.services.provider_catalog import IProviderCatalog, ProviderOperation
+from orionis.console.base import BaseCommand
 from orionis.foundation.contracts.application import IApplication
 
 
-class OperationState:
-    def __init__(self, identifier: str) -> None:
-        self.identifier = identifier
+class DocsProviderFacadesCommand(BaseCommand):
+    """Use custom facades inside the existing CLI scope."""
 
+    signature: str = "docs:provider-facades"
+    description: str = "Check custom facade dispatch."
+    timestamps: bool = False
 
-class CurrentOperation(ScopedFacade):
-    @classmethod
-    def getFacadeAccessor(cls) -> type:
-        return OperationState
+    async def handle(self, app: IApplication) -> int:
+        """Observe each access pattern without changing framework facades.
 
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplied by dependency injection.
 
-async def read_operation(app: IApplication) -> str:
-    async with app.beginScope():
-        app.instance(OperationState, OperationState("report-42"))
-        return CurrentOperation.identifier
+        Returns
+        -------
+        int
+            Zero after the facade assertions pass.
+        """
+        catalog = await app.make(IProviderCatalog)
+        assert await DocsProviderCatalog.resolve() is catalog
+        assert await DocsProviderCatalog.names() == ["book", "lamp"]
+        assert await DocsProviderCatalog.ready() is True
+        assert await DocsProviderCatalog.summary() == {"products": 2}
+        try:
+            await DocsProviderCatalog.pin()
+            assert DocsProviderCatalog.names() == ["book", "lamp"]
+            assert DocsProviderCatalog.ready is True
+            assert await DocsProviderCatalog.summary() == {"products": 2}
+            assert await DocsProviderCatalog.resolve() is catalog
+        finally:
+            DocsProviderCatalog.unpin()
+        operation = await app.make(ProviderOperation)
+        assert DocsProviderOperation.scopedInstance() is operation
+        assert await DocsProviderOperation.resolve() is operation
+        self.writeLine(DocsProviderOperation.label)
+        self.writeLine(", ".join(await DocsProviderCatalog.names()))
+        return 0
 ```
 
-El binding de instancia creado dentro de ese scope permanece local. Fuera del bloque, `CurrentOperation.identifier` lanza `RuntimeError`. Un hijo asíncrono que haya heredado el contexto tampoco puede seguir accediendo cuando el scope propietario ya cerró.
+```shell
+uv run --no-sync orionis docs:provider-facades
+```
 
-Declarar solamente `app.scoped(OperationState, ...)` no publica aún una instancia para la fachada: primero debe construirse con `await app.make(OperationState)` dentro del scope, o publicarse explícitamente como en el ejemplo. Usa un accessor de contrato coherente con la clave almacenada; `ScopedFacade` no traduce automáticamente alias globales al leer el diccionario local.
+Salida esperada: `provider-command` y después `book, lamp`; código de salida `0`. El descubrimiento de comandos ejecuta este handler sobre la aplicación actual y abre su ámbito. El `app.make(ProviderOperation)` explícito llena la caché de ese ámbito. Declarar solo `scoped()` no publicaría una instancia preparada para la fachada.
+
+Después de cerrar el ámbito, el acceso a la fachada produce `RuntimeError`. Un hijo asíncrono puede heredar la misma referencia al ámbito, pero el cierre de su propietario también lo vuelve inaccesible para el hijo. Termina las tareas hijas antes de finalizar el ámbito; su cierre no cierra recursos arbitrarios del servicio ni asume la propiedad de tareas externas.
 
 <a id="scoped-facade-instance"></a>
 
 ### API de `ScopedFacade`
 
-| Método de clase | Resultado y comportamiento |
+| Método | Comportamiento |
 | --- | --- |
-| `scopedInstance() -> object` | Devuelve directamente el servicio local. Lanza `RuntimeError` si falta un scope activo o una instancia no nula bajo el accessor. |
-| `async resolve(*_args: object, **_kwargs: object) -> object` | Devuelve `scopedInstance()`. Los argumentos se ignoran; no construye servicios. |
-| `async pin() -> None` | Comprueba que existe el servicio en el scope; no lo fija globalmente. |
-| `unpin() -> None` | No realiza cambios: el scope conserva la responsabilidad de su ciclo de vida. |
+| `scopedInstance()` | Devuelve el servicio directamente; produce `RuntimeError` sin ámbito activo y entrada no nula. |
+| `await resolve(*args, **kwargs)` | Devuelve `scopedInstance()`; ignora los argumentos, no construye nada. |
+| `await pin()` | Valida que existe la instancia local; no conserva una referencia global. |
+| `unpin()` | Deja la duración y las entradas en manos del ámbito. |
 
-Su metaclase devuelve directamente el atributo del servicio local, igual que el acceso a una instancia. Si el método es síncrono, consume el valor directamente; si es asíncrono, espera su resultado. No necesita fijación para obtener ese comportamiento.
+Los atributos reenviados se devuelven directamente desde el servicio local: consume resultados síncronos directamente y espera los métodos asíncronos. Este comportamiento no necesita fijación.
 
 ## Elegir una forma de acceso
 
-- **Inyección del contrato:** cuando quieres declarar dependencias y permitir que el contenedor gestione claramente su construcción y ciclo de vida.
-- **Fachada sin fijar:** cuando cada llamada debe resolver el servicio respetando su binding y el consumidor puede utilizar `await`.
-- **Fachada fijada:** para un servicio de proceso deliberadamente compartido, preparado por su proveedor y con la API síncrona o asíncrona del servicio.
-- **`ScopedFacade`:** para un servicio que ya pertenece al scope actual y debe dejar de estar disponible al cerrarlo.
+- Usa inyección por contrato para dependencias explícitas y construcción administrada por el contenedor.
+- Usa una fachada sin fijar cuando el consumidor pueda esperar la resolución según el binding.
+- Fija una fachada personalizada solo para una instancia compartida deliberadamente durante el proceso.
+- Usa `ScopedFacade` para estado ya materializado en el ámbito activo.
 
-Consulta también [Proveedores de servicios](/es/application/container/providers) y [Registrar e invocar servicios](/es/application/container/bindings-and-invocation).
+Consulta [bindings e invocación](/es/application/container/bindings-and-invocation) y [ámbitos y concurrencia](/es/application/container/scopes-and-concurrency).

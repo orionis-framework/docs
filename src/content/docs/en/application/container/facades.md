@@ -5,296 +5,215 @@ editUrl: true
 lastUpdated: false
 ---
 
-A facade provides access to a container service through a class, such as `Storage`, `Mail` or `Cache`. Its `getFacadeAccessor()` identifies the contract or alias to resolve; business methods still belong to the service.
+A facade forwards class-level calls to a service in the **current application**. Its accessor selects the contract or alias; the service still owns its methods and state. Injection declares dependencies in a consumer's signature; a facade accesses the same binding without adding that parameter. Both honor the binding's lifetime unless you explicitly pin a facade instance.
 
-Import framework facades from their public module:
-
-```python
-from orionis.support.facades import Cache, Mail, Storage
-```
-
-For your own services, you can choose dependency injection or a facade. Injection makes the contract visible in the consumer's constructor or method; a facade accesses the same binding without declaring that parameter. Neither approach changes the registered lifetime by itself.
-
-The built-in `Http` facade is pinned during provider boot. After startup, `Http.client("catalog")` returns a builder synchronously and sending the request requires `await`. [Outbound HTTP client](/en/http-client/integrations)
+Framework facades are imported from `orionis.support.facades`. Follow each component's documented calling convention: some framework providers pin their process services. Use the general rules below for your own facades; do not unpin framework facades to experiment.
 
 ## Create a facade
 
-The generator requires a name and a service identifier:
+First complete the [provider catalog example](/en/application/container/providers#complete-example-contract-implementation-and-consumer): it supplies `app/services/provider_catalog.py` and `DocsCatalogProvider` in the existing application. Keep its bootstrap and registrations. The facade generator requires a name and an accessor:
 
-```bash
-orionis make:facade catalog --accessor catalog
-```
-
-```bash
-python -B reactor make:facade catalog --accessor catalog
+```shell
+uv run --no-sync orionis make:facade docs_provider_catalog --accessor docs.provider.catalog
 ```
 
 <a id="facade-generator"></a>
 
-| Argument or option | Requirement and effect |
+| Input | Behavior |
 | --- | --- |
-| `name` | Required. File and class name. Accepts relative subdirectories. |
-| `--accessor`, `-a` | Required. String identifying the service in the container. No default. |
-| `-h`, `--help` | Displays command help. |
+| `name` | Required; accepts relative subdirectories and underscore-separated words. |
+| `--accessor`, `-a` | Required string key registered by a provider. |
+| `--contract` | Optional qualified service class, such as `app.services.provider_catalog.ProviderCatalog`; generates typed method signatures, including inherited methods and overloads. |
+| `-h`, `--help` | Display help. |
 
-This generates `app/facades/catalog.py` and `app/facades/catalog.pyi`, both declaring the `Catalog` class. Underscore-separated names become class names by words and directories are normalized to lowercase. For example, `billing/invoice_catalog` creates `InvoiceCatalog` in `app/facades/billing/invoice_catalog.py` and its `.pyi` file.
-
-The `.py` uses the `Facade` template; its functional content is:
-
-```python
-from orionis.container.facades.facade import Facade
-
-
-class Catalog(Facade):
-    @classmethod
-    def getFacadeAccessor(cls) -> str:
-        return "catalog"
-```
-
-The `.pyi` declares a same-named interface based on `IFacade`. You can add the service's method signatures for completion and type analysis; it is not an executable implementation and does not register services.
-
-The generator creates directories and rejects absolute paths or unsafe components. It never overwrites files and offers no `--force`. It creates the `.py` first and then the `.pyi`: if the second already exists, the first may have been created; check both before repeating the command.
+This creates `app/facades/docs_provider_catalog.py` and `.pyi`, declaring `DocsProviderCatalog`. The stub is for completion and type analysis; it does not register or execute the service. Without `--contract`, add the service's method signatures yourself when needed. The generator creates directories, rejects unsafe paths and never overwrites files. It writes `.py` first; if creating `.pyi` raises `OSError`, `TypeError` or `ValueError`, it removes that newly created `.py` and propagates the failure. Existing files are preserved. There is no `--force`.
 
 <a id="facade-accessor"></a>
 
 ## Choose the accessor and register the service
 
-```python
-@classmethod
-def getFacadeAccessor(cls) -> str | type:
-    ...
-```
-
-Return an alias or a class used as a contract. The base `Facade` implementation raises `NotImplementedError` if you do not define it. The method must not perform asynchronous work: `app.make(...)` needs an immediate key.
-
-The generator builds a string accessor. You can instead return `ICatalog` to resolve the contract directly. A string such as `"catalog"` is an alias: writing a module name does not automatically import or register its service.
-
-The example uses the contract and `MemoryCatalog` from the [provider guide](/en/application/container/providers). Complete the provider as follows:
+Replace `app/facades/docs_provider_catalog.py` with this complete implementation:
 
 ```python
-from app.facades.catalog import Catalog
-from app.services.catalog import ICatalog, MemoryCatalog
-from orionis.container.providers import ServiceProvider
+"""Expose the application's catalog through its registered alias."""
+
+from orionis.container.facades import Facade
 
 
-class CatalogProvider(ServiceProvider):
-    def register(self) -> None:
-        self.app.singleton(ICatalog, MemoryCatalog, alias="catalog")
+class DocsProviderCatalog(Facade):
+    """Forward calls to the provider catalog."""
 
-    async def boot(self) -> None:
-        await Catalog.pin()
+    @classmethod
+    def getFacadeAccessor(cls) -> str:
+        """Return the alias registered by DocsCatalogProvider.
+
+        Returns
+        -------
+        str
+            Catalog binding alias.
+        """
+        return "docs.provider.catalog"
 ```
 
-Provider discovery registers the singleton. Its `boot()` pins the instance on the facade so synchronous methods can be accessed directly. This occurs when startup awaits providers; an isolated `app.create()` call may still leave that hook pending.
+`getFacadeAccessor()` may return a class contract or a registered string alias. It must match the provider binding. This accessor selects the singleton registered as `"docs.provider.catalog"`; it does not create a binding. The normal CLI startup prepares the catalog before the command below runs.
 
 <a id="facade-dispatch"></a>
 <a id="facade-meta"></a>
 
 ## When to use `await`
 
-Behavior depends on whether the facade has an instance pinned through `pin()` or uses deferred resolution. **It does not depend on the presence of an event loop at the call site.** The facade does not run a loop for you or move synchronous methods into background execution.
-
-| Facade state | Synchronous service method | Asynchronous service method |
-| --- | --- | --- |
-| Pinned instance | Returns the result directly: `Catalog.names()`. | Returns the service coroutine: `await Catalog.summary()`. |
-| No pinned instance | Returns a deferred call you must await: `await Catalog.names()`. | Returns a deferred call that resolves and awaits the result: `await Catalog.summary()`. |
-| `ScopedFacade` with an available service | Direct access to the scope's instance. | Direct access; await the method when asynchronous. |
+| Access | Synchronous service method | Asynchronous service method | Plain attribute |
+| --- | --- | --- | --- |
+| Ordinary unpinned `Facade` | `await MyFacade.names()` | `await MyFacade.summary()` | `await MyFacade.ready()` |
+| Pinned `Facade` | `MyFacade.names()` | `await MyFacade.summary()` | `MyFacade.ready` |
+| `ScopedFacade` | `MyFacade.method()` | `await MyFacade.asyncMethod()` | `MyFacade.value` |
 
 ### Pinned facade: preserve the service API
 
-With the preceding provider, after startup is complete:
-
-```python
-from app.facades.catalog import Catalog
-from orionis.http import JSONResponse
-
-
-class CatalogController:
-    async def index(self) -> JSONResponse:
-        names = Catalog.names()
-        summary = await Catalog.summary()
-        return JSONResponse({"names": names, "summary": summary})
-```
-
-`names()` is synchronous in `MemoryCatalog`, while `summary()` is asynchronous. Pinning a facade does not automatically await asynchronous methods or make synchronous results awaitable. `await Catalog.names()` would attempt to await a list and raise `TypeError`.
-
-A pinned synchronous method also works from a synchronous function outside an event loop, provided application and provider startup already completed. An asynchronous method still needs a caller to await its coroutine.
+`await MyFacade.pin()` resolves and retains one instance on that facade class. Forwarded members then behave like direct instance access. Pin only a deliberately shared process service after its required initialization. Pinning a transient retains one resolution; pinning a scoped service lets it escape the scope. Keep scoped state on a `ScopedFacade` instead.
 
 ### Unpinned facade: resolve when awaiting the call
 
-If the provider registers the binding but does not call `pin()`, consume both methods with `await`:
+Building `MyFacade.names()` produces a deferred dispatcher; service resolution happens when awaited or entered as an async context manager. Each dispatch resolves through the application again. Singleton and scope caches belong to the container; the dispatcher does not cache service instances. A transient binding therefore produces fresh instances across separate calls.
 
-```python
-from app.facades.catalog import Catalog
-from orionis.http import JSONResponse
-
-
-class CatalogController:
-    async def index(self) -> JSONResponse:
-        names = await Catalog.names()
-        summary = await Catalog.summary()
-        return JSONResponse({"names": names, "summary": summary})
-```
-
-Reading `Catalog.names` returns a dispatcher. Calling it builds a deferred operation; it has not resolved the service or executed `names()` yet. Awaiting the operation obtains the binding, calls the method and awaits the result if awaitable.
-
-This preserves lifetimes: each deferred call consults the container. A `transient` binding can produce a distinct instance per call; a `singleton` retains its instance. Dispatcher caching avoids recreating attribute dispatch functions, but does not cache responses or turn a transient into a singleton.
-
-From a synchronous function, an unpinned facade likewise returns a pending operation. Do not treat it as a result or assume it will run on its own. Use an asynchronous consumer, inject the service into the component or deliberately pin a process service during startup.
-
-```mermaid
-flowchart TD
-    A["Catalog.method(...) "] --> B{"Pinned instance?"}
-    B -->|Yes| C["Direct service attribute access"]
-    C --> D["Sync method: value / async method: coroutine"]
-    B -->|No| E["Build deferred call"]
-    E --> F["await or enter async context"]
-    F --> G["await Catalog.resolve()"]
-    G --> H["Invoke service attribute"]
-    H --> I["Await result if awaitable"]
-```
+The metaclass caches dispatch functions for up to 1,024 facade-class/member pairs. That cache does not make the service a singleton. Missing Python protocol names such as `__wrapped__` raise `AttributeError`.
 
 ### Attributes and context managers
 
-With a pinned instance, non-callable attributes are also read directly. Without pinning, the dispatcher is still a function: resolve the instance and read its attribute there to avoid these differences.
+An unpinned plain attribute uses callable syntax, such as `await DocsProviderCatalog.ready()`. Once pinned, read it directly as `DocsProviderCatalog.ready`.
 
-```python
-from app.facades.catalog import Catalog
-
-
-async def catalog_names() -> list[str]:
-    service = await Catalog.resolve()
-    return service.names()
-```
-
-A deferred call also supports `async with` when the service method directly returns an asynchronous context manager. The facade resolves the service and delegates to `__aenter__()` and `__aexit__()`; it does not turn a synchronous context or an arbitrary coroutine into an asynchronous context manager.
-
-For example, a custom service can define:
-
-```python
-from contextlib import asynccontextmanager
-from collections.abc import AsyncGenerator
-
-
-class CatalogSession:
-    @asynccontextmanager
-    async def open(self) -> AsyncGenerator[dict[str, bool]]:
-        state = {"active": True}
-        try:
-            yield state
-        finally:
-            state["active"] = False
-```
-
-A facade whose accessor resolves `CatalogSession` allows `async with CatalogSessionFacade.open() as state:`. This example's `open()` returns the manager directly because it is decorated with `asynccontextmanager`; it does not need awaiting before entering the context. Full registration for a facade using this service follows the same pattern as `Catalog`.
+For a method that **directly returns** an async context manager, the unpinned dispatcher supports `async with MyFacade.open(...) as resource:`. A factory decorated by `@asynccontextmanager` has that shape. This path enters the returned manager directly; it does not first await a coroutine that would return a manager. After pinning, follow the service's own context-manager API.
 
 <a id="facade-resolve"></a>
 
 ## `resolve()`: obtain the container instance
 
-```python
-@classmethod
-async def resolve(cls, *args: object, **kwargs: object) -> object:
-    ...
-```
-
-Delegates to `await app.make(accessor, *args, **kwargs)` and returns the service. Additional arguments belong to service resolution or construction, rather than to one of its methods. Normal calls such as `Catalog.names(...)` forward arguments to the method, not to the instance's constructor.
-
-`resolve()` preserves the binding's lifetime and still consults the container when the facade is pinned. Explicit resolution and pinned attribute access are therefore distinct paths; replacing a binding does not update an already pinned instance automatically.
-
-The facade obtains the shared application lazily and checks `app.isBooted`. If it has not been created yet, it raises `RuntimeError` asking you to boot the application. That flag confirms registration and configuration: when a consumer needs services prepared by `boot()`, await the relevant component's full startup.
-
-An unknown alias produces the container's resolution error; invalid dependencies and missing methods propagate their errors. The facade does not turn them into HTTP responses or hide them.
+`await MyFacade.resolve(*args, **kwargs)` calls the current application's `make(accessor, *args, **kwargs)` **each time, even while pinned**. It returns the service, not the facade. Resolution requires a created application and raises `RuntimeError` otherwise. The creation guard does not await eager provider startup; rely on the CLI/HTTP lifecycle or the host's completed startup when initialization matters. Deferred resolution waits for its provider's initialization as described in [providers](/en/application/container/providers#provider-deferred).
 
 <a id="facade-pin"></a>
 
 ## `pin()`: retain a process instance
 
-```python
-@classmethod
-async def pin(cls) -> None:
-    ...
-```
-
-Resolves the service without arguments and retains that instance on the facade class. Subsequent attribute reads access it directly. Returns `None` and propagates resolution errors.
-
-Use it in the provider's `async boot()` when the service should be reused as process state and its API includes synchronous methods. Registering a singleton **does not automatically pin a custom facade**; the example's provider performs both steps.
-
-Do not pin a request- or command-dependent service on a normal `Facade`. Even with a `transient` or `scoped` binding, pinning retains a single instance and exposes it to subsequent calls. Choose an unpinned facade to preserve independent resolutions or `ScopedFacade` for state published in a scope.
+The command below temporarily pins only the custom catalog facade and restores it in `finally`. A provider can pin its own singleton during asynchronous `boot()` if all consumers need direct access; preparing that service remains the provider's responsibility.
 
 <a id="facade-unpin"></a>
 
 ## `unpin()`: return to deferred dispatch
 
-```python
-@classmethod
-def unpin(cls) -> None:
-    ...
-```
-
-Clears only that facade's pinned reference and returns `None`. It can be called repeatedly. It does not remove the binding, release the service's resources or clear a singleton retained by the container. A later call resolves according to the registered lifetime again.
-
-During a test that changes a binding, call `unpin()` and pin the instance again when appropriate, or use explicit `resolve()`. There is no public `Facade.reset()` method that globally resets the application and all its services.
+`MyFacade.unpin()` is synchronous and clears the facade's retained reference. It does not remove the container binding, evict its singleton cache or close the service. Later forwarded calls use deferred resolution again. It is safe to repeat for an already unpinned ordinary facade.
 
 <a id="scoped-facade"></a>
 <a id="scoped-facade-meta"></a>
 
 ## Scope facades: `ScopedFacade`
 
-Import the base from its module:
+`ScopedFacade` reads an instance **already published** under its exact accessor key in the current active scope. It does not call `make()` or search global aliases for you. The catalog provider registered `ProviderOperation` as scoped; materialize it inside the command's existing scope before facade access.
+
+Save `app/facades/docs_provider_operation.py`:
 
 ```python
+"""Read the state already materialized in the command scope."""
+
+from app.services.provider_catalog import ProviderOperation
 from orionis.container.facades.facade import ScopedFacade
+
+
+class DocsProviderOperation(ScopedFacade):
+    """Expose the current command's operation state."""
+
+    @classmethod
+    def getFacadeAccessor(cls) -> type[ProviderOperation]:
+        """Return the exact key stored in the current scope.
+
+        Returns
+        -------
+        type[ProviderOperation]
+            Scoped binding contract.
+        """
+        return ProviderOperation
 ```
 
-`ScopedFacade` looks for a service **already published** under its accessor in the active scope. It does not call `make()`, construct services automatically or retain a global instance. This is how the HTTP session facade reads the current request's session.
-
-The following independent example illustrates a manual scope lifecycle. Normal HTTP and CLI execution already has [kernel-managed scopes](/en/application/container/scopes-and-concurrency).
+Save `app/console/commands/docs_provider_facades_command.py`:
 
 ```python
-from orionis.container.facades.facade import ScopedFacade
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Compare unpinned, pinned and scoped custom facades."""
+
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+from app.facades.docs_provider_operation import DocsProviderOperation
+from app.services.provider_catalog import IProviderCatalog, ProviderOperation
+from orionis.console.base import BaseCommand
 from orionis.foundation.contracts.application import IApplication
 
 
-class OperationState:
-    def __init__(self, identifier: str) -> None:
-        self.identifier = identifier
+class DocsProviderFacadesCommand(BaseCommand):
+    """Use custom facades inside the existing CLI scope."""
 
+    signature: str = "docs:provider-facades"
+    description: str = "Check custom facade dispatch."
+    timestamps: bool = False
 
-class CurrentOperation(ScopedFacade):
-    @classmethod
-    def getFacadeAccessor(cls) -> type:
-        return OperationState
+    async def handle(self, app: IApplication) -> int:
+        """Observe each access pattern without changing framework facades.
 
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplied by dependency injection.
 
-async def read_operation(app: IApplication) -> str:
-    async with app.beginScope():
-        app.instance(OperationState, OperationState("report-42"))
-        return CurrentOperation.identifier
+        Returns
+        -------
+        int
+            Zero after the facade assertions pass.
+        """
+        catalog = await app.make(IProviderCatalog)
+        assert await DocsProviderCatalog.resolve() is catalog
+        assert await DocsProviderCatalog.names() == ["book", "lamp"]
+        assert await DocsProviderCatalog.ready() is True
+        assert await DocsProviderCatalog.summary() == {"products": 2}
+        try:
+            await DocsProviderCatalog.pin()
+            assert DocsProviderCatalog.names() == ["book", "lamp"]
+            assert DocsProviderCatalog.ready is True
+            assert await DocsProviderCatalog.summary() == {"products": 2}
+            assert await DocsProviderCatalog.resolve() is catalog
+        finally:
+            DocsProviderCatalog.unpin()
+        operation = await app.make(ProviderOperation)
+        assert DocsProviderOperation.scopedInstance() is operation
+        assert await DocsProviderOperation.resolve() is operation
+        self.writeLine(DocsProviderOperation.label)
+        self.writeLine(", ".join(await DocsProviderCatalog.names()))
+        return 0
 ```
 
-The instance binding created inside this scope remains local. Outside the block, `CurrentOperation.identifier` raises `RuntimeError`. An asynchronous child that inherited the context likewise cannot continue accessing it after the owning scope closes.
+```shell
+uv run --no-sync orionis docs:provider-facades
+```
 
-Declaring only `app.scoped(OperationState, ...)` does not yet publish an instance for the facade: first construct it using `await app.make(OperationState)` inside the scope or publish it explicitly as in the example. Keep the contract accessor consistent with the stored key; `ScopedFacade` does not automatically translate global aliases when reading the local dictionary.
+Expected output: `provider-command`, then `book, lamp`; exit status `0`. Command discovery runs this handler on the current application and opens its scope. The explicit `app.make(ProviderOperation)` populates that scope's cache. A declaration with `scoped()` alone would not publish a ready instance for the facade.
+
+After the scope closes, facade access raises `RuntimeError`. An asynchronous child may inherit that same scope reference, but closing its owner also makes it unavailable to the child. Finish child tasks before the scope ends; scope exit does not close arbitrary service resources or take ownership of externally supplied tasks.
 
 <a id="scoped-facade-instance"></a>
 
 ### `ScopedFacade` API
 
-| Class method | Result and behavior |
+| Method | Behavior |
 | --- | --- |
-| `scopedInstance() -> object` | Returns the local service directly. Raises `RuntimeError` without an active scope or a non-null instance under the accessor. |
-| `async resolve(*_args: object, **_kwargs: object) -> object` | Returns `scopedInstance()`. Arguments are ignored; no service is constructed. |
-| `async pin() -> None` | Checks that the scope contains the service; does not pin it globally. |
-| `unpin() -> None` | Makes no change: the scope retains lifetime responsibility. |
+| `scopedInstance()` | Return the service directly; raise `RuntimeError` without an active scope and non-null entry. |
+| `await resolve(*args, **kwargs)` | Return `scopedInstance()`; arguments are ignored, nothing is constructed. |
+| `await pin()` | Validate that the scoped instance exists; retain no global reference. |
+| `unpin()` | Leave lifetime and entries with the scope. |
 
-Its metaclass returns the local service's attribute directly, like instance access. Consume synchronous method results directly and await asynchronous methods. Pinning is not required for this behavior.
+Forwarded attributes are returned directly from the local service: consume synchronous results directly and await asynchronous methods. This behavior needs no pinning.
 
 ## Choose an access pattern
 
-- **Contract injection:** when you want explicit dependencies and container-managed construction and lifetimes.
-- **Unpinned facade:** when every call should resolve according to the binding and the consumer can use `await`.
-- **Pinned facade:** for a deliberately shared process service prepared by its provider, preserving the service's synchronous or asynchronous API.
-- **`ScopedFacade`:** for a service that already belongs to the active scope and must become unavailable when it closes.
+- Use contract injection for explicit dependencies and container-managed construction.
+- Use an unpinned facade when the consumer can await resolution according to the binding.
+- Pin a custom facade only for a deliberately shared process instance.
+- Use `ScopedFacade` for state already materialized in the active scope.
 
-See also [Service providers](/en/application/container/providers) and [Register and invoke services](/en/application/container/bindings-and-invocation).
+See [bindings and invocation](/en/application/container/bindings-and-invocation) and [scopes and concurrency](/en/application/container/scopes-and-concurrency).

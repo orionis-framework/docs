@@ -5,9 +5,9 @@ editUrl: true
 lastUpdated: false
 ---
 
-This reference covers general project commands. Each example shows both execution alternatives; use the one matching your environment. Parameterless commands do not accept additional filters; all commands support `-h` / `--help`.
+This reference uses the **existing application**, its environment and configured paths. Run examples at its root with `uv run orionis`. Every command supports `-h` / `--help`; argument-free operations accept no extra filters.
 
-`serve` and `test` options take precedence over configuration values where their implementations consult them. Cleanup commands operate on specific resources and are not interchangeable.
+Inspect help before maintenance operations. `clear:cache`, log cleanup, `down` and `key:generate --force` change shared resources or application behavior. Each section explains its effects; these commands are not a sequence to run in full.
 
 <a id="command-about"></a>
 
@@ -20,21 +20,24 @@ Takes no arguments or command-specific options; automatic help remains available
 Display the name, installed version, description, author, Python requirement and framework links. This reports the running package and does not check remote updates.
 
 ```shell
-orionis about
-python -B reactor about
+uv run orionis about
 ```
 
 <a id="command-clear-cache"></a>
 
 ## clear:cache
 
+| Argument or option | Type | Value when omitted | Purpose |
+| --- | --- | --- | --- |
+| `--store` | str | `cache.default` | Select `file`, `memcached`, `memory`, `redis` or `database`. |
+
 Clear a named cache store, or use the configured default.
 
 Use `--store NAME` to select `file`, `memcached`, `memory`, `redis`, or `database`. Omitting it clears the configured default. The command returns `0` when the selected store confirms the clear and `1` for a false result or a recognized backend error. Other exceptions propagate. The memory store belongs to the running process, so clearing it from the CLI leaves other workers’ memory stores intact.
 
 ```shell
-orionis clear:cache
-python -B reactor clear:cache --store=file
+uv run orionis clear:cache
+uv run orionis clear:cache --store=file
 ```
 
 <a id="command-clear-logs"></a>
@@ -48,8 +51,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Close `ILogger` first, remove `.log` / `.log.gz` below `storage_logs`, and also handle configured channel `path` values outside that directory (including dynamic filename suffixes). A dynamic directory containing `{suffix}` is reported as an error rather than cleared. Report removed counts and return `1` if any path fails.
 
 ```shell
-orionis clear:logs
-python -B reactor clear:logs
+uv run orionis clear:logs
 ```
 
 <a id="command-clear-testing"></a>
@@ -63,8 +65,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Recursively remove `.json` files beneath `storage_framework/cache/testing`. Test source files are retained and the runner is not started. Report the count and return `1` on deletion errors.
 
 ```shell
-orionis clear:testing
-python -B reactor clear:testing
+uv run orionis clear:testing
 ```
 
 <a id="command-clear-views"></a>
@@ -78,8 +79,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Read `view.cache_path` and recursively remove files ending in `.cache` beneath it. Relative paths are resolved against the application root. If the setting is `None`, report disabled caching and return `0`; an invalid path type or deletion errors returns `1`. Source templates are retained.
 
 ```shell
-orionis clear:views
-python -B reactor clear:views
+uv run orionis clear:views
 ```
 
 <a id="command-down"></a>
@@ -93,8 +93,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Write `down` to `storage_framework/maintenance` using a temporary file and a `FileLock`-protected replacement. HTTP middleware reads this shared marker. The command does not stop HTTP processes or queue/scheduler workers. Return `0` on persistence or `1` on filesystem errors.
 
 ```shell
-orionis down
-python -B reactor down
+uv run orionis down
 ```
 
 <a id="command-env"></a>
@@ -108,8 +107,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Read and print the `app.env` configuration value. It takes no environment name and does not edit `.env`.
 
 ```shell
-orionis env
-python -B reactor env
+uv run orionis env
 ```
 
 <a id="command-key-generate"></a>
@@ -120,13 +118,12 @@ Generate and persist the application encryption key.
 
 | Argument or option | Type and presence | Effective value when omitted | Purpose |
 |---|---|---|---|
-| `--force` | Flag, optional | `False` | Bypass confirmation (db:wipe) or replace APP_KEY (key:generate). |
+| `--force` | Flag, optional | `False` | Replace the existing APP_KEY without asking for confirmation. |
 
 Read `app.cipher` (falling back to `AES_256_GCM`), generate a valid key and save it through `Env.set("APP_KEY", ...)`. An existing `APP_KEY` is preserved with status `0`; enable `--force` (default `False`) to replace it. Persistence failures return `1`. Replacement affects data encrypted with the previous key: consult the encryption guide before using `--force` on an existing application.
 
 ```shell
-orionis key:generate
-python -B reactor key:generate
+uv run orionis key:generate
 ```
 
 <a id="command-list"></a>
@@ -137,11 +134,10 @@ List Reactor's loaded command registry.
 
 Takes no arguments or command-specific options; automatic help remains available.
 
-Lists signatures and descriptions for native commands, discovered application commands and console routes. For example, the framework repository's `routes/console.py` registers `example:command` with the description `Print a random inspirational quote.` The usage panel includes `python reactor make:http-controller --help` as an example of how to inspect a command's options.
+Display signatures and descriptions for native commands, discovered application commands and route-defined commands. It takes no filters or command names as arguments. To inspect a signature's options, run that signature with `--help`.
 
 ```shell
-orionis list
-python -B reactor list
+uv run orionis list
 ```
 
 <a id="command-optimize"></a>
@@ -155,8 +151,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Walk project `.py` files and compile them in memory with `optimize=2`. It does not import modules, run tests, write bytecode or prewarm service caches. Virtual environments, `.git`, common caches, `node_modules`, `build`, `dist` and `*.egg-info` directories are excluded. Return `1` on reading, traversal or compilation errors and `0` when all sources validate.
 
 ```shell
-orionis optimize
-python -B reactor optimize
+uv run orionis optimize
 ```
 
 <a id="command-optimize-clear"></a>
@@ -170,8 +165,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Remove `__pycache__` directories, `.pyc` / `.pyo` files, top-level `build`, `dist` and `*.egg-info`, and the `config`, `commands` and `routes` cache files beneath `app.compiledPath` (or `storage_framework/cache` when unset). Virtual environments and dependencies are excluded from bytecode traversal. To clear an application cache store, use `clear:cache` and optionally select it with `--store`. Cleanup groups are reported; return `1` if any removal fails, otherwise `0`. There is no `--dry-run` flag.
 
 ```shell
-orionis optimize:clear
-python -B reactor optimize:clear
+uv run orionis optimize:clear
 ```
 
 <a id="command-packages"></a>
@@ -193,58 +187,57 @@ Manifest lookup tries bundled Orionis first, then the source/editable framework 
 Run `uv pip install --python <current interpreter> -- <requirements>` without a shell. `uv` must be on PATH; connectivity is needed when packages are unavailable locally. Only that environment changes: the manifest and lockfile are not rewritten. Return the installer's positive status, `1` when `uv` is missing/an error occurs, or `130` when interrupted. For reproducibility, declare required project dependencies and update the lockfile.
 
 ```shell
-orionis packages --list
-python -B reactor packages --list
+uv run orionis packages --list
 ```
 
 <a id="command-route-list"></a>
 
 ## route:list
 
-Inspect registered HTTP and WebSocket routes.
+Inspect registered HTTP routes.
 
 Takes no arguments or command-specific options; automatic help remains available.
 
-The table shows the method, URI, name, action and compiled middleware for each route, sorted by URI. WebSocket registrations show `WEBSOCKET` in the `Method` column. It has no `--path`, `--method` or JSON-format flags. An empty registry reports the problem and returns `1`; a populated registry returns `0`.
+Load routes through `RouteLoader` and display method, URI, name, action and compiled middleware, ordered by path. It has no `--path`, `--method` or JSON-format flags. An empty registry reports the problem and returns `1`; a populated registry returns `0`.
 
 ```shell
-orionis route:list
-python -B reactor route:list
+uv run orionis route:list
 ```
 
 <a id="command-serve"></a>
 
 ## serve
 
-Start the application's Granian HTTP server.
+Start the application's Granian development server. Explicit options override the values in this table.
 
-| Argument or option | Type and presence | Effective value when omitted | Purpose |
-|---|---|---|---|
-| `--interface` / `-i` | str, optional | `rsgi` | Server HTTP interface. Choices: `rsgi`, `asgi`. |
-| `--host` | str | `app.host` | Bind address. Falls back to loopback in development and all interfaces in production. |
-| `--port` / `-p` | int | `app.port` | TCP port. Falls back to `8000`. |
-| `--log` | Flag, optional | `False` | Enable server logging at info level. |
+| Argument or option | Type | Value when omitted | Purpose |
+| --- | --- | --- | --- |
+| `--interface` / `-i` | str | `rsgi` | Select `rsgi` or `asgi`. |
+| `--host` | str | `app.host`, then `127.0.0.1` outside production or `0.0.0.0` in production | Bind address. |
+| `--port` / `-p` | int | `app.port`, then `8000` if unset | TCP port. |
+| `--log` | Flag | `False` | Enable Granian logs at level `info`. |
 | `--no-reload` | Flag | `False` | Disable automatic worker reload. |
-| `--export` | Flag | `False` | Print the resolved command for PowerShell on Windows or a POSIX shell on Linux. |
+| `--export` | Flag | `False` | Print the resolved invocation without starting the server. |
 
-Granian runs one development worker and reloads it when watched files change. With bootstrap compilation enabled, the supervisor watches the configured invalidation files and directories. It falls back to the application root when none exist or compilation is disabled. The watcher ignores framework storage and logs. Application, watched and public-disk paths can contain spaces on Windows and Linux.
+Reload is enabled outside production unless you pass `--no-reload`. It watches existing invalidation targets from compiled bootstrap; if unavailable, it watches the project root. Framework storage and log directories are excluded from reload. Paths containing spaces are passed as separate arguments and remain valid.
 
-Explicit CLI values override `app.host` and `app.port`. Production disables reload. Windows uses one worker with loop `auto`. On Linux the production worker count follows the CPU count available to the process and the loop is `uvloop`. `--log` enables info-level logs, otherwise production uses error-level logs and development disables them.
-
-For in-process Windows debugging, specify `--no-reload` with the debugger attached. Use `--export` to inspect the native command without starting a server. The public disk is mounted when its directory exists.
+Windows uses one worker and the `auto` loop. Elsewhere development uses one worker; production uses the available CPU count and the `uvloop` loop. Without `--log`, the launcher disables server logging in development and uses level `error` in production. Static mounting takes the directory and URL from the `public` disk when its directory exists.
 
 ```shell
-orionis serve --interface asgi --host 127.0.0.1 --port 8001
-python -B reactor serve --interface asgi --host 127.0.0.1 --port 8001
+uv run orionis serve --help
+uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload --export
+uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 ```
 
-Use `--host 0.0.0.0` to listen on every network interface; clients connect through the server's IP address or domain. The bind address and [HTTP CORS policy](/en/http/middleware#http-cors) are independent settings.
+The second command lets you inspect the invocation; the third keeps the server running. `--export` produces PowerShell syntax on Windows and POSIX shell syntax elsewhere. On Windows an attached debugger allows serving in-process when reload is disabled; the normal mode uses a separate worker. The launcher waits for shutdown before ending the console lifecycle. Stop the server with Ctrl+C.
 
-Press Ctrl+C once to stop the development server. The supervisor lets the active worker finish the configured shutdown hooks before exiting. During a reload the current worker shuts down before its replacement starts. A second interrupt can force a stuck child process to exit, which can interrupt cleanup. To diagnose a slow stop, check your [application lifecycle hooks](/en/application/lifecycle) and the resources they close.
+To bind all interfaces, select `--host 0.0.0.0` and connect through the server's IP address or domain. The bind address and [HTTP CORS](/en/http/middleware#http-cors) are independent settings. `serve` targets development; see [deployment](/en/deployment) for production operation.
 
 <a id="command-test"></a>
 
 ## test
+
+`tests` dispatches the native `test` runner when the application has no command registered as `tests`. A custom signature takes precedence; use `uv run orionis test` for this runner in that case. In the framework checkout both spellings run its public suite through an internal temporary application.
 
 Run application tests.
 
@@ -261,8 +254,7 @@ Run application tests.
 Omitted selection options are resolved through `config/testing.py`: `verbosity` (`2` in the base configuration), `fail_fast` (`False`), `start_dir` (`tests`), `file_pattern` (`test_*.py`) and `method_pattern` (`test*`). `--verbosity` / `-v` accepts `0`, `1` or `2` and rejects other integers. `--fail-fast` / `-f` takes an integer rather than acting as a flag: use `1` to stop at the first failure or `0` to continue. `--start-dir` / `-s`, `--file-pattern` and `--method-pattern` are strings. `--panel` keeps panels enabled; `--no-panel` disables them without taking a value. Return `1` when no tests produce results or any result fails/errors; return `0` for nonempty results without failures/errors.
 
 ```shell
-orionis test --start-dir tests --file-pattern "test_*.py" --method-pattern "test*" --verbosity 2 --fail-fast 0 --no-panel
-python -B reactor test --start-dir tests --file-pattern "test_*.py" --method-pattern "test*" --verbosity 2 --fail-fast 0 --no-panel
+uv run orionis tests --start-dir tests --file-pattern "test_*.py" --method-pattern "test*" --verbosity 2 --fail-fast 0 --no-panel
 ```
 
 An explicit Python file, such as `--start-dir tests/unit/test_price.py`, bypasses the filename glob. Relative paths resolve from the application root and must exist inside it. The method glob directly selects names, including `check*` when intentionally using that prefix. Discovery errors propagate; an empty suite is not a passing check. See [test discovery and reports](/en/testing/results-and-reference).
@@ -278,8 +270,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Write `up` to the same shared maintenance marker; it neither removes the file nor restarts processes. It uses the same protected replacement as `down`, returning `0` / `1` according to the outcome.
 
 ```shell
-orionis up
-python -B reactor up
+uv run orionis up
 ```
 
 See [Cache](/en/cache), [Views](/en/views), [Encryption](/en/cryptography/encryption) and [Testing](/en/testing) for related services. [Command caching](/en/console/command-cache) explains when Reactor's registry is rebuilt.

@@ -13,15 +13,30 @@ lastUpdated: false
 
 Este comando configura sus atributos públicos `total` y `bar_width` antes de empezar:
 
+Guarda en `app/console/commands/process_batch_command.py` dentro de la aplicación existente:
+
 ```python
+"""Process a small batch with progress output."""
+
 from orionis.console.base import BaseCommand
 
 
 class ProcessBatchCommand(BaseCommand):
-    signature = "app:process-batch"
-    description = "Process a small batch with progress output."
+    """Process a small batch with progress output."""
+
+    timestamps: bool = False
+    signature: str = "docs:process-batch"
+    description: str = "Process a small batch with progress output."
 
     async def handle(self) -> int:
+        """
+        Process a small batch with progress output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         records = ["customer-1", "customer-2", "customer-3"]
         if not records:
             self.writeLine("No records to process")
@@ -30,13 +45,16 @@ class ProcessBatchCommand(BaseCommand):
         bar.total = len(records)
         bar.bar_width = 24
         bar.start()
-        for record in records:
-            # Replace this pause with the actual asynchronous operation.
+        for _record in records:
             await self.sleep(0.01)
             bar.advance()
         bar.finish()
         self.writeLine(f"Processed {len(records)} records")
         return 0
+```
+
+```shell
+uv run orionis docs:process-batch
 ```
 
 Sin ajustar sus atributos, `self.progressBar` utiliza `total=100` y `bar_width=50`. Repetir `self.progressBar.advance()` construye otra barra en cada iteración; utiliza siempre la referencia guardada en `bar`.
@@ -85,14 +103,41 @@ ProgressBar(total: int = 100, width: int = 50) -> None
 
 `total` representa el trabajo que equivale al 100 %; `width` es el número de caracteres. El constructor guarda los métodos de escritura y flush del stdout existente en ese momento. No crea una tarea en segundo plano, no persiste el progreso ni valida los argumentos.
 
-```python
-from orionis.console import ProgressBar
+Guarda en `app/console/commands/explicit_progress_command.py` dentro de la aplicación existente:
 
-bar = ProgressBar(total=3, width=24)
-bar.start()
-for _ in range(3):
-    bar.advance()
-bar.finish()
+```python
+"""Construct a progress bar explicitly."""
+
+from orionis.console import ProgressBar
+from orionis.console.base import BaseCommand
+
+
+class ExplicitProgressCommand(BaseCommand):
+    """Construct a progress bar explicitly."""
+
+    timestamps: bool = False
+    signature: str = "docs:explicit-progress"
+    description: str = "Construct a progress bar explicitly."
+
+    async def handle(self) -> int:
+        """
+        Construct a progress bar explicitly.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        bar = ProgressBar(total=3, width=24)
+        bar.start()
+        for _ in range(3):
+            bar.advance()
+        bar.finish()
+        return 0
+```
+
+```shell
+uv run orionis docs:explicit-progress
 ```
 
 Para mostrar resultados desde un comando utiliza los métodos heredados de [texto y tablas](/es/console/console-output); para solicitar información al usuario consulta [preguntas y entrada interactiva](/es/console/interactive-input).

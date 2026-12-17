@@ -17,23 +17,7 @@ The project entry point is **`bootstrap.app:app`**:
 - `app` is the instance created and exported by that module.
 - The final `app.create()` call prepares configuration and provider registration. The server completes HTTP startup.
 
-The following minimal bootstrap is an alternative to project configuration, showing the relationship between module and object. Keep the other options from the generated `bootstrap/app.py` when working on your actual application:
-
-```python
-from pathlib import Path
-from orionis import Application
-
-
-app = Application(base_path=Path(__file__).parent.parent)
-app.withRouting(
-    api="routes/api.py",
-    web="routes/web.py",
-    health="/up",
-)
-app.create()
-```
-
-The indicated route files must exist. Do not add another `Application` object in controllers or replace the instance with a factory function when using the generated entry point.
+Inspect the existing application's `bootstrap/app.py`: retain its exported `app` instance, final `create()` call, routes, providers and options. This guide needs no alternative bootstrap. Registered route files must exist. Use [the complete controller](/en/application#application-example) to observe the serving instance.
 
 <a id="entry-point-property"></a>
 
@@ -50,29 +34,33 @@ The method does not discover arbitrary variable names: its suffix is always `:ap
 Run one of these alternatives from the project root:
 
 ```shell
-orionis serve
-python -B reactor serve
+uv run orionis serve
 ```
 
 The effective default interface is `rsgi`. To select ASGI explicitly:
 
 ```shell
-orionis serve --interface asgi --port 8001
-python -B reactor serve --interface asgi --port 8001
+uv run orionis serve --interface asgi --port 8001
 ```
 
 To select RSGI explicitly:
 
 ```shell
-orionis serve --interface rsgi
-python -B reactor serve --interface rsgi
+uv run orionis serve --interface rsgi
 ```
 
-`--interface` has the `-i` alias and only accepts `asgi` or `rsgi`. `--port` has the `-p` alias. `--host` selects the bind address. The other command-specific options are `--log` and `--export`. See their effects and platform differences in the [complete `serve` reference](/en/console/built-in-application#command-serve).
+`--interface` has the `-i` alias and only accepts `asgi` or `rsgi`. `--port` has the `-p` alias. `--host` selects the bind address. The other command-specific options are `--log`, `--no-reload` and `--export`. See their effects and platform differences in the [complete `serve` reference](/en/console/built-in-application#command-serve).
 
-`serve` launches Granian with `app.entryPoint`. Command-line host and port take priority over `app.host` and `app.port`. When neither supplies a value, the port is 8000 and the bind address is `127.0.0.1` in development or `0.0.0.0` in production.
+`serve` prepares Granian using `app.entryPoint`. Explicit options override `app.host` and `app.port`; without application values, fallbacks are port `8000` and host `127.0.0.1` outside production or `0.0.0.0` in production. `--no-reload` disables reload, which is also disabled in production. Paths containing spaces remain valid.
 
-Normal execution uses a managed subprocess on Windows and replaces the process on Unix. Development reload runs in the native supervisor, including for project and watch paths containing spaces. With a Windows debugger attached, `--no-reload` selects the embedded worker, whose RSGI startup and shutdown run on the active loop. [Serve command options](/en/console/built-in-application#command-serve)
+```shell
+uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload --export
+uv run orionis serve --interface rsgi --host 127.0.0.1 --port 8001 --no-reload --export
+```
+
+`--export` lets you inspect the command without opening a socket. Choose an interface and omit `--export` to start one server, or use the server already running. Request `/api/demo/application-info` from [the complete example](/en/application#application-example), supplying any headers the application requires; both protocols expose the same fields and injection.
+
+The launcher keeps the CLI lifecycle active while supervising the HTTP worker. Windows uses one worker; elsewhere development uses one and production uses the available CPU count. On Windows an attached debugger with reload disabled allows serving in-process. Its RSGI variant awaits startup and shutdown on the active loop without nesting `run_until_complete()`. The launcher coordinates worker shutdown before returning; Ctrl+C requests that shutdown. See [serve](/en/console/built-in-application#command-serve) for all options and [deployment](/en/deployment) for production.
 
 <a id="asgi"></a>
 
@@ -80,7 +68,7 @@ Normal execution uses a managed subprocess on Windows and replaces the process o
 
 The application implements this signature:
 
-```python
+```text
 async def __call__(
     self,
     scope: dict,
@@ -118,7 +106,7 @@ On `lifespan.startup`, Orionis awaits eager providers, runs callbacks and prepar
 
 `lifespan.shutdown` runs shutdown callbacks, sends `lifespan.shutdown.complete` and returns. An ordinary error produces `lifespan.shutdown.failed`. Repeated startup within the same lifespan conversation is acknowledged without repeating callbacks. `lifespan.disconnect` ends that conversation, while unrecognized types are ignored.
 
-When driving ASGI from a test client or embedding it in a server, keep the lifespan conversation open, send `lifespan.startup` and wait for `lifespan.startup.complete` before sending the first request. Direct HTTP dispatch can attempt to build the kernel before asynchronous providers have booted. For example, loading a route that calls `Route.get(...).name(...)` requires the router provider to have pinned the facade. At the end, send `lifespan.shutdown` and wait for its acknowledgement.
+This duplicate-startup protection belongs to the lifespan conversation; it is not a global lock around every possible startup. If your server or tests omit lifespan, first dispatch can prepare the kernel, but does not replace HTTP startup callbacks.
 
 <a id="rsgi"></a>
 
@@ -126,7 +114,7 @@ When driving ASGI from a test client or embedding it in a server, keep the lifes
 
 RSGI uses the same instance's special methods:
 
-```python
+```text
 async def __rsgi__(
     self,
     scope: Scope,

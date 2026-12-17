@@ -5,11 +5,116 @@ editUrl: true
 lastUpdated: false
 ---
 
+This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
+
+
 Session authentication is intended for web applications where the browser retains a session cookie. The `session` guard restores the identity from server-side storage and exposes it for the request; the session cookie does not contain the user model or its password.
 
-This guide uses the defaults in `config/auth.py`. See [configuration and guards](/en/authentication/configuration-and-guards) when changing the model, login field or redirect destinations.
+This guide uses the defaults in the `auth` section, with optional editable configuration in `config/auth.py`. See [configuration and guards](/en/authentication/configuration-and-guards) when changing the model, login field or redirect destinations.
+
+## Integrate authentication into your current controllers
+
+Keep the model, identity provider and login flow your application already uses. Read identity and inject the manager into controllers or services as shown below. If sign-in already works, proceed directly to session and authorization operations; the manual form, account-creation service and Ada are reference implementations and optional checks, not a required login rebuild. Permissions are assigned explicitly by the guides that need them.
+
+## Read the identity and use dependency injection
+
+Always import the facade from `orionis.support.facades`. These reads are synchronous:
+
+| Call | Result |
+| --- | --- |
+| `Auth.user()` | The request's `IAuthenticatable` or `None`. |
+| `Auth.identifier()` | The identity's primary key or `None`. |
+| `Auth.check()` | `True` when the request is authenticated. |
+| `Auth.guest()` | `True` for a guest request. |
+| `Auth.context()` | Current `IAuthenticationContext`, implemented by `AuthenticationContext`. Read `isAuthenticated`, `isGuest`, `identity`, `guard`, `abilities` and `credentialId` as properties. `identifier()` returns the identity’s key or `None`. |
+
+Read or reacquire the context after login, logout or revocation. A retained context stops supplying identity and authorization when it is replaced, its scope closes or another scope uses it. Guard metadata can remain readable.
+
+The API is named `identifier()`; there is no `Auth.id()` alias. Any component executing within the request scope can read the identity. Do not retain a request's user in a global variable or shared service.
+
+Injecting `IAuthManager` is an alternative to the facade. Inject `IAuthenticationContext` to inspect the identity resolved for that request. For example, create `app/http/controllers/session_status_controller.py`:
+
+```python
+from orionis.auth.contracts import IAuthenticationContext, IAuthManager
+from orionis.http import JSONResponse, response
+from orionis.http.base import BaseController
+
+
+class SessionStatusController(BaseController):
+    """Expose the current session's authentication state."""
+
+    def __init__(self, auth: IAuthManager) -> None:
+        """
+        Initialize the controller with its injected collaborator.
+
+        Parameters
+        ----------
+        auth : IAuthManager
+            Authentication manager supplied by the container.
+
+        Returns
+        -------
+        None
+            Store the injected collaborator for subsequent actions.
+        """
+        self.auth = auth
+
+    async def show(self, context: IAuthenticationContext) -> JSONResponse:
+        """
+        Report the authentication state resolved for this request.
+
+        Parameters
+        ----------
+        context : IAuthenticationContext
+            Authentication context bound to the current request.
+
+        Returns
+        -------
+        JSONResponse
+            JSON containing the current identity and guard state.
+        """
+        return response.json({
+            "authenticated": self.auth.check(),
+            "identifier": self.auth.identifier(),
+            "guard": context.guard,
+        })
+```
+
+Register the action in `routes/web.py`:
+
+```python
+from app.http.controllers.session_status_controller import SessionStatusController
+from orionis.auth.middleware import AuthenticateSessionMiddleware
+from orionis.support.facades import Route
+
+
+Route.get("/account/session", [SessionStatusController, "show"]).middleware(
+    AuthenticateSessionMiddleware,
+)
+```
+
+The constructor receives the manager and the action receives the context through their annotations. Both consult the same request; there is no need to construct them or pass `Request` manually. `await auth.attempt(...)`, `await auth.login(identity)` and `await auth.logout()` have the same contract as their `Auth` equivalents.
 
 ## Prepare the identity and password
+
+**Reference for missing components.** Adapt only what the existing model or account service lacks. The later seeder is optional; skip it when using a test account you already control.
+
+Use your existing identity model, SQL connection and WEB login. Add the concerns, schema columns or routes below only where missing, after reviewing the current implementation. Keep the application's configured database, session storage, cookie and HTTPS policy; the examples do not require switching to SQLite.
+
+Use the existing server origin and preserve its Secure-cookie policy; use HTTPS when that policy requires it. Keep “Remember me” unchecked until configuring its separate secure-cookie setting below. Check that `bootstrap/app.py` registers `web="routes/web.py"` through `app.withRouting(...)` before `app.create()`. If it is already registered, retain it; editing a route file that bootstrap does not load has no effect.
+
+The files introduced below have distinct jobs:
+
+| File | Responsibility |
+| --- | --- |
+| `database/schemas/users_v1.py` and its application migration | Define and create the identity table. |
+| `app/models/user.py` | Expose its authentication and authorization identifiers. |
+| `app/services/account_creator.py` | Hash passwords before saving accounts. |
+| `database/seeders/s20261215000000_session_demo.py` | Prepare a local account through that service. |
+| `app/http/schemas/auth/login.py` | Validate submitted form fields. |
+| `app/http/controllers/auth/session_controller.py` | Perform login and logout. |
+| `routes/web.py` | Connect URLs, actions and access middleware. |
+| `resources/views/auth/*.html` | Render the form, private page and CSRF fields. |
 
 The model configured in `auth.identity.model` must implement `IAuthenticatable`. For an ORM model, use the `Authenticatable` mixin: it reads the primary key from model metadata and the password hash from `AUTH_PASSWORD`, which defaults to `"password"`.
 
@@ -25,6 +130,8 @@ from orionis.orm.schema.table import TableDefinition
 
 
 class User(Model, Authenticatable, Authorizable, MustVerifyEmail):
+    """Declare the application's authenticatable and verifiable identity."""
+
     table_definition: TableDefinition = USERS_V1
 
     casts: ClassVar[dict[str, str]] = {
@@ -45,7 +152,7 @@ Adapt the existing model; a second user model is unnecessary. Its table and migr
 | `active` | `attempt()` and persistent-login restoration require the boolean `True`. The cast matters when a driver returns numeric values. |
 | `remember_token` | Nullable column used for persistent login; the reference schema allocates 100 characters. |
 
-`Authorizable` adds role, permission and token operations; `MustVerifyEmail` adds email verification behavior. Neither replaces `Authenticatable`. See [authorization](/en/authentication/authorization) and [registration and recovery](/en/authentication/account-recovery).
+`Authorizable` supplies the owner type and identifier used by role, permission and token services; `MustVerifyEmail` marks accounts requiring the built-in verification workflow. Neither replaces `Authenticatable`. See [authorization](/en/authentication/authorization) and [registration and recovery](/en/authentication/account-recovery).
 
 The identity provider looks up only the configured username field and verifies the password using the hashing service. Adding `{"active": True}` or other filters to the credentials does not add query conditions.
 
@@ -57,18 +164,116 @@ from orionis.support.facades import Hash
 
 
 class AccountCreator:
+    """Create accounts from validated application data."""
+
     async def create(self, name: str, email: str, password: str) -> User:
-        return await User.create({
-            "name": name,
-            "email": email,
-            "password": await Hash.make(password),
-            "active": True,
-        })
+        """
+        Persist an active account with a hashed password.
+
+        Parameters
+        ----------
+        name : str
+            Validated display name for the account.
+        email : str
+            Validated email address supplied by the application.
+        password : str
+            Validated plaintext password to hash before persistence.
+
+        Returns
+        -------
+        User
+            Persisted account containing the encoded password hash.
+        """
+        user = await User.create(
+            {
+                "name": name,
+                "email": email,
+                "password": await Hash.make(password),
+                "active": True,
+            },
+        )
+        if user.getAuthIdentifier() is None:
+            message = "The account could not be persisted."
+            raise RuntimeError(message)
+        return user
 ```
 
 This service assumes already validated input and does not implement a complete registration or email verification workflow. Assigning a password does not hash it automatically. See [password storage](/en/cryptography/hashing/password-storage) for algorithm and cost settings.
 
+<a id="local-account"></a>
+
+### Prepare an account you can sign in with
+
+**Optional data for the Ada matrix.** If an authorized test account exists, use it with the current login and skip this seeder. Later examples using `ada@example.com` refer specifically to this synthetic account; adapt their identifiers when using another owned account. Never adopt somebody else’s account or run global seeders just to follow a guide.
+
+Save the service above before adding `database/seeders/s20261215000000_session_demo.py`. Use an unused seeder sequence after your existing seeders; [seeder discovery](/en/database/seeders#ordering-and-identity) explains how the filename is tracked.
+
+```python
+from app.models.user import User
+from app.services.account_creator import AccountCreator
+from orionis.database import Seeder
+
+
+class SessionDemoSeeder(Seeder):
+    """Prepare one local account without replacing existing credentials."""
+
+    def __init__(self, accounts: AccountCreator) -> None:
+        """
+        Retain the service that hashes and persists account credentials.
+
+        Parameters
+        ----------
+        accounts : AccountCreator
+            Application account service supplied by the container.
+
+        Returns
+        -------
+        None
+            Store the account creation dependency.
+        """
+        self.accounts = accounts
+
+    async def run(self) -> None:
+        """
+        Create the local demonstration account when its address is unused.
+
+        Returns
+        -------
+        None
+            Persist a new account or reject an address already in use.
+
+        Raises
+        ------
+        ValueError
+            If the exercise address already belongs to another account.
+        """
+        if await User.where("email", "ada@example.com").exists():
+            message = "Choose an unused session demonstration email address."
+            raise ValueError(message)
+        await self.accounts.create(
+            "Ada Lovelace",
+            "ada@example.com",
+            "LocalPassword123!",
+        )
+```
+
+The identity lookup column must have an enforced UNIQUE constraint. The preflight improves the message, while a strict insert rejects a simultaneous duplicate; it never changes another account's password or status.
+
+The container constructs the seeder and injects `AccountCreator`. Its `run()` receives no extra method parameters. From the project root, run:
+
+```bash
+uv run orionis migrate
+uv run orionis auth:migrate
+uv run orionis seed
+```
+
+`migrate` creates the application's `users` table; `auth:migrate` prepares permission, PAT and recovery storage; `seed` runs all pending application seeders, including this one. An existing table still needs its original migration history. Do not add another users-table migration to an already migrated application.
+
+For this local exercise, sign in as **`ada@example.com` / `LocalPassword123!`**. The seeder sets `active=True` deliberately so email verification is not needed to test sessions. These published demonstration credentials belong only in a disposable local application. If that address already exists, the seeder stops without adopting it. Choose an unused exercise address and update later PAT/middleware references consistently before first execution. Changing a seeder already recorded as applied does not run it again. A regular registration workflow is covered in [account verification](/en/authentication/account-recovery#email-verification).
+
 ## Build a login form and controller
+
+**Alternative when a login is missing.** Keep your current controller, routes, views and redirects when they already implement this flow. The complete set below shows how to add it when absent; `/login` and `/home` are this example’s conventions, not paths required by the guard.
 
 The following example defines its own routes. If your `routes/web.py` already calls `Route.auth()`, use the [built-in alternative](#use-the-built-in-routes) or replace those definitions before copying this example, to avoid duplicate `/login` and `/logout` routes.
 
@@ -83,12 +288,14 @@ from orionis.schemas.fields import Field, Nullable
 
 
 class LoginSchema(Schema):
+    """Validate the credentials submitted by the login form."""
+
     email: Field[str, Email()]
     password: Field[str, MinLength(8)]
     remember: Nullable[str] = None
 ```
 
-The kernel validates the payload and injects `LoginSchema` into the action. A checked HTML checkbox submits `"on"`; an unchecked checkbox omits the field. The example therefore compares that value explicitly instead of converting any string to `bool`. See [validation](/en/validation).
+The kernel validates the payload and injects `LoginSchema` into the action. A checked HTML checkbox submits `"on"`; an unchecked checkbox omits the field. The example therefore compares that value explicitly instead of converting any string to `bool`. The eight-character minimum is this form's policy; the identity provider also checks its credential limits. See [validation](/en/validation).
 
 ### Handle login, the private page and logout
 
@@ -102,10 +309,33 @@ from orionis.support.facades import Auth, View
 
 
 class SessionController(BaseController):
+    """Handle browser sign-in, private pages and sign-out."""
+
     async def loginForm(self) -> HttpResponse:
+        """
+        Render the browser sign-in form.
+
+        Returns
+        -------
+        HttpResponse
+            HTML sign-in form.
+        """
         return await View.make("auth.login")
 
     async def login(self, payload: LoginSchema) -> HttpResponse:
+        """
+        Authenticate the submitted credentials and redirect the browser.
+
+        Parameters
+        ----------
+        payload : LoginSchema
+            Validated credentials or recovery data supplied by the client.
+
+        Returns
+        -------
+        HttpResponse
+            Redirect to the private page or back to the form with errors.
+        """
         authenticated = await Auth.attempt(
             {"email": payload.email, "password": payload.password},
             remember=payload.remember == "on",
@@ -119,9 +349,25 @@ class SessionController(BaseController):
         return response.redirect("/home", 303)
 
     async def home(self) -> HttpResponse:
+        """
+        Render the authenticated account page.
+
+        Returns
+        -------
+        HttpResponse
+            HTML page for the authenticated identity.
+        """
         return await View.make("auth.home", user=Auth.user())
 
     async def logout(self) -> HttpResponse:
+        """
+        Invalidate the browser login and redirect to sign-in.
+
+        Returns
+        -------
+        HttpResponse
+            Redirect after clearing authentication state.
+        """
         await Auth.logout()
         return response.redirect("/login", 303)
 ```
@@ -213,12 +459,38 @@ Open `/login`, enter an existing account with a hashed password and submit the f
 
 The `auth()`, `old()` and `errors` helpers and `{% csrf %}` tag are included in the view engine. See [view globals](/en/views/globals) for their variants.
 
+<a id="try-the-session"></a>
+
+### Run the complete browser flow
+
+**Optional check of the reference form.** Use the current server and origin with an owned test account. If you kept another login or private page, use those application paths in this sequence; creating Ada or repeating migrations is unnecessary.
+
+Use the server and origin already running. Only if that process is stopped, the following is a local startup example; retain the project’s normal command, TLS and port:
+
+```bash
+uv run orionis serve
+```
+
+The links below use `http://localhost:8000` as a sample origin: replace it with your application’s origin and adapt `/login` and `/home` if its paths differ.
+
+1. Open `/home` in a private browser window. As a guest you receive `302` to `/login` with the configured redirect above. A client asking for JSON receives `401` instead.
+2. Open `/login`. The `200` HTML response supplies a session cookie and a hidden `_csrf` value from `{% csrf %}`. The browser stores the cookie and submits both automatically.
+3. Submit the credentials of your owned test account. Only for the optional Ada fixture, use `ada@example.com` and `LocalPassword123!`, leaving “Remember me” unchecked. This manual controller returns `303` to `/home`. The browser follows it and the page displays Ada's name and identifier. The server sends the rotated session cookie; the private form now contains a new CSRF token.
+4. Enter an incorrect password in a fresh guest session. The controller redirects to `/login` and shows the generic credential error. The same behavior covers unknown addresses and inactive accounts. Invalid field data is rejected before the action runs.
+5. Click **Sign out** on `/home`. The form sends `POST /logout` with the current CSRF value; `303` returns to `/login`. A later `/home` navigation no longer finds that authenticated session.
+
+For an HTTP client such as curl or Postman, retain the cookie jar across requests, first obtain `_csrf` from the GET form, and send it with `email` and `password` as form data on POST. After successful login, GET `/home` again and replace the saved CSRF value with the new form value before making another write. A stale or missing CSRF token produces `419`; sending only email and password is insufficient. Do not manually fabricate the session cookie.
+
+When using the built-in `Route.auth()` alternative, the same fields and rotation apply, but its stock login response is `302`, and stock logout redirects to `/`. Its home page is provided by your application, not registered by `Route.auth()`.
+
 ## What the session guard does
 
 `SessionGuard` implements `ISessionGuard` and uses the session attached to `request.state.session`. It does not create a separate authentication store.
 
 ```mermaid
 flowchart TD
+    accTitle: Browser session sign-in in Orionis
+    accDescr: The pipeline validates CSRF and credentials, rotates the session and restores identity on the next request.
     A["GET /login"] --> B["Session + CSRF token"]
     B --> C["Form with csrf"]
     C --> D["POST /login"]
@@ -264,55 +536,6 @@ The actual behavior is:
 
 The provider must be able to update `remember_token`; a missing column or persistence failure prevents issuance and raises `AuthException`. Do not read or construct the cookie manually.
 
-## Read the identity and use dependency injection
-
-Always import the facade from `orionis.support.facades`. These reads are synchronous:
-
-| Call | Result |
-| --- | --- |
-| `Auth.user()` | The request's `IAuthenticatable` or `None`. |
-| `Auth.identifier()` | The identity's primary key or `None`. |
-| `Auth.check()` | `True` when the request is authenticated. |
-| `Auth.guest()` | `True` for a guest request. |
-| `Auth.context()` | Current `IAuthenticationContext`, implemented by `AuthenticationContext`. Read `isAuthenticated`, `isGuest`, `identity`, `guard`, `abilities` and `credentialId` as properties. `identifier()` returns the identity’s key or `None`. |
-
-The API is named `identifier()`; there is no `Auth.id()` alias. Any component executing within the request scope can read the identity. Do not retain a request's user in a global variable or shared service.
-
-Injecting `IAuthManager` is an alternative to the facade. Inject `IAuthenticationContext` to inspect the identity resolved for that request. For example, create `app/http/controllers/session_status_controller.py`:
-
-```python
-from orionis.auth.contracts import IAuthenticationContext, IAuthManager
-from orionis.http import JSONResponse, response
-from orionis.http.base import BaseController
-
-
-class SessionStatusController(BaseController):
-    def __init__(self, auth: IAuthManager) -> None:
-        self.auth = auth
-
-    async def show(self, context: IAuthenticationContext) -> JSONResponse:
-        return response.json({
-            "authenticated": self.auth.check(),
-            "identifier": self.auth.identifier(),
-            "guard": context.guard,
-        })
-```
-
-Register the action in `routes/web.py`:
-
-```python
-from app.http.controllers.session_status_controller import SessionStatusController
-from orionis.auth.middleware import AuthenticateSessionMiddleware
-from orionis.support.facades import Route
-
-
-Route.get("/account/session", [SessionStatusController, "show"]).middleware(
-    AuthenticateSessionMiddleware,
-)
-```
-
-The constructor receives the manager and the action receives the context through their annotations. Both consult the same request; there is no need to construct them or pass `Request` manually. `await auth.attempt(...)`, `await auth.login(identity)` and `await auth.logout()` have the same contract as their `Auth` equivalents.
-
 ## Sign in an already verified identity and sign out
 
 `await Auth.login(identity)` starts a session for a persisted identity your application has verified through another trusted workflow. **It does not verify a password or `active` and does not issue a remembered credential**; do not call it with an unverified client-supplied identifier.
@@ -321,7 +544,7 @@ Unlike the synchronous low-level `SessionGuard.login(request, identity)` method,
 
 `await Auth.logout()` revokes the remembered credential, removes the identifier and fingerprint, invalidates the session and makes the current context a guest. Web middleware applies cookie deletion to the response. Deleting a variable, removing a cookie through JavaScript or redirecting to `/login` does not perform this lifecycle.
 
-The manager's `attempt()`, `login()` and `logout()` always use the session guard, even if `auth.default` is `"token"`. They require an active HTTP request; login additionally requires the web pipeline's session. For API clients, use [access tokens](/en/authentication/personal-access-tokens).
+The manager's `attempt()`, `login()` and `logout()` always use the session guard, even if `auth.default` is `"token"`. They require an active HTTP request; login additionally requires the web pipeline's session. For API clients, use [personal access tokens](/en/authentication/personal-access-tokens) or optional [JWT](/en/authentication/jwt).
 
 ## Use the built-in routes
 
@@ -343,43 +566,3 @@ See the [built-in routes and screens](/en/authentication/account-recovery) and [
 ### Identity contract accessors
 
 `Authenticatable` implements the model's identity accessors: `getAuthIdentifierName()` returns its primary-key attribute name, `getAuthIdentifier()` returns its value (or `None` when that attribute is unset), and `getAuthPassword()` returns the stored hash, or `""` when the attribute is absent or is not a string. These methods are synchronous. Set the class constant `AUTH_PASSWORD` when the hash uses a different model attribute; the default is `"password"`. Never include the result of `getAuthPassword()` in an HTTP response.
-
-## Change a signed-in user’s password
-
-For this example, check that your application provides `app.models.user.User` and the `resources/views/profile/index.html` template. The stock controller imports that model as soon as Python loads the routes. If your identity model lives elsewhere and your project has no module at that path, register your own controller before starting the server.
-
-From the application root, the following command checks the import and the default template path. For the sample layout it prints `ProfileController True`. A `ModuleNotFoundError` naming `app.models.user` identifies the missing application module.
-
-```sh
-uv run python -c "from pathlib import Path; from orionis.http.default.controllers.profile_controller import ProfileController; print(ProfileController.__name__, Path('resources/views/profile/index.html').is_file())"
-```
-
-The optional `ProfileController` reads the current identity from the session. Its `index` action passes `name` and `email` to `resources/views/profile/index.html`. Its `changePassword` action verifies the current password, hashes the new one and saves the account. These endpoints have their own routes. If your application already declares the profile routes, edit those declarations. Otherwise, add the following to `routes/web.py`:
-
-```python
-from orionis.auth.middleware import AuthenticateSessionMiddleware
-from orionis.http.default.controllers.profile_controller import ProfileController
-from orionis.support.facades import Route
-
-Route.group(
-    middleware=AuthenticateSessionMiddleware,
-    routes=[
-        Route.get("/profile", [ProfileController, "index"]).name("profile"),
-        Route.post("/profile/password", [ProfileController, "changePassword"]).name(
-            "profile.password",
-        ),
-    ],
-)
-```
-
-The controller expects the application’s `app.models.user.User` model with writable `password` and `remember_token` attributes. The profile form submits `current_password`, `password` and `password_confirmation` by POST and includes `{% csrf %}`. All three fields are required and accept up to 1,024 characters. The new password needs at least eight characters, including an ASCII uppercase letter, lowercase letter and digit. The confirmation must match.
-
-An incorrect current password redirects to `/profile` with an error for `current_password`. A successful save clears the stored remember token and logs the identity back in, rotating the session ID and CSRF token. The redirect carries the flash key `success`.
-
-## Integrate authentication with a scope
-
-Controllers normally read `Auth.context()` or inject `IAuthenticationContext`. Integrations that own a container scope can import `bind_auth_context` and `current_auth_context` from `orionis.auth.context`.
-
-`bind_auth_context(context)` publishes an already resolved `IAuthenticationContext` in the active scope. An authentication adapter must verify the credential before publishing an identity. Calling the function without an active scope raises `AuthException`.
-
-`current_auth_context()` reads that binding synchronously and returns the same object as `Auth.context()`. It returns a guest context when there is no active scope or the active scope has no authentication context.

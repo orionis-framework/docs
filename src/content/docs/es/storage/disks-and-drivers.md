@@ -5,6 +5,10 @@ editUrl: true
 lastUpdated: false
 ---
 
+Los bloques de configuración siguientes son referencias para adaptar opciones de tu aplicación cuando esa sea tu intención. Integra únicamente los campos necesarios en sus fábricas existentes; conserva las demás conexiones, discos, credenciales y el predeterminado actual. No reemplaces un archivo de configuración completo ni cambies el backend compartido para ejecutar un ejercicio.
+
+Comienza con el [contexto de la aplicación existente](/es/storage#storage-demo). Los ejemplos cloud son configuraciones de despliegue para recursos y permisos que debes provisionar: no crean cuentas, buckets ni contenedores. Los ejemplos locales y en memoria no requieren extras. Los placeholders de credenciales no son valores funcionales.
+
 Un **disco** es una entrada de `config/filesystems.py`: identifica la configuración que seleccionas con `Storage.disk("s3")`. Un **driver** implementa sus operaciones: decide dónde viven los archivos y cómo se leen, escriben o publican. Varios discos pueden utilizar el mismo driver; `local` y `public` usan `local` con raíces diferentes.
 
 ## Drivers disponibles
@@ -23,18 +27,20 @@ Las entradas incluidas son `local`, `public`, `s3`, `azure` y `gcs`. `memory` es
 
 <a id="packages"></a>
 
-## Instalar dependencias con Reactor
+<a id="instalar-dependencias-con-reactor"></a>
+
+## Instalar dependencias opcionales con uv
 
 Desde la raíz de tu aplicación, con el Python de su entorno:
 
 ```bash
-python -B reactor packages
+uv run orionis packages
 ```
 
-Su alternativa directa es:
+Para consultar el catálogo sin instalar:
 
 ```bash
-orionis packages
+uv run orionis packages --list
 ```
 
 El comando lee los extras y grupos de dependencias del manifiesto de Orionis, muestra un catálogo numerado y permite seleccionar nombres o números separados por espacios o comas. Después solicita confirmación; `0` cancela. Prioriza el manifiesto incluido con el framework o su repositorio y utiliza el `pyproject.toml` de la aplicación como alternativa si aquellos no existen.
@@ -51,30 +57,24 @@ packages [options ...] [--list] [--yes | -y]
 | `-h`, `--help` | — | Muestra la ayuda del comando. |
 
 ```bash
-python -B reactor packages --list
-python -B reactor packages s3 --yes
-python -B reactor packages azure --yes
-python -B reactor packages gcs --yes
+uv run orionis packages --list
+uv run orionis packages s3 --yes
+uv run orionis packages azure --yes
+uv run orionis packages gcs --yes
 ```
 
 Puedes instalar varios extras juntos. `storage` reúne los tres SDK cloud:
 
 ```bash
-python -B reactor packages extra:s3 extra:gcs -y
-python -B reactor packages storage --yes
-orionis packages storage --yes
+uv run orionis packages extra:s3 extra:gcs -y
+uv run orionis packages storage --yes
 ```
 
 En una terminal no interactiva debes indicar las opciones y `--yes`. Sin selección, el comando solo muestra el catálogo; con opciones pero sin confirmación termina con error. También rechaza nombres desconocidos, números fuera del catálogo y nombres ambiguos. Para automatizar, utiliza nombres en vez de posiciones numéricas.
 
-`uv` debe estar disponible en `PATH`. Reactor ejecuta `uv pip install --python <intérprete de Reactor> -- <dependencias>`: instala en el entorno del Python que ejecuta el comando y elimina requisitos duplicados. No modifica las dependencias declaradas de la aplicación ni actualiza `uv.lock`. Para declarar el extra en un proyecto administrado con uv, utiliza la alternativa correspondiente:
+`uv` debe estar disponible en `PATH`. El comando ejecuta `uv pip install --python <intérprete de Reactor> -- <dependencias>`: instala en el entorno del Python que ejecuta el comando y elimina requisitos duplicados. No modifica las dependencias declaradas de la aplicación ni actualiza `uv.lock`. La declaración persistente en el proyecto es un cambio deliberado de dependencias separado:
 
-```bash
-uv add "orionis[s3]"
-uv add "orionis[azure]"
-uv add "orionis[gcs]"
-uv add "orionis[storage]"
-```
+Para declarar la dependencia de forma persistente, añade solo el extra elegido (`s3`, `azure`, `gcs` o `storage`) a la dependencia `orionis` existente y conserva su restricción de versión actual. Resuelve el lockfile mediante el flujo habitual del proyecto. Un driver ya configurado con su SDK instalado no requiere cambios de dependencias.
 
 Instalar un extra no cambia `FILESYSTEM_DISK`, no configura credenciales ni crea buckets o contenedores.
 
@@ -97,7 +97,17 @@ from orionis.support.facades import Storage
 
 
 class ManifestController:
+    """Write a synthetic public manifest and return its location."""
+
     async def publish(self) -> JSONResponse:
+        """Write the synthetic manifest without configuring HTTP publication.
+
+        Returns
+        -------
+        JSONResponse
+            Result of the documented storage operation.
+        """
+        await Storage.pin()
         manifest = await Storage.disk("public").put(
             "build/manifest.json",
             '{"ready": true}',
@@ -121,6 +131,13 @@ from orionis.foundation.config.filesystems import Disks, Local
 
 
 def memory_disks() -> Disks:
+    """Build filesystem entries with an ephemeral local driver.
+
+    Returns
+    -------
+    Disks
+        Result of the documented storage operation.
+    """
     return Disks(local=Local(driver="memory", path="storage/app/private"))
 ```
 
@@ -146,7 +163,7 @@ El driver entrega credenciales explícitas a boto3 únicamente cuando **ambas** 
 
 ```dotenv
 S3_ENDPOINT=http://localhost:9000
-S3_USE_PATH_STYLE_ENDPOINT=true
+S3_USE_PATH_STYLE_ENDPOINT=bool:true
 ```
 
 `endpoint` configura la API; `url` cambia únicamente la dirección pública generada. `url()` prioriza `S3_URL`, después compone `<endpoint>/<bucket>/<archivo>` y, sin ambos, `https://<bucket>.s3.<region>.amazonaws.com/<archivo>`. Construirla no utiliza el SDK.
@@ -165,7 +182,7 @@ AZURE_CONNECTION_STRING="DefaultEndpointsProtocol=https;AccountName=exampleaccou
 AZURE_CONTAINER=documents
 ```
 
-También puedes dejar vacía `AZURE_CONNECTION_STRING` y configurar `AZURE_ACCOUNT_NAME`, `AZURE_ACCOUNT_KEY` y `AZURE_CONTAINER`. La cadena tiene prioridad para crear el cliente. El driver extrae su nombre y clave de cuenta si los campos correspondientes están vacíos.
+También puedes omitir `AZURE_CONNECTION_STRING` o usar `str:` y configurar `AZURE_ACCOUNT_NAME`, `AZURE_ACCOUNT_KEY` y `AZURE_CONTAINER`. La cadena tiene prioridad para crear el cliente. El driver extrae su nombre y clave de cuenta si los campos correspondientes están vacíos.
 
 `url()` prioriza `AZURE_URL`; sin ella compone `https://<cuenta>.blob.core.windows.net/<contenedor>/<archivo>`. Sin cadena de conexión el cliente utiliza el endpoint de cuenta y la clave indicada, o `None` si falta.
 
@@ -213,6 +230,13 @@ from orionis.foundation.config.filesystems import Disks, Local
 
 
 def scratch_disks() -> Disks:
+    """Select the custom scratch driver for the local entry.
+
+    Returns
+    -------
+    Disks
+        Result of the documented storage operation.
+    """
     return Disks(local=Local(driver="scratch", path="storage/app/private"))
 ```
 
@@ -227,7 +251,16 @@ from orionis.storage.contracts import IStorageManager
 
 
 class StorageDriversProvider(ServiceProvider):
+    """Register the custom storage implementation during startup."""
+
     async def boot(self) -> None:
+        """Resolve storage and register the synchronous driver factory.
+
+        Returns
+        -------
+        None
+            Result of the documented storage operation.
+        """
         storage: IStorageManager = await self.app.make(IStorageManager)
         storage.extend("scratch", lambda config: MemoryStorageDriver())
 ```
@@ -239,3 +272,68 @@ La fábrica no es una corrutina ni recibe la aplicación; puede capturar depende
 La fábrica tiene prioridad sobre los drivers incorporados, incluso si reutiliza un nombre existente. `extend()` vacía la caché para resoluciones posteriores; referencias a discos o archivos ya conservadas mantienen el driver anterior. Registra extensiones durante el arranque, antes de atender peticiones.
 
 Continúa con la [configuración completa](/es/storage/configuration) y las [operaciones sobre archivos y directorios](/es/storage/files-and-directories).
+
+Los fragmentos `memory_disks()` y `scratch_disks()` son alternativas para el campo `disks` de `config/filesystems.py`, usando el archivo completo de [configuración](/es/storage/configuration#personalizar-configfilesystemspy). Define una de esas funciones antes de `BootstrapFilesystems` y utiliza `disks: Disks | dict = field(default_factory=memory_disks)` o `field(default_factory=scratch_disks)`; conserva las importaciones `dataclass` y `field` y el campo `default` del archivo. No agregues un disco llamado `memory` o `scratch`. Para `scratch`, guarda el provider como `app/providers/storage_drivers_provider.py`, impórtalo en `bootstrap/app.py` y añádelo al `app.withProviders(...)` existente antes del arranque. En una aplicación que use estos overrides, las escrituras locales son efímeras.
+
+Los ejemplos cloud describen el contrato del driver; no acreditan conectividad ni permisos reales. Antes de desplegar, comprueba escritura, lectura, borrado, ACL y firma con recursos propios y las credenciales del entorno objetivo.
+
+## Verificar un objeto remoto con la API común
+
+Después de instalar el extra correspondiente, provisionar el recurso y configurar uno de los bloques cloud anteriores, guarda `app/console/commands/storage_cloud_command.py` con este módulo. Conserva `FILESYSTEM_DISK`; selecciona el disco preparado mediante `--disk s3`, `--disk azure` o `--disk gcs`. Ejecuta `uv run orionis storage:cloud-demo --disk s3` únicamente en tu entorno de prueba cloud preparado:
+
+```python
+"""Verify an owned cloud object through the configured default disk."""
+
+from typing import ClassVar
+from uuid import uuid4
+
+from orionis.console.args.argument import Argument
+
+from orionis.console.base import BaseCommand
+from orionis.storage.contracts import IStorageManager
+
+
+class StorageCloudCommand(BaseCommand):
+    """Write and read one synthetic object before removing only that object."""
+
+    signature: str = "storage:cloud-demo"
+    arguments: ClassVar[list[Argument]] = [Argument(
+        name_or_flags="--disk", type_=str, required=True,
+        choices=("s3", "azure", "gcs"), dest="disk",
+        help="Configured cloud disk to check without changing the default.",
+    )]
+    description: str = "Verify an explicitly selected configured cloud disk."
+    timestamps: bool = False
+
+    async def handle(self, storage: IStorageManager) -> int:
+        """Use the selected cloud disk with its provisioned resources and credentials.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Application manager retaining its existing default and configured cloud disks.
+
+        Returns
+        -------
+        int
+            Zero after the write, read and cleanup succeed.
+        """
+        disk = storage.disk(self.getArgument("disk"))
+        if disk.name() not in {"s3", "azure", "gcs"}:
+            raise ValueError("Select a configured cloud disk with --disk")
+        file = await disk.put(f"orionis-docs-check/{uuid4().hex}.txt", b"cloud check")
+        try:
+            assert await file.read() == b"cloud check"
+            self.writeLine(f"disk={disk.name()}")
+            self.writeLine(f"path={file.path()}")
+            self.writeLine(f"bytes={await file.size()}")
+        finally:
+            await file.delete()
+        return 0
+```
+
+La salida incluye el disco elegido, una clave única bajo `orionis-docs-check/` y `bytes=11`. El comando no solicita publicación pública ni genera un enlace firmado; necesita permisos de escritura, lectura, metadatos y borrado. El `finally` intenta borrar solo su propio objeto si el guardado devolvió una referencia. Si un servicio falla durante escritura o limpieza, revisa el recurso: no existe rollback automático y puede quedar un objeto. No imprimas credenciales ni URLs firmadas en logs públicos. Este módulo no se ha ejecutado contra cuentas reales como parte de la validación de la documentación.
+
+Azure no crea automáticamente un `DefaultAzureCredential`; fuera de la cadena de conexión utiliza la clave de cuenta suministrada o `None` para el SDK. Si la lectura de la política del contenedor falla con un error HTTP de Azure, `visibility()` informa el fallo al sistema de observabilidad y devuelve `private`; ese valor no demuestra que una política se haya comprobado con éxito. En S3, las credenciales explícitas solo incluyen key/secret: para roles o credenciales temporales utiliza la cadena nativa de boto3, sin inventar opciones `S3_*` no declaradas.
+
+El manager publica un único disco por nombre aun con resoluciones concurrentes desde threads. Esto no hace intercambiables los loops asíncronos de un driver ni crea locks de negocio. Los movimientos cloud copian y después borran: un fallo al borrar puede dejar ambas claves. No hay transacciones multiarchivo ni una operación común de compare-and-swap; usa una estrategia propia para escrituras concurrentes sobre la misma clave.

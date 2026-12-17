@@ -20,7 +20,16 @@ from orionis.support.facades import Route
 
 
 class CreateProductController(BaseController):
+    """Return the product creation example."""
+
     async def __call__(self) -> JSONResponse:
+        """Return the created product and its location.
+
+        Returns
+        -------
+        JSONResponse
+            Return the created product and its location.
+        """
         return response.json(
             {"id": 7, "name": "Notebook"},
             status_code=201,
@@ -31,13 +40,13 @@ class CreateProductController(BaseController):
 Route.post("/responses/products", CreateProductController)
 ```
 
-Guarda el ejemplo en el archivo de rutas API configurado, normalmente `routes/api.py`, o separa el controlador en `app/http/controllers` e impórtalo desde ese archivo. En los siguientes ejemplos, registra cada handler junto a su `Route`.
+Integra esta acción en un controlador existente adecuado o en el archivo API que tu aplicación ya registra, normalmente `routes/api.py`. Conserva un solo registro para el método/path del ejemplo y los demás endpoints. El proceso HTTP actual entrega la respuesta; los fragmentos independientes de la factoría pueden utilizarse dentro de tus acciones o servicios reales.
 
 ```bash
-curl -i -X POST http://localhost:8000/responses/products
+curl -i -X POST http://127.0.0.1:8000/responses/products
 ```
 
-La respuesta tiene estado `201`, `Content-Type: application/json; charset=utf-8`, `Location: /products/7` y cuerpo `{"id":7,"name":"Notebook"}`. Usa la dirección que indique tu servidor; en PowerShell puedes utilizar `curl.exe` si `curl` es un alias.
+La comprobación curl opcional apunta a la aplicación existente: sustituye el origen local ilustrativo por su origen real y prefijo de despliegue. Esta acción devuelve estado `201`, `Content-Type: application/json; charset=utf-8`, `Location: /products/7` y cuerpo `{"id":7,"name":"Notebook"}`. En PowerShell utiliza `curl.exe` si `curl` es un alias.
 
 También puedes construir la clase directamente: `JSONResponse(content, status_code=201, headers=...)`. La fábrica permite mantener una única importación al trabajar con diferentes representaciones.
 
@@ -89,7 +98,7 @@ Estas clases, `ResponseFactory`, `ResponseTemplate`, `ServerSentEvent`, `HttpRes
 | `background` | `BackgroundTask` o `BackgroundTasks`; `None` por defecto. Se espera después de una entrega correcta. |
 | `media_type` | Disponible en make, stream y file; `None` por defecto. File lo infiere si falta. |
 
-`download()` no expone `status_code` ni `chunk_size`; utiliza `file()` o `FileResponse` si necesitas configurarlos. `view(template, **context)` recibe variables de plantilla, no los argumentos comunes anteriores.
+`download()` utiliza el estado 200 y no expone `chunk_size`. Para controlar esos valores utiliza `file()` o `FileResponse`. `view()` acepta `status_code`, `headers`, `background` y `context` por nombre, además de las variables de plantilla.
 
 Si prefieres constantes de estado, importa `HTTPStatus` desde `orionis.http.enums`, por ejemplo `status_code=HTTPStatus.CREATED`.
 
@@ -104,22 +113,15 @@ En `Response`, `response.make()` y `ResponseTemplate`, `media_type` es metadato 
 `response.json(content, ...)` y `JSONResponse(content, ...)` admiten objetos, listas, valores simples y `None`, que se serializa como `null`. La serialización ocurre al construir la respuesta.
 
 ```python
-from orionis.http import JSONResponse, response
-from orionis.support.facades import Route
+import json
+from orionis.http import response
 
-
-async def product_list() -> JSONResponse:
-    return response.json([
-        {"id": 7, "name": "Notebook"},
-        {"id": 8, "name": "Pen"},
-    ])
-
-
-Route.get("/responses/products", product_list)
-```
-
-```bash
-curl -i http://localhost:8000/responses/products
+result = response.json([
+    {"id": 7, "name": "Notebook"},
+    {"id": 8, "name": "Pen"},
+])
+assert result.getStatusCode() == 200
+assert len(json.loads(result.getBody())) == 2
 ```
 
 ### Opciones específicas de JSON
@@ -139,17 +141,50 @@ from orionis.support.facades import Route
 
 
 class ProductCode:
+    """Represent a product code for custom JSON encoding."""
+
     def __init__(self, value: str) -> None:
+        """Store the product code.
+
+        Parameters
+        ----------
+        value : str
+            Product code or object supplied to the encoder.
+
+        Returns
+        -------
+        None
+            Store the product code.
+        """
         self.value = value
 
 
 def encode_product_code(value: object) -> str:
+    """Encode a product code as JSON text.
+
+    Parameters
+    ----------
+    value : object
+        Product code or object supplied to the encoder.
+
+    Returns
+    -------
+    str
+        Text representation of the product code.
+    """
     if isinstance(value, ProductCode):
         return value.value
     raise TypeError(f"Unsupported JSON value: {type(value).__name__}")
 
 
 async def formatted_product() -> JSONResponse:
+    """Return a product using the custom JSON encoder.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload with the endpoint status and headers.
+    """
     return response.json(
         {"code": ProductCode("P-007"), "name": "Cuaderno"},
         indent=2,
@@ -189,15 +224,38 @@ from orionis.support.facades import Route
 
 
 class ProductOutput(Schema):
+    """Describe the product response fields."""
+
     id: int
     name: Field[str, MinLength(2)]
 
 
 class ProductController(BaseController):
+    """Expose product output validation examples."""
+
     async def show(self, product_id: int) -> ProductOutput:
+        """Return a product for automatic output validation.
+
+        Parameters
+        ----------
+        product_id : int
+            Product identifier converted from the route parameter.
+
+        Returns
+        -------
+        ProductOutput
+            Return a product for automatic output validation.
+        """
         return ProductOutput(id=product_id, name="Notebook")
 
     async def create(self) -> JSONResponse:
+        """Return a product with an explicit creation status.
+
+        Returns
+        -------
+        JSONResponse
+            Return a product with an explicit creation status.
+        """
         product = ProductOutput(id=7, name="Notebook")
         return response.json(
             product,
@@ -206,6 +264,13 @@ class ProductController(BaseController):
         )
 
     async def checked(self) -> JSONResponse:
+        """Validate product data before constructing its response.
+
+        Returns
+        -------
+        JSONResponse
+            Validate product data before constructing its response.
+        """
         produced_data = {"id": 7, "name": "Notebook"}
         product = await Validator.validate(produced_data, ProductOutput)
         return response.json(product)
@@ -217,9 +282,9 @@ Route.get("/responses/checked-product", [ProductController, "checked"])
 ```
 
 ```bash
-curl -i http://localhost:8000/responses/products/7
-curl -i -X POST http://localhost:8000/responses/schema-product
-curl -i http://localhost:8000/responses/checked-product
+curl -i http://127.0.0.1:8000/responses/products/7
+curl -i -X POST http://127.0.0.1:8000/responses/schema-product
+curl -i http://127.0.0.1:8000/responses/checked-product
 ```
 
 Los tres devuelven `{"id":7,"name":"Notebook"}`; `create` utiliza estado `201`. Los datos son fijos para mostrar las respuestas, sin persistencia.
@@ -239,31 +304,14 @@ Los schemas de entrada y de salida pueden ser clases distintas. La [guía de con
 `text()` genera `text/plain; charset=utf-8` y `html()` genera `text/html; charset=utf-8`. Ambos aceptan texto o bytes, con estado inicial 200. Si proporcionas una cabecera Content-Type propia, se conserva.
 
 ```python
-from orionis.http import HTMLResponse, PlainTextResponse, Response, response
-from orionis.support.facades import Route
+from orionis.http import response
 
-
-async def ready_text() -> PlainTextResponse:
-    return response.text("Ready")
-
-
-async def ready_html() -> HTMLResponse:
-    return response.html("<h1>Ready</h1>")
-
-
-async def remove_example() -> Response:
-    return response.noContent()
-
-
-Route.get("/responses/text", ready_text)
-Route.get("/responses/html", ready_html)
-Route.delete("/responses/example", remove_example)
-```
-
-```bash
-curl -i http://localhost:8000/responses/text
-curl -i http://localhost:8000/responses/html
-curl -i -X DELETE http://localhost:8000/responses/example
+text = response.text("Ready")
+html = response.html("<h1>Ready</h1>")
+empty = response.noContent()
+assert text.getBody() == b"Ready"
+assert html.getHeader("Content-Type") == ["text/html; charset=utf-8"]
+assert empty.getStatusCode() == 204 and empty.getBody() == b""
 ```
 
 La última devuelve estado `204` y cuerpo vacío. `response.json(None)` es diferente: produce JSON `null` y estado 200, salvo que lo configures.
@@ -276,50 +324,26 @@ Para un formato sin clase especializada, serializa primero el contenido y utiliz
 
 ```python
 from xml.etree.ElementTree import Element, SubElement, tostring
-
 import msgspec
+from orionis.http import response
 
-from orionis.http import Response, response
-from orionis.support.facades import Route
-
-
-async def xml_result() -> Response:
-    root = Element("product")
-    SubElement(root, "id").text = "7"
-    content = tostring(root, encoding="utf-8", xml_declaration=True)
-    return response.make(
-        content,
-        media_type="application/xml",
-        headers={"Content-Type": "application/xml; charset=utf-8"},
-    )
-
-
-async def msgpack_result() -> Response:
-    content = msgspec.msgpack.encode({"id": 7, "name": "Notebook"})
-    return Response(
-        content,
-        media_type="application/msgpack",
-        headers={"Content-Type": "application/msgpack"},
-    )
-
-
-async def binary_result() -> Response:
-    return response.make(
-        b"\x00\x01\x02",
-        media_type="application/octet-stream",
-        headers={"Content-Type": "application/octet-stream"},
-    )
-
-
-Route.get("/responses/xml", xml_result)
-Route.get("/responses/msgpack", msgpack_result)
-Route.get("/responses/binary", binary_result)
-```
-
-```bash
-curl -i http://localhost:8000/responses/xml
-curl http://localhost:8000/responses/msgpack --output result.msgpack
-curl http://localhost:8000/responses/binary --output result.bin
+root = Element("product")
+SubElement(root, "id").text = "7"
+xml = response.make(
+    tostring(root, encoding="utf-8", xml_declaration=True),
+    headers={"Content-Type": "application/xml; charset=utf-8"},
+    media_type="application/xml",
+)
+packed = response.make(
+    msgspec.msgpack.encode({"id": 7, "name": "Notebook"}),
+    headers={"Content-Type": "application/msgpack"},
+    media_type="application/msgpack",
+)
+binary = response.make(
+    b"\x00\x01\x02",
+    headers={"Content-Type": "application/octet-stream"},
+    media_type="application/octet-stream",
+)
 ```
 
 El cuerpo se entrega en el formato elegido; no hay una selección automática de representación según `Accept`. Si un endpoint ofrece varias, consulta la petición y construye explícitamente la respuesta correspondiente.
@@ -342,18 +366,30 @@ from orionis.support.facades import Route
 
 
 async def product_page() -> HTMLResponse:
+    """Render the product preview and its HTTP options.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered HTML with the configured HTTP options.
+    """
     return await (
-        response.view("responses.preview", product={"id": 7, "name": "Notebook"})
-        .setHeader("Cache-Control", "no-store")
+        response.view(
+            "responses.preview",
+            status_code=201,
+            headers={"Cache-Control": "no-store"},
+            context={"status_code": "preview"},
+            product={"id": 7, "name": "Notebook"},
+        )
     )
 
 
 Route.get("/responses/product-page", product_page)
 ```
 
-`view(template, **context)` devuelve un `PendingView`, no un Response terminado. Esperarlo renderiza la plantilla y produce `HTMLResponse` con `X-Orionis-Render: SSR`. Las mutaciones, como `setHeader()` o `withCookie()`, se encolan y se aplican al resultado renderizado.
+`view(template, *, status_code=200, headers=None, background=None, context=None, **variables)` devuelve un `PendingView`. Esperarlo renderiza la plantilla y produce `HTMLResponse` con `X-Orionis-Render: SSR`. Las mutaciones, como `setHeader()` o `withCookie()`, se encolan y se aplican al resultado renderizado.
 
-Los argumentos con nombre son contexto: `response.view("page", status_code=201)` pasa una variable a la plantilla; no configura el estado HTTP. Para cambiarlo, espera la respuesta y asigna `result.status_code = 201` antes de devolverla. Esperar dos veces el mismo pendiente vuelve a renderizarlo.
+El ejemplo devuelve estado `201` y `Cache-Control: no-store`. Las opciones HTTP se mantienen separadas de las variables. Utiliza `context` para pasar a la plantilla un nombre reservado, como `status_code`; las variables adicionales prevalecen sobre las claves equivalentes de `context`. Puedes encadenar `withStatusCode()`, `withHeaders()` y `withBackground()` antes de esperar el resultado. Las opciones se validan al renderizar y las mutaciones posteriores se aplican en su orden de registro. Esperar dos veces el mismo pendiente vuelve a renderizarlo.
 
 Consulta [vistas y renderizado](/es/views/rendering-templates) para nombres de plantilla, configuración y helpers de formularios.
 
@@ -367,6 +403,13 @@ from orionis.support.facades import Route
 
 
 async def go_to_product() -> RedirectResponse:
+    """Redirect to the product endpoint.
+
+    Returns
+    -------
+    RedirectResponse
+        Redirect carrying the target location and optional flash data.
+    """
     return response.redirect("/responses/products/7", status_code=303)
 
 
@@ -374,7 +417,7 @@ Route.get("/responses/go-to-product", go_to_product)
 ```
 
 ```bash
-curl -i http://localhost:8000/responses/go-to-product
+curl -i http://127.0.0.1:8000/responses/go-to-product
 ```
 
 El cliente decide seguir la redirección; `curl -L` permite hacerlo. Prepara un destino de la aplicación o uno previamente validado.
@@ -389,6 +432,13 @@ from orionis.support.facades import Route
 
 
 async def review_profile() -> RedirectResponse:
+    """Queue form feedback for the next web request.
+
+    Returns
+    -------
+    RedirectResponse
+        Redirect carrying the target location and optional flash data.
+    """
     return (
         response.redirect("/profile", status_code=303)
         .withFlash("notice", "Review the submitted fields.")
@@ -416,26 +466,19 @@ El middleware de sesión aplica el estado antes de entregar la respuesta; sin es
 Puedes pasar `headers` al constructor o modificar la instancia antes de devolverla:
 
 ```python
-from orionis.http import JSONResponse, response
-from orionis.support.facades import Route
+from orionis.http import response
 
-
-async def response_metadata() -> JSONResponse:
-    result = response.json({"ready": True})
-    result.status_code = 202
-    result.setHeader("X-Service", "catalog")
-    result.addHeader("Vary", "Accept")
-    result.addHeader("Vary", "Origin")
-    result.removeHeader("X-Unused")
-    return result
-
-
-Route.get("/responses/metadata", response_metadata)
+result = response.json({"ready": True}).withStatusCode(202)
+result.setHeader("X-Service", "catalog")
+result.addHeader("Vary", "Accept")
+result.addHeader("Vary", "Origin")
+result.removeHeader("X-Unused")
+assert result.getHeader("vary") == ["Accept", "Origin"]
 ```
 
 | Método o atributo | Comportamiento |
 | --- | --- |
-| `status_code` / `getStatusCode()` | Estado de la instancia. La validación de rango se realiza al construirla. |
+| `status_code` / `getStatusCode()` | Estado de la instancia. Utiliza `withStatusCode()` para validar el rango al cambiarlo. |
 | `media_type` / `getMediaType()` | Metadato del tipo de contenido. Cambiarlo no reescribe Content-Type. |
 | `setHeader(key, value)` | Reemplaza todos los valores de esa cabecera; devuelve `None`. |
 | `addHeader(key, value)` | Añade un valor sin eliminar los anteriores; devuelve `None`. |
@@ -454,22 +497,18 @@ Cada respuesta mantiene sus propias cabeceras mutables. Las redirecciones y los 
 
 ### Configuración fluida de respuestas
 
-Usa `withStatusCode()`, `withHeaders()` y `withBackground()` para ajustar una respuesta existente. Cada método devuelve esa misma respuesta, sin copiarla. Por ejemplo, registra este manejador en tu archivo de rutas API:
+Usa `withStatusCode()`, `withHeaders()` y `withBackground()` para ajustar una respuesta existente. Cada método devuelve esa misma respuesta, sin copiarla. Este ejemplo construye una respuesta independiente y comprueba sus opciones.
 
 ```python
-from orionis.http import JSONResponse, response
-from orionis.support.facades import Route
+from orionis.http import response
 
-
-async def accepted_preview() -> JSONResponse:
-    return (
-        response.json({"accepted": True})
-        .withStatusCode(202)
-        .withHeaders({"X-Preview": "true"})
-    )
-
-
-Route.post("/responses/accepted", accepted_preview)
+result = (
+    response.json({"accepted": True})
+    .withStatusCode(202)
+    .withHeaders({"X-Preview": "true"})
+)
+assert result.getStatusCode() == 202
+assert result.getHeader("x-preview") == ["true"]
 ```
 
 El resultado es JSON con estado `202` y `X-Preview: true`. `withStatusCode(status_code)` valida el rango 100–599; `RedirectResponse` lo restringe a 300–399. `withHeaders(mapping)` reemplaza los nombres enviados sin distinguir mayúsculas y conserva las otras cabeceras. `withBackground(task)` acepta `BackgroundTask` o `BackgroundTasks`; `None` retira la tarea. Consulta [tareas de respuesta](/es/queues/background-tasks/response-tasks) para la ejecución y los errores. Configura estos valores antes de devolver la respuesta.
@@ -491,7 +530,7 @@ El resultado es JSON con estado `202` y `X-Preview: true`. `withStatusCode(statu
 | `same_site` | `"lax"` | `"lax"`, `"strict"`, `"none"` o `None` para omitirlo. |
 | `partitioned` | `False` | Emite el atributo Partitioned. |
 
-Después de `key` y `value`, todos los argumentos se pasan por nombre. Para expiración relativa usa `max_age`; un `expires` entero no se interpreta como ese intervalo. Un datetime sin zona se considera UTC. `same_site="none"` requiere `secure=True` o la construcción lanza `ValueError`.
+Después de `key` y `value`, todos los argumentos se pasan por nombre. Para expiración relativa usa `max_age`; un `expires` entero no se interpreta como ese intervalo. Un `datetime` sin zona usa la zona de `config/app.py`. Por ejemplo, si la aplicación usa `America/Bogota`, `datetime(2026, 11, 23, 21)` produce `Expires=Tue, 24 Nov 2026 02:00:00 GMT`. `same_site="none"` requiere `secure=True` o la construcción lanza `ValueError`.
 
 ```python
 from orionis.http import JSONResponse, Request, response
@@ -499,6 +538,18 @@ from orionis.support.facades import Route
 
 
 async def set_preferences(request: Request) -> JSONResponse:
+    """Set preferences using the current request scheme.
+
+    Parameters
+    ----------
+    request : Request
+        Active request supplied by the HTTP kernel.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload with the endpoint status and headers.
+    """
     return (
         response.json({"saved": True})
         .withCookie(
@@ -521,12 +572,12 @@ Route.post("/responses/preferences", set_preferences)
 ```
 
 ```bash
-curl -i -X POST http://localhost:8000/responses/preferences
+curl -i -X POST http://127.0.0.1:8000/responses/preferences
 ```
 
 `withCookies(mapping)` acepta un valor de texto por nombre o un mapping con las opciones de `setCookie`. Cada cookie produce una cabecera independiente.
 
-`deleteCookie(key, *, path="/", domain=None)` y su variante fluida `withoutCookie(...)` emiten expiración pasada y `Max-Age=0`. Usa el path y domain con los que se creó la cookie. La respuesta emite los atributos solicitados; el almacenamiento y las reglas de aceptación corresponden al cliente. Para estado de aplicación gestionado en el servidor, consulta [sesiones](/es/sessions).
+`deleteCookie(key, *, path="/", domain=None)` y su variante fluida `withoutCookie(...)` emiten expiración pasada y `Max-Age=0`. Usa el path y domain con los que se creó la cookie. Configura `Secure` para las cookies entregadas por HTTPS y `HttpOnly` cuando el cliente JavaScript no deba leerlas. `Partitioned` requiere `Secure` en navegadores compatibles. Las reglas de aceptación dependen del navegador. Consulta [Set-Cookie en MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) y [sesiones](/es/sessions).
 
 ## Archivos y descargas
 
@@ -543,16 +594,37 @@ REPORT_PATH = "reports/users.csv"
 
 
 async def prepare_report() -> None:
+    """Write the demonstration report to the local disk.
+
+    Returns
+    -------
+    None
+        Complete the operation without a return value.
+    """
     await Storage.disk("local").put(REPORT_PATH, b"id,name\n1,Ada\n")
 
 
 async def report_file() -> StreamingResponse:
+    """Stream the stored report after checking its metadata.
+
+    Returns
+    -------
+    StreamingResponse
+        Lazily consumed report or CSV content.
+    """
     report = Storage.disk("local").file(REPORT_PATH)
     await report.size()
     return response.stream(report.readStream(), media_type="text/csv")
 
 
 async def report_download() -> StreamingResponse:
+    """Stream the stored report as an attachment.
+
+    Returns
+    -------
+    StreamingResponse
+        Lazily consumed report or CSV content.
+    """
     report = Storage.disk("local").file(REPORT_PATH)
     await report.size()
     return response.stream(
@@ -567,8 +639,8 @@ Route.get("/responses/report/download", report_download)
 ```
 
 ```bash
-curl -i http://localhost:8000/responses/report
-curl http://localhost:8000/responses/report/download --output users.csv
+curl -i http://127.0.0.1:8000/responses/report
+curl http://127.0.0.1:8000/responses/report/download --output users.csv
 ```
 
 Los handlers consultan los metadatos antes de comenzar la respuesta y transmiten los bloques con `readStream()`, sin leer todo el archivo en memoria. La segunda ruta añade la disposición attachment para descargarlo.
@@ -592,6 +664,37 @@ Este ejemplo utiliza `StreamingResponse`; el procesamiento automático de rangos
 
 Resuelve la ruta desde datos controlados de la aplicación o un identificador autorizado. El archivo se abre durante la entrega y puede dejar de estar disponible después de construir la respuesta.
 
+Con la ruta inicial del disco local, el informe anterior también puede entregarse mediante `FileResponse`. Esta acción recibe la aplicación por inyección y resuelve la ruta física desde su directorio de almacenamiento.
+
+```python
+from orionis import IApplication
+from orionis.http import FileResponse, response
+from orionis.support.facades import Route
+
+
+async def physical_report(app: IApplication) -> FileResponse:
+    """Return the local report as a file download.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application supplying the storage directory.
+
+    Returns
+    -------
+    FileResponse
+        Report with attachment headers and file transport support.
+    """
+    return response.download(
+        app.path("storage") / "app/private/reports/users.csv",
+        filename="users.csv",
+        media_type="text/csv",
+    )
+
+
+Route.get("/responses/physical-report", physical_report)
+```
+
 ### Rangos y entrega ASGI/RSGI
 
 Los adaptadores atienden un único rango válido, como `bytes=0-1`, `bytes=4-` o `bytes=-3`. Devuelven estado `206` y ajustan Content-Length, Content-Range y Accept-Ranges. Un rango inválido, no satisfacible o múltiple se ignora y se entrega el archivo completo con su estado original; no genera automáticamente `416`.
@@ -605,16 +708,31 @@ ASGI lee archivos mediante un executor. Para la entrega completa utiliza el chun
 `StreamingResponse` y `response.stream(content, ...)` reciben un iterable síncrono o asíncrono de bloques. La entrega solicita y envía cada bloque sin construir un cuerpo completo.
 
 ```python
+from collections.abc import AsyncIterator
 from orionis.http import StreamingResponse, response
 from orionis.support.facades import Route
 
 
-async def csv_rows():
+async def csv_rows() -> AsyncIterator[bytes]:
+    """Yield the product CSV rows.
+
+    Yields
+    ------
+    bytes
+        Yield the product CSV rows.
+    """
     yield b"id,name\n"
     yield b"7,Notebook\n"
 
 
 async def export_products() -> StreamingResponse:
+    """Stream the product CSV as a download.
+
+    Returns
+    -------
+    StreamingResponse
+        Lazily consumed report or CSV content.
+    """
     return response.stream(
         csv_rows(),
         media_type="text/csv",
@@ -626,7 +744,7 @@ Route.get("/responses/export", export_products)
 ```
 
 ```bash
-curl -N http://localhost:8000/responses/export
+curl -N http://127.0.0.1:8000/responses/export
 ```
 
 Una fuente síncrona también puede producir bloques, por ejemplo `response.stream([b"one\n", b"two\n"], media_type="text/plain")`. Su iteración ocurre en el event loop: no traslada automáticamente I/O bloqueante a un hilo.
@@ -640,13 +758,21 @@ Los adaptadores intentan cerrar el iterador al terminar, fallar o cancelarse. Us
 `EventStreamResponse` y `response.eventStream(...)` reciben cadenas o `ServerSentEvent`. Una cadena representa contenido `data`, no un frame SSE ya construido.
 
 ```python
+from collections.abc import AsyncIterator
 import json
 
 from orionis.http import EventStreamResponse, ServerSentEvent, response
 from orionis.support.facades import Route
 
 
-async def progress_events():
+async def progress_events() -> AsyncIterator[ServerSentEvent]:
+    """Yield the demonstration progress events.
+
+    Yields
+    ------
+    ServerSentEvent
+        Yield the demonstration progress events.
+    """
     yield ServerSentEvent(comment="Starting")
     for step in range(3):
         yield ServerSentEvent(
@@ -658,6 +784,13 @@ async def progress_events():
 
 
 async def progress_response() -> EventStreamResponse:
+    """Return the finite progress event stream.
+
+    Returns
+    -------
+    EventStreamResponse
+        Finite sequence of progress events.
+    """
     return response.eventStream(progress_events())
 
 
@@ -665,7 +798,7 @@ Route.get("/responses/progress", progress_response)
 ```
 
 ```bash
-curl -N http://localhost:8000/responses/progress
+curl -N http://127.0.0.1:8000/responses/progress
 ```
 
 `ServerSentEvent` admite `data=None`, `event=None`, `id=None`, `retry=None` y `comment=None`, todos por nombre. Los campos de texto requieren cadenas; serializa los objetos JSON antes de pasarlos como data. `retry` es un entero no negativo en milisegundos, sin booleanos. Event e id son de una sola línea; id tampoco admite NUL. `encode()` devuelve el frame UTF-8 terminado por una línea vacía.
@@ -689,15 +822,41 @@ from orionis.support.facades import Route
 
 
 def record_delivery(label: str) -> None:
+    """Print the completed delivery label.
+
+    Parameters
+    ----------
+    label : str
+        Delivery marker written by the background callback.
+
+    Returns
+    -------
+    None
+        Complete the operation without a return value.
+    """
     print(f"Response delivered: {label}")
 
 
 async def single_background() -> JSONResponse:
+    """Return a response with one delivery callback.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload with the endpoint status and headers.
+    """
     task = BackgroundTask(record_delivery, "single")
     return response.json({"ready": True}, background=task)
 
 
 async def multiple_background() -> JSONResponse:
+    """Return a response with ordered delivery callbacks.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload with the endpoint status and headers.
+    """
     tasks = BackgroundTasks()
     tasks.addTask(record_delivery, "first")
     tasks.addTask(record_delivery, "second")
@@ -721,30 +880,23 @@ El adaptador llama a `await result.runBackground()`; no lo invoques de nuevo den
 Su constructor recibe `content=b""`, `status_code=200`, `headers=None` y `media_type=None`. Crea una respuesta por petición con `make()`:
 
 ```python
-from orionis.http import Response, ResponseTemplate
-from orionis.support.facades import Route
+from orionis.http import ResponseTemplate
 
-READY_TEMPLATE = ResponseTemplate(
+ready = ResponseTemplate(
     "Ready",
     headers={"Content-Type": "text/plain; charset=utf-8", "X-Service": "catalog"},
     media_type="text/plain",
 )
-
-
-async def cached_ready() -> Response:
-    result = READY_TEMPLATE.make()
-    result.setHeader("X-Example", "independent-response")
-    return result
-
-
-Route.get("/responses/template", cached_ready)
+first = ready.make()
+second = ready.make()
+first.setHeader("X-Request-ID", "one")
+assert first.getBody() == second.getBody() == b"Ready"
+assert not second.hasHeader("X-Request-ID")
 ```
 
 La plantilla es inmutable y expone `body`, `status_code` y `media_type`. Cada `make()` crea cabeceras independientes, sin flash, stream ni background, compartiendo el cuerpo inmutable. No reutilices una instancia mutable de Response entre peticiones.
 
 ## Inspeccionar una respuesta
-
-El contrato `orionis.http.contracts.response.IResponse` define las operaciones de respuesta que utilizan el middleware y los adaptadores de transporte. La clase pública `Response` implementa este contrato. Por ejemplo, `getHeader(key)` permite consultar los valores repetidos de una cabecera en la respuesta que recibe el middleware.
 
 Los métodos de lectura permiten comprobar el resultado antes de entregarlo, por ejemplo desde middleware o pruebas:
 

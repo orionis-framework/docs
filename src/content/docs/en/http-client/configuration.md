@@ -5,44 +5,52 @@ editUrl: true
 lastUpdated: false
 ---
 
-An Orionis application starts with an empty list of permitted destinations. To call a catalog API, authorize its **origin** (scheme, hostname and optional port) and give it a **profile name**. Your application can then use `Http.client("catalog").get("/products/42")`. Use the same profile in every environment and change its origin in the project's configuration.
+Start with the `http_client` policy already used by your existing Orionis 1.16.0 application. Keep its destinations, profiles and budgets. A new integration needs an authorized **origin** (scheme, hostname and optional port) and may have a **profile name**. With `catalog` configured, application services can call `await Http.client("catalog").get("/products/42")`. The framework default allowlist is empty.
 
 ## Create the catalog profile
 
-From the application directory that contains `reactor`, run the following command in the project's Python environment. It creates the missing file and preserves an existing one.
+If the existing catalog profile works, no configuration generation is needed. Core defaults read the environment without a local file. Only if your project needs an editable template and `config/http_client.py` is missing, use this optional command from the project root:
 
 ```shell
-python -B reactor bootstrap:config http_client
+uv run orionis bootstrap:config http_client
 ```
 
-In `config/http_client.py`, set `allowed_origins` and `clients` on `BootstrapHttpClient`. Here is a complete minimal file. The remaining values come from the framework. Replace the example host with the real service before making a network call. The [first request](/en/http-client) also works with the example host and a fake.
+For a deliberately customized `config/http_client.py`, the following minimal reference keeps environment-backed fields and supplies catalog defaults. It is an alternative configuration example, not an instruction to replace your current file or collections. Merge a new destination/profile into the existing policy. The remaining values come from the framework. Use the real provider host for network calls, or the example host with the [optional fake test](/en/http-client).
 
 ```python
 from dataclasses import dataclass, field
 
+from orionis.environment import Env
 from orionis.foundation.config.http_client import HttpClientConfig, HttpClientProfile
 
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapHttpClient(HttpClientConfig):
-    allowed_origins: tuple[str, ...] = ("https://catalog.example.com",)
+    """Read the catalog policy from the application's environment."""
+
+    allowed_origins: tuple[str, ...] | list[str] = field(
+        default_factory=lambda: Env.get(
+            "HTTP_CLIENT_ALLOWED_ORIGINS", ("https://catalog.example.com",),
+        ),
+    )
     clients: dict[str, HttpClientProfile | dict[str, object]] = field(
-        default_factory=lambda: {
-            "catalog": HttpClientProfile(base_url="https://catalog.example.com"),
-        },
+        default_factory=lambda: Env.get(
+            "HTTP_CLIENT_CLIENTS",
+            {"catalog": HttpClientProfile(base_url="https://catalog.example.com")},
+        ),
     )
 ```
 
 A request for `/products/42` using `catalog` now targets `https://catalog.example.com/products/42`. An allowed origin alone permits an absolute URL or `Http.baseUrl(...)`. Registering a profile additionally lets callers use its name and share integration settings.
 
 - `https://catalog.example.com:8443` is a separate origin. Include it explicitly if the service listens on that port. An explicit HTTPS port `443` is equivalent to the default.
-- Put version prefixes such as `/v2` in the endpoint path. Orionis accepts only the origin in `base_url` and `allowed_origins`. Subdomains also have their own origins.
-- Use `https://` and a specific host. A URL containing credentials, query parameters or a fragment does not belong in the origin list. If a host has multiple addresses, configure DNS and outbound network access for your deployment as well.
+- `base_url` may include a path prefix. With `https://catalog.example.com/v2`, `.get("/products/42")` targets `https://catalog.example.com/v2/products/42`. `allowed_origins` authorizes the normalized origin, not a path boundary; a configured path there is reduced to its origin. Use origin-only entries for clarity. Subdomains have their own origins.
+- Orionis accepts HTTP and HTTPS. Prefer HTTPS for encrypted provider traffic. IP-and-port shorthand such as `127.0.0.1:8080` selects HTTP. Credentials, query parameters and fragments are rejected in base/origin configuration. The allowlist is an application destination policy; configure DNS and outbound network rules for the deployment as well.
 - Store non-secret defaults in profile headers. Profiles enter the application's compiled configuration. Supply API keys and tokens on a bound request at runtime. [Headers and authentication](/en/http-client/request-data)
 
 ## Give one integration a smaller budget
 
-Suppose product search is optional and a page should spend at most four seconds waiting for it. Replace **only the `clients` field** in the class above with the following. Existing callers keep their `catalog` settings. Search callers use `Http.client("catalog_search")`, which uses the same origin and gets a shorter connection timeout, a four-second overall deadline and a 256 KiB response limit.
+If product search should have a tighter budget than the existing catalog integration, add `catalog_search` to the current `clients` mapping and retain every existing entry. This field fragment illustrates only the two catalog profiles, not the complete mapping of a running project. Search callers use `Http.client("catalog_search")`, with a shorter connection timeout, a four-second total deadline and a 256 KiB response limit. These values must fit within the current application ceilings.
 
 ```python
 clients: dict[str, HttpClientProfile | dict[str, object]] = field(
@@ -63,7 +71,7 @@ clients: dict[str, HttpClientProfile | dict[str, object]] = field(
 
 ## Configure profiles in .env
 
-The generated `config/http_client.py` reads `allowed_origins` and `clients` from the environment. Keep those generated fields to manage the profiles through `.env`. These two lines configure the same catalog and search profiles as the examples above.
+Core defaults and the stock `config/http_client.py` read `allowed_origins` and `clients` from the environment. Keep those environment-backed fields to manage profiles this way. The following minimal reference contains the catalog and search profiles; when using it in an existing application, merge them into its current values rather than overwriting unrelated origins or clients.
 
 ```dotenv
 HTTP_CLIENT_ALLOWED_ORIGINS="list:['https://catalog.example.com']"
@@ -74,11 +82,11 @@ Use the same field names in a dictionary as in `HttpClientProfile`. Existing Pyt
 
 ## Application defaults
 
-Use the following keys in the project’s `.env` to set the application-wide policy with the stock `config/http_client.py`. For example, `HTTP_CLIENT_READ_TIMEOUT=float:2.5` allows 2.5 seconds of inactivity while reading. Restart the application to load the new setting. Durations are in seconds. Use integers for byte and capacity limits.
+The following environment keys control the application-wide policy through core defaults or stock configuration. Change only settings required by the integration. For example, `HTTP_CLIENT_READ_TIMEOUT=float:2.5` permits 2.5 seconds of read inactivity. Apply deliberate changes through the project's existing reload and compiled-configuration workflow; no restart is needed merely to use an already configured client. Durations are in seconds. Use integers for byte and capacity limits.
 
 | Field | Environment variable | Default | What the setting controls |
 | --- | --- | --- | --- |
-| `allowed_origins` | `HTTP_CLIENT_ALLOWED_ORIGINS` | `()` | Exact HTTPS origins that requests may contact. Accepts a tuple or list. |
+| `allowed_origins` | `HTTP_CLIENT_ALLOWED_ORIGINS` | `()` | Normalized HTTP or HTTPS origins that requests may contact. Accepts a tuple or list. |
 | `clients` | `HTTP_CLIENT_CLIENTS` | `{}` | Named profiles, keyed by the name passed to `client()`. |
 | `connect_timeout` | `HTTP_CLIENT_CONNECT_TIMEOUT` | `5.0` | Time available to establish a connection. |
 | `read_timeout` | `HTTP_CLIENT_READ_TIMEOUT` | `5.0` | Maximum inactivity while waiting for response data. |
@@ -97,7 +105,7 @@ Both byte limits, `max_connections` and `max_in_flight` must be at least one. Fo
 
 ## Configure in bootstrap code
 
-If your project owns its policy in `bootstrap/app.py`, apply the same fields to its application instance **before** `app.create()`.
+If your project already owns this policy in `bootstrap/app.py`, the same fields can be supplied to its existing application instance **before** `app.create()`. This is an alternative to environment-backed configuration, not an extra setup step for a controller or service. Preserve other entries in the existing policy:
 
 ```python
 from orionis.foundation.config.http_client import HttpClientProfile
@@ -108,7 +116,7 @@ app.withConfigHttpClient(
 )
 ```
 
-During a cold configuration load, discovered configuration files take precedence over fields supplied through the setters. Choose one place to own the policy. For example, a discovered `BootstrapHttpClient` with an empty `allowed_origins` can override the list supplied in bootstrap code. Restart a running process after changing its configuration. If your application uses a compiled snapshot, check its configured invalidation paths. [How configuration loads](/en/application/configuration)
+During a cold configuration load, discovered configuration files take precedence over fields supplied through the setters. Choose one place to own the policy. For example, a discovered `BootstrapHttpClient` with an empty `allowed_origins` can override the list supplied in bootstrap code. Apply intentional changes through the running application's normal reload process. If it uses a compiled snapshot, check its configured invalidation paths. [How configuration loads](/en/application/configuration)
 
 If you omit `base_url` or misspell a keyword when constructing an `HttpClientProfile`, Python raises `TypeError`. If the profile uses an unauthorized origin or exceeds a global limit, Orionis raises `HttpConfigurationException` when it validates the configuration. If the error occurs while Orionis loads `config/http_client.py`, it may appear as a `RuntimeError`. Check the original cause in the traceback to see which setting to fix.
 

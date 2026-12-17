@@ -22,8 +22,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Crea el archivo de rutas AI efectivo (por defecto `routes/ai.py`) y los directorios de servidores, tools, resources y prompts MCP. Integra `ai=...` en `withRouting()`; no crea automáticamente servidores con componentes completos.
 
 ```shell
-orionis bootstrap:ai
-python -B reactor bootstrap:ai
+uv run orionis bootstrap:ai
 ```
 
 <a id="command-bootstrap-api"></a>
@@ -37,8 +36,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Crea el archivo de rutas API efectivo (por defecto `routes/api.py`) y los directorios HTTP de controladores, middleware, schemas y reglas. Integra `api=...` en `app.withRouting()` sin sustituir los otros contextos ni el health endpoint.
 
 ```shell
-orionis bootstrap:api
-python -B reactor bootstrap:api
+uv run orionis bootstrap:api
 ```
 
 <a id="command-bootstrap-config"></a>
@@ -51,16 +49,13 @@ Restaura archivos oficiales de configuración faltantes.
 |---|---|---|---|
 | `file` | str, opcional | `None` | Nombre de configuración sin .py; omitido recupera todas las faltantes. |
 
-Indica el nombre sin `.py`, por ejemplo `http_client`, u omítelo para recuperar todas las configuraciones que falten. Los nombres proceden del manifiesto oficial de la rama `master` del esqueleto y de las plantillas nativas incluidas en la versión instalada. Si un archivo nativo falta en un manifiesto válido, Orionis usa su plantilla empaquetada.
+`file` es una cadena posicional opcional (`None`): usa el nombre sin `.py`, por ejemplo `queue`, o no lo pases para recuperar todos los recursos faltantes del directorio oficial `config/`. Los nombres válidos combinan el árbol actual de `orionis-framework/skeleton`, rama `master`, con las plantillas de configuración incluidas en la versión instalada; el parser no fija una lista de choices. Los módulos incluidos complementan los nombres ausentes del árbol oficial. Una instalación desde código fuente usa las plantillas `config/` de ese checkout.
 
 Requiere acceso HTTPS a la API de GitHub y a los archivos raw. Valida el árbol completo, rutas, tamaño y hash Git de cada blob antes de escribirlo. Preserva byte por byte los archivos locales existentes; no actualiza ni mezcla configuraciones existentes. No registra cada módulo mediante cambios en `bootstrap/app.py`. Una selección desconocida muestra las opciones disponibles y falla; errores de red, metadatos o rutas inseguras también producen estado `1`.
 
 ```shell
-orionis bootstrap:config http_client
-python -B reactor bootstrap:config http_client
+uv run orionis bootstrap:config queue
 ```
-
-La plantilla del esqueleto puede mostrar `http_client.clients` anotado como diccionario. Orionis 1.10.3 también acepta valores `HttpClientProfile`. Para declarar un perfil tipado, añade el import público y la declaración del campo que aparecen en [Configuración del cliente HTTP](/es/http-client/configuration).
 
 <a id="command-bootstrap-console"></a>
 
@@ -73,8 +68,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Crea el archivo de rutas de consola efectivo (por defecto `routes/console.py`), `app/console/commands` y `app/console/listeners` según las rutas configuradas. Integra `console=...` en `withRouting()`; los comandos del proyecto se implementan después con clases o definiciones de Reactor.
 
 ```shell
-orionis bootstrap:console
-python -B reactor bootstrap:console
+uv run orionis bootstrap:console
 ```
 
 <a id="command-bootstrap-lifespan"></a>
@@ -88,8 +82,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Crea `bootstrap/lifespan.py` usando la ruta de bootstrap configurada e integra su función síncrona `register_lifespan_callbacks` en el archivo que construye la aplicación. Conserva callbacks existentes y verifica que el archivo exponga esa función antes de añadir su llamada. Si la función existente es asíncrona y todavía requiere integración, rechaza insertar una llamada sin `await`.
 
 ```shell
-orionis bootstrap:lifespan
-python -B reactor bootstrap:lifespan
+uv run orionis bootstrap:lifespan
 ```
 
 <a id="command-bootstrap-web"></a>
@@ -103,8 +96,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Crea el archivo de rutas web efectivo (por defecto `routes/web.py`) y los directorios HTTP compartidos. Integra `web=...` en `withRouting()`. No instala una interfaz frontend ni genera controladores para cada ruta.
 
 ```shell
-orionis bootstrap:web
-python -B reactor bootstrap:web
+uv run orionis bootstrap:web
 ```
 
 <a id="command-bootstrap-websocket"></a>
@@ -118,8 +110,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Crea el archivo de rutas WebSocket efectivo (por defecto `routes/websocket.py`) y los directorios HTTP compartidos; integra `websocket=...`. Para generar sockets y hubs utiliza los generadores de Realtime: este comando solo prepara la integración del contexto.
 
 ```shell
-orionis bootstrap:websocket
-python -B reactor bootstrap:websocket
+uv run orionis bootstrap:websocket
 ```
 
 ### Límites de la recuperación

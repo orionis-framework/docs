@@ -1,6 +1,6 @@
 ---
 title: "Testing"
-description: "Create sync and async TestCase tests with dependencies, fixtures, decorators and configurable results through Reactor."
+description: "Create sync and async TestCase tests with dependencies, fixtures, decorators and configurable results through uv run orionis tests."
 editUrl: true
 lastUpdated: false
 ---
@@ -18,17 +18,17 @@ Extend `orionis.test.TestCase` when a test method needs a service from the appli
 | [Dependencies and isolation](/en/testing/dependency-injection) | Inject services, resolve them in fixtures and control scopes and persistent resources. |
 | [Results and configuration](/en/testing/results-and-reference) | Configure `config/testing.py`, choose verbosity, filter the suite and save JSON results. |
 
-For a service that calls an external API, [test outgoing requests with `Http.fake(fixtures)`](/en/http-client/testing). Dedicated guides also cover [Database and ORM tests](/en/orm/testing) and [MCP tests](/en/mcp/testing).
+[Database and ORM tests](/en/orm/testing) and [MCP tests](/en/mcp/testing) retain dedicated guides in their respective component menus.
 
 ## Execution flow
 
 ```mermaid
 flowchart TD
-    C["orionis test / python -B reactor test"] --> A["Application bootstrap and providers"]
+    C["uv run orionis tests"] --> A["Application bootstrap and providers"]
     A --> O["CLI options override config/testing.py"]
     O --> D["Discover files and filter test methods"]
     D --> R["Runner in executor"]
-    R --> T["TestCase: hooks and method through Application.invoke"]
+    R --> T["Unittest hooks; method through Application.invoke"]
     T --> X["Assertions, cleanup and loop shutdown"]
     X --> E["TestResult and console output"]
     E --> J["JSON file when cache_results is enabled"]
@@ -40,10 +40,52 @@ The runner uses one loop per case to execute and clean up asynchronous operation
 Normal execution starts from the project root:
 
 ```shell
-python -B reactor test
+uv run orionis tests
 ```
 
-You can also run `orionis test` or `uv run python -B reactor test`. You do not need another runner to use this component. Running cases directly through `unittest.main()` does not bootstrap the Orionis application for injection.
+`tests` aliases the native `test` command unless the application has registered its own `tests` command. In that situation use `uv run orionis test` to select the framework runner. No additional runner is required. `unittest.main()` does not bootstrap the Orionis application for injection.
+
+## Work inside your application
+
+These guides assume an existing Orionis application with its environment and bootstrap configured. Run commands from its root. Preserve its providers, environment values and dependencies; add only the services and cases you need. The CLI starts and closes the application for you.
+
+To check the integration, save this module without replacing existing tests:
+
+```python title="tests/testing_docs/test_application_ready.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Check the application supplied by the native test runner."""
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+class TestApplicationReady(TestCase):
+    """Check the existing application root and creation state."""
+
+    def testApplicationRoot(self, app: IApplication) -> None:
+        """
+        Check the root resolved by the running application.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied by the native runner.
+
+        Returns
+        -------
+        None
+            Complete the application assertions.
+        """
+        self.assertEqual(app.path("root"), app.basePath)
+        self.assertTrue(app.isBooted)
+```
+
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_application_ready.py --verbosity 1 --no-panel
+```
+
+It should register one `PASSED` result. The method receives the application started by the CLI. The `app.isBooted` property confirms creation; it does not check an HTTP server or its external dependencies. Do not add injectable parameters to `setUp`, `asyncSetUp`, `tearDown` or class variants: these hooks retain their `unittest` signatures.
 
 ## Configure the suite environment
 

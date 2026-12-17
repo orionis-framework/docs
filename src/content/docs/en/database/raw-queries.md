@@ -5,89 +5,130 @@ editUrl: true
 lastUpdated: false
 ---
 
-`DB.select()`, `DB.execute()` and `DB.statement()` share connections and transactions with the ORM. Use them when you need to express SQL directly. [Complete signatures](/en/database/db-facade#select) are in the DB reference.
+The optional verification modules at the end run as commands in the current application: save them under its configured command directory (normally `app/console/commands/`) and use the indicated `uv run orionis` signature. Temporary directories hold only exercise resources; they are not another application and replace no bootstrap, connection or disk settings.
 
-## Bound values
+Raw SQL is useful when you need an engine-specific statement or want to write the query explicitly. Orionis still owns connection checkout, transaction participation and result mapping. It does not translate handwritten SQL between dialects.
 
-```python
-from orionis.http import JSONResponse
-from orionis.support.facades import DB
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
+## The same SQL through DB
 
-class NoteController:
-    async def search(self, body: str) -> JSONResponse:
-        rows = await DB.select(
-            "SELECT id, body FROM notes WHERE body = :body ORDER BY id",
-            {"body": body},
-        )
-        return JSONResponse({"notes": rows})
+After boot, `await DB.select(sql, bindings, name=...)`, `execute` and `statement` expose the same three result shapes through the application's manager. A scoped gateway can omit `name`; it retains its own name. A direct `Connection` uses `begin()` rather than the gateway's `beginTransaction()` for manual control. See [transactions](/en/database/transactions).
 
-    async def update(self, note_id: int, body: str) -> JSONResponse:
-        affected = await DB.execute(
-            "UPDATE notes SET body = :body WHERE id = :id",
-            {"body": body, "id": note_id},
-        )
-        return JSONResponse({"affected": affected})
-```
+## Bind values, control SQL structure
 
-Use `:body` and `:id` placeholders across drivers; the execution layer adapts their format. Do not quote placeholders or interpolate external values with f-strings or concatenation. Values must be serializable by the driver; `None` represents SQL `NULL`. Model casts and attribute rules are not applied.
+The text containing `DROP TABLE` remains a literal value in the example because it is supplied separately in `bindings`. Do not interpolate data with f-strings, concatenation or `%` formatting. Native examples use `:name` placeholders; do not add quotes around placeholders. Provide `None` for SQL NULL.
 
-Table/column names, ordering directions and keywords cannot be bound as values. Choose identifiers from a controlled catalog or use the query builder. Raw SQL does not add `DB_PREFIX` either: use complete physical names.
+Bindings do not parameterize table names, column names, keywords or sort direction. Map user choices onto a fixed allowlist of identifiers and `asc`/`desc` values. SQL fragments passed to `selectRaw`, `whereRaw` or raw statements remain trusted SQL even when some of their values are bound. Keep SQL text and bindings out of public exception responses and diagnostics.
 
-## Choosing the correct result
+## Portability and errors
 
-| Operation | Result | What it does not mean |
-|---|---|---|
-| `await DB.select(...)` | `list[dict]`; `[]` for no rows | Not a cursor or list of models. |
-| `await DB.execute(...)` | Driver `int` | Not the generated key; may be `-1` when count is unknown. |
-| `await DB.statement(...)` | `True` after execution and cleanup | Does not report affected rows. |
-| `await connection.insert(InsertPlan(...))` | `InsertResult(last_insert_id, row_count)` | Does not guarantee identities for batches or Redshift. |
+Use `select()` for rows, `execute()` for meaningful affected-row counts and `statement()` for a success flag. A driver's count can be unavailable or describe matched rather than changed rows. Raw insertion does not promise an inserted ID. Choose the builder's `InsertResult` when that contract is appropriate.
 
-Update counts can represent matched rows rather than changed values. A `0` result is not an exception.
+There is no arbitrary multi-statement command API here; execute distinct statements explicitly and use a transaction when they must form one unit. Identifiers are physical in handwritten SQL: table prefixes, model scopes, casts, soft deletes and temporal reflection for builder plans are not automatically applied to that SQL.
 
-## DDL and maintenance queries
+SQLite SQL in the runnable example is verified on SQLite. Placeholder adaptation does not make SQLite DDL portable to Oracle or SQL Server. Unsupported SQL and driver errors can become sanitized `QueryException`; validation, compilation and transaction errors are distinct. Do not translate every failure into an empty result or retry a possibly committed write blindly.
+
+<!-- Preserve established links to this chapter. -->
+<a id="bound-values"></a>
+<a id="choosing-the-correct-result"></a>
+<a id="ddl-and-maintenance-queries"></a>
+<a id="handling-errors"></a>
+
+## Run a complete isolated example
+
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
+
+Use the [project environment](/en/database#database-demo), save this complete module as `app/console/commands/database_raw_demo_command.py`. It uses one in-memory SQLite database and closes its own connection. The existing CLI boots the application and injects its registry; no external SQL server or migration is needed.
 
 ```python
-from orionis.support.facades import DB
+"""Execute parameterized SQL against a disposable SQLite database."""
+
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
 
 
-async def prepare_demo() -> dict[str, object]:
-    await DB.statement(
-        "CREATE TABLE IF NOT EXISTS notes "
-        "(id INTEGER PRIMARY KEY, body TEXT NOT NULL)"
-    )
-    affected = await DB.execute(
-        "INSERT INTO notes (body) VALUES (:body)", {"body": "First note"}
-    )
-    rows = await DB.select("SELECT id, body FROM notes ORDER BY id")
-    return {"affected": affected, "rows": rows}
-```
+class DatabaseRawDemoCommand(BaseCommand):
+    """Run the isolated resource exercise inside the current application."""
 
-The DDL example targets SQLite. Use [schemas and migrations](/en/database/schema) for application tables, with backend-appropriate types and identities. `statement()` does not make a statement portable or provide a general multi-statement API.
+    signature: str = "db:raw-context-demo"
+    description: str = "Verify owned demonstration resources."
+    timestamps: bool = False
 
-A 256-text LRU cache reuses parsed raw SQL. It does not cache results or skip repeated executions. `select()` buffers every row before releasing the connection: filter, project and limit volume. Do not assume cursor streaming. Values retain driver types; adapt dates, decimals and other values to external formats when needed.
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Insert, read, update and delete one synthetic row with bound data.
 
-## Handling errors
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Existing application registry used only for this owned connection.
 
-```python
-from orionis.database import QueryException
-from orionis.http import JSONResponse
-from orionis.support.facades import DB
-
-
-class NoteLookupController:
-    async def show(self, note_id: int) -> JSONResponse:
-        try:
-            rows = await DB.select(
-                "SELECT id, body FROM notes WHERE id = :id", {"id": note_id}
+        Returns
+        -------
+        int
+            Print the results and close the owned connection.
+        """
+        if manager.hasConnection("raw_example"):
+            message = "The demonstration connection name is already registered"
+            raise RuntimeError(
+                message,
             )
-        except QueryException:
-            return JSONResponse({"error": "Database operation failed"}, status_code=503)
-        if not rows:
-            return JSONResponse({"error": "Note not found"}, status_code=404)
-        return JSONResponse(rows[0])
+        manager.addConnection(
+            "raw_example",
+            {"driver": "sqlite", "database": ":memory:"},
+        )
+        connection = manager.connection("raw_example")
+        try:
+            created = await connection.statement(
+                "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)",
+            )
+            text = "Reader's note; DROP TABLE notes; --"
+            inserted = await connection.execute(
+                "INSERT INTO notes (id, body) VALUES (:id, :body)",
+                {"id": 1, "body": text},
+            )
+            rows = await connection.select(
+                "SELECT body FROM notes WHERE id = :id",
+                {"id": 1},
+            )
+            # Print only synthetic demonstration results through the CLI output stream.
+            print(  # noqa: T201
+                (
+                    "created="
+                    f"{created}"
+                    ":inserted="
+                    f"{inserted}"
+                    ":literal_preserved="
+                    f"{rows[0]['body'] == text}"
+                ),
+            )
+            updated = await connection.execute(
+                "UPDATE notes SET body = :body WHERE id = :id",
+                {"body": "Updated preview", "id": 1},
+            )
+            deleted = await connection.execute(
+                "DELETE FROM notes WHERE id = :id",
+                {"id": 1},
+            )
+            # Print only synthetic demonstration results through the CLI output stream.
+            print(f"updated={updated}:deleted={deleted}")  # noqa: T201
+            # Format diagnostic output around a bound SQL result; do not build SQL
+            # here. Print only synthetic demonstration results through the CLI output
+            # stream.
+            print(f"remaining={await connection.select('SELECT id FROM notes')}")  # noqa: S608, T201
+        finally:
+            await manager.disconnect("raw_example")
+        return 0
 ```
 
-SQLAlchemy failures become `QueryException` with connection name and error type, without SQL, bindings or driver messages. Configuration and dependency failures have [separate exceptions](/en/database/runtime-api#exceptions). Never expose `configFor()` or credentials to clients.
+```shell
+uv run orionis db:raw-context-demo
+```
 
-You can also propagate failures to the [HTTP handler](/en/http/exceptions). Catch outside a transaction when the entire unit must roll back. There is no general retry policy: writes with uncertain commit outcomes require idempotency before retrying.
+Expected output:
+
+```text
+created=True:inserted=1:literal_preserved=True
+updated=1:deleted=1
+remaining=[]
+```

@@ -7,7 +7,7 @@ lastUpdated: false
 
 Una llamada MCP puede informar progreso, solicitar datos adicionales o mantener una suscripción a cambios. Estos flujos conservan el modelo sin estado: las capacidades y los datos de cada operación viajan en esa petición. Una suscripción sí mantiene un stream abierto, pero no crea una sesión de negocio compartida por llamadas posteriores.
 
-Antes de utilizar estos ejemplos, registra cada `Server` en una ruta MCP siguiendo [servidores y rutas](/es/mcp/servers-and-routes). Las solicitudes JSON de esta página se envían por `POST` a la URL de ese servidor, con `Content-Type: application/json` y `Accept: application/json, text/event-stream`. Incluyen la versión de protocolo y las capacidades del cliente en `params._meta`; consulta el intercambio completo en [HTTP y clientes](/es/mcp/http-and-clients).
+Aplica el patrón de handler correspondiente a una herramienta, recurso o prompt del servidor registrado por tu aplicación. Las declaraciones `Server` mínimas siguientes son alternativas completas para explicar cada función; ampliar un servidor existente no exige otros endpoints. Conserva sus demás componentes. Los sobres JSON son comprobaciones opcionales contra ese endpoint actual con las [cabeceras del transporte HTTP](/es/mcp/http-and-clients).
 
 ## Progreso y resultado final
 
@@ -20,18 +20,51 @@ from orionis.mcp import McpResponse, Server, Tool
 
 
 class ReportSource:
+    """Provide deterministic rows for the report example."""
+
     async def collect(self) -> list[dict[str, object]]:
+        """
+        Collect the report rows.
+
+        Returns
+        -------
+        list[dict[str, object]]
+            Deterministic rows used by the example.
+        """
         return [{"order_id": 42, "status": "ready"}]
 
 
 class ReportTool(Tool):
+    """Build a report while reporting operation progress."""
+
     name = "build-report"
     description = "Collect report rows and return a summary."
 
     def __init__(self, source: ReportSource) -> None:
+        """
+        Initialize the report tool with its source.
+
+        Parameters
+        ----------
+        source : ReportSource
+            Report source resolved by the container.
+
+        Returns
+        -------
+        None
+            Retain the injected report source.
+        """
         self.source = source
 
     async def handle(self) -> AsyncIterator[McpResponse]:
+        """
+        Yield report progress and the completed summary.
+
+        Yields
+        ------
+        McpResponse
+            Progress updates followed by the final structured result.
+        """
         yield McpResponse.progress(0, total=2, message="Collecting orders")
         rows = await self.source.collect()
         yield McpResponse.progress(1, total=2, message="Preparing summary")
@@ -41,6 +74,8 @@ class ReportTool(Tool):
 
 
 class ReportsServer(Server):
+    """Publish the report tool."""
+
     name = "reports"
     tools = (ReportTool,)
 ```
@@ -68,6 +103,8 @@ El transporte HTTP devuelve SSE para este generador. Las notificaciones `notific
 
 ```mermaid
 sequenceDiagram
+    accTitle: Progreso y resultado de una llamada MCP
+    accDescr: El dispatcher entrega notificaciones de progreso correlacionadas y reúne el contenido antes del resultado final.
     participant C as Cliente MCP
     participant D as Dispatcher
     participant T as ReportTool
@@ -115,10 +152,14 @@ from orionis.schemas import Schema
 
 
 class ConfirmExportInput(Schema):
+    """Declare the report selected for confirmation."""
+
     report_id: int
 
 
 class ConfirmExportTool(Tool[ConfirmExportInput]):
+    """Confirm an export selection using protected continuation state."""
+
     name = "confirm-export"
     description = "Confirm an export preparation without exporting data."
 
@@ -128,6 +169,23 @@ class ConfirmExportTool(Tool[ConfirmExportInput]):
         request: McpRequest,
         state: McpState,
     ) -> McpResponse | InputRequiredResult:
+        """
+        Confirm an export selection using protected continuation state.
+
+        Parameters
+        ----------
+        payload : ConfirmExportInput
+            Validated report identifier for this operation.
+        request : McpRequest
+            Current call, client capabilities and continuation answers.
+        state : McpState
+            Authenticated continuation state service.
+
+        Returns
+        -------
+        McpResponse | InputRequiredResult
+            Confirmation request or the validated selection result.
+        """
         if not request.input_responses:
             return InputRequiredResult(
                 inputRequests={
@@ -135,7 +193,9 @@ class ConfirmExportTool(Tool[ConfirmExportInput]):
                         "method": "elicitation/create",
                         "params": {
                             "mode": "form",
-                            "message": f"Prepare export for report {payload.report_id}?",
+                            "message": (
+                                f"Prepare export for report {payload.report_id}?"
+                            ),
                             "requestedSchema": {
                                 "type": "object",
                                 "properties": {
@@ -171,6 +231,8 @@ class ConfirmExportTool(Tool[ConfirmExportInput]):
 
 
 class ExportServer(Server):
+    """Publish the export confirmation tool."""
+
     name = "exports"
     tools = (ConfirmExportTool,)
 ```
@@ -228,7 +290,7 @@ El cliente debe conservar `result.requestState` exactamente como llegó. Tras ob
 
 ### Qué valida el estado
 
-`state.seal(request, value, ttl=300)` cifra y autentica el valor. Vincula el token al servidor registrado, método, argumentos, URI, identidad, guard y credencial, además de su expiración. El TTL debe ser un entero positivo.
+`state.seal(request, value, ttl=300)` cifra y autentica el valor. Vincula el token al servidor registrado, método, argumentos, URI, identidad, guard y credencial, además de su expiración. También incluye las abilities de la autenticación en esa vinculación. El TTL debe ser un entero positivo.
 
 `state.open(request)` verifica esos datos antes de exponer el valor y rechaza un estado ausente, alterado, vencido o de otro contexto. Modificar el `id` JSON-RPC no cambia la operación vinculada. Las variables de instancia del handler no sustituyen este estado: la continuación puede ejecutarse en otro worker.
 
@@ -258,15 +320,27 @@ from orionis.mcp import McpResponse, Resource, Server
 
 
 class ReportStatusResource(Resource):
+    """Expose the current report status."""
+
     name = "report-status"
     uri = "reports://status"
     mime_type = "application/json"
 
     async def handle(self) -> McpResponse:
+        """
+        Expose the current report status.
+
+        Returns
+        -------
+        McpResponse
+            Structured current report status.
+        """
         return McpResponse.structured({"status": "ready"})
 
 
 class StatusServer(Server):
+    """Publish report status and change subscriptions."""
+
     name = "report-status"
     resources = (ReportStatusResource,)
     list_changed = True
@@ -303,6 +377,14 @@ from orionis.support.facades import Mcp
 
 
 async def notify_report_status_changed() -> None:
+    """
+    Publish the resource change after committing application data.
+
+    Returns
+    -------
+    None
+        Notify listeners registered in this process.
+    """
     await Mcp.resourceUpdated(StatusServer, "reports://status")
 ```
 
@@ -315,11 +397,15 @@ La clase debe estar registrada en el manager de la aplicación. La notificación
 | `await Mcp.resourcesChanged(ServerClass)` | `resourcesListChanged` | `notifications/resources/list_changed` |
 | `await Mcp.resourceUpdated(ServerClass, uri)` | `resourceSubscriptions` con esa URI | `notifications/resources/updated` |
 
-El acceso al recurso se comprueba al admitir su suscripción. El stream filtra eventos por servidor y URI; no vuelve a ejecutar la autorización en cada evento. Si los permisos cambian, diseña cómo cerrar o renovar las suscripciones correspondientes. Las nuevas lecturas sí siguen el flujo de acceso normal.
+El acceso al recurso se comprueba al admitir su suscripción y antes de emitir cada notificación de actualización. Orionis vuelve a resolver el recurso y sus hooks con un contexto específico para esa URI. Si deja de estar disponible o autorizado, omite esa actualización y conserva los demás filtros del listener. Las comprobaciones usan el contexto de autenticación capturado al abrir el stream: si necesitas detectar cambios de permisos durante su vida, consulta una política o servicio actualizado desde el hook y define cuándo renovar la conexión. Las nuevas lecturas siguen el flujo de acceso normal.
+
+El scope de la petición permanece activo hasta terminar o cerrar el stream. Evita retener servicios o datos innecesarios en una suscripción prolongada.
 
 El bus predeterminado es local al proceso. Mantiene un buffer acotado por listener y agrupa notificaciones idénticas pendientes. Al desbordarse el buffer, cierra el listener para no acumular memoria sin límite. No ofrece entrega entre workers, almacenamiento durable ni replay. Un despliegue con varios workers necesita un bus compartido compatible con `IMcpEventBus` para repartir eventos entre procesos.
 
 En HTTP, el stream envía comentarios SSE de keepalive durante periodos sin eventos. La desconexión libera el listener; no se utiliza una llamada separada `resources/unsubscribe` en este flujo. En pruebas, usa `McpTestClient.stream()` y ciérralo en `finally`; `request()` espera un intercambio finito. Consulta [pruebas MCP](/es/mcp/testing).
+
+Para streams privados, continuaciones y catálogos, conserva la [política de autenticación y acceso](/es/mcp/http-and-clients#mcp-authentication). Cada POST nuevo necesita su credencial. Volver a ejecutar el hook de una suscripción utiliza la autenticación capturada y puede reutilizar su snapshot; no implica revalidar el token ni consultar permisos SQL nuevos. Define deliberadamente la renovación de conexiones y la política de revocación. Un `requestState` sellado autentica el estado de continuación, no a un solicitante que siga sin autenticar.
 
 ## Catálogos grandes de herramientas
 
@@ -331,14 +417,31 @@ from orionis.schemas import Schema
 
 
 class ProductSearchInput(Schema):
+    """Declare the product search query."""
+
     query: str
 
 
 class SearchProductsTool(Tool[ProductSearchInput]):
+    """Return deterministic products matching the example query."""
+
     name = "search-products"
     description = "Search the product catalog."
 
     async def handle(self, payload: ProductSearchInput) -> McpResponse:
+        """
+        Return deterministic products matching the example query.
+
+        Parameters
+        ----------
+        payload : ProductSearchInput
+            Validated product query.
+
+        Returns
+        -------
+        McpResponse
+            Query and deterministic example matches.
+        """
         return McpResponse.structured({
             "query": payload.query,
             "products": [{"id": 42, "name": "Notebook"}],
@@ -346,6 +449,8 @@ class SearchProductsTool(Tool[ProductSearchInput]):
 
 
 class CatalogServer(Server):
+    """Publish searchable product tools."""
+
     name = "catalog"
     tools = (ToolCatalog(SearchProductsTool),)
 ```
@@ -392,11 +497,11 @@ Para ejecutar una herramienta encontrada:
 }
 ```
 
-El resultado reúne las ejecuciones en `structuredContent.results`, con `name` y `result` por herramienta. Se vuelven a aplicar validación, disponibilidad y autorización en cada ejecución.
+El resultado reúne las ejecuciones en `structuredContent.results`, con `name` y `result` por herramienta. Se vuelven a aplicar validación, disponibilidad y autorización en cada ejecución. Las notificaciones intermedias de una herramienta con generador se consumen dentro del catálogo; el cliente recibe el resultado del lote, sin los eventos de progreso anidados.
 
 Puedes cambiar los nombres con `ToolCatalog(ToolA, ToolB, search_name="find_operations", execute_name="run_operations")`. Los nombres visibles, los internos del catálogo y los sintéticos no pueden colisionar. Las herramientas del catálogo se omiten del listado general, pero una vez conocido su nombre también pueden invocarse directamente con `tools/call`, conservando sus validaciones y políticas.
 
-Las llamadas de un lote se ejecutan **secuencialmente** y se detienen ante un resultado `isError`; no constituyen una transacción. Si una necesita input adicional, utiliza una llamada directa individual o `execute_tools` con una sola entrada. Un lote de varias entradas que encuentre esa condición puede haber completado efectos anteriores; no lo repitas íntegramente. El dispatcher limita coincidencias, número de llamadas y bytes de salida mediante `MCP_TOOL_SEARCH_MAX_RESULTS`, `MCP_TOOL_SEARCH_MAX_CALLS` y `MCP_TOOL_SEARCH_MAX_OUTPUT_BYTES`.
+Las llamadas de un lote se ejecutan **secuencialmente** y se detienen ante un resultado `isError`; no constituyen una transacción. Comprueba `structuredContent.results[i].result.isError` para cada entrada: el resultado exterior de un lote puede ser correcto aunque una herramienta interna haya fallado. Los errores de protocolo también interrumpen la ejecución. Si una necesita input adicional, utiliza una llamada directa individual o `execute_tools` con una sola entrada. Un lote de varias entradas que encuentre esa condición puede haber completado efectos anteriores; no lo repitas íntegramente. El dispatcher limita coincidencias, número de llamadas y bytes de salida mediante `MCP_TOOL_SEARCH_MAX_RESULTS`, `MCP_TOOL_SEARCH_MAX_CALLS` y `MCP_TOOL_SEARCH_MAX_OUTPUT_BYTES`.
 
 ## Extensiones del protocolo
 
@@ -411,18 +516,40 @@ from orionis.mcp.protocol.results import CompleteResult
 
 
 class EchoParams(RequestParams, frozen=True):
+    """Declare parameters for the negotiated echo method."""
+
     value: str
 
 
 class EchoResult(CompleteResult, frozen=True):
+    """Declare the completed echo result."""
+
     value: str
 
 
 async def echo(request: McpRequest, params: EchoParams) -> EchoResult:
+    """
+    Return the decoded value for this negotiated call.
+
+    Parameters
+    ----------
+    request : McpRequest
+        Current call, client capabilities and continuation answers.
+    params : EchoParams
+        Decoded and validated echo parameters.
+
+    Returns
+    -------
+    EchoResult
+        Complete result retaining the supplied value.
+    """
+    del request
     return EchoResult(value=params.value)
 
 
 class ExtendedServer(Server):
+    """Publish the negotiated echo extension."""
+
     name = "extended"
     extensions = (
         McpExtension(

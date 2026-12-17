@@ -7,9 +7,17 @@ lastUpdated: false
 
 `Model`, `Schema` y el compilador comparten una representación de tabla independiente del motor: `TableDefinition`. Las clases `Integer`, `String` y demás son `ColumnDefinition`; las restricciones estructuradas completan el esquema físico. Esta referencia cubre los metadatos públicos. El [catálogo de tipos](/es/database/column-types) contiene los 39 tipos lógicos, sus 40 factorías, constructores, argumentos y ejemplos; los [modificadores](/es/database/schema-modifiers) explican cada operación fluida.
 
+Aplica esta API al modelo que tu aplicación ya declara, desde sus [servicios y controladores actuales](/es/orm#consultar-el-modelo-existente-desde-un-servicio). Conserva su conexión, tabla, permisos y filtros de tenant. Los nombres `DemoRecord`, `DemoArticle` y los modelos de relaciones representan fixtures de referencia, no modelos que debas crear para usar la API. Solo para reproducir exactamente las comprobaciones opcionales, copia sus helpers completos y utiliza sus alias reservados; eso no exige el proveedor ni la migración SQLite de la introducción.
+
 ## Compartir un esquema y un modelo
 
+Guarda el siguiente módulo completo de modelo como `app/models/project.py` en la [aplicación ORM](/es/orm#orm-demo). Declara metadatos de almacenamiento y un modelo, sin ejecutar SQL al importarse. La definición utiliza las mismas factorías públicas `Column` que los blueprints de migración.
+
 ```python
+"""Share a stable project schema with its model."""
+
+from typing import ClassVar
+
 from orionis.database.schema.column import Column
 from orionis.orm import Model
 from orionis.orm.schema import TableDefinition
@@ -17,7 +25,9 @@ from orionis.orm.schema.constraints import TableIndex, UniqueConstraint
 
 
 class ProjectsV1Schema:
-    table_definition = TableDefinition(
+    """Keep the original project schema stable for migrations."""
+
+    table_definition: ClassVar[TableDefinition] = TableDefinition(
         name="projects",
         columns={
             "id": Column.id(),
@@ -31,14 +41,14 @@ class ProjectsV1Schema:
 
 
 class Project(Model):
-    table_definition = ProjectsV1Schema.table_definition
+    """Map project rows with the same versioned schema definition."""
+
+    table_definition: ClassVar[TableDefinition] = ProjectsV1Schema.table_definition
     timestamps = False
-    fillable = ("name", "slug")
+    fillable: ClassVar[list[str]] = ["name", "slug"]
 ```
 
-La definición no ejecuta DDL. Una migración debe llamar await `Schema.createFromDefinition`(ProjectsV1Schema.table_definition); la clase Project puede utilizarse después de crear su tabla. Para una historia reproducible conserva V1 y crea una nueva definición para cambios futuros. El [ciclo de los modelos](/es/orm/models-and-attributes) explica cómo se integran columnas declaradas en la clase y metadatos explícitos.
-
-<a id="tabledefinition-init"></a>
+La definición no ejecuta DDL. Una migración llama `await Schema.createFromDefinition(ProjectsV1Schema.table_definition)`; `Project` puede utilizarse después de crear su tabla. Para una historia reproducible conserva V1 y crea una nueva definición para cambios futuros. El [ciclo de los modelos](/es/orm/models-and-attributes) explica cómo se integran columnas declaradas en la clase y metadatos explícitos.
 
 ## `TableDefinition`
 
@@ -267,7 +277,7 @@ Dataclass frozen=True/slots=True. Su constructor acepta todos estos campos, por 
 length: int | None = None
 ```
 
-Longitud de texto/binario.
+Longitud de texto y binarios. Cada constructor concreto valida sus valores admitidos.
 
 <a id="columnoptions-precision"></a>
 
@@ -377,7 +387,7 @@ Nombre del CHECK de booleano.
 timezone: bool = False
 ```
 
-Soporte de zona de fecha/hora cuando exista.
+Soporte de zona horaria para `DateTime`/`Time` donde esté disponible; `Date()` no acepta ese argumento.
 
 <a id="columnoptions-collation"></a>
 
@@ -602,3 +612,109 @@ StrEnum con 39 identificadores. Sus valores son metadatos lógicos, no una prome
 ## Objetos internos expuestos por módulo
 
 `DefinitionBucket`() es un acumulador de implementación, no una forma alternativa de crear tablas. Sus contenedores públicos columns={}, primary_columns=[], unique_constraints=[], foreign_keys=[], indexes=[] y kwargs={} agrupan definiciones mientras `Schema` procesa el blueprint. `Schema._createTable` tiene prefijo reservado y no forma parte de la fachada pública. Para crear tablas utiliza las cinco operaciones documentadas en [`Schema`](/es/database/schema).
+
+## Tipos de almacenamiento, defaults y seguridad
+
+Un tipo de columna describe almacenamiento SQL; no es un schema de entrada. Usa [validación](/es/validation) para datos externos. Un modificador fluido cambia su `ColumnDefinition` y devuelve el mismo objeto. `.default(value)` es un default de inserción, no un inicializador del modelo Python: un callable se ejecuta en inserciones tipadas del cliente; un valor estático distinto de `None` también genera un default de servidor. `.defaultRaw(sql)` declara una expresión de servidor de confianza; prevalece la última declaración de default. `None` explícito y omisión son distintos. Tras `save()`, vuelve a consultar para recuperar defaults de servidor distintos de la identidad generada.
+
+`PickleType` carga objetos Python y requiere datos almacenados de confianza. Los nombres `Strict` seleccionan familias concretas de tipos SQL, no validación de entrada más estricta. Una clave compuesta de esquema no agrega una API de identidad compuesta al modelo: usa builders filtrando **todas** las columnas de identidad para tablas pivote. La disponibilidad de tipos nativos, la aplicación de claves foráneas y el soporte DDL dependen del [motor](/es/database/dialects-and-production). El ejercicio SQLite anterior no valida Oracle, SQL Server ni otros motores.
+
+## Verificar los metadatos compartidos con SQLite
+
+**Comprobación CLI opcional.** Este consumidor crea exclusivamente su propia conexión y datos de prueba. En tu servicio utiliza el modelo y definición existentes; no necesitas ejecutar este comando para compartir metadatos.
+
+Guarda este consumidor completo como `app/console/commands/orm_schema_demo_command.py` y ejecuta el comando siguiente. Selecciona explícitamente una conexión aislada con nombre. El modelo cargado conserva esa conexión para `save()`, aunque `Project.connection` siga siendo `None`.
+
+```python
+"""Check a shared table definition on an owned SQLite connection."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from app.models.project import Project, ProjectsV1Schema
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.support.facades import DB, Schema
+
+
+class OrmSchemaDemoCommand(BaseCommand):
+    """Create a versioned definition and persist a hydrated model."""
+
+    signature: str = "orm:schema-demo"
+    description: str = "Check shared ORM and database metadata."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Verify the shared definition and close the owned connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Registry used to own the demonstration connection.
+
+        Returns
+        -------
+        int
+            Zero when every check passes; one otherwise.
+        """
+        checks: dict[str, bool] = {}
+        with TemporaryDirectory(prefix="orionis-orm-schema-") as directory:
+            if manager.hasConnection("orm_schema_demo"):
+                message = "The demonstration connection name is already registered"
+                raise RuntimeError(
+                    message,
+                )
+            manager.addConnection(
+                "orm_schema_demo",
+                {"driver": "sqlite", "database": str(Path(directory) / "demo.sqlite")},
+            )
+            schema = await Schema.connection("orm_schema_demo")
+            definition = ProjectsV1Schema.table_definition
+            try:
+                checks["shared table creation"] = await schema.createFromDefinition(
+                    definition,
+                )
+                result = (
+                    await DB.connection("orm_schema_demo")
+                    .table(definition)
+                    .insert(
+                        {"name": "Orionis", "slug": "orionis"},
+                    )
+                )
+                project = (
+                    await Project.query()
+                    .adoptConnection("orm_schema_demo")
+                    .findOrFail(result.last_insert_id)
+                )
+                checks["model hydration"] = (
+                    project.name == "Orionis" and project.isClean()
+                )
+                project.name = "Orionis Framework"
+                checks["hydrated connection retained"] = await project.save()
+                checks["same physical row"] = (
+                    await DB.connection("orm_schema_demo")
+                    .table(definition)
+                    .where("id", project.id)
+                    .value("name")
+                    == "Orionis Framework"
+                )
+                checks["definition inspection"] = definition.columnNames() == (
+                    "id",
+                    "name",
+                    "slug",
+                ) and definition.hasColumn("slug")
+                checks["table removal"] = await schema.drop(definition.name)
+            finally:
+                await manager.disconnect("orm_schema_demo")
+        for label, passed in checks.items():
+            self.writeLine(f"{label}: {'OK' if passed else 'FAILED'}")
+        return 0 if all(checks.values()) else 1
+```
+
+```shell
+uv run orionis orm:schema-demo
+```
+
+Las seis comprobaciones imprimen `OK` y el comando termina con `0`. Una aplicación real mantiene `await Schema.createFromDefinition(ProjectsV1Schema.table_definition)` en una migración versionada y consulta la conexión configurada para la aplicación. Compartir la definición alinea las declaraciones del modelo y la migración; no compara una tabla física existente ni aplica alteraciones de esquema.
+
+<a id="tabledefinition-init"></a>

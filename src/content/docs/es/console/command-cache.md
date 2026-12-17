@@ -11,13 +11,15 @@ La caché del CLI conserva **metadatos de comandos**, no resultados de ejecució
 
 ## Activar y configurar la compilación
 
-La aplicación distribuida llama a `app.compile()` en `bootstrap/app.py`, antes de su configuración y de `app.create()`:
+Revisa la llamada `app.compile(...)` existente en tu `bootstrap/app.py`. Conserva su ruta y lista de invalidación; agrega los directorios de comandos/servicios/rutas si quedan fuera de las rutas monitorizadas. Configúrala antes de `app.create()`. Lo siguiente ilustra esa llamada existente, con directorios que deben existir previamente:
 
 ```python
+"""Illustrate the application's existing compile configuration."""
+
 app.compile(
     path="storage/framework/bootstrap",
     invalidation_paths=[
-        "app", "bootstrap", "config", "database", "resources", "routes", ".env",
+        "app", "bootstrap", "config", "resources", "routes", ".env",
     ],
 )
 ```
@@ -36,7 +38,7 @@ La envoltura de `FileBasedCache` añade versión de formato y hash de fuentes. L
 
 Para los conversores `type_`, el loader guarda `__module__` y `__qualname__` y los resuelve por importación. Define los conversores en módulos importables, con nombres estables; una lambda o una función local no es una definición transportable para ese proceso. Esta conversión de metadatos se realiza también cuando la persistencia está desactivada.
 
-No uses el texto reservado `"__MISSING__"` como default o const de negocio: el loader lo utiliza para reconstruir el sentinel `MISSING`. Los defaults y choices también deben ser serializables por el mecanismo de caché si activas la compilación.
+Los metadatos actuales guardan los booleanos `default_missing` y `const_missing` separados del marcador `"__MISSING__"`. Por eso un default o const de negocio con el texto literal `"__MISSING__"` conserva su valor string. Los metadatos antiguos sin esos campos interpretan el marcador como sentinel. Defaults, constantes, choices y valores de `extra` deben ser compatibles con el serializador; prefiere valores simples compatibles con JSON.
 
 ## Descubrimiento e invalidación
 
@@ -56,7 +58,7 @@ flowchart TD
 
 La caché supervisa las rutas de invalidación de la aplicación, el catálogo de comandos integrados y los metadatos de versión del framework. Un cambio de versión que modifique las opciones de un comando puede invalidar los metadatos almacenados. `FileBasedCache` compara un hash; reutiliza durante medio segundo su hash calculado para evitar recalcularlo en cada consulta de ese objeto.
 
-Una caché inexistente, de formato inválido o con hash diferente provoca reconstrucción. No es un TTL de resultados. Una vez que un loader cargó metadatos, mantiene sus indicadores y objetos en memoria: cambiar archivos en disco no recarga automáticamente ese servicio ya iniciado.
+Una caché ausente, una versión de caché no admitida o un hash distinto provoca reconstrucción; un archivo serializado malformado puede lanzar un error sin recuperación automática. El hash utiliza rutas, fechas de modificación y tamaños, en lugar del contenido completo de cada archivo. No es un TTL de resultados. Una vez que un loader cargó metadatos, mantiene sus indicadores y objetos en memoria: cambiar archivos en disco no recarga automáticamente ese servicio ya iniciado.
 
 `Reactor.info()` añade otra caché en memoria de la lista ordenada de metadatos y devuelve esa misma lista. No la modifiques como mecanismo de registro. Declara rutas y builders antes de cargar comandos.
 
@@ -67,18 +69,13 @@ Una caché inexistente, de formato inválido o con hash diferente provoca recons
 Después de cambiar firmas, opciones o rutas, puedes limpiar los artefactos de optimización desde una terminal nueva:
 
 ```shell
-orionis optimize:clear
-```
-
-```shell
-python -B reactor optimize:clear
+uv run orionis optimize:clear
 ```
 
 Este comando limpia la optimización de la aplicación, no solamente una entrada de comandos. Para validar las fuentes Python de la aplicación en memoria:
 
 ```shell
-orionis optimize
-python -B reactor optimize
+uv run orionis optimize
 ```
 
 El comando `optimize` valida las fuentes sin escribir bytecode ni precargar los comandos; los metadatos se reconstruyen al necesitarse. Consulta [mantenimiento](/es/console/built-in-application) para sus operaciones y resultados exactos. Ejecuta después la operación en un proceso nuevo; borrar archivos no elimina los diccionarios de un loader que ya vive en memoria.
@@ -102,14 +99,49 @@ La implementación `orionis.console.core.loader.Loader` utiliza `IApplication`. 
 `ILoader` declara esos cuatro métodos. La lista del handler debe tener al menos una referencia callable con `__name__`; si omites el método, selecciona `__call__`. La construcción del builder valida la existencia del método. Los errores de importación, definición o persistencia pueden propagarse desde el loader; Reactor los trata dentro de su flujo normal de error.
 
 ```python
+"""Inspect command signatures in a booted application."""
+
 from orionis.console.core.loader import Loader
 
 
 class CommandInspector:
+    """Read the loader's command registry."""
+
     async def inspect(self, loader: Loader) -> list[str]:
+        """Return sorted command signatures.
+
+        Parameters
+        ----------
+        loader : Loader
+            Concrete loader resolved by the application container.
+
+        Returns
+        -------
+        list[str]
+            Registered command signatures in sorted order.
+        """
         await loader.load()
         commands = await loader.all()
         return sorted(commands)
 ```
 
-Reactor recibe la clase concreta `Loader` en su constructor. `ILoader` describe internamente esa implementación. Registra los comandos de la aplicación mediante clases de comando y la API fluida de Reactor. Un binding para `ILoader` en un provider de la aplicación solo afecta a los consumidores que soliciten esa interfaz. Consulta la [referencia de servicios de consola](/es/console/api-reference).
+El proveedor de Reactor resuelve la clase concreta `Loader`; no registra por sí mismo un binding `ILoader -> Loader`. Para inyectar ese contrato en tu propio componente, declara el binding en un provider, o recibe `Loader` directamente. La [referencia](/es/console/api-reference) detalla los servicios nativos y sus contratos.
+
+## Comprobar un comando modificado
+
+Para el [ejemplo de inventario](/es/console/creating-commands), utiliza un proceso CLI nuevo en cada paso:
+
+```shell
+uv run orionis optimize:clear
+uv run orionis docs:inventory-report --help
+uv run orionis docs:inventory-report north --format json
+```
+
+La limpieza afecta artefactos de optimización de la aplicación además de comandos. La siguiente consulta reconstruye los metadatos y la invocación JSON comprueba la ejecución. Otra invocación nueva puede reutilizar la persistencia. `optimize` valida sintaxis Python en memoria; no precarga el registro. Una firma nueva, una opción modificada o un handler renombrado también requieren reiniciar los workers o schedulers existentes.
+
+| Síntoma | Comprobación |
+| --- | --- |
+| No aparece una clase | Ruta `app_console_commands`, módulo importable, subclase de `BaseCommand` definida localmente y firma válida. |
+| No aparece una ruta fluida | El archivo existe y está registrado bajo `console` en el bootstrap existente; el registro se ejecuta a nivel de módulo. |
+| Persiste la ayuda anterior | Las rutas monitorizadas incluyen los archivos modificados; limpia metadatos y reinicia procesos existentes. |
+| Falla la importación de un conversor | Conserva un callable estable a nivel de módulo y despliega su módulo con el comando. No ocultes el fallo usando parsing sin tipo. |

@@ -5,37 +5,49 @@ editUrl: true
 lastUpdated: false
 ---
 
-Use a fake when you want to run your own controller, command or service and control what the external API returns. Orionis prepares and validates the request as usual, then routes it to a fixture in the current async context. Configure the [catalog profile](/en/http-client/configuration) before starting Reactor, even when all responses will be simulated.
+Use a fake when you want to run your own controller, command or service and control what the external API returns. Orionis prepares and validates the request as usual, then routes it to a fixture in the current async context. Reuse the [integration profile already configured in the application](/en/http-client/configuration), adapting `catalog` and the fixture URLs. Fakes still enforce its existing allowed origins and budgets; they require no replacement environment or bootstrap.
 
 ## Write a first integration test
 
-Save this in `tests/test_catalog.py`. From the project root run `python -B reactor test` with the project environment active. This test checks that creating a product sends the correct JSON to `/products` and that the application can read the ID from a `201 Created` response.
+Optionally add this module at an unused `tests/test_catalog.py` path in the existing application. From that root run `uv run orionis tests --start-dir=tests --file-pattern=test_catalog.py`. This test checks that creating a product sends the correct JSON to `/products` and that the application can read the ID from a `201 Created` response.
 
 ```python
-import json
+# ruff: noqa: PT009
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
 
+import json
 from orionis.support.facades import Http
 from orionis.test import TestCase
 
 
 class TestCatalog(TestCase):
-    async def test_create_product(self) -> None:
+    """Verify the existing application's controlled HTTP integration."""
+
+    async def testCreateProduct(self) -> None:
+        """Verify the JSON request and returned product identifier.
+
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
         catalog = Http.client("catalog").acceptJson()
         url = "https://catalog.example.com/products"
         product = {"sku": "NB-42", "name": "Notebook", "stock": 8}
         fixtures = {("POST", url): Http.response({"data": {"id": 42}}, status=201)}
-
         async with Http.fake(fixtures) as fake:
             result = await catalog.post("/products", json=product)
-
             self.assertEqual(result.status(), 201)
             self.assertEqual(result.throw().json("data.id"), 42)
             fake.assertSentCount(1)
             fake.assertSent(
-                lambda req: req.method == "POST"
-                and req.url == url
-                and req.client == "catalog"
-                and json.loads(req.body) == product
+                lambda req: (
+                    req.method == "POST"
+                    and req.url == url
+                    and (req.client == "catalog")
+                    and (json.loads(req.body) == product)
+                ),
             )
 ```
 
@@ -47,16 +59,39 @@ Use a tuple `(method, absolute_url)` as the key. The fake uppercases the method 
 
 `fake.assertSent(predicate)` calls a synchronous predicate with a prepared request and succeeds if **at least one** recorded attempt matches. The record exposes `method`, `url`, `client`, ordered `headers`, serialized `body` (bytes or `None`), `timeouts` and `max_response_bytes`. For headers compare names case-insensitively, for example `any(k.lower() == "accept" and v == "application/json" for k, v in req.headers)`. Use dummy credentials in tests because the prepared fields include the final headers. `fake.assertSentCount(n)` checks the exact number of attempts; use both assertions when only one send should occur.
 
-A missing fixture raises `HttpFakeException` inside the block and records the attempted request. A destination rejected before transport does not reach the fake. This test would also catch an unintended outbound attempt.
+A missing fixture raises `HttpFakeException` inside the block and records the attempted request. A destination rejected before transport does not reach the fake. The destination test skips if its illustrative origin is already allowed; choose an unlisted origin to verify rejection. It also verifies that rejected preparation records no transport attempt.
 
 ```python
+# ruff: noqa: PT027
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.foundation.contracts.application import IApplication
 from orionis.http.client.exceptions import HttpDestinationException
 from orionis.support.facades import Http
 from orionis.test import TestCase
 
 
 class TestDestination(TestCase):
-    async def test_requires_allowed_origin(self) -> None:
+    """Verify the existing application's controlled HTTP integration."""
+
+    async def testRequiresAllowedOrigin(self, app: IApplication) -> None:
+        """Verify rejection before an unlisted destination reaches transport.
+
+        Parameters
+        ----------
+        app : IApplication
+        Existing application injected by the native test runner.
+
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
+        if "https://unlisted.example.com" in app.config("http_client.allowed_origins"):
+            self.skipTest(
+                "Choose an origin absent from the current application allowlist.",
+            )
         async with Http.fake({}) as fake:
             with self.assertRaises(HttpDestinationException):
                 await Http.get("https://unlisted.example.com/products")
@@ -82,22 +117,33 @@ The usual body reader also processes fixture data. For example, `Http.response(b
 A single outcome is reusable for that key. A list or tuple provides one outcome per attempt in order. Exhausting it raises `HttpFakeException`. Here three **explicit** calls simulate a timeout, a recovery and an unexpected extra send. Configure a response status when the remote server replies; configure an exception when the caller should receive no response.
 
 ```python
+# ruff: noqa: PT009, PT027
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
 from orionis.http.client.exceptions import HttpFakeException, HttpTimeoutException
 from orionis.support.facades import Http
 from orionis.test import TestCase
 
 
 class TestAvailability(TestCase):
-    async def test_two_separate_calls(self) -> None:
+    """Verify the existing application's controlled HTTP integration."""
+
+    async def testTwoSeparateCalls(self) -> None:
+        """Verify explicit attempts, a timeout and sequence exhaustion.
+
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
         key = ("GET", "https://catalog.example.com/products/42")
         catalog = Http.client("catalog")
         outcomes = [HttpTimeoutException("read"), Http.response({"id": 42})]
-
         async with Http.fake({key: outcomes}) as fake:
             with self.assertRaises(HttpTimeoutException) as first:
                 await catalog.get("/products/42")
             self.assertEqual(first.exception.phase, "read")
-
             result = await catalog.get("/products/42")
             self.assertEqual(result.json("id"), 42)
             with self.assertRaises(HttpFakeException):
@@ -110,18 +156,33 @@ class TestAvailability(TestCase):
 Each fake has its own fixtures and recorded attempts. Entering another scope temporarily replaces the outer scope for that task. When the inner scope exits, the same builder uses the outer fixtures again.
 
 ```python
+# ruff: noqa: PT009
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.test import TestCase
 from orionis.support.facades import Http
 
 
-async def check_isolated_prices() -> None:
-    key = ("GET", "https://catalog.example.com/products/42")
-    catalog = Http.client("catalog")
-    async with Http.fake({key: Http.response({"price": 8})}) as outer:
-        async with Http.fake({key: Http.response({"price": 10})}) as inner:
-            assert (await catalog.get("/products/42")).json("price") == 10
-            inner.assertSentCount(1)
-        assert (await catalog.get("/products/42")).json("price") == 8
-        outer.assertSentCount(1)
+class TestNestedPrices(TestCase):
+    """Verify the existing application's controlled HTTP integration."""
+
+    async def testIsolatedPrices(self) -> None:
+        """Verify nested fixtures restore the outer fake's history.
+
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
+        key = ("GET", "https://catalog.example.com/products/42")
+        catalog = Http.client("catalog")
+        async with Http.fake({key: Http.response({"price": 8})}) as outer:
+            async with Http.fake({key: Http.response({"price": 10})}) as inner:
+                self.assertEqual((await catalog.get("/products/42")).json("price"), 10)
+                inner.assertSentCount(1)
+            self.assertEqual((await catalog.get("/products/42")).json("price"), 8)
+            outer.assertSentCount(1)
 ```
 
 Child tasks inherit the current fake. Concurrent tasks can open separate fakes to keep their histories independent. Await tasks that should use a fake before exiting its block: a child that inherited an expired fake receives `HttpClosedException`. Assertions can inspect the recorded attempts after exit. [Responses and errors](/en/http-client/responses) · [Concurrency and lifecycle](/en/http-client/runtime)

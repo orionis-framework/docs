@@ -5,22 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
-El componente de entorno se utiliza **únicamente en los archivos de configuración**. Durante el arranque, Orionis evalúa esos archivos y construye la configuración que consumen los servicios. Durante la ejecución de la aplicación, lee esa configuración mediante `IApplication.config()`; no vuelvas a consultar `Env` ni `env()` desde controladores, comandos, jobs o servicios.
+Resuelve las opciones de servicios en los archivos de configuración y consúmelas mediante `IApplication.config()`. Así, una petición, un comando o un job utiliza los ajustes seleccionados para su proceso. `Env` y `env()` siguen disponibles para operaciones deliberadas sobre el entorno; una lectura posterior del entorno no actualiza la configuración de la aplicación.
 
-La compilación permite reutilizar el resultado del bootstrap en otros arranques. Persiste JSON dentro de `storage/framework`, pero **no crea una copia independiente de todas las variables de `.env`**.
+La compilación permite reutilizar el resultado del bootstrap en otros arranques. Persiste JSON dentro de `storage/framework`, pero **no crea una copia independiente de todas las variables de `.env`**. Esta guía amplía la aplicación existente y el [ejemplo validado de `config/reports.py`](/es/environment#reports-example).
 
 ## Activar la persistencia en el bootstrap
 
-La aplicación distribuida configura lo siguiente en `bootstrap/app.py`, después de construir `app` y antes de registrar sus componentes y llamar a `app.create()`:
+Abre el `bootstrap/app.py` existente. Conserva su instancia de aplicación, registros, callbacks de ciclo de vida y `app.create()`. Adapta su llamada existente a `app.compile(...)` antes de los registros y de la creación, manteniendo las rutas de invalidación del proyecto. Para el skeleton Blank utilizado aquí, la llamada es:
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
 app.compile(
     path="storage/framework/bootstrap",
     invalidation_paths=[
         "app",
         "bootstrap",
         "config",
-        "database",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
         "resources",
         "routes",
         ".env",
@@ -28,7 +33,7 @@ app.compile(
 )
 ```
 
-La firma real es:
+La firma es:
 
 ```text
 compile(
@@ -39,12 +44,12 @@ compile(
 
 | Parámetro | Comportamiento |
 | --- | --- |
-| `path` | Directorio de persistencia. Una ruta relativa se resuelve respecto a la raíz de la aplicación. Si se omite, se utiliza `storage/framework/cache`; el bootstrap anterior lo cambia a `storage/framework/bootstrap`. El directorio se crea si es necesario. |
-| `invalidation_paths` | Archivos y directorios cuyas modificaciones invalidan la instantánea. Por defecto no se añade ninguna ruta del proyecto. Las definiciones internas de rutas del framework se monitorizan adicionalmente para la configuración. |
+| `path` | Directorio de persistencia. Las cadenas relativas se resuelven respecto a la raíz de la aplicación. Si se omite, se utiliza `storage/framework/cache`; este bootstrap selecciona `storage/framework/bootstrap`. El directorio se crea cuando es necesario. |
+| `invalidation_paths` | Archivos y directorios existentes cuyos metadatos participan en la invalidación. No se añaden entradas del proyecto por defecto. El artefacto de configuración también monitoriza `core_paths.py`, `core_config.py` y `core_providers.py` del framework. |
 
-No existe un argumento `env=True` ni es necesario llamar a un método de compilación de `Env`. Si no se llama a `app.compile()`, el arranque construye la configuración sin esta persistencia.
+`compile()` es síncrono, devuelve `None` y se invoca como una sentencia independiente. No existe un argumento `env=True` ni un método de compilación del entorno. Sin `app.compile()`, el arranque sigue construyendo y validando la configuración, sin esta persistencia. `app.compiled` indica que la caché está activada, también cuando no hay una instantánea válida; no demuestra su reutilización. `app.compiledPath` expone el directorio efectivo.
 
-Incluye `.env` de forma **explícita** y comprueba que exista antes de `compile()`. Las rutas se clasifican cuando se configura la compilación: una ruta inexistente en ese momento no queda registrada para monitorización. Los directorios monitorizados aportan sus archivos `*.py`, por lo que indicar solo la raíz del proyecto no sustituye a indicar `.env`.
+Incluye `.env` **explícitamente** y comprueba que exista cuando se ejecute `compile()`. Las rutas se clasifican entonces: las inexistentes no quedan registradas. Los directorios monitorizados aportan sus archivos `*.py` recursivamente, por lo que monitorizar solo la raíz no incluye `.env`. Añade expresamente cualquier otro archivo dotenv existente o entrada de bootstrap que no sea Python.
 
 ## Qué se almacena
 
@@ -54,104 +59,197 @@ Con el bootstrap anterior, los archivos son:
 | --- | --- |
 | `storage/framework/bootstrap/config` | Instantánea del bootstrap: configuración resuelta, rutas de directorios, descriptores de proveedores, archivos de rutas, middleware, kernels, scheduler y manejador de excepciones. La lee `Application`. |
 | `storage/framework/bootstrap/commands` | Metadatos del registro de comandos y sus argumentos. Los consume el loader de Reactor al descubrir comandos. |
-| `storage/framework/bootstrap/routes` | Metadatos compilados de rutas HTTP. Los consume el loader de rutas cuando se necesitan. |
+| `storage/framework/bootstrap/routes` | Metadatos compilados de rutas. Los consume el loader de rutas cuando se necesitan. |
 
-Los tres contienen **JSON y no tienen extensión**. No se llaman `config.json`, `env.json` ni `commands.json`. Los archivos de comandos y rutas se generan cuando sus componentes cargan y persisten sus registros; activar la compilación no obliga a crearlos todos inmediatamente.
+Contienen **JSON y no tienen extensión**. No se llaman `config.json`, `env.json` ni `commands.json`. Los artefactos de comandos y rutas se generan cuando sus loaders persisten los registros; activar la compilación no crea todos los archivos inmediatamente.
 
-La envoltura de cada archivo incluye:
+| Campo de la envoltura | Significado |
+| --- | --- |
+| `__meta__.version` | Versión del formato de caché. |
+| `__meta__.generatedAt` | Instante de generación como timestamp Unix en segundos; no es una fecha de caducidad. |
+| `__meta__.sourcesHash` | Huella de los metadatos de las fuentes monitorizadas. |
+| `__data__` | Datos serializados del componente. |
 
-- `__meta__.version`: versión del formato de caché.
-- `__meta__.generatedAt`: instante de generación como timestamp Unix en segundos.
-- `__meta__.sourcesHash`: huella de las fuentes monitorizadas.
-- `__data__`: datos serializados del componente.
+El serializador etiqueta tipos admitidos como `Path`, bytes, tuplas, conjuntos y enums para reconstruirlos. Los proveedores y otros componentes se conservan como referencias de módulos y clases, no como instancias activas. La escritura utiliza un archivo temporal hermano único antes de reemplazar el destino. Decodificar referencias a tipos puede importar módulos: acepta artefactos únicamente de fuentes de confianza.
 
-El serializador representa tipos como `Path`, bytes, tuplas, conjuntos y enumeraciones mediante etiquetas JSON que permiten reconstruirlos. Los proveedores y otros componentes se conservan como referencias de módulos y clases, no como instancias activas. La escritura utiliza un archivo temporal en el mismo directorio y después reemplaza el archivo de destino.
+El artefacto `config` guarda **los valores que llegaron a la configuración**, incluidos los leídos desde `.env`. No exporta todas las entradas de `Env.all()` ni todo `os.environ`. Una variable no utilizada por la configuración no se incorpora por el simple hecho de existir en `.env`.
 
-En `config` se guardan los **valores que llegaron a la configuración**, incluidos los leídos desde `.env`. No se exportan automáticamente todas las entradas de `Env.all()` ni todo `os.environ`. Una variable que no participa en la configuración no se incorpora por el simple hecho de existir en `.env`.
-
-Los valores sensibles utilizados por la configuración también pueden quedar en esa instantánea, incluidas credenciales y la clave de aplicación serializada. El formato JSON y la codificación Base64 no los cifran: aplica a este directorio el mismo cuidado que al archivo `.env` y evita publicarlo como contenido estático.
+Los valores sensibles que sí participan pueden estar presentes, incluidas las credenciales y la clave de aplicación. JSON y Base64 no los cifran ni autentican. Restringe el acceso de lectura y escritura, excluye los artefactos del control de versiones y de los directorios públicos, y créalos por separado para cada entorno de despliegue. Diagnostica con claves seleccionadas sin datos sensibles; no imprimas la instantánea completa ni todo el entorno.
 
 ## Ciclo de carga
 
 ```mermaid
 flowchart TD
     accTitle: Del entorno a la configuración compilada
-    A[Application y app.compile] --> B{¿Instantánea válida?}
-    B -->|No| C[Evaluar archivos de config y valores de entorno]
-    C --> D[Validar y reunir configuración y metadatos]
-    D --> E[Guardar JSON en el archivo config]
-    B -->|Sí| F[Restaurar bootstrap desde config]
-    E --> G[Bloquear instantánea de bootstrap]
+    A[El bootstrap existente llama app.compile] --> B{¿Instantánea válida?}
+    B -->|No| C[Descubrir config e instanciar dataclasses congeladas]
+    C --> D[Combinar campos y validar secciones del core]
+    D --> E[Persistir bootstrap y congelar configuración]
+    B -->|Sí| F[Restaurar y congelar configuración del bootstrap]
+    E --> G[Registrar proveedores para este proceso]
     F --> G
-    G --> H[Registrar proveedores y arrancar aplicación]
-    H --> I[Consumir app.config durante la ejecución]
+    G --> H[Leer app.config en los consumidores de la aplicación]
 ```
 
-En un arranque sin instantánea válida, `app.create()` descubre las dataclasses congeladas de `config/`, las instancia, reúne sus valores con la configuración base y registra los metadatos de proveedores antes de persistir. Es aquí donde se resuelven las lecturas de entorno declaradas en las configuraciones.
+En un arranque en frío, `app.create()`:
 
-En un arranque con instantánea válida, `compile()` restaura y bloquea el bootstrap. La carga posterior reutiliza esa configuración y evita volver a descubrir e instanciar sus dataclasses; los proveedores de la aplicación siguen registrándose para ese proceso. Los métodos de configuración del bootstrap que detectan ese estado reutilizan los datos restaurados.
+1. Descubre e importa los módulos Python del directorio `config` configurado. Selecciona las dataclasses congeladas declaradas en cada módulo; las dataclasses importadas no son declaraciones locales.
+2. Instancia cada clase seleccionada sin argumentos. Cada campo obligatorio necesita un valor predeterminado o una fábrica. Utiliza una sola dataclass de configuración por archivo y nombres de archivo únicos: `config/reports.py` produce la sección `reports`. El nombre de clase no determina esa clave.
+3. Obtiene los campos mediante `toDict()` cuando está disponible y `dataclasses.asdict()` en caso contrario. Los campos del archivo prevalecen sobre los campos programáticos del bootstrap en la misma sección. La combinación es superficial: un valor anidado posterior sustituye al anterior.
+4. Construye las entidades del core con los campos efectivos, valida sus secciones y completa los valores omitidos. Las secciones de aplicación como `reports` no tienen esquema integrado. Las anotaciones no validan valores por sí solas; conserva `Reports.__post_init__()` del ejemplo. Un error al construir o convertir la dataclass se envuelve en `RuntimeError` e impide la persistencia normal de ese resultado.
+5. Reúne los metadatos de proveedores, persiste el bootstrap construido cuando está habilitado, lo congela y prepara la copia de configuración para ejecución.
 
-Las órdenes de reparación `bootstrap:*` utilizan un contexto de recuperación que evita leer y escribir la instantánea de configuración, para no conservar como normal el estado transitorio de una reparación.
+En un arranque con caché, `compile()` comprueba el formato, la huella de fuentes y el diccionario decodificado. `Application` exige además las secciones de configuración y los descriptores de proveedores del core. Una instantánea compatible se restaura y confirma antes de los setters posteriores del bootstrap, que conservan los ajustes de caché. `create()` omite el descubrimiento de módulos de configuración, la construcción de dataclasses y la construcción de entidades del core. Las lecturas de entorno de esas fábricas omitidas no se repiten.
+
+Esto **no garantiza que ninguna API de entorno se ejecute durante todo el arranque**. Otro código del bootstrap, las referencias a componentes importadas, los proveedores y los callbacks de ciclo de vida todavía pueden acceder al entorno. Los proveedores se registran para el proceso actual y los callbacks deben registrarse por proceso. Mantén a los consumidores de la aplicación sobre la configuración resuelta.
+
+Las órdenes de reparación `bootstrap:*` utilizan un contexto de recuperación que evita leer y escribir la instantánea de configuración, para no persistir como normales los ajustes transitorios de una reparación.
 
 <a id="runtime-configuration"></a>
 
 ## Leer la configuración durante la ejecución
 
-Por ejemplo, `APP_NAME` se lee en `config/app.py` y queda disponible como `app.name`. Un controlador recibe la aplicación mediante inyección y utiliza el valor resuelto:
+Utiliza el comando completo `docs:environment-report` del [ejemplo de aplicación](/es/environment#reports-example). Recibe `IApplication` mediante inyección e imprime únicamente `reports.limit` y `reports.enabled`. Desde la raíz de la aplicación existente, utiliza la CLI nativa:
 
-```python
-from orionis.foundation.contracts.application import IApplication
-from orionis.http import JSONResponse
-
-
-class AppInfoController:
-    async def __call__(self, app: IApplication) -> JSONResponse:
-        return JSONResponse({
-            "name": app.config("app.name"),
-        })
+```shell
+uv run --no-sync orionis docs:environment-report
 ```
 
-Este acceso funciona con y sin persistencia. `app.config("seccion.clave")` consulta la configuración del proceso y devuelve `None` si la ruta no existe. No acepta un valor predeterminado como segundo argumento: ese argumento **modifica** la configuración en memoria.
+El comando utiliza el bootstrap existente y el ciclo de vida normal de consola. Sin ninguna variable de informes definida, los valores predeterminados son `100` y `False`. Las asignaciones opcionales del ejemplo, `REPORTS_LIMIT=int:100` y `REPORTS_ENABLED=bool:on`, se resuelven como `100` y `True`. Depende de los ajustes resueltos, tanto si se utiliza una instantánea como si no.
 
-La restauración de tipos del JSON es distinta de la preparación de la configuración para su uso. Orionis aplica `FreezeThaw.freeze()` al bootstrap y `FreezeThaw.thaw()` para crear la configuración de ejecución: los diccionarios vuelven a ser diccionarios y las secuencias congeladas se convierten en listas. Por eso, una tupla leída mediante `Env` en `config/` se consulta como `list` mediante `app.config()`, **también sin caché compilada**. Los conjuntos (`set`) y los bytes no se transforman en ese paso y conservan sus tipos; los conjuntos no se convierten en `frozenset`.
+`app.config("seccion.clave")` funciona con y sin persistencia y devuelve `None` si la ruta no existe. Su segundo argumento no es un valor predeterminado de consulta: **modifica** la configuración en memoria. `app.config()` expone el diccionario de ejecución; evita volcarlo para diagnosticar.
 
-Modificar valores mediante `app.config(...)` no reescribe `.env` ni la instantánea compilada. `app.resetRuntimeConfig()` restaura una copia de la configuración del bootstrap ya cargado; tampoco vuelve a evaluar `.env`. Los servicios que ya capturaron valores pueden requerir una nueva construcción o un nuevo proceso.
+La restauración de tipos del JSON es distinta de la preparación para ejecución. `FreezeThaw.freeze()` congela los contenedores del bootstrap y `FreezeThaw.thaw()` crea la copia de ejecución: las secuencias congeladas se convierten en listas. Una tupla leída mediante `Env` en configuración se consulta como `list` mediante `app.config()`, **también sin caché compilada**. Los conjuntos y los bytes conservan sus tipos en este paso; los conjuntos no se convierten en `frozenset`.
 
-Una instantánea compilada se reutiliza si contiene todas las secciones de configuración y los proveedores nativos de la versión instalada. Al actualizar desde 1.9.0, la falta de la sección `http_client` o de su proveedor hace que Orionis reconstruya la instantánea al arrancar.
+Modificar valores mediante `app.config(...)` no reescribe `.env` ni la instantánea compilada. `app.resetRuntimeConfig()` restaura una copia de los valores del bootstrap ya cargado; no vuelve a leer el entorno. Los servicios que capturaron ajustes anteriores pueden necesitar una nueva construcción o un nuevo proceso.
 
 <a id="refresh-compiled-configuration"></a>
 
 ## Cambios de entorno e invalidación
 
-La validación compara la versión del formato y una huella calculada con las rutas, el tamaño y el tiempo de modificación en nanosegundos de los archivos monitorizados. No calcula un hash del contenido de cada archivo ni aplica un TTL de configuración. Un mismo objeto de caché reutiliza su huella durante medio segundo para reducir trabajo repetido.
+La huella aplica SHA-1 a las rutas resueltas ordenadas y sin duplicados, los tiempos de modificación en nanosegundos y los tamaños. Calcula un hash de **metadatos, no del contenido**; los cambios que conservan tamaño y tiempo de modificación pueden pasar inadvertidos. Cada objeto de caché reutiliza su huella durante 0,5 segundos. El intervalo optimiza el escaneo; no es un TTL de configuración. Los procesos nuevos calculan su propia huella.
 
-Cuando `.env` está monitorizado, un cambio detectado invalida la instantánea **para el siguiente arranque que la compruebe**. Un proceso que ya construyó su aplicación conserva su configuración; editar `.env` no actualiza automáticamente controladores, conexiones ni servicios ya iniciados. Una modificación exclusiva de variables del sistema operativo tampoco cambia la huella de archivos.
+| Cambio | Efecto |
+| --- | --- |
+| Cambia de forma detectable un `.env` o una fuente Python monitorizados | El siguiente arranque que compruebe el artefacto no lo reutiliza y lo reconstruye. Una aplicación ya creada conserva sus ajustes. |
+| Cambia un archivo dotenv no monitorizado o una entrada externa | Esa entrada no invalida el artefacto. Monitoriza el archivo o invalida expresamente durante el despliegue. |
+| Solo cambian variables del sistema operativo | La huella de archivos no cambia. Incluso un proceso nuevo puede reutilizar los ajustes anteriores si no se invalida su artefacto. |
+| Se ejecuta `Env.set(..., only_os=True)` o `Env.unset(..., only_os=True)` | Después de inicializar el servicio de entorno, cambia únicamente el entorno del proceso. No invalida la huella ni reconfigura la aplicación existente. |
+| Se ejecuta `Env.reload()` | Actualiza la instantánea dotenv seleccionada y el entorno del proceso según las reglas de carga. No reconstruye la configuración de la aplicación, los proveedores ni los servicios. |
 
-Para aplicar cambios de forma controlada:
+Despliega ajustes nuevos actualizando su fuente, invalidando el artefacto compilado cuando los metadatos monitorizados no vayan a cambiar y reiniciando los procesos de aplicación y workers que los necesiten. Para ajustes proporcionados exclusivamente mediante variables del sistema operativo, **invalida el artefacto anterior además de reiniciar**.
 
-1. Actualiza `.env` o los archivos de configuración.
-2. Limpia los artefactos de optimización si necesitas forzar su reconstrucción.
-3. Reinicia los procesos de aplicación y workers que deban utilizar los nuevos valores.
+Para mantenimiento acotado, elimina el artefacto generado `config` conocido del directorio compilado efectivo con los procesos afectados detenidos; el siguiente arranque lo reconstruye. Elimina el artefacto `commands` o `routes` correspondiente al modificar sus entradas. Sigue la ruta y el procedimiento de despliegue del proyecto existente.
 
-Puedes limpiar desde la raíz del proyecto con cualquiera de estas alternativas:
+Para la limpieza más amplia de optimización, ejecuta la CLI nativa desde la raíz del proyecto:
 
 ```shell
-orionis optimize:clear
+uv run --no-sync orionis optimize:clear
 ```
+
+`optimize:clear` elimina `config`, `commands` y `routes` del directorio compilado efectivo y también limpia bytecode Python y artefactos de construcción. Revisa su [alcance completo](/es/console/built-in-application) antes de esa operación más amplia. El siguiente arranque o acceso a los loaders regenera los archivos correspondientes. `optimize` valida fuentes Python; no es un comando específico para compilar dotenv.
+
+## Verificar la configuración y la invalidación
+
+Después de añadir `config/reports.py` del [ejemplo de aplicación](/es/environment#reports-example), guarda esta prueba completa como `tests/environment/test_compiled_configuration.py`. Recibe la aplicación existente desde el runner nativo. Su segundo caso utiliza un `FileBasedCache` separado y una fuente temporal propia; nunca edita `.env` de la aplicación ni elimina sus artefactos.
+
+```python
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify resolved settings and source-derived cache invalidation."""
+
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from orionis.cache import FileBasedCache
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+class TestCompiledConfiguration(TestCase):
+    """Verify configuration through the existing application and an owned cache."""
+
+    def testResolvedReports(self, app: IApplication) -> None:
+        """
+        Keep resolved report settings independent of later process changes.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected by the native test runner.
+
+        Returns
+        -------
+        None
+            Assert setting types, bounds and stability in this process.
+        """
+        limit = app.config("reports.limit")
+        enabled = app.config("reports.enabled")
+        self.assertIs(type(limit), int)
+        self.assertGreaterEqual(limit, 1)
+        self.assertLessEqual(limit, 1000)
+        self.assertIs(type(enabled), bool)
+
+        with patch.dict(os.environ, {"REPORTS_LIMIT": "int:250"}):
+            self.assertEqual(app.config("reports.limit"), limit)
+            self.assertIs(app.config("reports.enabled"), enabled)
+
+    def testWatchedSourceInvalidatesArtifact(self) -> None:
+        """
+        Rebuild an owned artifact after a monitored file changes.
+
+        Returns
+        -------
+        None
+            Assert a warm hit, a process-only hit and a source-change miss.
+        """
+        with TemporaryDirectory(prefix="orionis-compiled-docs-") as directory:
+            root = Path(directory)
+            source = root / "reports.env"
+            source.write_text("REPORTS_LIMIT=int:100\n", encoding="utf-8")
+            before = {"reports": {"limit": 100, "enabled": False}}
+            cache = FileBasedCache(
+                root / "compiled", "config", monitored_files=[source],
+            )
+            cache.save(before)
+
+            warm = FileBasedCache(
+                root / "compiled", "config", monitored_files=[source],
+            )
+            self.assertEqual(warm.get(), before)
+            with patch.dict(os.environ, {"REPORTS_LIMIT": "int:250"}):
+                process_only = FileBasedCache(
+                    root / "compiled", "config", monitored_files=[source],
+                )
+                self.assertEqual(process_only.get(), before)
+
+            source.write_text(
+                "REPORTS_LIMIT=int:250\nREPORTS_ENABLED=bool:on\n",
+                encoding="utf-8",
+            )
+            changed = FileBasedCache(
+                root / "compiled", "config", monitored_files=[source],
+            )
+            self.assertIsNone(changed.get())
+            after = {"reports": {"limit": 250, "enabled": True}}
+            changed.save(after)
+            self.assertEqual(changed.get(), after)
+```
+
+Ejecútala mediante la aplicación existente:
 
 ```shell
-python -B reactor optimize:clear
+uv run --no-sync orionis tests --start-dir=tests/environment
 ```
 
-`optimize:clear` elimina `config`, `commands` y `routes` del directorio compilado efectivo. También limpia bytecode Python y artefactos de construcción; consulta su [alcance completo](/es/console/built-in-application). El siguiente arranque o acceso a los loaders regenera los archivos que correspondan. El comando `optimize` valida fuentes Python; no constituye un comando específico para compilar `.env`.
-
-`Env.reload()` refresca el archivo y el estado del componente de entorno, pero **no reconstruye la configuración ya resuelta ni sus servicios**. No se utiliza como mecanismo de actualización de configuración durante las peticiones.
+El primer caso comprueba los tipos, los límites y la independencia de la sección real frente a un cambio posterior del proceso. El segundo demuestra el comportamiento de la huella de archivos utilizado por la configuración compilada: reutilización, ausencia de invalidación por una variable del sistema operativo y, después, invalidación y sustitución al cambiar un archivo monitorizado. Proporciona expresamente el diccionario de ejemplo; no prueba el descubrimiento de configuración ni el análisis de dotenv. Las instancias nuevas de caché evitan esperar al intervalo de escaneo de la huella.
 
 ## Errores y operación
 
-- El directorio compilado necesita permisos de creación y escritura para generar sus archivos; un error de escritura o serialización puede interrumpir el arranque.
-- La ausencia de archivo, una versión distinta o una huella que no coincide permiten reconstruir desde las fuentes. Un JSON mal formado puede propagar un error de decodificación; no se garantiza su reparación silenciosa.
-- No edites los archivos generados para configurar la aplicación. Cambia `.env` o `config/`, invalida y reinicia.
-- No reutilices una instantánea entre instalaciones como sustituto de su bootstrap: contiene rutas resueltas y referencias a componentes de la aplicación que la generó.
+- El directorio compilado necesita permisos de creación y escritura. Los errores de escritura o la serialización de valores no admitidos pueden interrumpir el arranque.
+- Un artefacto ausente, vacío o ilegible, una envoltura inválida, una versión de formato distinta, una huella que no coincide o un registro del core incompleto permiten reconstruir. Un JSON mal formado, una etiqueta de tipo desconocida o una referencia de clase irresoluble pueden producir errores de decodificación o importación. Un artefacto corrupto puede requerir su eliminación acotada primero.
+- No edites archivos generados para configurar la aplicación. Cambia las fuentes de configuración, invalida cuando sea necesario y reinicia.
+- No compartas una instantánea entre instalaciones como sustituto de su bootstrap. Contiene rutas resueltas y referencias a los componentes de la aplicación que la generó.
 
 Continúa con [lectura y tipado del entorno](/es/environment/typed-configuration) o con la [referencia del componente](/es/environment/operations-and-reference).

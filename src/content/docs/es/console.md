@@ -5,109 +5,227 @@ editUrl: true
 lastUpdated: false
 ---
 
-La consola de Orionis permite exponer operaciones de tu aplicación como comandos, con argumentos tipados, ayuda, salida interactiva e inyección de dependencias. **Reactor** los ejecuta. El **scheduler** decide cuándo ejecutar comandos programados mediante la fachada pública **`Schedule`**.
+La consola convierte operaciones de tu aplicación en **comandos**: cada firma selecciona un handler, sus argumentos se validan y el contenedor inyecta sus servicios. **Reactor** descubre y ejecuta esos comandos. El **scheduler** programa sus ejecuciones con la fachada **`Schedule`** y un proceso dedicado.
 
-`Scheduler` es el nombre habitual de la clase de tu aplicación que extiende `BaseScheduler`; no es el nombre de la fachada exportada. Su configuración pertenece a `config/scheduler.py`. `config/queue.py` configura [Queues](/es/queues), cuyo almacenamiento de jobs y workers tiene un ciclo de vida distinto.
+Esta sección utiliza **Orionis 1.16.0, Python 3.14 o posterior y tu aplicación existente**. Conserva su entorno, dependencias, `APP_KEY`, rutas, providers y datos. Los ejemplos añaden módulos al proyecto actual; el CLI y el runner de pruebas se encargan de su ciclo de vida.
+
+`Scheduler` suele ser el nombre de una clase de aplicación que extiende `BaseScheduler`; la fachada pública es `Schedule`. Su configuración está en `config/scheduler.py`. Las [colas](/es/queues) usan `config/queue.py`: persistir un job y programar un comando son operaciones diferentes.
 
 ## Ejecutar el CLI
 
-Sitúate en la raíz del proyecto y utiliza una alternativa con las dependencias del proyecto disponibles:
+Abre una terminal en la raíz de la aplicación, donde están `pyproject.toml` y `bootstrap/app.py`, y ejecuta:
 
 ```shell
-orionis list
-```
-
-```shell
-python -B reactor list
-```
-
-Si utilizas uv para seleccionar el entorno del proyecto:
-
-```shell
+uv run orionis about
 uv run orionis list
-uv run python -B reactor list
+uv run orionis make:console-command --help
 ```
 
-El ejecutable `orionis` importa `bootstrap.app` desde el directorio actual y llama a la aplicación, sin necesitar un archivo `reactor`. La segunda alternativa utiliza ese archivo local. Ambas acceden al mismo registro y ciclo de ejecución; el comando directo también desactiva la escritura de bytecode en su proceso y configura esa preferencia para intérpretes hijos.
+`about` identifica el paquete instalado; `list` muestra el registro de esta aplicación. La ayuda de una firma describe sus argumentos antes de ejecutar su handler, aunque el CLI sí carga el bootstrap. Comprueba que el entorno seleccionado corresponde al proyecto.
+
+El ejecutable `orionis` carga `bootstrap.app` desde el directorio actual y despacha la aplicación; no necesita un archivo `reactor`. Si el proyecto conserva el entrypoint de compatibilidad, `uv run python reactor list` usa su wrapper. La forma recomendada en estas guías es **`uv run orionis ...`**. En un entorno virtual ya activado también puedes usar `orionis ...`.
+
+Antes de añadir comandos, revisa `bootstrap/app.py`: el descubrimiento usa `app_console_commands` (normalmente `app/console/commands`) y las rutas fluent necesitan un archivo registrado mediante `withRouting(console=...)`. Las rutas personalizadas prevalecen. Si ese contexto falta, consulta [bootstrap:console](/es/console/built-in-bootstrap#command-bootstrap-console); conserva las demás registraciones de la aplicación.
+
+Si aparece `Could not load bootstrap.app from this project`, vuelve a la raíz y comprueba que `bootstrap/app.py` exporte la aplicación creada. No soluciones ese error construyendo otra aplicación en cada comando. Consulta [arranque y ciclo de vida](/es/getting-started/architecture-and-lifecycle).
 
 <a id="cli-syntax"></a>
 
 ## Sintaxis, ayuda y códigos de salida
 
 ```text
-orionis <firma> [argumentos] [opciones]
-python -B reactor <firma> [argumentos] [opciones]
+uv run orionis <firma> [argumentos] [opciones]
 ```
 
-Sin firma, o con `-h`/`--help` en esa posición, se muestra la lista. Para la ayuda de una operación añade `--help` después de su firma:
+Sin firma o con `-h` / `--help` inicial se muestra la lista. Después de una firma, `--help` consulta esa operación. Los posicionales siguen su orden declarado; las opciones largas no admiten abreviaturas. Cada comando define sus flags: consulta su ayuda antes de usar `--force`, `--quiet` u otras opciones.
 
-```shell
-orionis make:console-command --help
-python -B reactor make:console-command --help
-```
+| Resultado | Comportamiento |
+| --- | --- |
+| El handler devuelve `0` o un valor no entero | Reactor devuelve `0`. Devuelve siempre un `int` explícito en tus comandos. |
+| El handler devuelve otro entero | Reactor conserva ese estado y registra el resultado fallido. |
+| Reactor gestiona una excepción ordinaria | Devuelve `1` y presenta el diagnóstico. Un fallo en bootstrap o en infraestructura puede propagarse fuera de ese flujo. |
+| Ayuda o error de `argparse` | Lanza `SystemExit(0)` o normalmente `SystemExit(2)`. En terminal se convierte en código de proceso. |
+| Cancelación o interrupción | No constituye éxito; su tratamiento depende del runtime y del comando. |
 
-Los posicionales siguen el orden declarado; las opciones usan los flags de cada comando. Las abreviaturas de opciones largas están desactivadas. No hay un conjunto universal de flags como `--quiet` o `--force`: consulta la ayuda del comando concreto.
+Un `bool` es un subtipo de `int` en Python: devolver `True` produce el estado `1`. Usa `return 0` para éxito. La [referencia de comandos incluidos](/es/console/built-in-commands) detalla sus efectos y estados específicos. Para automatizar, comprueba el estado del proceso (`$LASTEXITCODE` en PowerShell o `$?` en un shell POSIX).
 
-Un código `0` normalmente indica que el flujo terminó correctamente; un comando puede devolver otro entero para comunicar un resultado de negocio. Los errores del parser normalmente producen `2`; una excepción gestionada por Reactor, `1`. Algunos comandos incluidos capturan sus propios errores sin devolver un código no cero: se documentan esas diferencias en [el catálogo](/es/console/built-in-commands).
+<a id="create-first-command"></a>
 
 ## Crear y ejecutar tu primer comando
 
-Genera el archivo y abre `app/console/commands/greet_command.py`:
+Elige una firma que no exista en `list`. El siguiente generador crea `app/console/commands/docs_greet_command.py` con las rutas predeterminadas:
 
 ```shell
-orionis make:console-command greet --signature app:greet
+uv run orionis make:console-command docs_greet --signature docs:greet --description "Greet a person up to three times."
 ```
 
-```shell
-python -B reactor make:console-command greet --signature app:greet
-```
-
-Sustituye el cuerpo sin implementar por este módulo completo:
+El generador preserva archivos existentes. Si ya creaste este ejemplo, edita su módulo en lugar de repetir la generación. Sustituye el contenido generado por este módulo completo:
 
 ```python
+# ruff: noqa: PLR2004
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Expose a bounded greeting through the existing application's CLI."""
+
 from typing import ClassVar
+
 from orionis.console import Argument
 from orionis.console.base import BaseCommand
 
 
-class GreetCommand(BaseCommand):
-    signature = "app:greet"
-    description = "Print a greeting."
-    timestamps = False
+class DocsGreetCommand(BaseCommand):
+    """Print a greeting without changing application data."""
+
+    signature: str = "docs:greet"
+    description: str = "Greet a person up to three times."
+    timestamps: bool = False
     arguments: ClassVar[list[Argument]] = [
-        Argument(name_or_flags="name", type_=str),
+        Argument(name_or_flags="name", type_=str, help="Name to greet."),
+        Argument(
+            name_or_flags=("--times", "-n"),
+            type_=int,
+            default=1,
+            help="Number of greetings, from 1 to 3.",
+        ),
     ]
 
     async def handle(self) -> int:
-        self.writeLine(f"Hello, {self.getArgument('name')}!")
+        """Validate the repetition count and print each greeting.
+
+        Returns
+        -------
+        int
+            Return zero after printing, or two for a count outside 1 through 3.
+        """
+        count = self.getArgument("times")
+        if not 1 <= count <= 3:
+            self.error("--times must be between 1 and 3.", timestamp=False)
+            return 2
+        name = self.getArgument("name")
+        for _ in range(count):
+            self.writeLine(f"Hello, {name}!")
         return 0
 ```
 
 ```shell
-orionis app:greet Ada
-python -B reactor app:greet Ada
+uv run orionis docs:greet --help
+uv run orionis docs:greet Ada --times 2
 ```
 
-El loader descubre la clase por la ruta configurada. El parser entrega `name`, Reactor construye el comando y `handle()` escribe `Hello, Ada!`. Consulta [creación e inyección](/es/console/creating-commands) para constructor, servicios, convenciones y manejo de errores.
+La segunda ejecución imprime dos líneas `Hello, Ada!` y devuelve `0`. El parser convierte `--times` a entero; `--times many` termina con `2` antes de entrar al handler. `--times 0` sí llega al handler, que rechaza el rango con `2`. El comando no modifica datos de negocio.
+
+El loader importa la clase desde el directorio configurado. No requiere registrarla en rutas además del descubrimiento. Reactor crea una instancia dentro de su scope, entrega los valores a `getArgument()` e invoca `handle()`. En una clase `BaseCommand`, los parámetros del método se reservan para servicios inyectados. Consulta [creación e inyección](/es/console/creating-commands#complete-command) para un ejemplo con servicios y varios argumentos.
+
+<a id="probar-el-comando-en-la-aplicación"></a>
+
+## Comprobación opcional: Probar el comando en la aplicación
+
+Guarda este módulo como `tests/console_docs/test_console_greeting.py`. El runner nativo inyecta `IReactor` y utiliza el registro real del proyecto; no necesitas construir una aplicación de pruebas ni arrancar un event loop:
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+# Use Orionis native TestCase assertions without adding a pytest dependency.
+"""Check the greeting through the existing application's command registry."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+
+from orionis.console.core.contracts.reactor import IReactor
+from orionis.test import TestCase
+
+
+class TestConsoleGreeting(TestCase):
+    """Verify command discovery, output and input failures."""
+
+    async def testGreeting(self, reactor: IReactor) -> None:
+        """Execute the registered command with valid CLI tokens.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Dispatcher injected by the native application test runner.
+
+        Returns
+        -------
+        None
+            Assert the status and the exact two output lines.
+        """
+        self.assertTrue(await reactor.hasCommand("docs:greet"))
+        output = StringIO()
+        with redirect_stdout(output):
+            status = await reactor.call("docs:greet", ["Ada", "--times", "2"])
+        self.assertEqual(status, 0)
+        self.assertEqual(output.getvalue().splitlines(), ["Hello, Ada!"] * 2)
+
+    async def testRejectedCount(self, reactor: IReactor) -> None:
+        """Reject an out-of-range count through the command handler.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Dispatcher injected by the native application test runner.
+
+        Returns
+        -------
+        None
+            Assert the business status without printing any greeting.
+        """
+        output = StringIO()
+        with redirect_stdout(output):
+            status = await reactor.call("docs:greet", ["Ada", "--times", "0"])
+        self.assertEqual(status, 2)
+        self.assertNotIn("Hello,", output.getvalue())
+
+    async def testParserFailure(self, reactor: IReactor) -> None:
+        """Retain argparse's SystemExit for malformed input tokens.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Dispatcher injected by the native application test runner.
+
+        Returns
+        -------
+        None
+            Assert parser status two before the handler executes.
+        """
+        with self.assertRaises(SystemExit) as captured:
+            await reactor.call("docs:greet", ["Ada", "--times", "many"])
+        self.assertEqual(captured.exception.code, 2)
+```
+
+```shell
+uv run orionis tests --start-dir tests/console_docs/test_console_greeting.py --no-panel
+```
+
+Son tres casos: salida correcta, validación del handler y rechazo del parser. La captura de stdout solo aísla la comprobación de salida dentro del test. `tests` es un alias del runner nativo `test`; si tu aplicación define su propio comando `tests`, usa `uv run orionis test` con las mismas opciones.
 
 ## Del comando a la programación
 
 ```mermaid
 flowchart TD
     accTitle: Comandos manuales y tareas programadas
-    A[Terminal o componente async] --> R[Reactor]
-    B[Clase Scheduler de aplicación] --> S[Schedule: registrar calendario y listeners]
+    A[Terminal: uv run orionis] --> R[Reactor]
+    B[Scheduler de la aplicación] --> S[Schedule: calendario y listeners]
     S --> P[Proceso schedule:work activo]
     P --> R
+    C[Componente async: await Reactor.call] --> R
     R --> L[Loader y parser]
     L --> D[Scope y contenedor]
     D --> H[Handler del comando]
     H --> O[Código de salida y diagnóstico]
 ```
 
-Un comando se puede ejecutar manualmente, por `await Reactor.call(...)` o desde una tarea programada. Configurar un calendario no inicia un proceso consumidor por sí solo. El CLI nativo `schedule:work` mantiene el scheduler activo; `schedule:list` permite inspeccionarlo. No existe un comando nativo `schedule:run`.
+Para ejecutar periódicamente una operación, completa [el ejemplo de scheduler](/es/console/task-scheduling), añade su clase con `withScheduler(...)` al bootstrap existente y consulta el calendario:
 
-Los eventos de tareas pertenecen al scheduler: una ejecución manual de Reactor no dispara automáticamente esos listeners. Las diferencias entre retorno no cero, excepción, ejecución perdida y límite de instancias se explican en [eventos](/es/console/scheduler-listeners).
+```shell
+uv run orionis schedule:list
+uv run orionis schedule:work
+```
+
+El segundo comando permanece activo hasta que lo detengas; úsalo en un proceso supervisado para mantener la programación. Definir frecuencias no crea un daemon. El scheduler no tiene un comando nativo `schedule:run`. Si eliges un almacén SQL, configura y prepara sus tablas como explica [la guía de configuración](/es/console/scheduler-configuration).
+
+Las llamadas manuales a Reactor no activan los listeners de tareas. APScheduler considera una ejecución que retorna `1` como una ejecución terminada con ese valor: `onSuccess` debe inspeccionar `event.retval` para distinguir el fallo de negocio. Consulta [listeners](/es/console/scheduler-listeners) para excepciones, ejecuciones perdidas y límites de concurrencia.
 
 ## Recorrido de las guías
 

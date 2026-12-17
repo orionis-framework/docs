@@ -26,21 +26,16 @@ El handle local es independiente de `Server.name` y de la dirección HTTP. Puede
 
 ## Inventario y ejecución
 
-Desde la raíz del proyecto, cualquiera de estas alternativas lista los servidores HTTP y STDIO registrados:
+Desde la raíz del proyecto, utiliza el CLI instalado en el entorno de la aplicación:
 
 ```shell
-orionis mcp:list
-python -B reactor mcp:list
+uv run orionis mcp:list
 ```
 
-La tabla muestra transporte, endpoint o handle y clase del servidor. No abre puertos ni inicia el transporte. Para ejecutar el servidor local, utiliza **una** de estas alternativas:
+El inventario opcional muestra transporte, endpoint o handle y clase sin abrir puertos. En STDIO, conserva el comando de lanzamiento configurado en el cliente MCP que posee el proceso. El comando siguiente ilustra el handle `demo` de la aplicación existente; no inicies otro proceso manual si ese cliente ya lo lanza.
 
 ```shell
-orionis mcp:start demo
-```
-
-```shell
-python -B reactor mcp:start demo
+uv run orionis mcp:start demo
 ```
 
 | Comando | Argumentos propios | Resultado |
@@ -63,10 +58,14 @@ La respuesta usa el mismo `id` y devuelve el mismo contrato de `server/discover`
 
 El lector continúa atendiendo entrada mientras se ejecutan solicitudes dentro del presupuesto configurado. Cada solicitud tiene su scope; las respuestas concurrentes se correlacionan mediante `id` y no debes depender de su orden. Una notificación `notifications/cancelled` con `params.requestId` permite cancelar una solicitud STDIO activa. Al recibir EOF o fallar la E/S del transporte, se cancelan las solicitudes activas y se espera su limpieza; no se garantiza la entrega de respuestas pendientes. Un error JSON-RPC ordinario devuelve su error sin terminar las demás solicitudes.
 
-**stdout está reservado para mensajes del protocolo.** Orionis separa su salida de consola del canal MCP, pero tus componentes también deben evitar escribir diagnósticos o datos ajenos a JSON-RPC allí. Utiliza logging o stderr para diagnósticos. Esto es especialmente relevante al convertir un ejemplo que utiliza `print()` en una herramienta MCP.
+**stdout está reservado para mensajes del protocolo.** Orionis separa su salida de consola del canal MCP, pero tus componentes también deben evitar escribir diagnósticos o datos ajenos a JSON-RPC allí. Utiliza stderr o un canal de logging que escriba en stderr o en un archivo. Esto es especialmente relevante al convertir un ejemplo que utiliza `print()` en una herramienta MCP. Conserva stdout y stderr separados en el proceso cliente; el arranque rechaza un stdout sin buffer binario o que comparta su buffer con stderr.
+
+Un cliente debe mantener stdin abierto hasta recibir los resultados que necesita. Una tubería que envía una línea y cierra inmediatamente su salida puede provocar EOF y cancelar la operación antes de recibir su respuesta. Lanza el servidor con un gestor de procesos que conserve los canales y correlacione respuestas por `id`.
 
 ```mermaid
 sequenceDiagram
+    accTitle: Ciclo de una petición MCP por STDIO
+    accDescr: El cliente mantiene los canales abiertos, recibe resultados correlacionados y cierra la entrada para finalizar el proceso.
     participant C as Cliente local
     participant S as Proceso mcp:start
     participant D as Dispatcher MCP
@@ -84,11 +83,13 @@ sequenceDiagram
 
 Usa `McpRequest` para consultar método, argumentos y metadata de la llamada. Los servicios se inyectan en constructores y métodos como en los [ejemplos de herramientas](/es/mcp/tools#servicios-en-el-constructor-y-en-el-método). Un objeto HTTP `Request` solo existe en el transporte HTTP; no lo solicites para una herramienta que también deba funcionar por STDIO.
 
-Los middleware HTTP y una cabecera `Authorization` no se ejecutan por stdin. Los hooks `shouldRegister` y `authorize` de las primitivas siguen aplicándose. Define la política de confianza del proceso local y no interpretes la metadata enviada por el cliente como una identidad autenticada.
+El middleware HTTP y las cabeceras `Authorization` no se ejecutan sobre stdin. Un handle local no hereda el guard ni el middleware del registro HTTP que utilice el mismo `Server`. STDIO nativo abre un scope independiente por llamada; sin una integración confiable de la aplicación que establezca identidad, `McpRequest.identity` es `None`. Los hooks `shouldRegister` y `authorize` de las primitivas siguen aplicándose: los [componentes privados de informes](/es/mcp/http-and-clients#mcp-component-authorization) rechazan a ese invitado.
+
+Las credenciales de entorno utilizadas por el proceso local para llamar a otro servicio no autentican automáticamente al solicitante MCP como usuario Orionis. Protege la ejecución del proceso, su cuenta de servicio, entorno y operaciones expuestas mediante la política de confianza de tu aplicación. No construyas un contexto autenticado desde `_meta`, un rol declarado o un token enviado en argumentos de herramientas. Si el solicitante necesita el flujo PAT/JWT normal de la aplicación, utiliza el [endpoint HTTP protegido](/es/mcp/http-and-clients#mcp-authentication).
 
 ## Configuración en la aplicación
 
-La entidad `McpConfig` valida las opciones. Puedes configurarlas desde `bootstrap/app.py` con la instancia `app` existente, **antes de `app.create()`**:
+Las llamadas MCP habituales utilizan la configuración `mcp` actual de la aplicación. No es necesario generar archivos ni rehacer el bootstrap. Si debe cambiar un presupuesto, modifica su fuente existente; `bootstrap:config mcp` es una ayuda opcional solo cuando falta una plantilla editable. El fragmento siguiente muestra un override alternativo del bootstrap sobre la instancia `app` existente, no otra configuración para añadir junto a una que ya utilizas.
 
 ```python
 app.withConfigMcp(
@@ -135,6 +136,8 @@ Los streams abiertos conservan una plaza de admisión hasta terminar. Los límit
 | --- | --- | --- |
 | `allowed_origins` | `CORS_ALLOW_ORIGINS` | `[]`; configura explícitamente los orígenes de navegador de confianza. |
 
+La tabla muestra el respaldo del core. El archivo `config/mcp.py` generado por el framework elige el origen del inspector como respaldo cuando `CORS_ALLOW_ORIGINS` no existe. Revisa qué configuración carga tu aplicación, especialmente si fue creada con otra versión.
+
 `allowed_origins` acepta una `list[str]` o tupla y mantiene una lista independiente por instancia. Para permitir el inspector, utiliza esta configuración completa en `config/mcp.py`, conservando las demás opciones de tu clase `BootstrapMcp` existente:
 
 ```python
@@ -146,6 +149,8 @@ from orionis.mcp import McpConfig
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapMcp(McpConfig):
+    """Configure trusted MCP browser origins."""
+
     allowed_origins: list[str] = field(
         default_factory=lambda: Env.get(
             "CORS_ALLOW_ORIGINS", ["https://inspector.orionis-framework.com"],

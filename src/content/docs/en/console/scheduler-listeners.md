@@ -11,11 +11,8 @@ The scheduler emits events about its lifecycle and each task. Listeners can reco
 
 <a id="listener-construction"></a>
 
-`BaseTaskListener` implements `IBaseTaskListener` from `orionis.console.base.contracts.listener`. Its seven asynchronous hooks have default implementations. Override the hooks for the task events your application handles.
-
 ```shell
-orionis make:console-listener report
-python -B reactor make:console-listener report
+uv run orionis make:console-listener report
 ```
 
 The only command-specific argument is required string `name`; `-h`/`--help` displays help. The generator uses `console_listener.stub`, adds the `Listener` suffix if necessary, and defaults to `app/console/listeners/report_listener.py`, containing `ReportListener(BaseTaskListener)`.
@@ -24,52 +21,138 @@ Relative subdirectories are supported: `reports/report` creates `app/console/lis
 
 The template generates the seven hooks referenced below. Initial bodies contain only their docstrings and perform no action. Keep only hooks you need to override: `BaseTaskListener` implements the others as async methods returning `None`. It also inherits [console output methods](/en/console/console-output).
 
-Replace the generated listener with this example:
+Use this complete implementation in the newly generated `app/console/listeners/report_listener.py`. It reports outcomes to the console; it is not a durable audit store:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseTaskListener
 from orionis.console.entities import TaskEvent
 
 
 class ReportAudit:
+    """Record scheduled report outcomes."""
+
     def record(self, signature: str, exit_code: object) -> None:
+        """Record the command and its returned status.
+
+        Parameters
+        ----------
+        signature : str
+            Registered identity of the completed command.
+        exit_code : object
+            Status returned by the scheduled command.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         print(f"Command {signature}: exit code {exit_code}")
 
 
 class ReportListener(BaseTaskListener):
+    """Observe report completion, escaped errors and missed runs."""
+
     def __init__(self, audit: ReportAudit) -> None:
+        """Initialize the required collaborators.
+
+        Parameters
+        ----------
+        audit : ReportAudit
+            Recorder retained for future notifications.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.audit = audit
 
     async def onTaskExecuted(self, event: TaskEvent) -> None:
+        """Record the returned command status.
+
+        Parameters
+        ----------
+        event : TaskEvent
+            Notification data supplied by the scheduler.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.audit.record(event.signature, event.retval)
         if event.retval != 0:
             self.warning(f"Scheduled command returned {event.retval}")
 
     async def onTaskError(self, event: TaskEvent) -> None:
+        """Report an exception escaping command execution.
+
+        Parameters
+        ----------
+        event : TaskEvent
+            Notification data supplied by the scheduler.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.error(f"Escaped error in {event.signature}: {event.exception}")
 
     async def onTaskMissed(self, event: TaskEvent) -> None:
+        """Report a schedule exceeding its lateness allowance.
+
+        Parameters
+        ----------
+        event : TaskEvent
+            Notification data supplied by the scheduler.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.warning(f"Missed schedule: {event.signature}")
 ```
 
 ## Register an injected instance
 
-In `app/console/scheduler.py`, using the `reports:build` command from [the introductory guide](/en/console/task-scheduling):
+Merge this declaration and its injected listener into the current `tasks()` method, preserving other scheduled commands. The complete minimal `app/console/scheduler.py` module below uses the `docs:scheduled-report` command from [the introductory guide](/en/console/task-scheduling):
 
 ```python
+"""Configure the application scheduler example."""
+
 from app.console.listeners.report_listener import ReportListener
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(
         self,
         schedule: ISchedule,
         listener: ReportListener,
     ) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+        listener : ReportListener
+            Report listener built by the container.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
-            schedule.command("reports:build")
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"])
             .registerListener(listener)
             .maxInstances(1)
             .dailyAt(2, 30)
@@ -133,6 +216,8 @@ Handles `MAX_INSTANCES`, when an execution cannot be submitted because the signa
 Attach a callback through `.on(TaskEvent.MEMBER, callback)` before selecting a trigger. Import the enum from `orionis.console.enums.events`; import the **event-data entity** from `orionis.console.entities`.
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 from orionis.console.entities import TaskEvent as TaskEventData
@@ -141,13 +226,39 @@ from orionis.support.facades import Log
 
 
 async def record_modification(event: TaskEventData) -> None:
+    """Record the modified schedule.
+
+    Parameters
+    ----------
+    event : TaskEventData
+        Notification data supplied by the scheduler.
+
+    Returns
+    -------
+    None
+        Complete the registration or notification.
+    """
     Log.info(f"Schedule modified: {event.signature}")
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(self, schedule: ISchedule) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
-            schedule.command("reports:build")
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"])
             .on(TaskEvent.MODIFIED, record_modification)
             .dailyAt(2, 30)
         )
@@ -185,6 +296,8 @@ Use individual enum members: bitwise OR produces an `int`, which `on()` does not
 `schedule:work` automatically registers available hooks from the class passed to `app.withScheduler()`. Each receives an `orionis.console.entities.SchedulerEvent` entity; use enums only to select event types.
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 from orionis.console.entities import SchedulerEvent
@@ -192,13 +305,51 @@ from orionis.support.facades import Log
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(self, schedule: ISchedule) -> None:
-        schedule.command("reports:build").dailyAt(2, 30)
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
+        schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).dailyAt(2, 30)
 
     async def onStarted(self, event: SchedulerEvent) -> None:
+        """Record the scheduler start notification.
+
+        Parameters
+        ----------
+        event : SchedulerEvent
+            Notification data supplied by the scheduler.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         Log.info(event.description)
 
     async def onShutdown(self, event: SchedulerEvent) -> None:
+        """Record the scheduler shutdown notification.
+
+        Parameters
+        ----------
+        event : SchedulerEvent
+            Notification data supplied by the scheduler.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         Log.info(event.description)
 ```
 
@@ -236,9 +387,11 @@ Dispatch takes `jobstore` from the underlying event's `alias` attribute. Lifecyc
 
 `ScheduleStates` defines `STOPPED = "STOPPED"`, `RUNNING = "RUNNING"`, and `PAUSED = "PAUSED"`. `state()` returns the string. The wrapper updates its state at startup, pause, resume and shutdown. The shutdown event sets it to `STOPPED`. Use `await wait()` to await shutdown completion and receive any shutdown error.
 
+For a short run that observes a real `EXECUTED` event and shuts down automatically, use [the bounded command](/en/console/scheduler-execution#bounded-command-integration). A lifecycle callback that requests shutdown should call `schedule.shutdown()` and return; awaiting `schedule.wait()` inside that callback can make shutdown wait for itself. Let the command or worker owner await completion.
+
 ## Exceptions and exit codes
 
-These events belong to **scheduled** runs. Executing `orionis reports:build` directly or calling Reactor outside scheduling does not emit these task events; the command retains Reactor output, logging, and exception handling. This component provides no separate `CommandEvent` enum.
+These events belong to **scheduled** runs. Executing `uv run orionis docs:scheduled-report 2026-12 --format json` directly or calling Reactor outside scheduling does not emit these task events; the command retains Reactor output, logging, and exception handling. This component provides no separate `CommandEvent` enum.
 
 ```mermaid
 flowchart TD

@@ -7,14 +7,12 @@ lastUpdated: false
 
 El registro nativo de Reactor incluye **72 comandos**. Las referencias de esta sección cubren sus argumentos, opciones, valores predeterminados, efectos y ejemplos de ejecución. La aplicación puede incorporar firmas adicionales mediante clases y [rutas de consola](/es/console/command-routing).
 
-Ejecuta los comandos desde la raíz del proyecto. El comando directo y el archivo local comparten el mismo registro y ciclo de ejecución:
+Ejecuta **`uv run orionis ...` desde la raíz de tu aplicación existente**. Así se utiliza su entorno y se carga su bootstrap. Consulta primero el registro y la ayuda:
 
 ```shell
-orionis list
-python -B reactor list
+uv run orionis list
 
-orionis make:console-command --help
-python -B reactor make:console-command --help
+uv run orionis make:console-command --help
 ```
 
 `list` muestra las firmas registradas; `COMANDO --help` consulta el parser de una firma sin ejecutar su operación. `-h` es su forma corta. Las opciones y aliases que se muestran en cada página son los realmente definidos, incluidos los heredados por los generadores y los comandos Database. Las opciones largas no se abrevian.
@@ -26,8 +24,8 @@ python -B reactor make:console-command --help
 | [Generadores de código](/es/console/built-in-generators) | 24 | Crear los 24 componentes disponibles mediante stubs. |
 | [Comandos de aplicación y mantenimiento](/es/console/built-in-application) | 16 | Servidor, pruebas, inspección, limpieza, claves y paquetes. |
 | [Comandos de bases de datos](/es/console/built-in-database) | 11 | Inspección, migraciones, reversión, seeders y borrado. |
-| [Comandos de workers y scheduler](/es/console/built-in-workers) | 10 | Preparación de tablas de colas, workers, operaciones sobre fallos, scheduler y MCP. |
-| [Comandos adicionales de almacenamiento interno](/es/database/commands#internal-storage-commands) | 4 | Tablas de tokens, cache, scheduler y sesiones; la preparación de colas sigue en la referencia de workers. |
+| [Comandos de workers y scheduler](/es/console/built-in-workers) | 11 | Preparación de tablas de colas y scheduler, workers, operaciones sobre fallos y MCP. |
+| [Comandos adicionales de almacenamiento interno](/es/database/commands#internal-storage-commands) | 3 | Tablas de autenticación, cache y sesiones; las de colas y scheduler se cubren en la referencia de workers. |
 | [Bootstrap y recuperación del proyecto](/es/console/built-in-bootstrap) | 7 | Habilitar contextos y recuperar configuración faltante. |
 
 ## Índice de firmas
@@ -37,7 +35,7 @@ Cada enlace lleva a las opciones y ejemplos completos de ese comando.
 | Comando | Propósito |
 |---|---|
 | [`about`](/es/console/built-in-application#command-about) | Muestra metadatos del framework instalado. |
-| [`auth:migrate`](/es/database/commands#auth-migrate) | Crea las tablas internas de roles, permisos, sus relaciones, tokens personales y recuperación de contraseñas. |
+| [`auth:migrate`](/es/database/commands#auth-migrate) | Crea las tablas internas de roles, permisos, sus relaciones, tokens personales, recuperación de contraseñas y refresh JWT de emisores habilitados. |
 | [`bootstrap:ai`](/es/console/built-in-bootstrap#command-bootstrap-ai) | Habilita rutas de servidores MCP. |
 | [`bootstrap:api`](/es/console/built-in-bootstrap#command-bootstrap-api) | Habilita el contexto de rutas API. |
 | [`bootstrap:config`](/es/console/built-in-bootstrap#command-bootstrap-config) | Restaura archivos oficiales de configuración faltantes. |
@@ -99,9 +97,9 @@ Cada enlace lleva a las opciones y ejemplos completos de ese comando.
 | [`queue:migrate`](/es/console/built-in-workers#command-queue-migrate) | Crea las tablas SQL de colas y fallos que faltan, conservando los datos. |
 | [`queue:retry`](/es/console/built-in-workers#command-queue-retry) | Reenvía un job fallido identificado. |
 | [`queue:work`](/es/console/built-in-workers#command-queue-work) | Consume jobs persistidos en una conexión de colas. |
-| [`route:list`](/es/console/built-in-application#command-route-list) | Inspecciona las rutas HTTP y WebSocket registradas. |
+| [`route:list`](/es/console/built-in-application#command-route-list) | Inspecciona las rutas HTTP registradas. |
 | [`schedule:list`](/es/console/built-in-workers#command-schedule-list) | Inspecciona las tareas definidas por el scheduler. |
-| [`schedule:migrate`](/es/database/commands#schedule-migrate) | Crea la tabla nativa del scheduler sin arrancar tareas. |
+| [`schedule:migrate`](/es/console/built-in-workers#command-schedule-migrate) | Crea la tabla nativa del scheduler sin arrancar tareas. |
 | [`schedule:work`](/es/console/built-in-workers#command-schedule-work) | Inicia el proceso del scheduler. |
 | [`seed`](/es/console/built-in-database#command-seed) | Ejecuta los seeders pendientes. |
 | [`serve`](/es/console/built-in-application#command-serve) | Inicia el servidor HTTP Granian de la aplicación. |
@@ -111,8 +109,10 @@ Cada enlace lleva a las opciones y ejemplos completos de ese comando.
 
 ## Interpretar resultados
 
-Reactor devuelve el entero retornado por `handle()`; un retorno que no es entero se convierte en `0`. Una excepción no capturada pasa al manejador de fallos de consola y produce `1`. El parser termina con `0` al pedir ayuda y `2` ante un error de argumentos.
+Reactor devuelve el entero retornado por `handle()`; un retorno que no es entero se convierte en `0`. Una excepción ordinaria gestionada por Reactor produce `1`; los errores de arranque o infraestructura pueden propagarse. El parser termina con `0` al pedir ayuda y `2` ante un error de argumentos.
 
 Un generador devuelve `1` cuando informa de un error al crear archivos, incluido un destino que ya existe. Las referencias de `packages`, `test`, `db:wipe` y los workers describen sus códigos de salida específicos.
 
 Para encadenar comandos desde código e inyectar servicios consulta la guía de [Reactor y ejecución programática](/es/console/reactor-and-injection).
+
+`tests` es el alias de ejecución del runner `test`, no una clase nativa adicional. Un comando `tests` propio de la aplicación tiene precedencia. El registro nativo contiene 72 firmas; `list` puede mostrar más por las extensiones del proyecto.

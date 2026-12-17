@@ -5,9 +5,13 @@ editUrl: true
 lastUpdated: false
 ---
 
+Trabaja desde la raíz de tu aplicación existente y conserva su entorno, conexión y esquema actuales. La [introducción](/es/database) muestra cómo consultar desde un servicio. Los módulos completos de comprobación usan datos sintéticos propios y son opcionales; no se requiere preparar la conexión SQLite del ejemplo para leer esta referencia. Las declaraciones de esquema no ejecutan SQL hasta llamar a una operación de migración o Schema.
+
 Los tipos definen cómo almacenar un valor; los modificadores describen nulabilidad, generación, valores predeterminados y restricciones. Se comparten entre `Blueprint`, `Column` y los atributos de `Model`. Esta guía cubre todos los modificadores de `ColumnDefinition` y todas las operaciones de restricción del blueprint.
 
 <a id="columndefinition-init"></a>
+
+Los cambios DDL y datos iniciales pertenecen al proceso de evolución controlada de tu aplicación, no a cada petición HTTP. Conserva sus archivos e historial aplicados. Los ejemplos `demo_*` son opcionales y se ejecutan solo sobre su conexión de comprobación; crea una migración o seeder nuevo únicamente cuando tu dominio realmente lo requiera. Antes de cualquier comando que aplique pendientes, inspecciona su alcance: no ejecuta solo el archivo visible en esta página.
 
 ## Modificadores de columna
 
@@ -18,7 +22,7 @@ Los tipos definen cómo almacenar un valor; los modificadores describen nulabili
 ### primary
 
 ```text
-primary() -> Self
+primary() -> ColumnDefinition
 ```
 
 Marca la columna como clave primaria. Inicialmente is_primary=False. La traducción SQL impone NOT NULL aunque también se llame nullable(). No genera valores: para una clave entera autogenerada combina autoIncrement o usa id().
@@ -35,7 +39,7 @@ value = Integer().primary()
 ### nullable
 
 ```text
-nullable() -> Self
+nullable() -> ColumnDefinition
 ```
 
 Permite SQL NULL, inicialmente prohibido. No acepta un booleano ni permite volver a NOT NULL con nullable(False). El tipo JSON distingue SQL NULL de JSON null mediante none_as_null.
@@ -52,10 +56,12 @@ value = String(120).nullable()
 ### default
 
 ```text
-default(value: Any) -> Self
+default(value: Any) -> ColumnDefinition
 ```
 
 Registra un valor o un callable sin argumentos. Los valores estáticos no None también se convierten en server_default dentro del DDL; los callables se evalúan en inserciones tipadas y no generan un DEFAULT SQL. default(None) cuenta como default declarado, pero no produce DEFAULT NULL explícito. Un lambda que devuelve CURRENT_TIMESTAMP es un string, no una expresión SQL.
+
+Para obtener la fecha y hora local de cada inserción tipada, usa `DateTime.now` de `orionis.support.facades` como callable, por ejemplo `table.dateTime("received_at").default(DateTime.now)`. La zona se toma de `config/app.py` al insertar. Si usas `DateTime.now()` con paréntesis, la fecha queda fijada al construir la definición.
 
 ```python
 from orionis.orm import Integer, String
@@ -69,10 +75,10 @@ value = String(36).default(lambda: "pending")
 ### defaultRaw
 
 ```text
-defaultRaw(sql: str) -> Self
+defaultRaw(sql: str) -> ColumnDefinition
 ```
 
-Declara una expresión SQL como `DEFAULT` de la columna. La base de datos la evalúa cada vez que un `INSERT` omite esa columna, incluso en inserciones por SQL directo. Pasa solo la expresión SQL, sin la palabra `DEFAULT` ni parámetros enlazados. La expresión debe ser válida para el motor de destino. Si el argumento no es una cadena, se lanza `TypeError`. Una cadena vacía o formada solo por espacios produce `ValueError`. La última llamada a `default` o `defaultRaw` reemplaza el valor predeterminado anterior.
+Declara una expresión SQL como `DEFAULT` de la columna. La base de datos la evalúa cada vez que un `INSERT` omite esa columna, incluso en inserciones por SQL directo. Pasa una expresión fija que admita el motor de destino, sin parámetros enlazados. La última llamada a `default` o `defaultRaw` reemplaza el valor predeterminado anterior.
 
 Por ejemplo, esta migración de Oracle usa el reloj del servidor de base de datos para asignar `created_at`.
 
@@ -81,6 +87,13 @@ from orionis.support.facades import Schema
 
 
 async def create_events() -> None:
+    """Create the Oracle example with a server-generated timestamp.
+
+    Returns
+    -------
+    None
+        Complete the documented database operation.
+    """
     async with Schema.create("events") as table:
         table.id()
         table.dateTime("created_at").defaultRaw("SYSDATE")
@@ -95,7 +108,7 @@ PostgreSQL también puede generar un UUID al insertar la fila. Usa `table.uuid("
 ### unique
 
 ```text
-unique() -> Self
+unique() -> ColumnDefinition
 ```
 
 Marca una restricción UNIQUE individual. No recibe nombre ni columnas adicionales; usa table.unique para una restricción compuesta o con nombre. La aplicación efectiva depende del motor: Redshift no impone unicidad.
@@ -112,7 +125,7 @@ value = String(160).unique()
 ### index
 
 ```text
-index() -> Self
+index() -> ColumnDefinition
 ```
 
 Marca la creación de un índice individual, inicialmente desactivada. Si también se llama unique(), el toolkit puede representar la unicidad mediante índice único. El soporte físico de índices depende del motor; Redshift no es un motor de índices secundarios tradicionales.
@@ -129,7 +142,7 @@ value = String(80).index()
 ### foreign
 
 ```text
-foreign(reference: str) -> Self
+foreign(reference: str) -> ColumnDefinition
 ```
 
 Acepta exactamente table.column, con dos segmentos no vacíos; cualquier otro formato produce `ValueError`. No acepta acciones de cascada, nombre ni opciones de actualización. Para un schema SQL utiliza ref_table calificado en `CompositeForeignKey`. No configura una relación ORM ni comprueba la existencia de datos referenciados en Python.
@@ -146,7 +159,7 @@ value = Integer().foreign("users.id")
 ### autoIncrement
 
 ```text
-autoIncrement() -> Self
+autoIncrement() -> ColumnDefinition
 ```
 
 Marca generación automática en una columna apropiada, normalmente primaria entera. No valida por sí mismo que el motor admita esa combinación. Oracle recibe Identity; SQL Server evita IDENTITY implícito para claves enteras sin este indicador. SQLite cambia BIGINT autogenerado primario por INTEGER. Redshift usa identity=(1,1), pero no devuelve el id generado al modelo.
@@ -163,7 +176,7 @@ value = Integer().primary().autoIncrement()
 ### comment
 
 ```text
-comment(text: str) -> Self
+comment(text: str) -> ColumnDefinition
 ```
 
 Convierte text a string, recorta extremos y conserva el comentario. Su persistencia depende del motor: SQLite no almacena comentarios de columna mediante el DDL generado. No cambia el dato del registro.
@@ -304,31 +317,56 @@ table.comment("Team memberships")
 
 ## Tabla con claves e índices
 
-Crea primero users y teams con las claves referenciadas. El ejemplo usa una clave compuesta física en memberships; no presupone que un modelo trate ambas columnas como primary_key.
+Genera `uv run orionis make:database-migration create_memberships`, sustituye todo su archivo por el módulo completo siguiente y ejecuta `uv run orionis migrate --database docs_database`. Crea sus propias tablas padre antes de declarar la clave compuesta; no necesita usuarios o equipos existentes.
 
 ```python
+"""Create three owned demonstration tables with physical keys."""
+
 from orionis.database import Migration
 from orionis.support.facades import Schema
 
 
 class CreateMemberships(Migration):
+    """Create and reverse the complete membership demonstration."""
+
     async def up(self) -> None:
-        async with Schema.create("memberships") as table:
-            table.integer("team_id")
-            table.integer("user_id")
+        """Create referenced keys before creating the membership table.
+
+        Returns
+        -------
+        None
+            Apply the three declarations on the migration connection.
+        """
+        async with Schema.create("demo_users") as table:
+            table.id()
+        async with Schema.create("demo_teams") as table:
+            table.id()
+        async with Schema.create("demo_memberships") as table:
+            table.bigInteger("team_id")
+            table.bigInteger("user_id")
             table.string("email", 160)
             table.boolean("active").default(True)
             table.primaryKey("team_id", "user_id")
-            table.unique("team_id", "email", name="uq_membership_email")
-            table.index("team_id", "active", name="ix_membership_active")
-            table.foreignKey("user_id", "users", "id")
-            table.comment("Team memberships")
+            table.unique("team_id", "email", name="uq_demo_membership_email")
+            table.index("team_id", "active", name="ix_demo_membership_active")
+            table.foreignKey("user_id", "demo_users", "id")
+            table.foreignKey("team_id", "demo_teams", "id")
+            table.comment("Demonstration memberships")
 
     async def down(self) -> None:
-        await Schema.drop("memberships")
+        """Drop dependent tables before their referenced parents.
+
+        Returns
+        -------
+        None
+            Remove only this migration's three demonstration tables.
+        """
+        await Schema.drop("demo_memberships")
+        await Schema.drop("demo_teams")
+        await Schema.drop("demo_users")
 ```
 
-La clave externa declarada solo referencia users.id. Si también quieres garantizar team_id, añade otra foreignKey hacia teams.id. Activar el enforcement es una capacidad del motor/configuración; una relación ORM por sí sola no añade la restricción. Los errores de columnas inexistentes, claves incompatibles, duplicados o sintaxis de DDL se propagan durante compilación o ejecución. El blueprint no valida todas estas combinaciones por anticipado.
+Las dos claves foráneas se declaran expresamente con tipos compatibles con las claves generadas de sus tablas padre. Activar el enforcement es una capacidad del motor/configuración; una relación ORM por sí sola no añade la restricción. Los errores de columnas inexistentes, claves incompatibles, duplicados o sintaxis de DDL se propagan durante compilación o ejecución. El blueprint no valida todas estas combinaciones por anticipado.
 
 ## Objetos de definición equivalentes
 
@@ -373,3 +411,5 @@ Timestamps(*, timezone: bool=True) -> None
 `Comment.text` conserva el comentario normalizado; `PrimaryKey.columns` es la tupla de columnas; `ForeignKey.foreign` conserva `CompositeForeignKey`; `Index.constraint` conserva `TableIndex`; `Unique.constraint` conserva `UniqueConstraint`. `Timestamps`(timezone=True) tiene un default distinto de `Blueprint.timestamps`(timezone=False): el marcador conserva timezone pero no es una columna, y la ruta pública de uso es table.timestamps(). No intentes pasarlo como una factoría de columna.
 
 La forma estructurada de esas restricciones, las propiedades de `ColumnOptions` y las claves compuestas se documentan en [definiciones del ORM](/es/orm/schema-and-type-reference). Para renombrar, eliminar o cambiar restricciones existentes consulta [alteraciones](/es/database/schema-alterations).
+
+Para una declaración funcional inicial utiliza [la migración de productos](/es/database/migrations#demo-products-migration) e inspecciónala con `uv run orionis db:table demo_products`. Los pequeños fragmentos de modificadores solo construyen metadatos; no son migraciones independientes. La migración completa de membresías crea sus propias tablas padre. SQLite requiere habilitar las claves foráneas en esa conexión; CREATE correcto no demuestra su aplicación.

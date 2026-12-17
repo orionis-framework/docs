@@ -7,14 +7,12 @@ lastUpdated: false
 
 Reactor's native registry includes **72 commands**. These references cover their arguments, options, defaults, effects and execution examples. Applications can add signatures through classes and [console routes](/en/console/command-routing).
 
-Run commands from the project root. The direct command and local file share the same registry and execution lifecycle:
+Run **`uv run orionis ...` from your existing application root** to use its environment and load its bootstrap. Inspect the registry and help first:
 
 ```shell
-orionis list
-python -B reactor list
+uv run orionis list
 
-orionis make:console-command --help
-python -B reactor make:console-command --help
+uv run orionis make:console-command --help
 ```
 
 `list` displays registered signatures; `COMMAND --help` inspects a signature's parser without executing the operation. `-h` is its short form. Each page lists the actual declared options/aliases, including inherited generator and Database options. Long options cannot be abbreviated.
@@ -26,8 +24,8 @@ python -B reactor make:console-command --help
 | [Code generators](/en/console/built-in-generators) | 24 | Create all 24 available component types from stubs. |
 | [Application and maintenance commands](/en/console/built-in-application) | 16 | Server, tests, inspection, clearing, keys and packages. |
 | [Database commands](/en/console/built-in-database) | 11 | Inspection, migrations, rollback, seeding and wiping. |
-| [Worker and scheduler commands](/en/console/built-in-workers) | 10 | Queue table preparation, workers, failure operations, scheduler and MCP. |
-| [Additional internal storage commands](/en/database/commands#internal-storage-commands) | 4 | Token, cache, scheduler, and session tables; queue preparation remains in the worker reference. |
+| [Worker and scheduler commands](/en/console/built-in-workers) | 11 | Queue and scheduler table preparation, workers, failure operations and MCP. |
+| [Additional internal storage commands](/en/database/commands#internal-storage-commands) | 3 | Authentication, cache and session tables; queue and scheduler preparation are covered in the worker reference. |
 | [Project bootstrap and recovery](/en/console/built-in-bootstrap) | 7 | Enable contexts and restore missing configuration. |
 
 ## Signature index
@@ -37,7 +35,7 @@ Each link opens the complete options and examples for that command.
 | Command | Purpose |
 |---|---|
 | [`about`](/en/console/built-in-application#command-about) | Show installed framework metadata. |
-| [`auth:migrate`](/en/database/commands#auth-migrate) | Create internal tables for roles, permissions, their relationships, personal access tokens, and password recovery. |
+| [`auth:migrate`](/en/database/commands#auth-migrate) | Create internal tables for roles, permissions, their relationships, personal access tokens, password recovery and enabled issuers' JWT refresh storage. |
 | [`bootstrap:ai`](/en/console/built-in-bootstrap#command-bootstrap-ai) | Enable MCP server routes. |
 | [`bootstrap:api`](/en/console/built-in-bootstrap#command-bootstrap-api) | Enable API routing. |
 | [`bootstrap:config`](/en/console/built-in-bootstrap#command-bootstrap-config) | Restore missing official configuration files. |
@@ -99,9 +97,9 @@ Each link opens the complete options and examples for that command.
 | [`queue:migrate`](/en/console/built-in-workers#command-queue-migrate) | Create missing SQL queue and failure tables while preserving data. |
 | [`queue:retry`](/en/console/built-in-workers#command-queue-retry) | Requeue one identified failed job. |
 | [`queue:work`](/en/console/built-in-workers#command-queue-work) | Consume persisted jobs from a queue connection. |
-| [`route:list`](/en/console/built-in-application#command-route-list) | Inspect registered HTTP and WebSocket routes. |
+| [`route:list`](/en/console/built-in-application#command-route-list) | Inspect registered HTTP routes. |
 | [`schedule:list`](/en/console/built-in-workers#command-schedule-list) | Inspect tasks defined by the scheduler. |
-| [`schedule:migrate`](/en/database/commands#schedule-migrate) | Create the native scheduler table without starting tasks. |
+| [`schedule:migrate`](/en/console/built-in-workers#command-schedule-migrate) | Create the native scheduler table without starting tasks. |
 | [`schedule:work`](/en/console/built-in-workers#command-schedule-work) | Start the scheduler process. |
 | [`seed`](/en/console/built-in-database#command-seed) | Run pending seeders. |
 | [`serve`](/en/console/built-in-application#command-serve) | Start the application's Granian HTTP server. |
@@ -111,8 +109,10 @@ Each link opens the complete options and examples for that command.
 
 ## Interpret outcomes
 
-Reactor returns the integer returned by `handle()`; a non-integer return is converted to `0`. An uncaught exception reaches the console failure handler and produces `1`. The parser exits with `0` for help or `2` for invalid arguments.
+Reactor returns the integer returned by `handle()`; a non-integer return is converted to `0`. An ordinary exception handled by Reactor produces `1`; startup or infrastructure errors can propagate. The parser exits with `0` for help or `2` for invalid arguments.
 
 A code generator returns `1` when it reports a file creation error, including a destination that already exists. The references for `packages`, `test`, `db:wipe` and workers describe their command-specific exit statuses.
 
 For calling commands from code and injecting services, see [Reactor and programmatic execution](/en/console/reactor-and-injection).
+
+`tests` is a dispatch alias for the `test` runner, not another native class. An application's own `tests` command takes precedence. The native registry contains 72 signatures; `list` may show more through project extensions.

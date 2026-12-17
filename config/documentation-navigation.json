@@ -158,7 +158,8 @@
         "http-client-integrations",
         "http-client-recipes",
         "http-client-testing",
-        "http-client-runtime"
+        "http-client-runtime",
+        "http-client"
       ],
       "groups": [
         {
@@ -195,6 +196,16 @@
             "http-client-recipes",
             "http-client-testing",
             "http-client-runtime"
+          ]
+        },
+        {
+          "id": "http-client-reference",
+          "title": {
+            "es": "Referencia de API",
+            "en": "API reference"
+          },
+          "pageIds": [
+            "http-client"
           ]
         }
       ]
@@ -432,6 +443,8 @@
         "auth-configuration-and-guards",
         "auth-identity-and-session",
         "auth-personal-access-tokens",
+        "auth-jwt",
+        "auth-jwt-authorization",
         "auth-middleware",
         "auth-authorization",
         "auth-policies",
@@ -457,7 +470,9 @@
           },
           "pageIds": [
             "auth-identity-and-session",
-            "auth-personal-access-tokens"
+            "auth-personal-access-tokens",
+            "auth-jwt",
+            "auth-jwt-authorization"
           ]
         },
         {

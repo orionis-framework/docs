@@ -7,28 +7,13 @@ lastUpdated: false
 
 ## Puntos de entrada de la aplicación
 
-Registra una subclase de aplicación mediante `app.withExceptionHandler(ExceptionHandler)` antes de `create()`. Ambos métodos retornan el resultado heredado para que el runtime reciba el plan seleccionado:
+Los controladores y servicios ordinarios utilizan el handler ya registrado, como muestra [el ejemplo de servicio](/es/exceptions#exceptions-service). Observar un fallo no requiere cambiar su registro. La personalización siguiente es opcional, solo cuando quieras modificar la política de fallos. Usa el handler registrado por el bootstrap de tu aplicación existente. El ejemplo siguiente **extiende** `app.exceptions.handler.ExceptionHandler`, conservando su política actual. Si utilizas otra ruta, importa esa clase. Guarda primero el módulo completo de la siguiente sección como `app/exceptions/failure_docs_handler.py`; después cambia únicamente el import y la llamada de registro existentes en `bootstrap/app.py`, antes de su `app.create()`:
 
-```python
-from orionis.failure.base import BaseExceptionHandler
-from orionis.failure.entities import FailureContext, FailureHandling
+En ese archivo, importa `FailureDocsHandler` desde `app.exceptions.failure_docs_handler` y sustituye la llamada existente por `app.withExceptionHandler(FailureDocsHandler)`.
 
+No añadas una segunda aplicación ni una segunda llamada de registro. Integra cualquier override que ya tengas: no reemplaces reglas de negocio por el ejemplo. La clase original puede heredar de `BaseExceptionHandler`, que implementa los dos hooks; si implementas `IBaseExceptionHandler` directamente, debes proporcionar ambos.
 
-class ExceptionHandler(BaseExceptionHandler):
-    async def handleFailure(
-        self, exception: BaseException, context: FailureContext,
-    ) -> FailureHandling | None:
-        return await super().handleFailure(exception, context)
-
-    async def handleResult(
-        self, value: object, context: FailureContext,
-    ) -> FailureHandling | None:
-        return await super().handleResult(value, context)
-```
-
-`IBaseExceptionHandler` declara exactamente estos dos hooks abstractos. Extender `BaseExceptionHandler` aporta ambas implementaciones predeterminadas. Implementar directamente el contrato exige ambos métodos. La aplicación prepara y reutiliza un handler fuera del scope de solicitudes; sus dependencias de constructor deben ser compatibles con esa duración.
-
-Retornar `None` selecciona una recepción sin efectos diferidos. Esperar `super().handleFailure(...)` y descartar su retorno pierde el logging y la presentación predeterminados. No vuelvas a capturar desde un hook ni guardes estado de cada incidente en el handler compartido.
+La aplicación prepara y reutiliza un handler fuera de scopes de request. Sus dependencias de constructor deben tener una vida compatible. `handleFailure(exception, context)` y `handleResult(value, context)` deben retornar el plan seleccionado o `None`. Awaitar el método heredado y descartar su retorno elimina sus efectos. No vuelvas a capturar desde el hook ni guardes excepciones o planes en atributos del singleton.
 
 ## Un incidente, un plan diferido
 
@@ -45,32 +30,67 @@ El logging predeterminado resuelve `ILogger` y escribe un registro de excepción
 
 ## Personalizar una respuesta HTTP
 
-Este handler de aplicación convierte un conflicto de dominio en HTTP 409 y conserva el logging y la salida CLI heredados. Usa variables locales para que los incidentes concurrentes no se sobrescriban. Conserva el callback de presentación heredado antes de reemplazarlo; llamar a `present()` del propio plan dentro de ese callback produciría recursión.
+Este módulo añade una excepción de dominio y los dos hooks en una única clase. Para `OrderConflictError`, reemplaza solo la presentación HTTP por un mensaje público 409; conserva el logging y la presentación heredada de otros flujos. El callback anterior se guarda antes de reemplazarlo: llamar al propio `plan.present()` desde ese callback provocaría recursión.
 
-```python
-from orionis.failure.base import BaseExceptionHandler
+```python title="app/exceptions/failure_docs_handler.py"
+"""Extend existing application policy with a domain response and result logging."""
+
 from orionis.failure.entities import FailureContext, FailureHandling
 from orionis.http import JSONResponse
+from orionis.support.facades import Log
+from app.exceptions.handler import ExceptionHandler as ApplicationExceptionHandler
 
 
-class OrderConflict(Exception):
-    pass
+class OrderConflictError(Exception):
+    """Represent an order that has already been processed."""
 
 
-class ExceptionHandler(BaseExceptionHandler):
+class FailureDocsHandler(ApplicationExceptionHandler):
+    """Preserve application policy while handling an order conflict."""
+
     async def handleFailure(
         self, exception: BaseException, context: FailureContext,
     ) -> FailureHandling | None:
+        """
+        Select an HTTP conflict response without replacing other presentation.
+
+        Parameters
+        ----------
+        exception : BaseException
+            Original incident supplied by the execution owner.
+        context : FailureContext
+            Immutable metadata controlling reporting policy.
+
+        Returns
+        -------
+        FailureHandling | None
+            Inherited plan with incident-local conflict presentation when needed.
+        """
         plan = await super().handleFailure(exception, context)
         if (
-            not isinstance(exception, OrderConflict)
+            plan is None
+            or not isinstance(exception, OrderConflictError)
             or self.isExceptionIgnored(exception)
         ):
             return plan
-
         inherited_presentation = plan.presentation
 
         async def present(*, flow: str, request: object | None = None) -> object:
+            """
+            Render the public conflict message for HTTP callers.
+
+            Parameters
+            ----------
+            flow : str
+                Presentation flow requested by the protocol owner.
+            request : object | None, optional
+                Live request forwarded to inherited presentation when needed.
+
+            Returns
+            -------
+            object
+                Conflict response, inherited output or no presentation.
+            """
             if flow == "http":
                 return JSONResponse(
                     {"message": "Order already processed"}, status_code=409,
@@ -81,121 +101,194 @@ class ExceptionHandler(BaseExceptionHandler):
 
         plan.presentation = present
         return plan
-```
 
-Registra esta clase antes del inicio. No añadas `OrderConflict` a `dont_catch` si necesitas la respuesta 409, porque esa política también suprime la presentación. Para omitir solo logging de una excepción de negocio seleccionada, asigna `None` a `logging` del plan retornado. Para reemplazar logging, suministra un callback async que respete `context.reporting_allowed`; deja la ejecución al runtime.
-
-En una aplicación Blank nueva, guarda el manejador anterior en `app/exceptions/handler.py`. Su `bootstrap/app.py` ya importa `ExceptionHandler` y lo registra con `app.withExceptionHandler(ExceptionHandler)` antes de `app.create()`. Para comprobar la política, añade este ejemplo al archivo registrado `routes/api.py`. El pedido 42 representa un pedido ya procesado y el ejemplo funciona sin una base de datos.
-
-```python
-from app.exceptions.handler import OrderConflict
-from orionis.http import JSONResponse
-from orionis.support.facades import Route
-
-
-async def order_preview(order_id: int) -> JSONResponse:
-    if order_id == 42:
-        raise OrderConflict("This order has already been processed")
-    return JSONResponse({"order_id": order_id, "ready": True})
-
-
-Route.get("/orders/{order_id:int}/preview", order_preview)
-```
-
-Desde la raíz del proyecto, ejecuta `uv run --locked python -B reactor serve`. En otra terminal, comprueba el estado, las cabeceras y el cuerpo (usa `curl.exe` en PowerShell).
-
-```shell
-curl -i http://127.0.0.1:8000/orders/41/preview
-curl -i http://127.0.0.1:8000/orders/42/preview
-```
-
-El pedido 41 devuelve HTTP 200 con `{"order_id":41,"ready":true}`. El pedido 42 devuelve HTTP 409 con `{"message":"Order already processed"}`. Al terminar, pulsa Ctrl+C en la terminal del servidor.
-
-<a id="failed-results"></a>
-
-## Observar resultados fallidos de comandos
-
-Reactor entrega los códigos de salida distintos de cero a `handleResult` con `flow="console"`. Este ejemplo registra esos resultados sin construir una excepción ni cambiar el código devuelto. Hereda el manejo normal de excepciones de la clase base. Registra la clase en bootstrap como se mostró arriba.
-
-```python
-from orionis.failure.base import BaseExceptionHandler
-from orionis.failure.entities import FailureContext, FailureHandling
-from orionis.support.facades import Log
-
-
-class ExceptionHandler(BaseExceptionHandler):
     async def handleResult(
         self, value: object, context: FailureContext,
     ) -> FailureHandling | None:
+        """
+        Select logging for declared nonzero console results.
+
+        Parameters
+        ----------
+        value : object
+            Original outcome declared failed by its execution owner.
+        context : FailureContext
+            Origin and reporting permissions for the outcome.
+
+        Returns
+        -------
+        FailureHandling | None
+            Deferred logging plan, or the application's inherited result policy.
+        """
         if (
             context.flow != "console"
             or not isinstance(value, int)
             or value == 0
-            or context.expected
             or not context.reporting_allowed
         ):
-            return None
+            return await super().handleResult(value, context)
 
         async def record() -> None:
+            """
+            Record the command's declared failed value.
+
+            Returns
+            -------
+            None
+                Send the numeric outcome to the application's logger.
+            """
             Log.error(f"Command {context.operation} returned exit code {value}")
 
         return FailureHandling(logging=record)
 ```
 
-El runtime ejecuta `record()` después de que el hook devuelve el plan. Retornar `None` para otros tipos de resultado no añade efectos; protocolos como MCP siguen siendo propietarios de sus respuestas. Si también personalizas `handleFailure`, conserva ambos overrides en la misma clase.
+No añadas `OrderConflictError` a `dont_catch` si necesitas la respuesta 409: esa política suprime logging y presentación. Para suprimir solo logging, establece `plan.logging = None` antes de retornar el plan. El runtime ejecuta logging después del hook; el propietario del transporte solicita la presentación. Las funciones anidadas conservan estado local por incidente.
+
+<a id="failed-results"></a>
+
+## Observar resultados fallidos de comandos
+
+El `handleResult` del mismo módulo recibe los códigos no cero que Reactor declara fallidos con `context.flow == "console"`. La presentación de excepciones CLI utiliza por separado `flow="cli"`; no confundas ambos valores.
+
+El callback `record()` se selecciona para un entero no cero con `reporting_allowed=True`. Reactor utiliza el valor predeterminado `expected=True` de `capture_result`: esta política elige registrar explícitamente esos resultados también. Si necesitas omitir los resultados esperados, añade la condición `context.expected` y conserva el resultado heredado; en ese caso los códigos no cero del dispatcher no producirán este log. La captura no fabrica una excepción ni modifica el código de salida. La política base de resultados devuelve `None`; el ejemplo añade un ERROR diferido. Otros resultados delegan a la política heredada. Mantén ambos overrides en la misma clase.
+
+
 
 ## Política HTTP y CLI predeterminada
 
-`Catch.exception()` lee `kernel` del scope activo. `KernelContext.CONSOLE` solicita `flow="cli"` y el plan base llama a `Console.exception`. `KernelContext.HTTP` solicita `flow="http"` con el request o adaptador. Otros valores de kernel no solicitan presentación. La ausencia de scope o `kernel` produce `RuntimeError`.
+`Catch.exception()` lee `kernel` en el scope activo: `KernelContext.CONSOLE` pide presentación `flow="cli"`, y `KernelContext.HTTP` pide `flow="http"` con el request o adapter vivo. Otros valores no presentan. Si no existe scope o `kernel`, lanza `RuntimeError`. Los kernels ya realizan ese trabajo; no añadas una segunda llamada a `Catch` en todos los controllers.
 
-Las excepciones HTTP conocidas, incluidas sus subclases, se mapean a pares estables de estado y mensaje público. Los errores desconocidos muestran detalle solo con `app.debug` activo; producción retorna `500 Internal Server Error` genérico. JSON o HTML depende de `request.wantsJson()`. Los fallos de autenticación también reciben `WWW-Authenticate: Bearer` cuando el guard actual es `token`.
+El handler base mapea errores conocidos por su MRO, incluso subclases. Los errores desconocidos retornan un 500 genérico con debug desactivado. Los errores JWT conocidos incluyen sus códigos 400/401/503, desafíos Bearer, JSON y cabeceras de caché específicas; consulta la [tabla completa](/es/exceptions/policies-and-reference#configuración-y-valores-predeterminados).
 
-Dentro de un límite HTTP existente de una aplicación iniciada, usa la fachada cuando ese límite sea dueño de la respuesta:
+Para verificar la política sin modificar el handler activo ni enviar peticiones de red, añade este módulo de pruebas. Invoca los hooks y efectos deliberadamente como **prueba unitaria de la política**; no es un ejemplo de cómo reportar emergencias en producción. El mock evita escribir el log de la aplicación:
 
-```python
-from orionis.support.facades import Catch
+```python title="tests/operations_docs/test_failure_policy.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify failure policy within the existing application's native test runner."""
+
+import json
+from unittest.mock import patch
+from orionis.failure.entities import FailureContext
+from orionis.foundation.contracts.application import IApplication
+from orionis.http import JSONResponse
+from orionis.support.facades import Log
+from orionis.test import TestCase
+from app.exceptions.failure_docs_handler import FailureDocsHandler, OrderConflictError
 
 
-async def handle_failure(exception: BaseException, request):
-    return await Catch.exception(exception, request)
+class TestFailurePolicy(TestCase):
+    """Verify domain presentation and deferred reporting without external effects."""
+
+    async def testDomainResponse(self, app: IApplication) -> None:
+        """
+        Check a public conflict response without exposing the internal message.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application providing handler dependencies.
+
+        Returns
+        -------
+        None
+            Complete the response and reporting assertions.
+        """
+        handler = await app.make(FailureDocsHandler)
+        plan = await handler.handleFailure(
+            OrderConflictError("Internal sample detail"),
+            FailureContext(flow="http", expected=True),
+        )
+        self.assertIsNotNone(plan)
+        self.assertIsNone(plan.logging)
+        response = await plan.present(flow="http")
+        self.assertIsInstance(response, JSONResponse)
+        self.assertEqual(response.getStatusCode(), 409)
+        self.assertEqual(
+            json.loads(response.getBody()), {"message": "Order already processed"},
+        )
+
+    async def testResultLogging(self, app: IApplication) -> None:
+        """
+        Execute the deferred logger once and preserve the failed value.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application providing handler dependencies.
+
+        Returns
+        -------
+        None
+            Assert one logger call without writing application logs.
+        """
+        handler = await app.make(FailureDocsHandler)
+        plan = await handler.handleResult(
+            2, FailureContext(flow="console", operation="sample", expected=True),
+        )
+        self.assertIsNotNone(plan)
+        self.assertFalse(plan.reported)
+        with patch.object(Log, "error") as error:
+            await plan.complete()
+            await plan.complete()
+            error.assert_called_once_with("Command sample returned exit code 2")
+        self.assertTrue(plan.reported)
+
+    async def testReportingPermission(self, app: IApplication) -> None:
+        """
+        Retain inherited result policy when reporting is unavailable.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application providing handler dependencies.
+
+        Returns
+        -------
+        None
+            Assert that no new logging action was selected.
+        """
+        handler = await app.make(FailureDocsHandler)
+        plan = await handler.handleResult(
+            2, FailureContext(flow="console", reporting_allowed=False),
+        )
+        self.assertIsNone(plan)
+
+    def testSafeMetadata(self) -> None:
+        """
+        Bound diagnostic values and redact credential-like metadata keys.
+
+        Returns
+        -------
+        None
+            Assert safe scalar retention and redaction.
+        """
+        context = FailureContext(metadata={
+            "job_id": 7,
+            "authorization": "demonstration-value",
+            "request": object(),
+            "detail": "x" * 1100,
+        })
+        self.assertEqual(context.metadata["job_id"], 7)
+        self.assertEqual(context.metadata["authorization"], "[REDACTED]")
+        self.assertNotIn("request", context.metadata)
+        self.assertEqual(len(context.metadata["detail"]), 1024)
 ```
 
-Un fallo del logging no impide por sí solo la presentación. El runtime contiene los fallos del hook y del logging, y escribe diagnósticos de emergencia acotados en stderr con identidad de incidente y tipos de excepción. Evita mensajes sensibles y el stdout del protocolo. La cancelación y las excepciones de control de proceso conservan su comportamiento.
+```shell
+uv run orionis tests --start-dir tests/operations_docs/test_failure_policy.py --verbosity 1 --no-panel
+```
+
+Debe ejecutar cuatro casos aprobados. `tests` es el alias nativo salvo que tu aplicación registre un comando propio con ese nombre; en ese caso utiliza `uv run orionis test` con las mismas opciones. La prueba valida presentación y contratos de efectos, no un servidor HTTP ni el envío por ASGI/RSGI.
+
+Un fallo de logging no impide por sí mismo presentar. El runtime contiene errores de hooks y logging, utiliza diagnósticos acotados en stderr y conserva la excepción principal ante errores secundarios. La cancelación y las señales de control conservan su comportamiento.
 
 ## Captura despues del inicio
 
-HTTP y CLI activan la recepción después del inicio exitoso; HTTP sin lifespan la activa después de inicializar su kernel de forma diferida. `create()` por sí solo no activa esta garantía. Para ejecución headless, completa `await app.boot()` y delimita una ejecución propia:
+El CLI y HTTP activan observación después de terminar correctamente su startup; HTTP sin lifespan usa inicialización perezosa. `create()` solo no activa esa garantía. El comando completo de [la introducción](/es/exceptions#observar-un-fallo-en-tu-aplicación) utiliza la aplicación y el runtime que ya arrancó el dispatcher: no necesita llamadas manuales a `boot()` ni `aclose()`.
 
-Guarda este ejemplo como `report_failure.py` junto a `reactor` en una aplicación nueva. Ejecuta `uv run python report_failure.py`. El manejador predeterminado registra el error de conversión y el script imprime `True` cuando el hook lo recibe.
+Un host headless externo tiene un contrato de propiedad distinto: `IApplication.boot()` adquiere su propietario y `IApplication.aclose()` lo libera, cancela y drena trabajo supervisado cuando termina el último propietario y cierra recursos de logging. No ejecuta callbacks HTTP. Si integras un host propio, sigue [ciclo de vida](/es/application/lifecycle); no copies ese manejo dentro de controllers, comandos ni métodos de prueba nativos.
 
-```python
-import asyncio
+Para recibir un recibo sin presentación, también puedes inyectar `ICatch` y esperar `catch.capture(error, context=FailureContext(...))`. No requiere un scope; sí un runtime activo. Un recibo distingue entrega, reporte, duplicación y degradación. `None` significa que no hay runtime activo o que la excepción es una señal de control excluida. Para callbacks síncronos, usa el [ejemplo completo de callback](/es/exceptions/contexts-and-transports#observación-explícita-en-headless).
 
-from bootstrap.app import app
-from orionis.failure.runtime import capture, operation
-
-
-async def main() -> None:
-    await app.boot()
-    try:
-        with operation(app, flow="worker", operation="import", isolated=True):
-            try:
-                int("invalid-id")
-            except ValueError as error:
-                receipt = await capture(error, phase="execution")
-                print(receipt is not None and receipt.delivered)
-    finally:
-        await app.aclose()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
-
-`operation()` establece contexto y deduplicación; no captura errores automáticamente. Su propietario notifica y conserva propagación, respuesta o recuperación. Incluye el consumo de streams dentro del límite. Las tareas creadas allí con `Loop.createTask` quedan supervisadas; las llamadas externas arbitrarias a `asyncio.create_task` necesitan su propio propietario explícito.
-
-`aclose()` libera el propietario headless, cancela y drena las tareas supervisadas cuando finaliza el último propietario, y después cierra el logging. No ejecuta callbacks del lifecycle HTTP. La recepción sigue disponible durante la limpieza, con logging deshabilitado cuando se cierran sus recursos.
-
-El servicio inyectado también admite `await catch.capture(error, context=FailureContext(flow="worker", phase="execution"))`. `FailureReceipt` distingue entrega, reporte, duplicado y degradación; `None` indica que no hay runtime activo o que se trata de una excepción de control excluida. La propagación repetida dentro de una operación comparte el incidente; los intentos y las operaciones independientes permanecen separados.
-
-El contexto contiene origen, fase, correlación, `expected`, `reporting_allowed` y metadatos escalares acotados. No contiene request, socket ni scope. Mantén el request vivo en el propietario de la ejecución y pásalo solamente al solicitar presentación. No hay hooks globales de Python que observen código externo arbitrario; los fallos anteriores al inicio quedan fuera de la garantía del runtime.
+Conserva consumo de streams y tareas supervisadas dentro de la operación que los posee. `Loop.createTask` permite supervisión; tareas externas creadas directamente con `asyncio.create_task` necesitan su propio propietario y limpieza. Ningún hook global de Python observa por sí solo ejecución externa arbitraria.

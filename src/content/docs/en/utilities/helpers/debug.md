@@ -5,115 +5,175 @@ editUrl: true
 lastUpdated: false
 ---
 
-The `Debug` facade provides access to the built-in dumper service to inspect one or more values:
+Use this helper within the services and handlers of your **existing Orionis application**. Keep the current environment, configuration and runtime. The reference operations below act on values your application already owns; the commands and tests at the end are optional diagnostics.
 
-```python
-from orionis.support.facades import Debug
+While diagnosing an existing local controller or service, call `Debug.dump({"report_id": 7, "status": "ready"}, show_types=True)` with synthetic or redacted values. The handler continues normally and the dump appears in the current server console. Use `dd` only when deliberately interrupting that request before response transmission, then remove the diagnostic from the business path. Neither call requires a new route, a separate server or a new debug configuration.
 
-data = {"report_id": 7, "status": "ready"}
-Debug.dump(data)
-Debug.dd(data)
-```
-
-`dump()` prints values and continues. `dd()` displays values and interrupts execution according to the context. Neither returns the inspected data or a response that your controller should return.
+`Debug` is the public facade for the registered dumper. Import it from `orionis.support.facades` in the module being diagnosed. Inspect only synthetic or appropriately redacted data: neither console dumping nor an HTML dump is a secret-filtering API. Never send diagnostics to a protocol's reserved stdout, such as MCP stdio.
 
 ## Availability and synchronous calls
 
-Use `Debug` after the application has completed booting. The built-in `DumperProvider` registers `IDumper` as a singleton and pins the facade during `boot()`: you do not need a custom provider or a call to `Debug.pin()` in your application.
-
-Both methods are **synchronous**, including inside an `async` controller. Call them without `await`:
-
-```python
-from orionis.http import JSONResponse
-from orionis.support.facades import Debug
-
-
-class ReportController:
-    async def show(self) -> JSONResponse:
-        data = {"report_id": 7, "status": "ready"}
-        Debug.dump(data, show_types=True)
-        return JSONResponse(data)
-```
-
-The client receives the usual JSON response; the dump appears in the server console. Before boot, use the standalone helper described below. See [Synchronous and asynchronous facades](/en/application/container/facades) for general facade dispatch rules.
+The native `DumperProvider` binds `IDumper` as a singleton and pins `Debug` during its asynchronous boot. After that startup completes, `Debug.dump()` and `Debug.dd()` are **synchronous**, also inside async handlers: do not add `await`. Before pinning, service facades can dispatch awaitably; the existing application's native startup prepares that service. No custom provider or manual `Debug.pin()` is needed.
 
 ## `dump()`: inspect and continue
 
 <a id="debug-method-dump"></a>
 
-`Debug.dump(*args, ...) -> None` accepts multiple positional values, prints their representation to the console and returns `None`. The command or HTTP request continues, and its response remains unchanged.
-
-```python
-from orionis.support.facades import Debug
-
-Debug.dump(
-    {"report_id": 7},
-    ["api", "web"],
-    show_types=True,
-    show_index=True,
-    max_depth=3,
-)
-```
+`dump()` accepts multiple values and returns `None`. It does not return the supplied value or an HTTP response. In an HTTP controller, the normal response continues and the dump goes to the server console; it does not depend on `APP_DEBUG` to print.
 
 ## `dd()`: inspect and stop
 
 <a id="debug-method-dd"></a>
 
-`Debug.dd(*args, ...) -> None` accepts the same values and options as `dump()`. Its effect depends on the context:
+The optional `docs:utility-debug-stop` check at the end **deliberately exits with status 1** after displaying synthetic data. Do not interpret it as a passing command or invoke it in a process that must continue. In the console, `redirect_output=False` uses `sys.exit(1)`; `True` uses `os._exit(1)`, which terminates immediately and bypasses ordinary cleanup. Keep the default for this example.
 
-| Context | Result |
+| Context | Effect of dd |
 | --- | --- |
-| HTTP dispatch with `app.debug=True` | Interrupts the request and the kernel returns an HTML page containing the values. The server continues handling other requests. Works with ASGI and RSGI. |
-| HTTP dispatch with `app.debug=False` | The kernel rejects the dump as a `RuntimeError` and sends it to the ordinary error handler, without rendering the values. |
-| Console or execution outside the HTTP context | Prints to the console and terminates the process with exit code `1`. |
+| HTTP, `app.debug=True` | The kernel returns an HTML dump and ends only the current request, for ASGI and RSGI. |
+| HTTP, `app.debug=False` | The ordinary error handler receives the runtime error; dump values are not rendered. |
+| Console / outside HTTP scope | Print and terminate the process with status 1. |
 
-For example, during a development request:
-
-```python
-from orionis.support.facades import Debug
-
-
-class ReportController:
-    async def show(self) -> None:
-        data = {"report_id": 7, "status": "ready"}
-        Debug.dd(data, show_types=True)
-```
-
-The diagnostic page includes the caller's file and line, and uses `Cache-Control: no-store`. You do not need `return Debug.dd(...)`: the kernel handles the interruption and HTML response. Let that interruption reach the kernel if your code catches exceptions.
-
-An HTTP dump must happen during request dispatch, before response sending begins. Do not use it inside a streaming generator once the body is being transmitted. Outside the HTTP exception boundary, it propagates as a runtime error.
-
-In the standard configuration, `APP_DEBUG` supplies `app.debug`. Disabling debug mode blocks the HTML page from `dd()`; `dump()` still writes to the console. Use these calls temporarily with data appropriate for their destination.
+HTTP interruption must happen during request dispatch, before response transmission begins. Do not use it in a streaming generator after sending starts; outside the kernel's exception boundary the error propagates. Let the interruption reach the kernel rather than swallowing it in a broad exception handler. The diagnostic page includes file and line information and uses `Cache-Control: no-store`; do not expose this diagnostic route in production. The standard `APP_DEBUG` setting supplies creation-time `app.debug`.
 
 ## Shared options
 
-Pass every option by name to `dump()` or `dd()`:
+All options are keyword-only; both methods return `None`:
 
-| Option | Default | Effect |
+| Option | Default | Purpose |
 | --- | --- | --- |
-| `show_types: bool` | `False` | Includes each value's type. |
-| `show_index: bool` | `False` | Numbers the supplied values. |
-| `expand_all: bool` | `True` | Expands nested structures. |
-| `max_depth: int \| None` | `None` | Limits depth; `None` imposes no limit. |
-| `module_path: str \| None` | `None` | Overrides the file or module shown in the header. HTTP `dd()` detects the caller's file when omitted. |
-| `line_number: int \| None` | `None` | Overrides the displayed line. HTTP `dd()` detects the call's line when omitted. |
-| `redirect_output: bool` | `False` | Enables handling of the original console streams. Does not change the HTML destination of HTTP `dd()`. |
-| `insert_line: bool` | `False` | Adds spacing around the dump. |
-
-For `dd()` outside HTTP, `redirect_output=False` terminates through `sys.exit(1)` and `redirect_output=True` uses `os._exit(1)`, which ends the process immediately.
+| `show_types: bool` | `False` | Include value types. |
+| `show_index: bool` | `False` | Number the supplied values. |
+| `expand_all: bool` | `True` | Expand nested structures. |
+| `max_depth: int \| None` | `None` | Limit representation depth. |
+| `module_path: str \| None` | `None` | Override source path; HTTP dd detects the caller when omitted. |
+| `line_number: int \| None` | `None` | Override source line. |
+| `redirect_output: bool` | `False` | Handle original console streams; does not select an HTTP destination. |
+| `insert_line: bool` | `False` | Add spacing around output. |
 
 ## Scripts and debugging during boot
 
-The `Dumper` helper retains the same synchronous API and can be used directly without initializing the container:
+`Dumper` remains available from `orionis.console` without a container. This does not make `Dumper` an export of `orionis.support.facades`: that namespace exports `Debug`. For injected service access use `IDumper` from `orionis.console.debug.contracts.dumper`. The template global [`dump(*values)`](/en/views/globals#dumpvalues) returns HTML for a view and is a different API.
 
-```python
-from orionis.console import Dumper
+## Optional: inspect a synthetic case with a command
 
-Dumper.dump({"phase": "bootstrap"})
+If you want an isolated check, add this complete module only when its path is unused and the application's existing command discovery includes that directory. It uses synthetic data within normal CLI dispatch; installing it is not required to use this helper in a service.
+
+```python title="app/console/commands/utility_debug_command.py"
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+from orionis.console.base import BaseCommand
+from orionis.support.facades import Debug
+
+
+class UtilityDebugCommand(BaseCommand):
+    """Inspect synthetic data and continue native command dispatch."""
+
+    signature: str = "docs:utility-debug"
+    description: str = "Inspect synthetic data and continue the command."
+    timestamps: bool = False
+
+    def handle(self) -> int:
+        """
+        Execute the documented operation in the existing application.
+
+        Returns
+        -------
+        int
+            Zero after completing the documented command.
+        """
+        Debug.dump({"report_id": 7, "status": "ready"}, show_types=True)
+        self.writeLine("Command continued")
+        return 0
+
+
+class UtilityDebugStopCommand(BaseCommand):
+    """Demonstrate a controlled console exit with synthetic data."""
+
+    signature: str = "docs:utility-debug-stop"
+    description: str = "Demonstrate the deliberate console exit from dd."
+    timestamps: bool = False
+
+    def handle(self) -> None:
+        """
+        Execute the documented operation in the existing application.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        Debug.dd({"report_id": 7}, show_types=True)
 ```
 
-`Dumper` remains exported from `orionis.console`; the new export from `orionis.support.facades` is named `Debug`. To integrate the service through injection, use the `orionis.console.debug.contracts.dumper.IDumper` contract.
+```shell
+uv run orionis docs:utility-debug
+```
 
-The template global [`dump(*values)`](/en/views/globals#dumpvalues) returns HTML to insert into a view; it is a different API from `Debug.dump()`, which writes to the console.
+```shell
+uv run orionis docs:utility-debug-stop
+```
 
-Implementation: [Debug](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/debug.py), [Dumper](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/console/debug/dumper.py) and [DumperProvider](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/console/debug/provider.py).
+`docs:utility-debug` displays the synthetic mapping and `Command continued`, with exit status `0`. The `docs:utility-debug-stop` variant deliberately exits with status `1`; run it only as an isolated diagnostic process.
+
+## Optional native checks
+
+The following tests are optional regression checks in the current application. They are not part of the helper's runtime setup.
+
+These two complete native tests exercise the existing registered service and synchronous output. The controlled `SystemExit` is caught inside the second test, so the runner continues:
+
+```python title="tests/utility_runtime_docs/test_debug.py"
+# ruff: noqa: PT009, PT027
+# Preserve native TestCase assertions and explicit expected fixture values.
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+from orionis.console import Dumper
+from orionis.console.debug.contracts.dumper import IDumper
+from orionis.support.facades import Debug
+from orionis.test import TestCase
+
+
+class TestUtilityDebug(TestCase):
+    """Verify the registered dumper and controlled diagnostic output."""
+
+    async def testRegisteredService(self, dumper: IDumper) -> None:
+        """
+        Verify synchronous facade output and the registered dumper identity.
+
+        Parameters
+        ----------
+        dumper : IDumper
+            Dumper service supplied by the existing application container.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        self.assertIs(await Debug.resolve(), dumper)
+        output = StringIO()
+        with redirect_stdout(output):
+            result = Debug.dump({"utility_probe": "ready"})
+        self.assertIsNone(result)
+        self.assertIn("utility_probe", output.getvalue())
+
+    def testStandaloneConsoleHelper(self) -> None:
+        """
+        Verify the deliberate console exit from the standalone helper.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        output = StringIO()
+        with redirect_stdout(output), self.assertRaises(SystemExit) as stopped:
+            Dumper.dd({"synthetic": 7})
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("synthetic", output.getvalue())
+```
+
+```shell
+uv run orionis tests --start-dir tests/utility_runtime_docs/test_debug.py --no-panel --verbosity 1
+```

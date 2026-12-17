@@ -15,9 +15,27 @@ Para operaciones de aplicación utiliza la [fachada o ICacheManager](/es/cache/m
 | --- | --- |
 | `ICacheManager` | `store()` y los catorce proxies asíncronos de valores de la [guía del manager](/es/cache/manager-and-injection#manager-proxies). `store()` anota `ICacheRepository`, mientras que la implementación retorna `CacheRepository`. |
 | `ICacheRepository` | Quince operaciones asíncronas: los catorce proxies de valores y `replace()`. |
-| `IFileBasedCache` | `get() -> dict \| None`, `save(data: dict) -> tuple[int, str]` y `clear() -> bool`, todos síncronos. |
+| `IFileBasedCache` | Interfaz estructural que la clase nativa cumple sin heredar esta ABC: `get() -> dict \| None`, `save(data: dict) -> tuple[int, str]` y `clear() -> bool`, todos síncronos. |
 
-El proveedor nativo registra `ICacheManager` para inyección. Su contrato delega `lock()` y `rememberOnce()` en `store()`. Al implementar `ICacheRepository`, redefine `lock()` para devolver un gestor de contexto asíncrono y `rememberOnce()` para coordinar las consultas concurrentes de una clave ausente. El contrato incluye implementaciones predeterminadas para esos dos métodos. Un repositorio que implemente todos los métodos abstractos puede instanciarse y aun así lanzar `NotImplementedError` al usar cualquiera de estas dos operaciones.
+`ICacheManager` e `ICacheRepository` exponen la fábrica síncrona `lock(key, timeout=None) -> CacheLock`. `ICacheManager.lock()` delega en el almacén predeterminado. Un repositorio personalizado debe implementar `lock()` para admitirlo, pues el método base lanza `NotImplementedError`. El proveedor nativo registra `ICacheManager` para inyección.
+
+## Construir repositorios y contextos de bloqueo
+
+```text
+from orionis.cache import CacheRepository
+from orionis.cache.locks.lock import CacheLock
+
+CacheRepository(backend: Any, prefix: str = "") -> None
+CacheLock(backend: Any, key: str, timeout: float | None = None) -> None
+async CacheLock.__aenter__() -> Self
+async CacheLock.__aexit__(
+    exc_type: type[BaseException] | None,
+    exc_val: BaseException | None,
+    exc_tb: types.TracebackType | None,
+) -> None
+```
+
+`CacheRepository` envuelve el backend recibido sin configurarlo ni clonarlo. Añade `prefix:` solo si el prefijo no está vacío. `CacheLock` recibe un backend raw y una clave completa; en aplicación usa `repository.lock(...)` para aplicar el prefijo. Se entra con `async with`: construirlo no lo adquiere. La salida libera su implementación y conserva un fallo previo del bloque cuando también falla la limpieza. Consulta los tiempos y leases específicos en [bloqueos](/es/cache/locks).
 
 <a id="backend-file"></a>
 
@@ -45,6 +63,8 @@ build(connection: IConnection, table: str, lock_table: str | None = None) -> Dat
 ```
 
 `build()` solo construye el backend. La conexión debe ofrecer restricciones únicas efectivas; de lo contrario se lanza `QueryException`. La primera operación que necesita esquema prepara las tablas de entradas y locks, con fallback `cache_locks` para `lock_table`. Las claves y los tokens owner usan columnas de longitud 255. Se requieren nombres de tabla distintos y permisos de creación; el constructor directo no aplica las validaciones de las entidades de configuración.
+
+El método público `async migrate() -> None` prepara ambas tablas por la misma inicialización diferida y no devuelve historial de migraciones. Es independiente de las migraciones de esquema de la aplicación.
 
 La ruta habitual para usarlo es `cache.store("database")`, que resuelve la conexión del ORM y aplica el prefijo. Consulta la [configuración de Database](/es/cache/configuration#config-database).
 
@@ -112,29 +132,6 @@ Devuelve `True` si creó la entrada. Si ya existe una vigente lanza `ValueError`
 
 Suma `delta` al entero almacenado; crea el contador con ese valor si falta. Admite un delta negativo. Mantiene la expiración de una entrada existente. File protege lectura, conversión con `int()` y escritura bajo su lock; Database realiza hasta 25 intentos de comparar y actualizar el payload anterior. Si agota esa contención lanza `QueryException`. Los valores no convertibles a entero producen errores de conversión. Para restar, el repositorio invoca este mismo método con `-amount`.
 
-Ejemplo de composición sobre el backend File dentro de un componente que recibe `IApplication`; el directorio se obtiene de las rutas del proyecto:
-
-```python
-from orionis.cache import CacheRepository
-from orionis.cache.stores.file import FileCacheBackend
-from orionis.foundation.contracts.application import IApplication
-
-
-class FileCacheProbe:
-    def __init__(self, app: IApplication) -> None:
-        backend = FileCacheBackend(app.path("storage") / "cache-probe")
-        self.repository = CacheRepository(backend, prefix="probe")
-
-    async def check(self) -> dict:
-        await self.repository.setMany({"a": 1, "b": 2}, ttl=30)
-        await self.repository.replace("a", 3, ttl=30)
-        return await self.repository.getMany(["a", "b"])
-```
-
-Este ejemplo crea una instancia explícita y separada del manager. Para código de aplicación habitual, selecciona el almacén configurado mediante `ICacheManager`.
-
-<a id="backend-acquirelock"></a>
-
 ## acquireLock(key: str, owner: str, lease: float) → bool
 
 Método asíncrono exclusivo de `DatabaseCacheBackend`: realiza **un intento**, sin esperar. Inserta una fila con expiración `time.time() + lease`; ante un conflicto intenta actualizar solo si expiró o ya pertenece al mismo `owner`. Retorna si consiguió la fila. Utiliza un token de propietario único por intento lógico. El código captura cualquier `QueryException` de la inserción y prueba esa actualización; no clasifica su causa. Los errores de la actualización pueden propagarse.
@@ -192,7 +189,9 @@ Ejecuta `msgspec.json.encode(value)`. Admite los tipos que ese codificador puede
 
 <a id="msgspec-loads"></a>
 
-### loads(data: bytes | str | float | None) → Any
+<a id="loadsdata-bytes--str--float--none--any"></a>
+
+### loads(data: object) → Any
 
 `None` permanece `None`; convierte `str` a bytes y decodifica bytes, bytearray o memoryview como JSON. Otros valores nativos se retornan directamente, para contadores de memoria que evitan `dumps()`. JSON inválido genera error de decodificación.
 
@@ -222,10 +221,127 @@ Este método de clase retorna `ICacheManager`. Es el punto de enlace de la facha
 
 ## Errores y límites del contrato
 
-`CacheException` hereda de `Exception`; `CacheStoreException` hereda de ella y señala almacenes desconocidos, configuración ausente o un backend personalizado sin reemplazo atómico. No existe una conversión universal de errores externos a estas clases: permisos de archivo, timeouts, conexión Redis/Memcached, errores de JSON, conversión numérica y `QueryException` pueden propagarse con su tipo original.
+`CacheException` hereda de `Exception`; `CacheStoreException` hereda de ella y señala almacenes desconocidos, configuración ausente o un backend personalizado sin reemplazo atómico. No existe una conversión universal de errores externos a estas clases. Las lecturas de valores File reportan los `OSError` de lectura y el JSON inválido y retornan una ausencia; los sobres inutilizables también retornan una ausencia. Los fallos de escritura o limpieza pueden propagarse. Database reporta un payload JSON inválido y retorna `None`; los errores SQL se propagan. `MsgspecSerializer.loads()` directo propaga errores de decodificación. El comportamiento de los artefactos `FileBasedCache`/`Serializer` es [independiente](/es/cache/source-artifacts#serializer-loadfromfile). Los timeouts, fallos de conexión, conversión numérica y `QueryException` pueden conservar su tipo original.
 
 El manager no implementa un fallback automático a memoria si un servidor falla. Define explícitamente cómo debe responder tu aplicación si no puede leer, calcular o guardar una entrada; no captures indiscriminadamente errores del resolver como si fueran simples ausencias de caché.
 
 ## Ejecución por lotes de File
 
 `FileCacheBackend.multiGet()` y `multiSet()` ejecutan el lote completo mediante una invocación al worker. Conservan el orden de las claves, duplicados en lecturas, valores predeterminados, bloqueos por archivo y TTL por clave. Las escrituras siguen siendo secuenciales y sin rollback; la cancelación se detiene entre entradas después de completar la operación nativa en curso. El backend de base de datos conserva su ejecución secuencial. Estos métodos retornan listas o booleanos; `getMany()` del repositorio sigue retornando un diccionario.
+
+## Comprobación opcional: inspeccionar contratos del backend
+
+Desde la raíz de tu aplicación existente, añade este módulo completo como `app/console/commands/cache_backend_demo_command.py` (o al directorio equivalente que ya descubre tu bootstrap). Ejecútalo con `uv run orionis cache:backend-demo`. El comando recibe sus servicios del contenedor activo; no inicia ni cierra otra aplicación. Las claves del almacén de la aplicación usan UUID y se eliminan individualmente; las comprobaciones de bajo nivel que llaman a `clear()` poseen backends y archivos separados.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+import asyncio
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from orionis.cache import CacheRepository
+from orionis.cache.contracts import ICacheManager
+from orionis.cache.serializers.json import MsgspecSerializer
+from orionis.cache.stores.file import FileCacheBackend
+from orionis.cache.stores.memory import build
+from orionis.console.base import BaseCommand
+
+
+class CacheBackendDemoCommand(BaseCommand):
+    """Inspect isolated backend contracts from an application command."""
+
+    signature: str = "cache:backend-demo"
+    description: str = "Inspect isolated backend contracts from an application command."
+    timestamps: bool = False
+
+    async def handle(self, cache: ICacheManager) -> int:  # noqa: PLR0915
+        """Inspect isolated backend contracts from an application command.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        repository = cache.store("memory")
+        key = f"docs-command:{uuid4().hex}"
+        try:
+            async with repository.lock(f"{key}:lock", timeout=5):
+                await repository.set(key, {"ready": True}, ttl=30)
+                assert await repository.get(key) == {"ready": True}
+        finally:
+            await repository.delete(key)
+        memory = build()
+        try:
+            repository = CacheRepository(memory, prefix="docs")
+            assert await repository.set("value", {"ready": True}, ttl=30)
+            assert await memory.get("docs:value") == {"ready": True}
+            assert await memory.get("value") is None
+            serializer = MsgspecSerializer()
+            assert serializer.loads(memoryview(serializer.dumps({"ready": True}))) == {
+                "ready": True,
+            }
+            assert serializer.loads(7) == 7
+            assert serializer.loads(None) is None
+            with TemporaryDirectory(prefix="orionis-backend-demo-") as directory:
+                backend = FileCacheBackend(Path(directory))
+                assert backend.lockNamespace == (
+                    await asyncio.to_thread(Path(directory).resolve)
+                )
+                assert await backend.set("null", None, ttl=30)
+                sentinel = object()
+                assert await backend.get("missing", default=sentinel) is sentinel
+                assert await backend.exists("null")
+                assert await backend.get("null", default=sentinel) is None
+                assert await backend.multiSet([("a", 1), ("b", 2)], ttl=30)
+                assert await backend.multi_get(
+                    ["b", "missing", "a", "a"],
+                    default="absent",
+                ) == [2, "absent", 1, 1]
+                assert await backend.replace("a", 3, ttl=30)
+                assert not await backend.replace("missing", 3)
+                assert await backend.add("new", 1)
+                try:
+                    await backend.add("new", 2)
+                except ValueError:
+                    pass
+                else:
+                    message = "Raw add must report an existing live key"
+                    raise AssertionError(message)
+                assert await backend.increment("counter", 2) == 2
+                assert await backend.increment("counter", -1) == 1
+                assert await backend.delete("new") == 1
+                assert await backend.delete("new") == 0
+                repository = CacheRepository(backend, prefix="docs")
+                assert await repository.setMany({"a": 1, "b": 2}, ttl=30)
+                assert await repository.getMany(["b", "missing"]) == {
+                    "b": 2,
+                    "missing": None,
+                }
+                assert await repository.replace("a", 3, ttl=30)
+                assert not await repository.add("a", 4)
+                assert await repository.delete("a") is True
+                assert await backend.clear()
+                assert await backend.multiGet(["a", "docs:b"]) == [None, None]
+            print(
+                "backend: raw keys, prefixes, nulls, batches, replacement and "
+                "counters: OK",
+            )
+        finally:
+            await memory.close()
+        return 0
+```
+
+Ejecuta `uv run orionis cache:backend-demo`. Debe terminar con código cero y mostrar las comprobaciones descritas en el código. El comando utiliza el arranque existente. Los directorios temporales contienen exclusivamente recursos de las comprobaciones de bajo nivel, y salen del contexto después de completar las operaciones esperadas; no contienen otro proyecto Orionis.
+
+
+<a id="backend-acquirelock"></a>

@@ -50,7 +50,16 @@ from orionis.support.facades import Cache
 
 
 class RefreshCounterController:
+    """Update a synthetic counter through a local file lock."""
+
     async def refresh(self) -> JSONResponse:
+        """Update the synthetic refresh counter under a file-store lock.
+
+        Returns
+        -------
+        JSONResponse
+            Result of the stated cache operation.
+        """
         cache = await Cache.resolve()
         repository = cache.store("file")
         try:
@@ -67,7 +76,21 @@ class RefreshCounterController:
             )
 ```
 
-Guárdalo en `app/http/controllers/refresh_counter_controller.py` y asocia una ruta POST a `refresh`. El `except` trata un `TimeoutError` de todo el contexto; si introduces operaciones con sus propios timeouts dentro del bloque, distingue sus errores cuando necesites otra respuesta. El bloqueo no revierte `set()` si una operación posterior falla.
+Guárdalo en `app/http/controllers/refresh_counter_controller.py` y agrega este registro a `routes/api.py`, conservando las rutas existentes:
+
+```python
+"""Register the synthetic cache-counter action."""
+
+from app.http.controllers.refresh_counter_controller import RefreshCounterController
+from orionis.support.facades import Route
+
+
+Route.post("/api/demo/cache/refresh-counter", [RefreshCounterController, "refresh"])
+```
+
+Como comprobación HTTP opcional, envía `curl -X POST http://127.0.0.1:8000/api/demo/cache/refresh-counter` al servidor actual de tu aplicación. Adapta el origen ilustrativo, la autenticación y el middleware a esa aplicación. La primera respuesta contiene `refreshes=1`; las siguientes incrementan el contador sintético hasta expirar su TTL. Los consumidores deben compartir el ámbito previsto: el bloqueo file de aplicación no coordina event loops ni procesos distintos.
+
+ El `except` trata un `TimeoutError` de todo el contexto; si introduces operaciones con sus propios timeouts dentro del bloque, distingue sus errores cuando necesites otra respuesta. El bloqueo no revierte `set()` si una operación posterior falla.
 
 <a id="lock-timeouts"></a>
 ## Qué significa timeout en cada backend
@@ -121,7 +144,7 @@ Consecuencias verificadas del flujo:
 - Memory coordina solo esa instancia/proceso. Redis utiliza una comprobación y eliminación atómicas por token para liberar; ese mecanismo protege la liberación, pero no corrige la entrada de consumidores descrita antes.
 - Memcached elimina la clave sin comparar atómicamente su token; una salida puede eliminar la reserva de otro propietario. No utilices este lock para operaciones cuya corrección dependa de propiedad exclusiva.
 
-El registro de eventos de RedLock se comparte por clave final dentro del proceso, sin identificar el cliente/backend. Si utilizas clientes o stores independientes, asigna nombres de lock distintos: reutilizar la misma clave final entre instancias puede interferir en la liberación y propagar `KeyError`.
+En Memory, Orionis antepone la identidad de la instancia de backend al construir RedLock: dos backends memory distintos no colisionan solo por compartir la clave del repositorio. En Redis y Memcached, el registro de eventos local al proceso todavía utiliza la clave final sin distinguir clientes independientes. Utiliza namespaces y nombres distintos entre clientes/stores remotos independientes: claves finales idénticas pueden interferir con la liberación y propagar `KeyError`.
 
 Esta estrategia reduce trabajo duplicado cuando resulta aceptable volver a calcular un resultado; no constituye un mecanismo de garantía para pagos, unicidad de registros u otras invariantes. Para esas invariantes utiliza las restricciones y transacciones apropiadas de la base de datos.
 
@@ -137,7 +160,16 @@ from orionis.support.facades import Cache, Storage
 
 
 class DocumentSummaryController:
+    """Cache a generated summary of local documents."""
+
     async def show(self) -> JSONResponse:
+        """Return the cached local-document summary.
+
+        Returns
+        -------
+        JSONResponse
+            Result of the stated cache operation.
+        """
         cache = await Cache.resolve()
         repository = cache.store("file")
         key = "documents:summary"
@@ -153,6 +185,13 @@ class DocumentSummaryController:
             return JSONResponse({"error": "Summary is being rebuilt"}, status_code=503)
 
     async def _build(self) -> dict[str, int]:
+        """Summarize the example document directory through Storage.
+
+        Returns
+        -------
+        dict[str, int]
+            Result of the stated cache operation.
+        """
         storage = await Storage.resolve()
         files = await storage.disk("local").directory("documents").allFiles()
         return {"files": len(files), "bytes": sum([await file.size() for file in files])}
@@ -177,6 +216,20 @@ flowchart TD
 
 Esta combinación mantiene las garantías del backend elegido: file solo coordina el event loop correspondiente y un lease agotado no impide que dos resolvers trabajen a la vez en RedLock/database. No promete ejecución única en todos los escenarios.
 
+Guarda el controlador en `app/http/controllers/document_summary_controller.py` y agrega esta ruta a `routes/api.py`:
+
+```python
+"""Register the synthetic local-document summary action."""
+
+from app.http.controllers.document_summary_controller import DocumentSummaryController
+from orionis.support.facades import Route
+
+
+Route.get("/api/demo/cache/documents-summary", [DocumentSummaryController, "show"])
+```
+
+Como comprobación HTTP opcional, consulta `curl http://127.0.0.1:8000/api/demo/cache/documents-summary`, adaptando el origen ilustrativo, la autenticación y el middleware a tu aplicación activa. Un directorio `documents` vacío o ausente en el disco local configurado produce `{"files":0,"bytes":0}`. Los archivos añadidos después se reflejan tras expirar o invalidar la entrada. Ambas rutas incluyen `/api` explícitamente; la categoría del archivo no lo añade. Estos ejemplos no autorizan el acceso a documentos reales de la aplicación.
+
 ### Utilizar inyección de dependencias
 
 Un servicio puede recibir el manager real en el constructor y seleccionar el repositorio, sin acceder a la fachada:
@@ -187,10 +240,36 @@ from orionis.cache.contracts.cache_manager import ICacheManager
 
 
 class CachedSummary:
+    """Coordinate an injected summary resolver through the file store."""
+
     def __init__(self, cache: ICacheManager) -> None:
+        """Retain the injected dependency for later cache operations.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Application-managed cache dependency supplied by the container.
+
+        Returns
+        -------
+        None
+            Result of the stated cache operation.
+        """
         self.cache = cache
 
-    async def get(self, resolver: Callable[[], Awaitable[dict]]) -> dict:
+    async def get(self, resolver: Callable[[], Awaitable[dict[str, object]]]) -> dict[str, object]:
+        """Coordinate and cache the supplied summary resolver.
+
+        Parameters
+        ----------
+        resolver : Callable[[], Awaitable[dict[str, object]]]
+            Zero-argument asynchronous reader for the source summary.
+
+        Returns
+        -------
+        dict[str, object]
+            Result of the stated cache operation.
+        """
         repository = self.cache.store("file")
         async with repository.lock("summary:build", timeout=3.0):
             return await repository.remember("summary:value", 60, resolver)
@@ -209,3 +288,189 @@ No suprimas `CancelledError` para continuar como si hubieras adquirido. Usa un o
 Un error de liberación se propaga cuando el bloque terminó normalmente. Si el bloque ya falló, el sistema de fallos observa el error original y el fallo de limpieza y conserva la excepción original. Un lease no deshace trabajo, un bloqueo no impide escrituras externas sin participación y ningún contexto confirma ni revierte transacciones. Consulta la [referencia de API](/es/cache/api-reference).
 
 Para coordinar fallos de caché, [`rememberOnce(..., lease=...)`](/es/cache/caching-values#repository-rememberonce) añade admisión limitada y limpieza Redis con comprobación del propietario. Su polling Redis no modifica el contrato de `repository.lock()`/RedLock descrito arriba.
+
+<a id="ejecutar-comprobaciones-de-concurrencia-local"></a>
+
+## Comprobación opcional: Ejecutar comprobaciones de concurrencia local
+
+Desde la raíz de tu aplicación existente, añade este módulo completo como `app/console/commands/cache_locks_demo_command.py` (o al directorio equivalente que ya descubre tu bootstrap). Ejecútalo con `uv run orionis cache:locks-demo`. El comando recibe sus servicios del contenedor activo; no inicia ni cierra otra aplicación. Las claves del almacén de la aplicación usan UUID y se eliminan individualmente; las comprobaciones de bajo nivel que llaman a `clear()` poseen backends y archivos separados.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from orionis.cache import CacheRepository
+from orionis.cache.contracts import ICacheManager
+from orionis.cache.stores.file import FileCacheBackend
+from orionis.cache.stores.memory import build
+from orionis.console.base import BaseCommand
+
+
+async def verify_file_lock(directory: Path) -> None:
+    """Coordinate two file backends sharing one directory and event loop.
+
+    Parameters
+    ----------
+    directory : Path
+        Owned temporary directory for every cache entry in this exercise.
+
+    Returns
+    -------
+    None
+        Assert serialized updates, admission timeout and release after failure.
+    """
+    first = CacheRepository(FileCacheBackend(directory), prefix="docs")
+    second = CacheRepository(FileCacheBackend(directory), prefix="docs")
+    await first.set("total", 0)
+
+    async def increment(index: int) -> None:
+        """Read and write the synthetic counter under a shared file lock.
+
+        Parameters
+        ----------
+        index : int
+            Index selecting a wrapper around the same canonical directory.
+
+        Returns
+        -------
+        None
+            Persist one increment before releasing the application lock.
+        """
+        repository = first if index % 2 else second
+        async with repository.lock("total:update", timeout=5):
+            current = await repository.get("total")
+            await asyncio.sleep(0)
+            await repository.set("total", int(current) + 1)
+
+    await asyncio.gather(*(increment(index) for index in range(20)))
+    assert await first.get("total") == 20
+    async with first.lock("occupied", timeout=1):
+        try:
+            async with second.lock("occupied", timeout=0.02):
+                message = "A waiter must not enter the held file lock"
+                raise AssertionError(message)
+        except TimeoutError:
+            pass
+    async with second.lock("occupied", timeout=1):
+        pass
+    try:
+        async with first.lock("failure", timeout=1):
+            await first.set("written-before-error", value=True)
+            message = "application failed"
+            raise ValueError(message)
+    except ValueError:
+        pass
+    assert await first.get("written-before-error") is True
+    async with second.lock("failure", timeout=1):
+        pass
+    print(
+        "file: shared directory/loop lock, total=20, timeout and "
+        "release without rollback: OK",
+    )
+
+
+async def verify_memory_lease() -> None:
+    """Show that lease expiry can admit a waiter while the first body runs.
+
+    Returns
+    -------
+    None
+        Assert overlap after expiry without treating memory locks as mutexes.
+    """
+    backend = build()
+    other_backend = build()
+    repository = CacheRepository(backend, prefix="docs")
+    independent = CacheRepository(other_backend, prefix="docs")
+    first_entered = asyncio.Event()
+    overlap = asyncio.Event()
+    release = asyncio.Event()
+
+    async def holder() -> None:
+        """Keep the first protected body active beyond its lease.
+
+        Returns
+        -------
+        None
+            Leave only after the waiter demonstrates admission.
+        """
+        async with repository.lock("lease", timeout=0.03):
+            first_entered.set()
+            await release.wait()
+
+    async def waiter() -> None:
+        """Enter after the local RedLock wait expires without reacquisition.
+
+        Returns
+        -------
+        None
+            Signal overlap while the holder is still inside its body.
+        """
+        await first_entered.wait()
+        async with repository.lock("lease", timeout=0.03):
+            overlap.set()
+            release.set()
+
+    tasks = [asyncio.create_task(holder()), asyncio.create_task(waiter())]
+    try:
+        await asyncio.wait_for(asyncio.gather(*tasks), 2)
+        assert overlap.is_set()
+        async with (
+            repository.lock("independent", timeout=1),
+            independent.lock("independent", timeout=1),
+        ):
+            pass
+        print(
+            "memory: expiry permits overlap; independent backends keep "
+            "distinct lock identities: OK",
+        )
+    finally:
+        release.set()
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await backend.close()
+        await other_backend.close()
+
+
+class CacheLocksDemoCommand(BaseCommand):
+    """Inspect application locks and isolated lease boundaries."""
+
+    signature: str = "cache:locks-demo"
+    description: str = "Inspect application locks and isolated lease boundaries."
+    timestamps: bool = False
+
+    async def handle(self, cache: ICacheManager) -> int:
+        """Inspect application locks and isolated lease boundaries.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        repository = cache.store("memory")
+        key = f"docs-command:{uuid4().hex}"
+        try:
+            async with repository.lock(f"{key}:lock", timeout=5):
+                await repository.set(key, {"ready": True}, ttl=30)
+                assert await repository.get(key) == {"ready": True}
+        finally:
+            await repository.delete(key)
+        with TemporaryDirectory(prefix="orionis-cache-locks-") as directory:
+            await verify_file_lock(Path(directory))
+        await verify_memory_lease()
+        return 0
+```
+
+Ejecuta `uv run orionis cache:locks-demo`. Debe terminar con código cero y mostrar las comprobaciones descritas en el código. El comando utiliza el arranque existente. Los directorios temporales contienen exclusivamente recursos de las comprobaciones de bajo nivel, y salen del contexto después de completar las operaciones esperadas; no contienen otro proyecto Orionis.

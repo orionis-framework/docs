@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los grupos permiten seleccionar conexiones de un mismo hub: participantes de un chat, espectadores de un tablero o clientes que siguen una operación. Son una selección de destinatarios en memoria, no un sistema de permisos ni una suscripción persistente.
+Los grupos seleccionan conexiones de un hub, como participantes de un chat, espectadores de un tablero o clientes que siguen una operación. En Orionis **1.16.0**, el manager nativo conserva las membresías en el worker actual. Autentica la conexión y autoriza el acceso a los recursos antes de incorporar miembros o publicar.
 
 El [chat con salas](/es/realtime/chat) muestra un caso completo. Aquí se detallan las alternativas de selección y las condiciones de ejecución.
 
@@ -31,11 +31,22 @@ from orionis.realtime import Hub, remote
 
 
 class NotificationHub(Hub):
-
-    __slots__ = ()
+    """Publish announcements to other connections of this hub."""
 
     @remote
     async def announce(self, text: str) -> dict[str, int]:
+        """Send an announcement and return transport delivery counts.
+
+        Parameters
+        ----------
+        text : str
+            Announcement supplied by the caller.
+
+        Returns
+        -------
+        dict[str, int]
+            Successful and failed recipient writes.
+        """
         result = await self.clients.others.send(
             "announcement",
             {"text": text, "sender": self.context.connection_id},
@@ -43,22 +54,17 @@ class NotificationHub(Hub):
         return {"sent": result.sent, "failed": result.failed}
 ```
 
-La operación notifica a los demás usuarios conectados a `NotificationHub`. Una llamada del propio emisor recibe solo su confirmación `completion`, no el evento `announcement`. El cliente maneja eventos de esta forma dentro de su listener WebSocket:
+La operación notifica a las otras conexiones listas de `NotificationHub`. El emisor recibe el resultado del método en su `completion` correlacionada. Registra el handler en el [cliente JavaScript](/es/realtime/javascript-client) antes de publicar.
 
 ```javascript
-function receiveAnnouncement(message) {
-    if (message.type === "send" && message.target === "announcement") {
-        const announcement = message.args[0];
-        console.log(announcement.sender, announcement.text);
-    }
-}
+const unsubscribe = client.on("announcement", ([announcement]) => {
+    console.log(announcement.sender, announcement.text);
+});
 ```
 
 El nombre del evento debe ser un identificador Python público de hasta 128 caracteres: `announcement` es válido; un nombre con puntos o `:` no lo es. Se admiten hasta 64 argumentos por evento, todos serializables por el codec de la conexión.
 
-Utiliza `await self.clients.caller.invoke("method", *args, timeout=5.0)` o selecciona una conexión con `self.clients.client(id)` para esperar el valor devuelto por su manejador. El resultado puede ser `None`. Una selección creada con `clients([id])` o con `group(name)` lanza `RuntimeError` al invocar un método, incluso cuando contiene exactamente una conexión.
-
-Puedes capturar `ConnectionError` si el cliente seleccionado deja de estar disponible y `TimeoutError` si el envío y la espera del resultado exceden el plazo en segundos. Con `timeout=None`, la conexión utiliza `REALTIME_CLIENT_RESULT_TIMEOUT`. Una respuesta de error del cliente lanza `orionis.realtime.errors.ClientInvocationError`. Consulta el [intercambio de servidor a cliente](/es/realtime/protocol-and-streaming).
+Conserva la función `unsubscribe` y ejecútala al abandonar la vista. `caller` y `client(id)` también admiten `await target.invoke("method", *args, timeout=...)` para esperar un resultado del cliente. Utiliza `send()` con `.clients([id])` y los demás selectores múltiples. El [protocolo](/es/realtime/protocol-and-streaming) explica ambas direcciones, la cancelación y los errores de callbacks.
 
 ## Incorporarse y salir de grupos
 
@@ -72,17 +78,45 @@ from orionis.realtime.errors import RPCError
 
 
 class RoomHub(Hub):
-
-    __slots__ = ()
+    """Manage membership in two demonstration public rooms."""
 
     @remote
     async def join(self, room: str) -> None:
+        """Join an allowed public room.
+
+        Parameters
+        ----------
+        room : str
+            Public room selected by the caller.
+
+        Returns
+        -------
+        None
+            Add the current connection idempotently.
+
+        Raises
+        ------
+        RPCError
+            If the requested public room is unavailable.
+        """
         if room not in {"lobby", "python-help"}:
             raise RPCError("unknown_room", "Unknown public room")
         await self.groups.join(room)
 
     @remote
     async def leave(self, room: str) -> None:
+        """Remove the current connection from a room.
+
+        Parameters
+        ----------
+        room : str
+            Membership to remove.
+
+        Returns
+        -------
+        None
+            Remove membership if present.
+        """
         await self.groups.leave(room)
 ```
 
@@ -102,8 +136,23 @@ from orionis.support.facades import Realtime
 
 
 class RoomNotifier:
+    """Publish application notifications through the current worker."""
 
     async def announce(self, room: str, text: str) -> dict[str, int]:
+        """Notify the authorized room and return delivery counts.
+
+        Parameters
+        ----------
+        room : str
+            Authorized destination room.
+        text : str
+            Message to publish.
+
+        Returns
+        -------
+        dict[str, int]
+            Successful and failed recipient writes.
+        """
         result = await Realtime.hub(ChatHub).group(room).send(
             "message",
             {
@@ -126,11 +175,36 @@ from orionis.realtime.contracts.manager import IConnectionManager
 
 
 class RoomRefresh:
+    """Send room refresh events through an injected manager."""
 
     def __init__(self, manager: IConnectionManager) -> None:
+        """Store the application-owned connection manager.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Registry supplied by the container.
+
+        Returns
+        -------
+        None
+            Retain the manager for later broadcasts.
+        """
         self.manager = manager
 
     async def send(self, room: str) -> int:
+        """Publish a refresh event to the selected room.
+
+        Parameters
+        ----------
+        room : str
+            Authorized destination room.
+
+        Returns
+        -------
+        int
+            Number of successful transport writes.
+        """
         result = await self.manager.hub(ChatHub).group(room).send("refresh")
         return result.sent
 ```
@@ -147,17 +221,43 @@ from orionis.realtime.contracts.manager import IConnectionManager
 
 
 class RoomPresence:
+    """Inspect ready recipients in the current worker."""
+
     def __init__(self, manager: IConnectionManager) -> None:
+        """Store the application-owned connection manager.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Registry supplied by the container.
+
+        Returns
+        -------
+        None
+            Retain the registry for presence snapshots.
+        """
         self.manager = manager
 
     def counts(self, room: str) -> dict[str, int]:
+        """Count ready connections in the hub and selected room.
+
+        Parameters
+        ----------
+        room : str
+            Room whose ready members are counted.
+
+        Returns
+        -------
+        dict[str, int]
+            Current hub and room recipient counts.
+        """
         return {
             "hub": len(self.manager.connectionIds(ChatHub)),
             "room": len(self.manager.groupIds(ChatHub, room)),
         }
 ```
 
-Con dos pestañas listas en la misma sala, ambos contadores son `2`. Comprueba los permisos de aplicación antes de exponer estos datos mediante un endpoint. `get(connection_id, hub=None)` devuelve una conexión lista o `None`; pasar el hub limita su espacio de nombres. `snapshot()` incluye todas las conexiones registradas, incluso las provisionales. El `ConnectionManager` nativo también expone `connectionCount` y `groupCount`: el primero incluye conexiones provisionales y en cierre; el segundo cuenta entradas hub/grupo no vacías. Las implementaciones propias de `IConnectionManager` no están obligadas a proporcionar estas dos propiedades auxiliares.
+Con sólo dos pestañas listas en la misma sala, ambos contadores son `2`. Comprueba los permisos de aplicación antes de exponer estos datos mediante un endpoint. `get(connection_id, hub=None)` devuelve una conexión lista o `None`; pasar el hub limita su espacio de nombres. `snapshot()` incluye todas las conexiones registradas, incluso las provisionales. El `ConnectionManager` nativo también expone `connectionCount` y `groupCount`: el primero incluye conexiones provisionales y en cierre; el segundo cuenta entradas hub/grupo no vacías. Las implementaciones propias de `IConnectionManager` no están obligadas a proporcionar estas dos propiedades auxiliares.
 
 ## Qué significa el resultado de difusión
 
@@ -166,13 +266,13 @@ Con dos pestañas listas en la misma sala, ambos contadores son `2`. Comprueba l
 - `sent`: destinatarios cuya escritura al transporte terminó correctamente.
 - `failed`: destinatarios que no estaban disponibles o cuya entrega falló.
 
-No son confirmaciones de lectura ni de ejecución JavaScript. Sin destinatarios, ambos son cero. Una conexión cerrada durante la difusión puede contar como fallo.
+Los contadores describen escrituras al transporte. La escritura completada por el servidor y la finalización del handler JavaScript del cliente son eventos distintos. Utiliza `invoke()` sobre un solo cliente cuando la operación necesite un resultado correlacionado de ese handler. Con una selección vacía, ambos contadores son cero. Enviar a un ID explícito no disponible cuenta como un fallo. La codificación para los destinatarios seleccionados ocurre antes de comenzar las entregas. Un error de codificación se propaga al llamador; un error al escribir en el transporte incrementa `failed`.
 
 La selección toma un snapshot de identificadores y comprueba de nuevo su disponibilidad antes de enviar. Cada destinatario pertenece al namespace de una **clase de hub**. Registrar la misma clase en dos URLs comparte sus conexiones y grupos; los prefijos de URL no crean namespaces distintos.
 
 ## Configuración de límites
 
-`config/realtime.py` configura `RealtimeConfig`. El provider valida la entidad o mapping de configuración y registra una instancia inmutable.
+La sección `realtime` ya proporciona un `RealtimeConfig` inmutable validado, incluidos los defaults del core respaldados por entorno. Usar un hub no requiere generar configuración. Si debes cambiar un presupuesto, modifica la fuente existente de la aplicación; solo cuando falta un archivo editable, `uv run orionis bootstrap:config realtime` es una ayuda opcional. Aplica los cambios deliberados mediante el flujo existente de reinicio/caché.
 
 | Opción | Variable de entorno | Predeterminado |
 |---|---|---|
@@ -198,7 +298,7 @@ REALTIME_BROADCAST_CONCURRENCY=32
 REALTIME_MAX_GROUPS_PER_CONNECTION=64
 ```
 
-Las llamadas escalares usan `invocation_timeout` si el cliente omite `timeout`. Los streams no tienen un plazo predeterminado de vida: `timeout` explícito en `invoke` sí lo establece, sin superar `invocation_timeout`. Un plazo superior se rechaza con `invalid_arguments`.
+Las llamadas ordinarias utilizan `invocation_timeout` si el cliente omite `timeout`. Los streams declarados tienen duración ilimitada por defecto. Un `timeout` explícito en `invoke` limita el stream y debe respetar `invocation_timeout`; los valores superiores producen `invalid_arguments`. Un método con una anotación amplia de retorno mantiene el plazo ordinario hasta que el runtime reconoce el iterable asíncrono devuelto. Consulta [protocolo y streams](/es/realtime/protocol-and-streaming) para los flujos declarados y detectados dinámicamente. El presupuesto local `timeoutMs` del cliente JavaScript se configura por separado.
 
 También se aplican los límites WebSocket de `config/http.py`: `WEBSOCKET_MAX_MESSAGE_SIZE` y `WEBSOCKET_MAX_CONNECTIONS`, además de la política de orígenes. Elevar el límite Realtime no eleva el del transporte. Consulta [WebSocket](/es/realtime/websocket) para las opciones y diferencias de los adaptadores.
 
@@ -226,27 +326,20 @@ El cierre de la aplicación cancela sus conexiones WebSocket y espera la limpiez
 
 ## Workers y despliegue
 
-El `ConnectionManager` predeterminado solo conoce conexiones del proceso/worker actual. Reiniciar el proceso pierde conexiones, grupos y resultados pendientes; no hay mensajes offline, replay ni reconexión automática del cliente.
+El `ConnectionManager` predeterminado mantiene las conexiones y grupos del proceso actual. Reiniciar elimina los registros, membresías y llamadas pendientes. Las aplicaciones que necesitan mensajes durables o replay deben proporcionar su almacenamiento y recuperación. `RealtimeClient` 1.0.2 puede reconectar automáticamente el transporte según su política configurada. Tras reconectar, vuelve a incorporar los grupos autorizados y restaura las suscripciones de la aplicación. Las llamadas y streams interrumpidos terminan con error; el llamador decide qué operaciones pueden repetirse de forma segura.
 
-Para probar el chat con un solo registro, usa el [comando de un worker](/es/realtime/chat#4-ejecutar-con-un-solo-worker) o el servidor de desarrollo. Fija el número de workers en producción si todas las conexiones deben compartir el mismo registro.
+Utiliza la topología real de workers de la aplicación. Un lanzador de desarrollo existente suele tener uno; en producción se utiliza uno en Windows y una cantidad basada en CPU en Unix. La [comprobación opcional del chat](/es/realtime/chat#4-ejecutar-con-un-solo-worker) necesita participantes en el mismo proceso con el registro en memoria. No cambies APP_ENV ni inicies otro servidor para hacer que esa comprobación pase.
 
-La afinidad de sesión puede mantener una conexión en su worker. La entrega entre workers requiere un canal compartido y una implementación compatible de `IConnectionManager`. El registro nativo usa la memoria del proceso incluso si otros servicios utilizan Redis.
-
-### Implementar un gestor de conexiones
-
-`register(connection)` registra una instancia de conexión. `unregister(connection)` elimina esa instancia y sus pertenencias a grupos. El gestor integrado ignora una instancia ausente o reemplazada durante la baja. Los destinatarios implementan el protocolo `RealtimeConnectionLike`, que incluye `await sendEncoded(data)` para tramas de texto o binarias.
-
-Importa `RealtimeConnectionLike` e `IConnectionManager` desde `orionis.realtime.contracts` al implementar un registro. La conexión que entrega el runtime expone estos miembros:
-
-| Miembro | Uso en un registro o adaptador de entrega |
-| --- | --- |
-| `context`, `hub` | Usa `context.connection_id` para identificar la conexión y la clase del Hub para delimitar la pertenencia a los grupos. |
-| `ready`, `closing` | El gestor integrado selecciona la conexión para la entrega una vez que está lista y mientras sigue abierta. |
-| `protocol`, `await sendEncoded(data)` | Elige el códec de la conexión y espera la escritura de la trama codificada como `str` o `bytes`. |
-| `await invoke(target, *args, timeout=None)` | Espera el resultado de un cliente, que puede ser `None`. El plazo se expresa en segundos y utiliza por defecto el tiempo configurado para esperar la respuesta del cliente. |
-
-Cuando la aplicación llama a `await target.send(event, *args)`, el destino delega en `await manager.broadcast(hub, connection_ids, envelope)`. El contrato recibe la clase del hub, una tupla de identificadores de conexión y un mensaje de protocolo que los códecs de los clientes seleccionados puedan codificar. Devuelve un `BroadcastResult` con los contadores `sent` y `failed`. La codificación puede lanzar `TypeError` o `ValueError` antes de la entrega. La cancelación se propaga al llamador.
-
-El gestor nativo intenta una entrega por cada aparición de un identificador en la tupla y cuenta los identificadores no disponibles como fallos. Una tupla vacía devuelve cero en ambos contadores. El selector `clients(ids)` de la aplicación elimina los identificadores repetidos antes de llamar al gestor.
+Una afinidad de sesión puede mantener una conexión en su worker, pero no permite por sí misma difundir a conexiones de otros workers. Al implementar `IConnectionManager`, `register(connection)` registra la instancia de conexión y `unregister(connection)` elimina esa instancia y sus pertenencias a grupos. El gestor integrado ignora una instancia ausente o reemplazada durante la baja. El protocolo `RealtimeConnectionLike` requiere que los destinatarios implementen `await sendEncoded(data)` para tramas de texto o binarias. Para distribución necesitas un backplane propio y una implementación compatible de `IConnectionManager`, junto con las garantías de entrega que tu aplicación requiera. El framework no activa Redis pub/sub por configurar Redis en otro módulo.
 
 El registro está pensado para el event loop de la aplicación; no es un contenedor global seguro para mutaciones desde hilos. Para producción configura HTTPS/`wss:`, soporte de upgrade en el proxy y plazos de infraestructura adecuados a conexiones largas; las opciones Realtime no configuran automáticamente ese proxy.
+
+<a id="node-rsgi-shutdown"></a>
+
+### Cierre de Node.js nativo en Windows
+
+La comprobación completa utilizó ASGI con Orionis 1.16.0, cliente 1.0.2, Node 22.22.1, Granian 2.8.9 y Winloop 0.8.4 en Windows; se completaron llamadas, cancelación de streams, callbacks del cliente y cierre del proceso. Si administras una instancia local y eliges deliberadamente esa interfaz, `--interface asgi` es una opción de su arranque existente `uv run orionis serve`. No es un requisito para crear otro servidor junto a la aplicación activa.
+
+En las mismas condiciones, RSGI completó los mensajes y la promesa `dispose()` de cada cliente, pero un proceso Node que ejercitaba varias conexiones, streams cancelados y callbacks del cliente mantuvo sockets abiertos. El supervisor externo de validación tuvo que terminarlo. Un caso separado de echo y dispose sí finalizó normalmente. Por tanto, ni una invocación completada ni `state === "disposed"` demuestran que todos los handles de sockets nativos se hayan liberado en esa combinación.
+
+Esta observación no demuestra un fallo del navegador ni incompatibilidad general del protocolo RSGI. Comprueba la limpieza de conexiones con las versiones exactas de cliente, sistema operativo y transporte antes de elegir RSGI para estos flujos Node. ASGI es la ruta verificada para los ejemplos completos; la interfaz predeterminada del servidor sigue siendo RSGI cuando no se indica una opción.

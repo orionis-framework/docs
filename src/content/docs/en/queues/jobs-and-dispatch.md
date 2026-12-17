@@ -7,80 +7,6 @@ lastUpdated: false
 
 A job represents a unit of work with its own data and an asynchronous `handle()` method. The producer constructs the instance and submits its data; the consumer restores that state and invokes `handle()` through the container. The connection determines whether this happens during submission (`sync`) or in a separate worker (`database` or `redis`).
 
-<a id="generator"></a>
-
-## Create a job with the CLI
-
-From the project root, either alternative generates the same file:
-
-```shell
-orionis make:job send_welcome
-```
-
-```shell
-python -B reactor make:job send_welcome
-```
-
-The syntax is `make:job name`. `name` is the only command-specific argument, required and typed `str`; `-h` / `--help` displays help. There is no overwrite or template-selection option.
-
-The destination uses the application's `app_jobs` path, which defaults to `app/jobs`. The generator appends `Job` to the class and `_job` to the filename when the supplied name does not already end in `job`.
-
-| Input | File under `app/jobs` | Class |
-| --- | --- | --- |
-| `send_welcome` | `send_welcome_job.py` | `SendWelcomeJob` |
-| `send_welcome_job` | `send_welcome_job.py` | `SendWelcomeJob` |
-| `emails/send_welcome` | `emails/send_welcome_job.py` | `SendWelcomeJob` |
-| `SendWelcome` | `sendwelcome_job.py` | `SendWelcomeJob` |
-
-Prefer `snake_case`: filenames become lowercase, but the generator does not insert underscores between words in CamelCase input. Directories also become lowercase. Both `/` and `\` separators are accepted, and a final extension is removed before generating `.py`. Every component must start with an ASCII letter and contain only letters, digits, or `_`. Absolute paths, empty components, `.`, and `..` are rejected.
-
-Missing directories are created automatically. An existing file reports an error and keeps its contents: creation is exclusive, and there is no `--force`.
-
-### Generated code
-
-For `send_welcome`, `app/jobs/send_welcome_job.py` contains this template with only the class name substituted:
-
-```python
-from typing import ClassVar
-from orionis.logging.contracts.logger import ILogger
-from orionis.queues import BaseJob
-
-class SendWelcomeJob(BaseJob):
-    """Log processing of the stored record identifier."""
-
-    __slots__ = ("record_id",)
-
-    record_id: int
-    tries: ClassVar[int] = 3
-    timeout: ClassVar[float] = 30.0
-    backoff: ClassVar[tuple[float, ...]] = (1.0, 5.0)
-
-    def __init__(self, record_id: int) -> None:
-        """
-        Store the persistent record identifier.
-
-        Parameters
-        ----------
-        record_id : int
-            Record identifier restored when the job is executed.
-        """
-        self.record_id = record_id
-
-    async def handle(self, logger: ILogger) -> None:
-        """
-        Log the record identifier through an injected application service.
-
-        Parameters
-        ----------
-        logger : ILogger
-            Application logger resolved for this job execution.
-        """
-        message = f"Queue job processed record {self.record_id}."
-        logger.info(message)
-```
-
-The requested name adds no business behavior: this generated example logs its record identifier; it does not send a welcome email yet. Replace `handle()` with your application's work.
-
 <a id="job-construction"></a>
 
 ## Job structure and policy
@@ -123,126 +49,151 @@ The first exception uses the first backoff entry; subsequent failures advance th
 
 ## Constructor data and `handle()` dependencies
 
-The producer calls the job constructor normally. During consumption, the serializer creates an instance through `object.__new__` and restores its fields: **it does not call `__init__()` or inject services into the job constructor**.
+This complete job illustrates constructor state and execution-time injection. For the optional commands later in this page, use the [isolated SQL profile](/en/queues#queues-demo) or adapt their connection/channel to an existing backend. The job itself needs no new application or global configuration replacement. Reserve its filenames and result namespace before adding it.
 
-Instead, `handle()` is invoked through `app.call(job, "handle")` inside an isolated execution scope. The services it receives can themselves use constructor injection.
-
-This complete example combines both mechanisms. Save it as `app/jobs/write_report_job.py`:
+Save this complete module as `app/jobs/queues_demo_job.py` (or under the actual `app_jobs` path):
 
 ```python
+"""Write one application-owned queue demonstration result."""
+
 from typing import ClassVar
-from orionis.queues import BaseJob, JobContext
-from orionis.storage.contracts.manager import IStorageManager
+from uuid import UUID
+from orionis.foundation.contracts.application import IApplication
+from orionis.queues import BaseJob
 
 
-class ReportWriter:
-    def __init__(self, storage: IStorageManager) -> None:
-        self._storage = storage
+class QueuesDemoJob(BaseJob):
+    """Write a stable result for a demonstration identifier."""
 
-    async def write(self, record_id: int, text: str) -> None:
-        await self._storage.disk("local").put(
-            f"reports/{record_id}.txt",
-            text,
-            visibility="private",
-        )
-
-
-class WriteReportJob(BaseJob):
-    __slots__ = ("record_id", "text", "deadline")
-
-    record_id: int
-    text: str
-    deadline: float | None
+    __slots__ = ("record_id",)
+    record_id: str
     tries: ClassVar[int] = 3
-    timeout: ClassVar[float] = 30.0
+    timeout: ClassVar[float] = 10.0
     backoff: ClassVar[tuple[float, ...]] = (1.0, 5.0)
 
-    def __init__(
-        self,
-        record_id: int,
-        text: str,
-        deadline: float | None = None,
-    ) -> None:
-        self.record_id = record_id
-        self.text = text
-        self.deadline = deadline
+    def __init__(self, record_id: str) -> None:
+        """Store the result identifier.
 
-    def retryUntil(self) -> float | None:
-        return self.deadline
+        Parameters
+        ----------
+        record_id : str
+            UUID belonging to this demonstration run.
 
-    async def handle(
-        self,
-        writer: ReportWriter,
-        context: JobContext,
-    ) -> None:
-        await writer.write(self.record_id, self.text)
+        Returns
+        -------
+        None
+            Retain primitive state for serialization.
+        """
+        self.record_id = str(UUID(record_id))
+
+    async def handle(self, app: IApplication) -> None:
+        """Write the same content when an attempt is repeated.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected into this attempt.
+
+        Returns
+        -------
+        None
+            Leave a local result for the verification command.
+        """
+        record_id = str(UUID(self.record_id))
+        directory = app.path("storage") / "framework" / "queues-demo" / "results"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / f"{record_id}.txt").write_text("done\n", encoding="utf-8")
 ```
 
-Only `record_id`, `text`, and `deadline` travel in the message. The container constructs `ReportWriter` and injects `IStorageManager` at execution time; the worker supplies that reservation's `JobContext`. The concrete `ReportWriter` class needs no additional binding.
+The producer calls the constructor normally. The consumer restores `record_id` through `object.__new__` and field assignment: it does not run `__init__`. Therefore `handle()` validates the UUID again. Only that string travels in the message; DI resolves `IApplication` for each attempt inside an isolated scope. Other concrete services may receive their own constructor dependencies.
 
-The `local` disk must be configured and writable. Repeating the job with the same data writes the same path with the same content instead of creating a different file per attempt. This makes redelivery easier to tolerate. The `context` parameter demonstrates injection; release, acknowledgement, and failure controls are covered in the [worker guide](/en/queues/workers).
+The local path comes from `app.path("storage")`; each run owns a UUID and repetition writes the same content. This demonstrates a repeatable effect, not an atomic transaction with backend acknowledgement. Keep clients, live models, requests and credentials out of job state. A direct Python call to `handle` does not activate the queue runtime.
 
-Do not store `Request`, connections, network clients, services, or live models in job fields. Submit identifiers and retrieve what is needed through services in `handle()`. Do not rely on `__init__()` effects unless their resulting state is declared and persisted. Calling `job.handle(...)` manually is an ordinary Python call; it does not activate the worker, scopes, or retries.
+<a id="dispatch-from-a-controller"></a>
 
-## Dispatch from a controller
+## Optional check: dispatch from the current CLI
 
-With the `database` connection configured, this method submits the previous job to the logical `reports` queue:
+An initialized controller may return the ID after awaiting dispatch; register its action in the project's existing routes. To run and verify this example without adding an HTTP route, save this complete native command as `app/console/commands/queues_demo_command.py`. Keep existing command discovery and console routes. It uses the current `Application`.
 
 ```python
-from app.jobs.write_report_job import WriteReportJob
-from orionis.http import JSONResponse
-from orionis.support.facades import DateTime, Queue
+"""Exercise dispatch and verification through the existing console lifecycle."""
 
-
-class ReportController:
-    async def store(self) -> JSONResponse:
-        deadline = DateTime.now().timestamp() + 600.0
-        job = WriteReportJob(42, "Report ready", deadline)
-
-        job_id = await (
-            Queue.dispatch(job)
-            .onConnection("database")
-            .onQueue("reports")
-            .delay(5.0)
-        )
-
-        return JSONResponse({"job_id": job_id}, status_code=202)
-```
-
-The returned identifier is the job UUID. For a persistent connection it confirms submission was accepted, not that the report is ready. A worker for that connection must listen to `reports`; a worker listening only to `default` does not consume it:
-
-```shell
-orionis queue:work database --queue reports
-```
-
-```shell
-python -B reactor queue:work database --queue reports
-```
-
-Import the facade from `orionis.support.facades`. Its native provider resolves and pins it during application startup; no custom provider is required.
-
-### Dispatch with an injected service
-
-The same submission works without the facade. The container can supply `IQueueManager` to a service constructor or to a controller/command method invoked through DI:
-
-```python
-from app.jobs.write_report_job import WriteReportJob
+from typing import ClassVar
+from uuid import UUID, uuid4
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.console.args.argument import Argument
+from orionis.console.base.command import BaseCommand
+from orionis.foundation.contracts.application import IApplication
 from orionis.queues.contracts.manager import IQueueManager
 
 
-class ReportRequests:
-    def __init__(self, queues: IQueueManager) -> None:
-        self._queues = queues
+class QueuesDemoCommand(BaseCommand):
+    """Submit or verify a local demonstration job."""
 
-    async def submit(self, record_id: int) -> str:
-        return await (
-            self._queues.dispatch(WriteReportJob(record_id, "Report ready"))
-            .onConnection("database")
-            .onQueue("reports")
+    signature: str = "queues:demo"
+    description: str = "Submit or verify an isolated queue demonstration."
+    arguments: ClassVar[list[Argument]] = [
+        Argument(name_or_flags="action", type_=str, choices=["dispatch", "sync", "verify"]),
+        Argument(name_or_flags="--record-id", type_=str, default=None, dest="record_id"),
+        Argument(name_or_flags="--delay", type_=float, default=0.0),
+    ]
+
+    async def handle(self, manager: IQueueManager, app: IApplication) -> int:
+        """Dispatch once or inspect a result owned by this run.
+
+        Parameters
+        ----------
+        manager : IQueueManager
+            Native queue manager injected by the console.
+        app : IApplication
+            Existing application with its configured storage path.
+
+        Returns
+        -------
+        int
+            Zero on success, or one when verification finds no result.
+        """
+        action = self.getArgument("action")
+        supplied = self.getArgument("record_id")
+        if action == "verify" and supplied is None:
+            self.error("verify requires --record-id", timestamp=False)
+            return 1
+        record_id = str(UUID(supplied)) if supplied else str(uuid4())
+        path = app.path("storage") / "framework" / "queues-demo" / "results" / f"{record_id}.txt"
+        if action == "verify":
+            if not path.exists() or path.read_text(encoding="utf-8") != "done\n":
+                self.error(f"No result: {record_id}", timestamp=False)
+                return 1
+            self.success(f"Result ready: {record_id}", timestamp=False)
+            return 0
+        connection = "sync" if action == "sync" else "queues_demo"
+        pending = (
+            manager.dispatch(QueuesDemoJob(record_id))
+            .onConnection(connection)
+            .onQueue("queues_demo")
+            .delay(self.getArgument("delay"))
         )
+        job_id = await pending
+        if await pending != job_id:
+            raise AssertionError("Repeated await must return the original job ID")
+        self.info(f"record_id={record_id} job_id={job_id}", timestamp=False)
+        return 0
 ```
 
-See [service and injection](/en/queues/manager-and-injection) for native registration and method-injection examples.
+Run each line from the project root. Copy the first command's `record_id` and replace `RECORD_UUID` with it. If no other worker consumes this channel, the first verification returns `1` because the result does not exist yet; after the worker it returns `0`. Each line starts an independent process.
+
+```shell
+uv run --no-sync orionis queues:demo dispatch
+uv run --no-sync orionis queues:demo verify --record-id RECORD_UUID
+uv run --no-sync orionis queue:work queues_demo --queue queues_demo --stop-when-empty --max-jobs 1
+uv run --no-sync orionis queues:demo verify --record-id RECORD_UUID
+```
+
+A dispatch ID confirms acceptance by the driver, not completion of work. The job must remain importable in the new process. Retain or remove only the result file for the UUID you just created. Do not clear shared queues to restart this demonstration.
+
+### Dispatch with an injected service
+
+The command's `handle(manager: IQueueManager, app: IApplication)` receives both services from the container. Import the equivalent facade from `orionis.support.facades`: `Queue.dispatch(job)` returns the same configurable operation. The native provider registers the manager/serializer and pins the facade during boot. See [service and injection](/en/queues/manager-and-injection) for constructor injection.
 
 <a id="pending-construction"></a>
 
@@ -272,7 +223,7 @@ Connection and queue names contain 1–128 characters, start with an ASCII lette
 
 Set a finite, nonnegative delay relative to submission time. Accepts `int` or `float`, but not booleans. The initial value is `0.0`; subsequent calls replace it.
 
-For `database` and `redis` this controls when a message becomes available; it does not guarantee execution at that exact instant. `sync` rejects nonzero delays with `QueueDispatchError`. Zero means immediately available; only `sync` executes it during that submission.
+Try the complete command with `uv run --no-sync orionis queues:demo dispatch --delay 2`. For `database` and `redis` this controls when a message becomes available; it does not guarantee execution at that exact instant. `sync` rejects nonzero delays with `QueueDispatchError`. Zero means immediately available; only `sync` executes it during that submission.
 
 <a id="pending-__await__"></a>
 
@@ -280,22 +231,150 @@ For `database` and `redis` this controls when a message becomes available; it do
 
 Use `await pending`: the protocol calls the callback once and returns the `str` identifier. There is no terminal `send()` method or automatic dispatch destructor.
 
+The command above awaits the same object twice and checks that its ID is unchanged. This test checks concurrent waits and cancellation without accessing a backend. Save it as `tests/test_queue_pending.py`:
+
 ```python
-from app.jobs.write_report_job import WriteReportJob
-from orionis.support.facades import Queue
+# ruff: noqa: PT009, PT027
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+# Use Orionis native TestCase assertions without adding a pytest dependency.
+"""Verify deferred submission and serialization without business effects."""
+
+from __future__ import annotations
+import asyncio
+from orionis.queues import BaseJob, PendingDispatch
+from orionis.queues.exceptions import QueueDispatchError, QueuePayloadError
+from orionis.queues.serializer import JobSerializer
+from orionis.test import TestCase
 
 
-async def submit_once() -> str:
-    pending = (
-        Queue.dispatch(WriteReportJob(42, "Report ready"))
-        .onConnection("database")
-        .onQueue("reports")
-    )
+class PayloadJob(BaseJob):
+    """Keep postponed primitive annotations available to the serializer."""
 
-    first_id = await pending
-    same_id = await pending
-    assert same_id == first_id
-    return first_id
+    __slots__ = ("value",)
+    value: int
+
+    def __init__(self, value: int) -> None:
+        """Store the supplied value for a round trip.
+
+        Parameters
+        ----------
+        value : int
+            Primitive value validated during encoding.
+
+        Returns
+        -------
+        None
+            Retain the declared field.
+        """
+        self.value = value
+
+    async def handle(self) -> None:
+        """Complete without external effects.
+
+        Returns
+        -------
+        None
+            Keep this serializer fixture inert.
+        """
+
+
+class TestQueuePending(TestCase):
+    """Check one submission, cancellation ownership and strict restoration."""
+
+    async def testOneShotAndCancellation(self) -> None:
+        """Share one result and retain the initiating cancellation.
+
+        Returns
+        -------
+        None
+            Assert that repeated awaits never resubmit.
+        """
+        calls: list[tuple[str | None, str | None, float]] = []
+        entered, finish = asyncio.Event(), asyncio.Event()
+
+        async def submit(
+            job: BaseJob, connection: str | None, queue: str | None, delay: float,
+        ) -> str:
+            """Wait for the test to authorize a controlled result.
+
+            Parameters
+            ----------
+            job : BaseJob
+                Inert job supplied by the pending dispatch.
+            connection : str | None
+                Selected connection name.
+            queue : str | None
+                Selected channel name.
+            delay : float
+                Initial availability delay.
+
+            Returns
+            -------
+            str
+                Stable identifier for this fake submission.
+            """
+            self.assertIsInstance(job, PayloadJob)
+            calls.append((connection, queue, delay))
+            entered.set()
+            await finish.wait()
+            return "controlled-id"
+
+        pending = (
+            PendingDispatch(submit, PayloadJob(7))
+            .onConnection("queues_demo")
+            .onQueue("queues_demo")
+            .delay(2.0)
+        )
+        self.assertEqual(calls, [])
+        initiator = asyncio.ensure_future(pending)
+        await entered.wait()
+        follower = asyncio.ensure_future(pending)
+        await asyncio.sleep(0)
+        follower.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await follower
+        self.assertFalse(initiator.done())
+        finish.set()
+        self.assertEqual(await initiator, "controlled-id")
+        self.assertEqual(await pending, "controlled-id")
+        self.assertEqual(calls, [("queues_demo", "queues_demo", 2.0)])
+        with self.assertRaises(QueueDispatchError):
+            pending.delay(0.0)
+
+        entered.clear()
+        finish.clear()
+        cancelled = PendingDispatch(submit, PayloadJob(8))
+        owner = asyncio.ensure_future(cancelled)
+        await entered.wait()
+        owner.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await owner
+        with self.assertRaises(asyncio.CancelledError):
+            await cancelled
+        self.assertEqual(len(calls), 2)
+
+    async def testSerializer(self) -> None:
+        """Restore postponed annotations and reject an incompatible value.
+
+        Returns
+        -------
+        None
+            Assert strict field types without dispatching a job.
+        """
+        serializer = JobSerializer()
+        serializer.register(PayloadJob)
+        identity, payload = serializer.encode(PayloadJob(7))
+        restored = serializer.decode(identity, payload)
+        self.assertIsInstance(restored, PayloadJob)
+        self.assertEqual(restored.value, 7)
+        invalid = PayloadJob(7)
+        invalid.value = "7"
+        with self.assertRaises(QueuePayloadError):
+            serializer.encode(invalid)
+```
+
+```shell
+uv run --no-sync orionis tests --start-dir tests/test_queue_pending.py --no-panel --verbosity 1
 ```
 
 Repeated awaiters, including concurrent ones, share the result or error of one submission. Once the first `await` starts, changing connection, queue, or delay raises `QueueDispatchError`; an error does not make the object mutable again. Create another operation to submit another message.
@@ -317,13 +396,15 @@ The job is retained by reference until submission starts: do not mutate it while
 
 Annotations are checked strictly: `"42"` does not satisfy an `int` field. Unsupported objects include `datetime`, `UUID`, models, services, sets, subclasses of allowed containers, nonfinite numbers, and dictionaries with non-string keys. Convert such objects to identifiers or primitive data before dispatch.
 
-Keep evaluated annotations as shown in the template. Field inspection does not evaluate string annotations: `from __future__ import annotations` and `"int"` are not supported persistent annotations. `Any` is unsupported as well. Use concrete types and, for a nullable field, for example `int | None`.
+Postponed annotations, including `from __future__ import annotations`, are resolved in the registered class module. `ClassVar` remains excluded and resolved persistent types retain strict validation. This evaluates trusted application declarations, not names supplied by a message. `Any` is unsupported; use concrete types such as `int | None`. The test above verifies postponed annotations and rejects a string in an `int` field.
 
 Private fields, slots named `tries` / `timeout` / `backoff`, and undeclared instance attributes are rejected. All persistent fields must exist during encoding. `ClassVar` stays outside the payload.
 
 ### Format, size, and discovery
 
 State uses **MessagePack**, preserving tuples through a custom extension. The outer envelope uses **JSON**, representing its `bytes` field as base64. Neither format is pickle. Both encoded state and the complete envelope are limited to **1 MiB**; envelope metadata and base64 require headroom below that limit. Maximum state nesting depth is **32**.
+
+SQL and Redis encode the envelope when pushing; the worker checks the outer limit on decode. A durable dispatch ID does not prove that the envelope passed this check. The depth of 32 includes the state mapping.
 
 During startup, the provider discovers modules under `app_jobs` and registers their concrete job classes. The stable identity is `module:Class`, using `__qualname__` for the complete class name. A type defined inside a local function is rejected. Module imports must work in workers and should not execute business operations on import.
 
@@ -359,26 +440,9 @@ Registers the type when necessary and returns `(identity, MessagePack_state)`. C
 
 Restores a registered identity only. Requires exactly the expected fields, creates the object without running its constructor, and assigns restored state. An unknown identity raises `UnknownJobError`; corrupt, incompatible, or oversized data raises `QueuePayloadError`.
 
-This inspection can run within an async application component; it neither submits nor executes the job:
+Serializer inspection neither submits nor executes the job:
 
-```python
-from app.jobs.write_report_job import WriteReportJob
-from orionis.queues.contracts.serializer import IJobSerializer
-
-
-class JobPayloadInspector:
-    async def inspect(self, serializer: IJobSerializer) -> dict[str, object]:
-        original = WriteReportJob(42, "Report ready")
-        identity, payload = serializer.encode(original)
-        restored = serializer.decode(identity, payload)
-
-        assert isinstance(restored, WriteReportJob)
-        return {
-            "identity": identity,
-            "state_bytes": len(payload),
-            "record_id": restored.record_id,
-        }
-```
+The `testSerializer` case in `tests/test_queue_pending.py` registers, encodes and restores a job without executing it. A local `JobSerializer` isolates the registry; the application binds `IJobSerializer` to the singleton serializer used by its manager.
 
 <a id="serializer-encodeenvelope"></a>
 
@@ -426,3 +490,86 @@ Catch errors around `await Queue.dispatch(...)`: serialization and connection re
 | Backend error | Submission to storage could not complete. |
 
 An exception from `handle()` is observed during dispatch only with `sync`. Persistent connections execute afterward in workers: use [failure and exception handling](/en/queues/failures-and-retries). Message acknowledgement and external effects do not form one automatic transaction; design work to tolerate repetition.
+
+<a id="create-a-job-with-the-cli"></a>
+
+<a id="generator"></a>
+
+## Optional scaffolding: Create a job with the CLI
+
+From your existing application root, use its current environment:
+
+```shell
+uv run --no-sync orionis make:job send_welcome
+```
+
+
+The syntax is `make:job name`. `name` is the only command-specific argument, required and typed `str`; `-h` / `--help` displays help. There is no overwrite or template-selection option.
+
+The destination uses the application's `app_jobs` path, which defaults to `app/jobs`. The generator appends `Job` to the class and `_job` to the filename when the supplied name does not already end in `job`.
+
+| Input | File under `app/jobs` | Class |
+| --- | --- | --- |
+| `send_welcome` | `send_welcome_job.py` | `SendWelcomeJob` |
+| `send_welcome_job` | `send_welcome_job.py` | `SendWelcomeJob` |
+| `emails/send_welcome` | `emails/send_welcome_job.py` | `SendWelcomeJob` |
+| `SendWelcome` | `sendwelcome_job.py` | `SendWelcomeJob` |
+
+Prefer `snake_case`: filenames become lowercase, but the generator does not insert underscores between words in CamelCase input. Directories also become lowercase. Both `/` and `\` separators are accepted, and a final extension is removed before generating `.py`. Every component must start with an ASCII letter and contain only letters, digits, or `_`. Absolute paths, empty components, `.`, and `..` are rejected.
+
+Missing directories are created automatically. An existing file reports an error and keeps its contents: creation is exclusive, and there is no `--force`.
+
+### Generated code
+
+For `send_welcome`, `app/jobs/send_welcome_job.py` contains this template with the requested class name. Return documentation is completed below without changing its behavior:
+
+```python
+from typing import ClassVar
+from orionis.logging.contracts.logger import ILogger
+from orionis.queues import BaseJob
+
+class SendWelcomeJob(BaseJob):
+    """Log processing of the stored record identifier."""
+
+    __slots__ = ("record_id",)
+
+    record_id: int
+    tries: ClassVar[int] = 3
+    timeout: ClassVar[float] = 30.0
+    backoff: ClassVar[tuple[float, ...]] = (1.0, 5.0)
+
+    def __init__(self, record_id: int) -> None:
+        """
+        Store the persistent record identifier.
+
+        Parameters
+        ----------
+        record_id : int
+            Record identifier restored when the job is executed.
+
+        Returns
+        -------
+        None
+            Retain the supplied dependencies or serializable job state.
+        """
+        self.record_id = record_id
+
+    async def handle(self, logger: ILogger) -> None:
+        """
+        Log the record identifier through an injected application service.
+
+        Parameters
+        ----------
+        logger : ILogger
+            Application logger resolved for this job execution.
+
+        Returns
+        -------
+        None
+            Complete processing without returning a result.
+        """
+        message = f"Queue job processed record {self.record_id}."
+        logger.info(message)
+```
+
+The requested name adds no business behavior: this generated example logs its record identifier; it does not send a welcome email yet. Replace `handle()` with your application's work.

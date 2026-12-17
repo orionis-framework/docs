@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-The [sending and results guide](/en/mail/sending-and-results) covers every method of `Mail`, `IMailManager`, `PendingMail` and `Message`. The [mailable guide](/en/mail/composing-mail) explains `Mailable`, `Envelope` and `Address`. This reference covers composition components and lower-level utilities.
+From your existing application root, see the [application context guide](/en/mail#mail-demo) explains the existing application context with an executable command and an HTTP route. This reference uses Orionis **1.16.0** and distinguishes ordinary application calls from integration with the composer or a transport.
 
 ## API map
 
@@ -21,6 +21,16 @@ The [sending and results guide](/en/mail/sending-and-results) covers every metho
 | `IMailTransport`, `FileTransport`, `SmtpTransport` and factories | [Native transports and extensions](/en/mail/transports-and-extensions). |
 
 The `orionis.mail` package exports `Address`, `Attachment`, `Content`, `Envelope`, `MailResult`, `MailStatus`, `Mailable`, `Message` and `PendingMail`. Import services, contracts and lower-level components from the modules used in their examples. Import the facade from `orionis.support.facades`.
+
+| Component | Import from |
+| --- | --- |
+| `MailManager` | `orionis.mail.manager` |
+| `MailComposer` | `orionis.mail.composer` |
+| `IMailManager`, `IMailTransport` | `orionis.mail.contracts` |
+| `MailOptions`, `PreparedMail`, `SmtpSettings` | `orionis.mail.entities` |
+| `MailEncryption` | `orionis.mail.enums.encryption` |
+| `FileTransport`, `SmtpTransport`, `create_file_transport`, `create_smtp_transport` | `orionis.mail.transports` |
+| `MailException` and its subclasses | `orionis.mail.exceptions` |
 
 <a id="composer"></a>
 <a id="composer-prepare"></a>
@@ -46,10 +56,31 @@ from orionis.mail.composer import MailComposer
 
 
 class InspectMail:
+    """Inspect MIME preparation without invoking a transport."""
+
     def __init__(self, composer: MailComposer) -> None:
+        """Retain the application composer supplied by the container.
+
+        Parameters
+        ----------
+        composer : MailComposer
+            Application singleton preparing MIME from declarations.
+
+        Returns
+        -------
+        None
+            Store the shared composer without preparing a message.
+        """
         self.composer = composer
 
-    async def prepare(self) -> dict:
+    async def prepare(self) -> dict[str, object]:
+        """Prepare and inspect a synthetic multipart message.
+
+        Returns
+        -------
+        dict[str, object]
+            Message identifier, MIME size and international-mailbox flag.
+        """
         prepared = await self.composer.prepare(
             Envelope(
                 subject="Preview",
@@ -213,3 +244,98 @@ This class method returns the contract through which the facade resolves its man
 | `MailBatchException` | SMTP batch failure with `completed` results and zero-based `failed_index`; no automatic rollback or retry. |
 
 These classes provide no retry method or public rollback attribute. Context and the original cause may accompany an exception. A partial SMTP result carries its own data in `MailResult`; it does not simply represent “nothing sent.” See [results and errors](/en/mail/sending-and-results).
+
+<a id="inspect-mime-without-delivering-a-message"></a>
+
+## Optional check: Inspect MIME without delivering a message
+
+From your existing application root, add this complete module as `app/console/commands/mail_composer_demo_command.py` (or the equivalent directory your bootstrap already discovers). Run `uv run orionis mail:composer-demo`. The command receives services from the active container; it neither starts nor closes another application.
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+from email import policy
+from email.parser import BytesParser
+
+from orionis.console.base import BaseCommand
+from orionis.mail import Content, Envelope
+from orionis.mail.composer import MailComposer
+from orionis.mail.exceptions import MailCompositionException
+from orionis.mail.functions import (
+    attachment_name,
+    freeze_owned,
+    header_value,
+    media_type,
+    sanitize_reason,
+)
+
+
+class MailComposerDemoCommand(BaseCommand):
+    """Inspect MIME using the application composer."""
+
+    signature: str = "mail:composer-demo"
+    description: str = "Inspect MIME using the application composer."
+    timestamps: bool = False
+
+    async def handle(self, composer: MailComposer) -> int:
+        """Inspect MIME using the application composer.
+
+        Parameters
+        ----------
+        composer : MailComposer
+            Native composer using the application view and storage services.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        prepared = await composer.prepare(
+            Envelope(
+                subject="Composition only",
+                from_address="notices@example.com",
+                to="ana@example.com",
+                bcc="archive@example.com",
+            ),
+            Content(text="Plain body.", html="<p>HTML body.</p>"),
+            (),
+        )
+        message = BytesParser(policy=policy.default).parsebytes(prepared.mime)
+        assert prepared.recipients == ("ana@example.com", "archive@example.com")
+        assert message["Bcc"] is None
+        assert str(message["Message-ID"]) == prepared.message_id
+        assert message["Date"] is not None
+        assert not prepared.smtp_utf8
+        assert message.get_body(preferencelist=("plain",)) is not None
+        assert message.get_body(preferencelist=("html",)) is not None
+        international = await composer.prepare(
+            Envelope(from_address="notices@example.com", to="josé@example.com"),
+            Content(text="International mailbox."),
+            (),
+        )
+        assert international.smtp_utf8
+        assert header_value("", "Subject") == ""
+        assert attachment_name("report.csv") == "report.csv"
+        assert media_type("Text/CSV") == "text/csv"
+        source = {"tags": ["report"]}
+        snapshot = freeze_owned(source)
+        source["tags"].append("changed")
+        assert snapshot["tags"] == ("report",)
+        reason = sanitize_reason(b"Denied\r\nsecret=demo-token", ("demo-token",))
+        assert "demo-token" not in reason
+        assert "\n" not in reason
+        try:
+            header_value("Subject\r\nBcc: injected@example.com", "Subject")
+        except MailCompositionException:
+            pass
+        else:
+            message = "A header must reject CR/LF"
+            raise AssertionError(message)
+        print("mime_alternatives=True; bcc_hidden=True; smtputf8_flag=True")
+        print("helpers=5; invalid_header_rejected=True; transport_files=0")
+        return 0
+```
+
+Run `uv run orionis mail:composer-demo`. It should exit with code zero and confirm MIME alternatives, Bcc outside the headers and the SMTPUTF8 flag. This command uses the injected composer and calls no transport or `.eml` publication.

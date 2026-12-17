@@ -5,7 +5,72 @@ editUrl: true
 lastUpdated: false
 ---
 
+Estos ejemplos operativos se ejecutan únicamente sobre una conexión de aprendizaje propia, aquí `docs_database`, registrada en la aplicación actual. Antes de un comando que ejecute migraciones o seeders, inspecciona todos los archivos descubiertos y sus conexiones explícitas: seleccionar un destino no filtra archivos ni limita un `DB.connection(...)` escrito dentro de ellos. Los comandos de reversión/borrado son referencias opcionales para recursos descartables propios, no pasos del recorrido inicial. Conserva las migraciones y datos de negocio.
+
+Trabaja desde la raíz de tu aplicación existente y conserva su entorno, conexión y esquema actuales. La [introducción](/es/database) muestra cómo consultar desde un servicio. Los módulos completos de comprobación usan datos sintéticos propios y son opcionales; no se requiere preparar la conexión SQLite del ejemplo para leer esta referencia. Las declaraciones de esquema no ejecutan SQL hasta llamar a una operación de migración o Schema.
+
 Las migraciones son clases async que describen cambios físicos ordenados. up aplica el cambio y down describe su reversión. Cada archivo aplicado queda registrado en la tabla migrations, en la misma conexión. Los [seeders](/es/database/seeders) tienen su propio historial y se ejecutan después de disponer del esquema.
+
+
+<a id="demo-products-migration"></a>
+
+Los cambios DDL y datos iniciales pertenecen al proceso de evolución controlada de tu aplicación, no a cada petición HTTP. Conserva sus archivos e historial aplicados. Los ejemplos `demo_*` son opcionales y se ejecutan solo sobre su conexión de comprobación; crea una migración o seeder nuevo únicamente cuando tu dominio realmente lo requiera. Antes de cualquier comando que aplique pendientes, inspecciona su alcance: no ejecuta solo el archivo visible en esta página.
+
+## Primera migración completa
+
+Genera la tabla de productos utilizada en la introducción:
+
+```shell
+uv run orionis make:database-migration create_demo_products
+```
+
+El archivo real contiene la hora de la aplicación, por ejemplo `database/migrations/m20261215155227_create_demo_products.py`. Conserva el nombre generado en tu proyecto. Sustituye todo su contenido por:
+
+```python
+"""Create the product table used by the introductory database example."""
+
+from orionis.database import Migration
+from orionis.support.facades import Schema
+
+
+class CreateDemoProducts(Migration):
+    """Create and remove only the demonstration product table."""
+
+    async def up(self) -> None:
+        """Create products with a generated key and unique name.
+
+        Returns
+        -------
+        None
+            Create the table on the migration's selected connection.
+        """
+        async with Schema.create("demo_products") as table:
+            table.id()
+            table.string("name", 100).unique()
+            table.integer("stock").default(0)
+
+    async def down(self) -> None:
+        """Remove the demonstration products and their table.
+
+        Returns
+        -------
+        None
+            Drop the table when reversing this migration.
+        """
+        await Schema.drop("demo_products")
+```
+
+```shell
+uv run orionis migrate:status --database docs_database
+uv run orionis migrate --database docs_database
+uv run orionis migrate:status --database docs_database
+uv run orionis db:table demo_products --database docs_database
+uv run orionis migrate --database docs_database
+```
+
+Antes de aplicar, status muestra este stem como Pending. Después aparece Ran con su lote; la inspección muestra `id`, `name` y `stock`. Repetir `migrate` informa que no hay pendientes y conserva los registros. La restricción de `name` evita nombres duplicados; omitir stock asigna cero. Generar la migración no crea una tabla SQL. No generes otra copia si ya seguiste la introducción. El ejemplo posterior de `flags` es otro ejercicio opcional, no un requisito de `demo_products`.
+
+Para comprobar la reversión **solo en la conexión de aprendizaje desechable**, ejecuta `uv run orionis migrate:rollback --database docs_database --step 1` y después `uv run orionis migrate --database docs_database`. La reversión llama a `down()` y borra los productos de esa tabla. `--step` cuenta lotes, por lo que puede revertir otros archivos aplicados en el mismo lote; revisa status primero. No recupera filas eliminadas por `down()`.
 
 <a id="framework-storage-tables"></a>
 
@@ -24,7 +89,7 @@ Las migraciones son clases async que describen cambios físicos ordenados. up ap
 Las conexiones son nombres declarados en `config/database.py`; las conexiones opcionales omitidas usan la predeterminada. Ejecuta el comando pertinente desde la raíz de la aplicación, por ejemplo:
 
 ```shell
-python -B reactor auth:migrate
+uv run orionis auth:migrate
 ```
 
 Estos comandos solo aceptan `-h`/`--help`, **no `--database`**. Configura su destino antes de ejecutarlos. Pueden preparar SQL aunque el driver activo correspondiente use memoria, archivos, Redis o `sync`; cache y scheduler requieren que exista su configuración `stores.database`. No arrancan workers, ejecutan tareas programadas ni cambian el driver activo.
@@ -42,10 +107,14 @@ Repetir un comando conserva las filas y tablas existentes. No ejecuta `DROP` ni 
 El core proporciona el esquema técnico. La identidad (`users`, su modelo y su migración), el dominio, los nombres de capacidades del negocio, sus asignaciones y las policies pertenecen a la aplicación. En una base nueva, ejecuta esta secuencia para que los seeders dispongan de todas sus tablas:
 
 ```shell
-python -B reactor migrate
-python -B reactor auth:migrate
-python -B reactor seed
+uv run orionis migrate
+uv run orionis auth:migrate
+uv run orionis seed
 ```
+
+Esta secuencia de autenticación usa la conexión predeterminada actual de las identidades, **no `docs_database`**. Ejecútala solo después de revisar las migraciones y seeders pendientes. `auth:migrate` no permite seleccionar conexión: no mezcles su destino predeterminado con migraciones o seeders de autorización dirigidos a otra conexión. Es un flujo operativo separado, no un requisito de los comandos con productos sintéticos.
+
+Un emisor JWT habilitado crea además dos tablas de renovación en `auth.jwt.connection` (la predeterminada cuando se omite). Un verificador sin clave privada no crea esas tablas. El comando valida colisiones de nombres en cada conexión seleccionada antes de crear tablas; conserva los esquemas existentes sin actualizarlos.
 
 `auth:migrate` no crea usuarios ni inserta roles, permisos o cuentas de administrador. Tampoco ejecuta seeders. `migrate --seed` no prepara por sí solo el almacenamiento interno de auth; usa la secuencia anterior cuando un seeder dependa de él.
 
@@ -54,11 +123,10 @@ Conserva las migraciones de aplicación ya ejecutadas y las definiciones de esqu
 ## Generar una migración
 
 ```shell
-orionis make:database-migration create_flags
-python -B reactor make:database-migration create_flags
+uv run orionis make:database-migration create_flags
 ```
 
-Las dos líneas son alternativas. El comando real es make:database-migration, con name: str obligatorio y solo -h/--help como opción de ayuda; no existe --create, --table ni --force. El generador usa la ruta database_migrations, normalmente database/migrations. Crea un archivo `m<YYYYmmddHHMMSS>_create_flags.py`, con la hora de la aplicación, y clase CreateFlags con up/down async vacíos. El prefijo m permite importar el archivo como módulo Python.
+Utiliza la invocación mostrada. El comando real es make:database-migration, con name: str obligatorio y solo -h/--help como opción de ayuda; no existe --create, --table ni --force. El generador usa la ruta database_migrations, normalmente database/migrations. Crea un archivo `m<YYYYmmddHHMMSS>_create_flags.py`, con la hora de la aplicación, y clase CreateFlags con up/down async vacíos. El prefijo m permite importar el archivo como módulo Python.
 
 Elige snake_case para nombres predecibles. Se aceptan subdirectorios con / o \, por ejemplo catalog/create_flags. Los componentes se normalizan a minúsculas y deben formar módulos Python (letras, dígitos y guion bajo, comenzando por letra). El generador elimina una extensión del nombre; rechaza rutas absolutas, componentes vacíos, `.` y `..`. Los directorios necesarios se crean. Un archivo existente produce error y no se sobrescribe; dos nombres iguales creados en el mismo segundo pueden coincidir.
 
@@ -70,13 +138,29 @@ from orionis.support.facades import Schema
 
 
 class CreateFlags(Migration):
+    """Create and remove the optional flags table."""
+
     async def up(self) -> None:
+        """Apply the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         async with Schema.create("flags") as table:
             table.id()
             table.string("name", 80)
             table.unique("name", name="uq_flags_name")
 
     async def down(self) -> None:
+        """Reverse the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await Schema.drop("flags")
 ```
 
@@ -94,7 +178,7 @@ El descubrimiento se guarda en la instancia de `Migrator`. Un proceso nuevo ve a
 
 [Referencia de comandos de Database](/es/database/commands): sintaxis, argumentos y opciones para migraciones de aplicación, almacenamiento interno, inspección y borrado.
 
-Los comandos de migraciones de aplicación de la tabla siguiente se ejecutan desde la raíz mediante orionis <comando> o python -B reactor <comando>. Sus opciones comunes son --database NAME o -d NAME (str opcional, None usa la conexión default) y -h/--help. El nombre debe estar declarado en config/database.py. Los comandos de almacenamiento interno anteriores no admiten --database.
+Los comandos de migraciones de aplicación de la tabla siguiente se ejecutan desde la raíz mediante orionis <comando> o uv run orionis <comando>. Sus opciones comunes son --database NAME o -d NAME (str opcional, None usa la conexión default) y -h/--help. El nombre debe estar declarado en config/database.py. Los comandos de almacenamiento interno anteriores no admiten --database.
 
 | Comando | Opciones propias | Resultado |
 |---|---|---|
@@ -107,20 +191,15 @@ Los comandos de migraciones de aplicación de la tabla siguiente se ejecutan des
 | seed / db:seed | Ninguna | Ejecuta seeders pendientes; ver su [guía](/es/database/seeders). |
 
 ```shell
-orionis migrate:status
-python -B reactor migrate:status
+uv run orionis migrate:status --database docs_database
 
-orionis migrate --seed
-python -B reactor migrate --seed
+uv run orionis migrate --seed --database docs_database
 
-orionis migrate --database reporting
-python -B reactor migrate --database reporting
+uv run orionis migrate --database reporting
 
-orionis migrate:rollback --step 1
-python -B reactor migrate:rollback --step 1
+uv run orionis migrate:rollback --step 1 --database docs_database
 
-orionis migrate:refresh --step 2
-python -B reactor migrate:refresh --step 2
+uv run orionis migrate:refresh --step 2 --database docs_database
 ```
 
 step cuenta **lotes, no archivos** y debe ser un entero positivo. Una invocación migrate comparte un lote entre sus pendientes, pero cada archivo tiene su propia transacción. rollback revierte los registros más recientes dentro de los últimos lotes. refresh no acepta --seed; ejecuta seed después si deseas poblar de nuevo. fresh tampoco acepta --seed y **no borra todas las tablas arbitrariamente**: depende de down para retirar las tablas registradas; las tablas ajenas se conservan.
@@ -129,7 +208,9 @@ step cuenta **lotes, no archivos** y debe ser un entero positivo. Una invocació
 
 ```mermaid
 sequenceDiagram
-    participant CLI as Reactor
+    accTitle: Aplicar una declaración de base de datos
+    accDescr: Sigue la operación de esquema o datos a través de su conexión e historial.
+    participant CLI as Orionis CLI
     participant M as Migrator
     participant DB as Selected connection
     participant U as Migration
@@ -156,15 +237,43 @@ from orionis.database.contracts.schema import ISchema
 
 
 class CreateAuditEntries(Migration):
+    """Apply audit schema changes through the injected schema service."""
+
     def __init__(self, schema: ISchema) -> None:
+        """Retain the injected database dependency.
+
+        Parameters
+        ----------
+        schema : ISchema
+            Value supplied to the documented operation.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         self._schema = schema
 
     async def up(self) -> None:
+        """Apply the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         async with self._schema.create("audit_entries") as table:
             table.id()
             table.string("message", 255)
 
     async def down(self) -> None:
+        """Reverse the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await self._schema.drop("audit_entries")
 ```
 
@@ -193,6 +302,18 @@ from orionis.database import Migrator
 
 
 async def migrate_example(migrator: Migrator) -> list[str]:
+    """Apply pending migrations on the default connection.
+
+    Parameters
+    ----------
+    migrator : Migrator
+        Value supplied to the documented operation.
+
+    Returns
+    -------
+    list[str]
+        Result produced by the documented database operation.
+    """
     return await migrator.migrate(connection=None, events=None)
 ```
 
@@ -211,6 +332,18 @@ from orionis.database import Migrator
 
 
 async def rollback_example(migrator: Migrator) -> list[str]:
+    """Reverse the latest applied migration batch.
+
+    Parameters
+    ----------
+    migrator : Migrator
+        Value supplied to the documented operation.
+
+    Returns
+    -------
+    list[str]
+        Result produced by the documented database operation.
+    """
     return await migrator.rollback(steps=1, connection=None, events=None)
 ```
 
@@ -229,6 +362,18 @@ from orionis.database import Migrator
 
 
 async def reset_example(migrator: Migrator) -> list[str]:
+    """Reverse all applied migrations on the default connection.
+
+    Parameters
+    ----------
+    migrator : Migrator
+        Value supplied to the documented operation.
+
+    Returns
+    -------
+    list[str]
+        Result produced by the documented database operation.
+    """
     return await migrator.reset(connection=None, events=None)
 ```
 
@@ -247,6 +392,18 @@ from orionis.database import Migrator
 
 
 async def refresh_example(migrator: Migrator) -> list[str]:
+    """Reverse and reapply migrations on the default connection.
+
+    Parameters
+    ----------
+    migrator : Migrator
+        Value supplied to the documented operation.
+
+    Returns
+    -------
+    list[str]
+        Result produced by the documented database operation.
+    """
     return await migrator.refresh(steps=None, connection=None, events=None)
 ```
 
@@ -265,6 +422,18 @@ from orionis.database import Migrator
 
 
 async def fresh_example(migrator: Migrator) -> list[str]:
+    """Rebuild migration histories and reapply discovered files.
+
+    Parameters
+    ----------
+    migrator : Migrator
+        Value supplied to the documented operation.
+
+    Returns
+    -------
+    list[str]
+        Result produced by the documented database operation.
+    """
     return await migrator.fresh(connection=None, events=None)
 ```
 
@@ -283,6 +452,18 @@ from orionis.database import Migrator
 
 
 async def status_example(migrator: Migrator) -> list[dict[str, object]]:
+    """Retrieve the state of discovered migration files.
+
+    Parameters
+    ----------
+    migrator : Migrator
+        Value supplied to the documented operation.
+
+    Returns
+    -------
+    list[dict[str, object]]
+        Result produced by the documented database operation.
+    """
     return await migrator.status(connection=None)
 ```
 
@@ -292,10 +473,24 @@ from orionis.database import Migrator
 
 
 class InspectMigrations(BaseCommand):
+    """Display discovered migration states on the configured connection."""
+
     signature = "database:inspect-migrations"
     description = "Show migration history for the default connection."
 
     async def handle(self, migrator: Migrator) -> None:
+        """Execute the documented database command.
+
+        Parameters
+        ----------
+        migrator : Migrator
+            Value supplied to the documented operation.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         rows = await migrator.status()
         self.table(
             ["Migration", "Ran", "Batch"],
@@ -323,10 +518,24 @@ from orionis.database.migrations.events import MigrationEvents
 
 
 class ApplyMigrations(BaseCommand):
+    """Apply pending migrations and report synchronous progress events."""
+
     signature = "database:apply-migrations"
     description = "Apply pending migrations and show progress."
 
     async def handle(self, migrator: Migrator) -> None:
+        """Execute the documented database command.
+
+        Parameters
+        ----------
+        migrator : Migrator
+            Value supplied to the documented operation.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         events = MigrationEvents(
             on_start=lambda name: self.info(f"Starting {name}"),
             on_success=lambda name, elapsed: self.info(f"Done {name}: {elapsed:.2f}s"),
@@ -338,7 +547,7 @@ class ApplyMigrations(BaseCommand):
 
 `MigrationEvents`(*, on_start: Callable[[str], None] | None = None, on_success: Callable[[str, float], None] | None = None, on_error: Callable[[str, float], None] | None = None) es frozen/slots y acepta callbacks síncronos. started(name) llama on_start; succeeded(name, elapsed) llama on_success; failed(name, elapsed) llama on_error. Los tres métodos devuelven None; elapsed se mide en segundos. NO_EVENTS es la instancia sin callbacks.
 
-No lances excepciones desde callbacks: started se ejecuta antes de la transacción, succeeded después del commit y failed durante la propagación del fallo; una excepción del callback también se propaga. `SeederEvents` es un alias del mismo tipo.
+Mantén los callbacks como observadores: started precede la transacción y succeeded sigue al commit. Un callback de éxito fallido no demuestra rollback. Si error falla mientras ya existe un fallo de ejecución, el runner informa ese fallo secundario y conserva el error original. `SeederEvents` es un alias del mismo tipo.
 
 Un nombre de conexión inexistente produce `ConnectionNotFoundException`. Un tipo sin builder o un DDL inválido produce `QueryException`. Un módulo con errores Python falla al importar. Una migración ambigua produce `ValueError`. No hay opciones de ejecución ficticia, salto de archivos, confirmación de producción ni compatibilidad automática con DDL de otros motores. Para evolucionar tablas existentes utiliza [alteraciones verificadas](/es/database/schema-alterations).
 
@@ -360,3 +569,7 @@ MigrationEvents.failed(name: str, elapsed: float) -> None
 ```
 
 Los scopes de conexión de migración y seeder expiran cuando sale su propietario, incluidas copias heredadas por tareas hijas. El descubrimiento omite inicializadores de paquete, deduplica alias de la misma clase y propaga errores de recorrido del sistema de archivos. Mantén el trabajo dentro de la operación propietaria y espéralo antes de salir.
+
+Los callbacks de progreso son observadores síncronos: start precede la transacción y success sigue al commit. Si falla el callback de éxito, el cambio puede estar confirmado. Si falla error mientras ya existe un fallo de ejecución, el runner informa el fallo secundario y conserva el error original.
+
+Cuando JWT está habilitado expresamente para emisión, `auth:migrate` también prepara sus tablas configuradas de refresh tokens y familias en `auth.jwt.connection`; con JWT deshabilitado no crea ese almacenamiento. Estas tablas siguen siendo independientes del historial de migraciones de aplicación.

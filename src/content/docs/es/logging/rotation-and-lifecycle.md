@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Trabaja dentro de tu **aplicación Orionis existente**, con su entorno, proveedores y bootstrap actuales. Ejecuta los comandos desde su raíz y añade los archivos de ejemplo solo si sus nombres están disponibles. No necesitas otra aplicación ni controlar un loop manualmente.
+
 El canal seleccionado determina el archivo que recibe los registros y su política de rotación. Los seis canales escriben en el sistema de archivos local; `stack` representa un único archivo, no una combinación de canales. Configura sus campos en [Configuración de logs](/es/logging/configuration) y utiliza la [fachada o el servicio](/es/logging/writing-logs) para registrar mensajes.
 
 <a id="log-files"></a>
@@ -126,22 +128,13 @@ El servicio obtiene `app.config("logging")` al construirse y prepara el logger n
 
 `reloadConfiguration()` retira los handlers, vuelve a leer la configuración de la aplicación y reconstruye el canal predeterminado. No conserva un cambio de canal anterior ni recarga `.env` o los módulos Python de configuración. La inicialización y la recarga pueden levantar `RuntimeError`.
 
-`close()` intenta cerrar todos los handlers antes de limpiar sus referencias. Observa y suprime `OSError`, `RuntimeError` y `ValueError` ordinarios de limpieza; los fallos de entrega en cola y las excepciones inesperadas se propagan después de limpiar. Es idempotente, pero no deshabilita permanentemente el servicio: un registro posterior puede inicializarlo otra vez. Para una integración que controla su propio apagado, utiliza cierre asíncrono:
+`close()` intenta cerrar todos los handlers antes de limpiar sus referencias. Observa y suprime `OSError`, `RuntimeError` y `ValueError` ordinarios de limpieza; los fallos de entrega en cola y las excepciones inesperadas se propagan después de limpiar. Es idempotente, pero no deshabilita permanentemente el servicio: un registro posterior puede inicializarlo otra vez. El entry point HTTP/CLI realiza el cierre final después de los callbacks; conserva esa responsabilidad en el ciclo de vida existente:
 
-```python
-# bootstrap/app.py: registrar antes de app.create().
-from orionis.foundation.enums import Lifespan
-from orionis.logging.contracts.logger import ILogger
-
-
-async def close_logs(logger: ILogger) -> None:
-    await logger.aclose()
-
-
-app.on(Lifespan.SHUTDOWN, close_logs)
+```text
+HTTP/CLI shutdown callbacks → final runtime owner → logger.aclose()
 ```
 
-En ese ejemplo `app` es la instancia que ya configura el bootstrap. El callback recibe el servicio compartido mediante `ILogger`. Evita registrar nuevos mensajes después de cerrarlo si deseas que los archivos permanezcan cerrados. Consulta el [ciclo de vida de la aplicación](/es/application/lifecycle) para el orden de los hooks.
+No necesitas otro callback para el apagado habitual. Registrar mensajes después del cierre final puede reabrir el logger. Consulta el [ciclo de vida](/es/application/lifecycle) para sus responsabilidades y orden de hooks.
 
 <a id="log-concurrency"></a>
 
@@ -161,27 +154,70 @@ El handler captura `OSError` durante la emisión y lo comunica mediante `handleE
 
 `getLogger()` entrega el `logging.Logger` subyacente. Puedes configurar un handler adicional con la API estándar; coordina su ciclo de vida, porque `switchChannel()`, `reloadConfiguration()` y `close()` retiran los handlers conectados a ese logger. El servicio usa un nombre nativo compartido, `__orionis__`, dentro del proceso: construir otro `Logger` manualmente no proporciona un destino aislado.
 
-La factory reconoce únicamente los seis nombres integrados; no hay un registro `extend()` de canales en el servicio. La siguiente función crea un handler diario para una integración que gestione explícitamente su conexión y cierre:
+La factory reconoce únicamente los seis nombres integrados; no hay un registro `extend()` de canales en el servicio. Esta prueba nativa completa crea y cierra un handler diario aislado sin cambiar el logger compartido ni sus archivos:
 
-```python
+```python title="tests/logging_docs/test_logging_handler.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
 import logging
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from orionis.foundation.contracts.application import IApplication
 from orionis.logging.handlers.rotating_handler_factory import RotatingHandlerFactory
+from orionis.test import TestCase
 
 
-def create_audit_handler(app: IApplication) -> logging.Handler:
-    handler = RotatingHandlerFactory.createHandler(
-        channel_name="daily",
-        channel_config={
-            "path": "storage/logs/audit_{suffix}.log",
-            "level": logging.WARNING,
-            "retention_days": 14,
-        },
-        app_root=str(app.path("root")),
-    )
-    assert handler is not None
-    handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
-    return handler
+class TestLoggingHandler(TestCase):
+    """Verify the documented logging behavior."""
+
+    def testOwnedHandler(self, app: IApplication) -> None:
+        """
+        Verify the documented logging operation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        with TemporaryDirectory() as directory:
+            handler = RotatingHandlerFactory.createHandler(
+                channel_name="daily",
+                channel_config={
+                    "path": str(Path(directory) / "audit_{suffix}.log"),
+                    "level": logging.WARNING,
+                    "retention_days": 14,
+                },
+                app_root=str(app.path("root")),
+            )
+            if handler is None:
+                self.fail("The daily factory must return a handler.")
+            handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+            try:
+                handler.handle(
+                    logging.LogRecord(
+                        "docs.audit",
+                        logging.WARNING,
+                        __file__,
+                        0,
+                        "event=audit-ready",
+                        (),
+                        None,
+                    ),
+                )
+            finally:
+                handler.close()
+            files = list(Path(directory).glob("audit_*.log"))
+            self.assertEqual(len(files), 1)
+            self.assertIn(
+                "WARNING event=audit-ready", files[0].read_text(encoding="utf-8"),
+            )
 ```
 
 `createHandler(channel_name: str, channel_config: dict, app_root: str) -> Handler | None` devuelve `FileHandler` para `stack`, `AdvancedRotatingFileHandler` para los otros cinco, o `None` si el nombre no está soportado. Acepta un nivel numérico; la normalización de `Level` o cadenas la realiza `Logger` antes de llamar a la factory. La factory usa el `path` recibido o `storage/logs/default.log`, y un nivel predeterminado `20`; no sustituye las validaciones de las entidades de configuración. Su `stack` difiere del inicio predeterminado del servicio: abre el archivo de forma diferida.
@@ -207,19 +243,36 @@ getNextRotationTime(current_time: datetime) -> datetime
 
 En los tres constructores con `at_time`, `None` equivale a medianoche. Si la hora configurada cae en un salto del reloj local, el resolver avanza al siguiente límite diario, semanal o mensual que exista. Son APIs de extensión: el handler integrado consume `getSuffix()` y no programa la hora calculada por `getNextRotationTime()`.
 
-```python
+```python title="tests/logging_docs/test_logging_suffixes.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
 from datetime import UTC, datetime, time
 from orionis.logging.handlers.daily_suffix_resolver import DailySuffixResolver
 from orionis.logging.handlers.weekly_suffix_resolver import WeeklySuffixResolver
+from orionis.test import TestCase
 
-moment = datetime(2026, 10, 23, 15, 30, tzinfo=UTC)
-daily = DailySuffixResolver(time(2, 30))
 
-daily.tz = UTC
-weekly = WeeklySuffixResolver()
-weekly.tz = UTC
-assert daily.getSuffix(moment) == "2026-10-23"
-assert weekly.getSuffix(moment) == "2026-week43"
+class TestLoggingSuffixes(TestCase):
+    """Verify the documented logging behavior."""
+
+    def testExplicitTimezone(self) -> None:
+        """
+        Verify the documented logging operation.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        moment = datetime(2026, 10, 23, 15, 30, tzinfo=UTC)
+        daily = DailySuffixResolver(time(2, 30))
+        daily.tz = UTC
+        weekly = WeeklySuffixResolver()
+        weekly.tz = UTC
+        self.assertEqual(daily.getSuffix(moment), "2026-10-23")
+        self.assertEqual(weekly.getSuffix(moment), "2026-week43")
 ```
 
 <a id="handler-api"></a>
@@ -253,18 +306,77 @@ Los atributos de configuración anteriores son accesibles en el handler, al igua
 
 ## Vaciar el logging pendiente durante el apagado
 
-La aplicación cierra el logger registrado cuando termina el último entorno de ejecución activo, tanto con canales síncronos como con cola. En una prueba ASGI, envía el evento de apagado del ciclo de vida y espera `lifespan.shutdown.complete` antes de borrar el directorio temporal de logs. Si la prueba también llamó a `await app.boot()`, libera ese uso independiente con `await app.aclose()`. Cada entorno libera su propio ciclo de vida.
-
 `await logger.aclose()` está disponible en `ILogger` y `Logger`. Detiene la admisión a la cola, espera los registros aceptados, cierra sus handlers e informa los fallos del destino después de limpiar los recursos. `close()` sigue siendo síncrono; utiliza `aclose()` desde un event loop.
 
-```python
-from orionis.logging.contracts.logger import ILogger
+```python title="tests/logging_docs/test_logging_queue.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
+import asyncio
+import logging
+from pathlib import Path
+from queue import Full
+from tempfile import TemporaryDirectory
+from orionis.foundation.contracts.application import IApplication
+from orionis.logging.handlers.queued import BoundedQueueHandler
+from orionis.support.concurrency import complete_on_cancel
+from orionis.test import TestCase
 
 
-async def close_owned_logger(logger: ILogger) -> None:
-    await logger.aclose()
+class TestLoggingQueue(TestCase):
+    """Verify the documented logging behavior."""
+
+    async def testAcceptedRecords(self, app: IApplication) -> None:
+        """
+        Verify the documented logging operation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        with TemporaryDirectory() as directory:
+            target = Path(directory) / "queued.log"
+            sink = logging.FileHandler(target, encoding="utf-8")
+            sink.setFormatter(logging.Formatter("%(message)s"))
+            handler = BoundedQueueHandler(sink, capacity=4, app=app)
+            accepted: list[str] = []
+            rejected = 0
+            try:
+                for index in range(20):
+                    message = f"event=queued item={index}"
+                    record = logging.LogRecord(
+                        "docs.queue", logging.INFO, __file__, 0, message, (), None,
+                    )
+                    try:
+                        handler.handle(record)
+                    except Full:
+                        rejected += 1
+                    else:
+                        accepted.append(message)
+            finally:
+                await complete_on_cancel(asyncio.to_thread(handler.close))
+            self.assertTrue(accepted)
+            self.assertEqual(len(accepted) + rejected, 20)
+            self.assertEqual(target.read_text(encoding="utf-8").splitlines(), accepted)
 ```
 
-Este helper corresponde al propietario de un logger independiente, no a un handler que comparte el logger de la aplicación. Cuando se configura logging con cola, el apagado HTTP/CLI ejecuta esta limpieza después de los callbacks de ciclo de vida, incluso si alguno falla. La cola no garantiza entrega durable ante terminación abrupta del proceso y la cancelación no puede interrumpir de forma segura una escritura nativa en curso.
+Esta prueba completa controla un handler temporal y comprueba los registros aceptados después de drenarlo, sin cambiar el logger de la aplicación. La cantidad rechazada depende de la planificación y no se fija de antemano. En el logging configurado, el apagado HTTP/CLI realiza la limpieza después de los callbacks, incluso si alguno falla. La cola no garantiza entrega durable después de una terminación abrupta; cancelar no puede interrumpir de forma segura una escritura nativa ya iniciada.
 
 En modo con cola, el listener conserva los fallos de emisión de handlers estándar y los expone mediante `LoggingDeliveryError`; encolar correctamente no confirma persistencia. Gestiona la saturación o los errores del destino mediante la política de la aplicación, sin intentar registrar recursivamente el mismo fallo en la cola afectada.
+
+## Ejecutar las comprobaciones documentadas
+
+Guarda los módulos de prueba indicados dentro de la aplicación existente y ejecuta:
+
+```shell
+uv run orionis tests --start-dir tests/logging_docs --verbosity 1 --no-panel
+```
+
+Los casos usan el runner nativo y recursos temporales propios. No crean otra aplicación ni reemplazan su entorno, bootstrap o configuración de logs.

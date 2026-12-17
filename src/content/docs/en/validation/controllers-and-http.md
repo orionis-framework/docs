@@ -1,298 +1,467 @@
 ---
 title: "Validation in controllers and responses"
-description: "Complete guide to schema injection in HTTP controllers, asynchronous input and output validation, and API and WEB errors."
+description: "Build and test JSON and browser form validation, distinguish input from output checks, and handle real HTTP errors."
 editUrl: true
 lastUpdated: false
 ---
 
-A controller parameter annotated with a concrete `Schema` class receives a validated request body. The container reads the data, runs asynchronous validation, and passes the instance to the action. If validation fails, the action does not run.
+This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
-This chapter covers HTTP integration; the same mechanism applies to route functions resolved by the container. Schemas are also reused in [MCP, Realtime, and other entry points](/en/validation/integrations), with their own data sources and error responses.
 
-Start with [schemas and validation](/en/validation) and [declaring schemas and generating them with the CLI](/en/validation/declaring-schemas). The [complete reference for native constraints and rules](/en/validation/constraints-and-reference), [custom rules](/en/validation/application-rules), and [error API](/en/validation/validation-and-errors) complete this guide.
+A concrete `Schema` annotation on an HTTP action parameter means: read `Request.data()`, await the validator, then call the action with the typed instance. An invalid payload prevents that action from running. A directly returned `Schema` is checked separately as output.
 
 ## A controller with input and output schemas
 
-This endpoint returns a preview of the submitted data; it does not save users. Create the following application files and register the route in the API file configured in `bootstrap/app.py`, commonly `routes/api.py`. The request must pass that route's middleware and access policy.
+Start with the [existing application](/en/validation#validation-demo) and installed environment compatible with this API. Preserve its existing bootstrap and API/WEB route registrations. This exercise previews synthetic data: it needs no user model, table, migration or login. Create the named directories if missing.
 
-### Input schema
+Save the complete module below as `app/http/schemas/profile_schema.py`:
 
-In `app/http/schemas/create_user_schema.py`:
+<a id="input-schema"></a>
+
+<a id="output-schema"></a>
 
 ```python
+"""Declare separate JSON, form and output contracts for profile previews."""
+
 from orionis.schemas import Schema
-from orionis.schemas.constraints import Email, GreaterThanOrEqual, MinLength
-from orionis.schemas.fields import Field
-
-
-class CreateUserSchema(Schema):
-    name: Field[str, MinLength(2, message="Name must have at least 2 characters.")]
-    email: Field[str, Email(message="Email is invalid.")]
-    age: Field[int, GreaterThanOrEqual(18, message="Age must be at least 18.")]
-```
-
-All three fields are required. `name` requires at least two characters, `email` applies the `Email` format rule, and `age` must be an integer greater than or equal to 18. Import the declarative base class from `orionis.schemas`; `Field` attaches constraints and rules to a type.
-
-### Output schema
-
-In `app/http/schemas/user_preview_schema.py`:
-
-```python
-from orionis.schemas import Schema
-
-
-class UserPreviewSchema(Schema):
-    name: str
-    email: str
-    age: int
-```
-
-This class describes the preview fields. A separate output schema lets you explicitly choose which data to return.
-
-### Controller action
-
-In `app/http/controllers/preview_user_controller.py`:
-
-```python
-from app.http.schemas.create_user_schema import CreateUserSchema
-from app.http.schemas.user_preview_schema import UserPreviewSchema
-from orionis.http.base import BaseController
-
-
-class PreviewUserController(BaseController):
-    async def __call__(self, payload: CreateUserSchema) -> UserPreviewSchema:
-        return UserPreviewSchema(
-            name=payload.name,
-            email=payload.email,
-            age=payload.age,
-        )
-```
-
-`payload` arrives as a validated `CreateUserSchema` instance. The action actually returns a `UserPreviewSchema` object; its return annotation describes that intention but does not itself run validation.
-
-### Register and try the route
-
-In the API route file:
-
-```python
-from app.http.controllers.preview_user_controller import PreviewUserController
-from orionis.support.facades import Route
-
-Route.post("/users/preview", PreviewUserController)
-```
-
-Send a `POST` request to `/users/preview` with `Content-Type: application/json` and this body:
-
-```json
-{"name": "Ada", "email": "ada@example.com", "age": 36}
-```
-
-The response is JSON with status `200`:
-
-```json
-{"name": "Ada", "email": "ada@example.com", "age": 36}
-```
-
-## How the parameter is validated
-
-1. The container recognizes the schema class annotation on the action.
-2. It resolves the active `Request` and reads `await request.data()`.
-3. It runs `await Validator.validate(data, CreateUserSchema)`: converts compatible types, checks constraints, and executes rules.
-4. On success, it injects the instance into `payload` and runs the action.
-5. On failure, it raises `ValidationException` and the default HTTP handling builds the appropriate response.
-
-You do not need to read the body again or invoke the validator manually in this action. Rules and their nesting limitations are the same as in [explicit validation](/en/validation/declaring-schemas).
-
-Declare the parameter with a concrete class and no default value, as in `payload: CreateUserSchema`. A default takes priority over automatic resolution. Also choose a name distinct from route parameters: an argument supplied by the route takes precedence over schema injection.
-
-### Where the data comes from
-
-Injection uses only the dictionary returned by `Request.data()`. It does not automatically merge route parameters, query strings, cookies, or headers into the body.
-
-| Request body | Input available to the schema |
-| --- | --- |
-| `application/json` | Top-level JSON object decoded as a dictionary. |
-| `application/msgpack` | Decoded top-level mapping. |
-| `application/x-www-form-urlencoded` | Form fields; repeated keys may produce lists. |
-| `multipart/form-data` | Text fields and uploaded file objects. |
-
-These are the content types recognized by `data()`; it does not automatically recognize every subtype ending in `+json`. A top-level JSON array is not the dictionary this flow requires.
-
-Unmarked fields keep the validator's strict behavior. In this example, `"age": "36"` fails because it is a string. Text form fields also arrive as strings: declaring `age: int` does not automatically convert them to integers. Use [`Coerce()`](/en/validation/declaring-schemas#field-coercion) to opt in on fields that accept textual numbers; manual body parsing is not required.
-
-<a id="form-field-coercion"></a>
-
-### Convert a numeric form field
-
-`Coerce()` lets the schema opt in to conversion for selected fields before the controller runs. Save this independent example in `app/http/controllers/quantity_preview_controller.py`:
-
-```python
-from orionis.http.base import BaseController
-from orionis.schemas import Schema
-from orionis.schemas.constraints import GreaterThan
+from orionis.schemas.constraints import Email, GreaterThanOrEqual, MaxLength, MinLength
 from orionis.schemas.fields import Field
 from orionis.schemas.metadata import Coerce
 
 
-class QuantityInput(Schema):
-    quantity: Field[int, Coerce(), GreaterThan(0)]
+class CreateProfileSchema(Schema, forbid_unknown_fields=True):
+    """Accept a strict JSON profile without creating an account."""
+
+    name: Field[str, MinLength(2, message="Name is too short."), MaxLength(80)]
+    email: Field[str, Email(message="Use a valid email address.")]
+    age: Field[int, GreaterThanOrEqual(18, message="Age must be at least 18.")]
 
 
-class QuantityPreviewController(BaseController):
-    async def __call__(self, payload: QuantityInput) -> dict[str, int]:
-        return {"quantity": payload.quantity}
+class ProfileFormSchema(Schema):
+    """Convert text form values while ignoring transport-only fields."""
+
+    name: Field[str, MinLength(2, message="Name is too short."), MaxLength(80)]
+    email: Field[str, Email(message="Use a valid email address.")]
+    age: Field[int, Coerce(), GreaterThanOrEqual(18, message="Age must be at least 18.")]
+
+
+class ProfileOutput(Schema):
+    """Publish only the fields selected for this demonstration."""
+
+    name: str
+    email: str
+    age: Field[int, GreaterThanOrEqual(18)]
 ```
 
-Register it in the configured API route file:
+`CreateProfileSchema` deliberately rejects unknown JSON keys. `ProfileFormSchema` explicitly converts `age`, because form values arrive as strings. It retains the default unknown-field policy so the transport's `_csrf` field is not mistaken for domain data. Only the declared fields reach the action; never use discarded fields as permissions or mass-assign a whole untrusted request.
+
+<a id="controller-action"></a>
+
+Create `app/http/controllers/profile_validation_controller.py`:
 
 ```python
-from app.http.controllers.quantity_preview_controller import QuantityPreviewController
+"""Preview validated profile data through the HTTP application boundary."""
+
+from app.http.schemas.profile_schema import CreateProfileSchema, ProfileFormSchema, ProfileOutput
+from orionis.http import HTMLResponse, Request, Response, response
+from orionis.http.base import BaseController
+from orionis.schemas.validator import Schema as Validator
+from orionis.support.facades import View
+
+
+class ProfileValidationController(BaseController):
+    """Demonstrate injected input, explicit input and browser form validation."""
+
+    async def preview(self, payload: CreateProfileSchema) -> ProfileOutput:
+        """Return the validated JSON profile through the output contract.
+
+        Parameters
+        ----------
+        payload : CreateProfileSchema
+            Body validated before this action is called.
+
+        Returns
+        -------
+        ProfileOutput
+            Selected fields checked again as HTTP output.
+        """
+        return ProfileOutput(name=payload.name, email=payload.email, age=payload.age)
+
+    async def explicit(self, request: Request) -> ProfileOutput:
+        """Read and validate the body explicitly before producing output.
+
+        Parameters
+        ----------
+        request : Request
+            Active request supplying the decoded body.
+
+        Returns
+        -------
+        ProfileOutput
+            Selected validated fields.
+        """
+        payload = await Validator.validate(await request.data(), CreateProfileSchema)
+        return ProfileOutput(name=payload.name, email=payload.email, age=payload.age)
+
+    async def form(self) -> HTMLResponse:
+        """Render the form with session-backed errors and previous input.
+
+        Returns
+        -------
+        HTMLResponse
+            Form page excluded from shared caches.
+        """
+        return await View.make(
+            "validation.profile", headers={"Cache-Control": "no-store, private"},
+        )
+
+    async def submit(self, payload: ProfileFormSchema) -> Response:
+        """Redirect after validating text form values without saving an account.
+
+        Parameters
+        ----------
+        payload : ProfileFormSchema
+            Form data converted and validated before invocation.
+
+        Returns
+        -------
+        Response
+            Redirect with a non-sensitive success notice.
+        """
+        result = response.redirect("/validation/profile", status_code=303)
+        result.withFlash("notice", f"Profile accepted for {payload.name}.")
+        result.setHeader("Cache-Control", "no-store, private")
+        return result
+```
+
+Append to the existing `routes/api.py`; keep any existing registrations:
+
+```python
+"""Register local API profile validation demonstrations."""
+
+from app.http.controllers.profile_validation_controller import ProfileValidationController
 from orionis.support.facades import Route
 
-Route.post("/quantities/preview", QuantityPreviewController)
+
+Route.post("/api/validation/profiles", [ProfileValidationController, "preview"])
+Route.post("/api/validation/profiles/explicit", [ProfileValidationController, "explicit"])
 ```
 
-With the application running locally, send a multipart form request; adapt the host, port, and any route prefix to your application:
+These route declarations include `/api` explicitly. The public URLs are **`/api/validation/profiles`** and `/api/validation/profiles/explicit`. Placing a route in `routes/api.py` selects API handling; it does not add a URL prefix. If an existing route group already supplies `/api`, avoid adding it twice. Keep injectable annotations imported at runtime.
 
-```bash
-curl --form "quantity=12" http://localhost:8000/quantities/preview
-```
+<a id="how-the-parameter-is-validated"></a>
 
-The multipart parser supplies `"12"` as text. Validation converts it to the integer `12`, checks the positive bound, and injects it into the action. The response is `{"quantity":12}` with status `200`. The original request data still contains `"12"`; coercion does not rewrite it. URL-encoded form fields follow the same schema validation flow.
+<a id="where-the-data-comes-from"></a>
 
-For this API endpoint, `quantity=0` fails with rule `gt`; `quantity=abc` and `quantity=1.5` fail with rule `type`. With the default API handler these failures produce `422` without calling the action. Removing `Coerce()` restores the strict integer requirement, so the text `"12"` also fails. Other unmarked fields keep their existing behavior. See [coercion scope and nested values](/en/validation/declaring-schemas#field-coercion).
+## How the request reaches the schema
 
-## Schema or Request
+The pipeline decodes the body before schema conversion. URL parameters, query values, headers and cookies are not merged into that schema. To validate a query mapping, obtain it explicitly through `Request` and call the validator with the intended contract.
 
-| Parameter | When to use it |
+| Input | Behavior |
 | --- | --- |
-| `payload: CreateUserSchema` | To work with typed body fields validated before the action runs. |
-| `request: Request` | To inspect headers, query strings, cookies, metadata, or control body reading. Receiving it does not automatically validate those values. |
-| Both parameters | When you need a validated body and other request data. Import `Request` from `orionis.http`. |
+| JSON object with `Content-Type: application/json` | Preserves JSON scalar types. `age: 36` passes; `age: "36"` fails the strict JSON schema. |
+| URL-encoded form | Values are strings. Mark only intended conversions with `Coerce()`. |
+| Multipart form | Text is string data and uploaded parts are `UploadedFile` values. Repeated names become lists, so a repeated `age` cannot satisfy a scalar integer field. |
+| JSON array/scalar/null | Not a mapping for `Request.data()`; body reading can fail before schema validation. |
+| Unsupported or malformed body | Follow the body reader's errors; not every decoding failure is a field-level `422`. |
 
-Route parameters still reach the action by name; they are independent of the body schema. See [controllers](/en/http/controllers) and [Request and payloads](/en/http/requests) for their access mechanisms.
+`Request.data()` dispatches exact supported MIME types. For a vendor `+json` MIME type or a root array, choose `request.json()` explicitly and validate the resulting data. See [request readers](/en/http/requests).
 
-## HTTP validation errors
+File rules belong on upload-aware fields; they do not turn a filename string into a file. Use the [file/image reference](/en/validation/constraints-and-reference) for complete declarations and multipart examples. The HTTP request owns temporary uploads; await a durable copy before request cleanup and do not retain the borrowed upload in a persistent job.
 
-The validator collects conversion and rule failures in a `ValidationException`. Default handling depends on the routing context:
+<a id="register-and-try-the-route"></a>
 
-| Context | Default result |
-| --- | --- |
-| API | The kernel returns JSON with status `422`, even without `Accept: application/json`. |
-| WEB expecting JSON or using AJAX | WEB validation handling returns JSON with status `422`. |
-| WEB with ordinary navigation | Returns a `302` redirect and stores errors and filtered previous input in session flash data. |
+## Run the API from start to finish
 
-In WEB, negotiation uses `wantsJson()` or `isAjax()`: for example, `Accept: application/json` or `X-Requested-With: XMLHttpRequest`. Sending only `Content-Type: application/json` does not request a JSON response.
+**Optional HTTP verification.** Use the current origin, server and credentials. Only if the server is stopped, the next invocation illustrates local startup; do not open another instance or change its port or TLS. Clients use a sample origin that must be replaced with the current one.
 
-For the invalid body `{"name": "x", "email": "bad", "age": 17}`, the API endpoint above responds:
+In one terminal, from the application root:
 
-```json
-{
-  "message": "Name must have at least 2 characters. (and 2 more errors)",
-  "errors": {
-    "name": [
-      {"rule": "min_length", "message": "Name must have at least 2 characters."}
-    ],
-    "age": [
-      {"rule": "ge", "message": "Age must be at least 18."}
-    ],
-    "email": [
-      {"rule": "email", "message": "Email is invalid."}
-    ]
-  }
-}
+```shell
+uv run orionis serve --host 127.0.0.1 --port 8000
 ```
 
-`message` summarizes the first failure and counts the remaining failures; `errors` groups `{rule, message}` objects by field. One field can contribute several constraint and rule failures. The [error API](/en/validation/validation-and-errors) explains how to inspect and customize them.
+Create `app/console/commands/docs_try_validation_http_command.py` and run it from a second terminal:
 
-A WEB redirect first uses the previous session URL, then an allowed same-origin `Referer`, and finally the current URL as a fallback. Retained input excludes sensitive top-level fields such as `password` and `password_confirmation`. See [sessions and flash data](/en/sessions/state-and-flash).
+```python
+"""Check profile input and response validation over real HTTP."""
 
-These responses describe schema failures with default handling. Body reading, format, or middleware errors can produce other responses before validation.
+import json
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from orionis.console.base import BaseCommand
+from asyncio import to_thread
+
+
+def send(path: str, payload: dict[str, object]) -> tuple[int, object]:
+    """Send one JSON object and decode the success or error response.
+
+    Parameters
+    ----------
+    path : str
+        API path on the local demonstration server.
+    payload : dict[str, object]
+        Synthetic data supplied to the endpoint.
+
+    Returns
+    -------
+    tuple[int, object]
+        HTTP status and decoded response body.
+    """
+    request = Request(
+        "http://127.0.0.1:8000" + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        # Open only requests below the configured fixed HTTP(S) application origin.
+        result = urlopen(request, timeout=10)  # noqa: S310
+    except HTTPError as error:
+        result = error
+    with result:
+        return result.status, json.loads(result.read())
+
+
+def main() -> None:
+    """Print observable results for valid, invalid and strict JSON input.
+
+    Returns
+    -------
+    None
+        Print statuses and rule codes without depending on summary ordering.
+    """
+    valid = {"name": "Ada", "email": "ada@example.com", "age": 36}
+    for endpoint in ("/api/validation/profiles", "/api/validation/profiles/explicit"):
+        status, body = send(endpoint, valid)
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"valid={status}:{body == valid}")  # noqa: T201
+    status, body = send(
+        "/api/validation/profiles",
+        {"name": "x", "email": "bad", "age": 17},
+    )
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"invalid={status}")  # noqa: T201
+    if not isinstance(body, dict) or not isinstance(body.get("errors"), dict):
+        message = "Expected a structured validation error."
+        # Treat an invalid server JSON response as the documented value-validation
+        # error.
+        raise ValueError(message)  # noqa: TRY004
+    for field, failures in sorted(body["errors"].items()):
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"{field}={','.join(item['rule'] for item in failures)}")  # noqa: T201
+    status, _body = send("/api/validation/profiles", {**valid, "age": "36"})
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"string_age={status}")  # noqa: T201
+    status, _body = send("/api/validation/profiles", {**valid, "role": "admin"})
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"unknown_field={status}")  # noqa: T201
+
+
+class DocsTryValidationHttpCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-validation-http"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        await to_thread(main)
+        return 0
+```
+
+```shell
+uv run orionis docs:try-validation-http
+```
+
+```text
+valid=200:True
+valid=200:True
+invalid=422
+age=ge
+email=email
+name=min_length
+string_age=422
+unknown_field=422
+```
+
+The client uses only Python's standard library. It checks rule codes instead of assuming summary-message ordering. The two successful calls demonstrate injection and explicit validation with the same contract. Sending `?age=36` does not fill a missing body field.
+
+<a id="http-validation-errors"></a>
+
+## Default validation error responses
+
+| Context | Default schema-failure result |
+| --- | --- |
+| API route | `422` JSON containing `message` and grouped `errors`. |
+| WEB with `Accept: application/json` or `X-Requested-With: XMLHttpRequest` | The same `422` JSON shape. |
+| Ordinary WEB form | `302` redirect with errors and filtered old input flashed into its session. |
+| Invalid directly returned output schema | Server error `500`, not an input `422` or form redirect. |
+
+`Content-Type` describes the submitted body; `Accept` requests a response representation. Merely sending `Content-Type: application/json` does not make a WEB request ask for JSON. API context selects its JSON validation response separately.
+
+Default redirects prefer the previous session URL, then an allowed local/same-origin `Referer`, then the current URL. The validator itself raises an exception; the HTTP layer chooses this response. Custom middleware or exception handlers may change that policy.
+
+<a id="convert-a-numeric-form-field"></a>
+
+<a id="form-field-coercion"></a>
+
+## Complete browser form
+
+Append the following to `routes/web.py`. Keep ordinary WEB session and CSRF middleware enabled; do not mark these routes `.public()` to bypass them.
+
+```python
+"""Register the session-backed browser profile form."""
+
+from app.http.controllers.profile_validation_controller import ProfileValidationController
+from orionis.support.facades import Route
+
+
+Route.get("/validation/profile", [ProfileValidationController, "form"])
+Route.post("/api/validation/profile", [ProfileValidationController, "submit"])
+```
+
+Use the current application's session driver and cookie policy for this WEB form. Preserve its key and configured origin; HTTPS remains required when its Secure cookie is enabled.
+
+Create `resources/views/validation/profile.html`:
+
+```jinja
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Profile validation</title></head>
+<body>
+  <h1>Profile validation</h1>
+  {% if flash("notice") %}<p role="status">{{ flash("notice") }}</p>{% endif %}
+  {% if errors.any() %}
+    <ul role="alert">
+    {% for field, messages in errors.all().items() %}
+      {% for message in messages %}<li>{{ field }}: {{ message }}</li>{% endfor %}
+    {% endfor %}
+    </ul>
+  {% endif %}
+  <form method="post" action="/validation/profile">
+    {% csrf %}
+    <label for="name">Name</label>
+    <input id="name" name="name" maxlength="80" value="{{ old('name', '') }}">
+    <label for="email">Email</label>
+    <input id="email" name="email" value="{{ old('email', '') }}">
+    <label for="age">Age</label>
+    <input id="age" name="age" value="{{ old('age', '') }}">
+    <button type="submit">Validate</button>
+  </form>
+</body>
+</html>
+```
+
+1. Open `http://127.0.0.1:8000/validation/profile`. The GET establishes session/CSRF state and renders the hidden token.
+2. Submit `x`, `bad`, and `17`. The response redirects with `302`; the GET displays the three field errors and the submitted values.
+3. Reload once more: flash errors/old input have been consumed by the previous session-loading request.
+4. Submit `Ada`, `ada@example.com`, and `36`. Text `"36"` is explicitly coerced, submission returns `303`, and the GET displays the success notice. This previews validation; no profile is saved.
+5. Sending POST without the CSRF token/cookie pair fails with `419` before schema validation. Requesting JSON with a valid pair changes invalid WEB input to `422` instead of redirecting.
+
+The HTML intentionally leaves browser-level validation minimal so you can observe the server checks. Default old-input filtering removes only a small set of top-level credential/CSRF names; it is not a recursive secret scrubber or an allowlist. Use a purpose-built allowlist when retaining other sensitive fields. An AJAX call on a session-backed WEB route can also consume flash; see [session form handling](/en/sessions/state-and-flash).
 
 ## Returning schemas and validating output
 
-When an action directly returns a `Schema` instance, the framework validates its types, constraints, and rules before wrapping it in a `JSONResponse` with status `200`. It also checks child schemas and collection elements. You do not need to call `toDict()` or manually validate this output.
+The runtime value determines the check:
 
-Distinguish these behaviors:
+| Returned value | Automatic schema validation |
+| --- | --- |
+| `Schema` instance, even without a return annotation | Yes, including mutated instances, defaults, child schemas and their rules. |
+| `dict` with an annotation naming a Schema | No conversion based on that annotation alone. |
+| `JSONResponse(schema)` or another constructed response | No direct-Schema validation; it is already a response. |
+| Arbitrary list/dictionary containing a Schema | No recursive search through an arbitrary HTTP return container. Use a root output Schema when needed. |
 
-- The actual value activates the check: a `Schema` instance is validated even without a return annotation.
-- Annotating `-> UserPreviewSchema` does not convert a returned dictionary to that class or validate the dictionary.
-- Constructing an instance directly does not run validation; the framework validates it when processing it as HTTP output.
-- An instance modified after input validation is checked again when returned.
-- Ordinary responses (`dict` or an already constructed `Response`) do not run this validator. The framework does not recursively search arbitrary returned containers for schemas.
-
-Output rules belong to the returned schema. This independent example demonstrates automatic validation:
+To observe this locally, create `app/http/controllers/stock_validation_controller.py`:
 
 ```python
+"""Compare direct schema output with already constructed responses."""
+
+from orionis.http import JSONResponse
 from orionis.http.base import BaseController
 from orionis.schemas import Schema
 from orionis.schemas.constraints import GreaterThanOrEqual
 from orionis.schemas.fields import Field
-from orionis.support.facades import Route
 
 
 class StockOutput(Schema):
+    """Require a nonnegative stock quantity at a validation boundary."""
+
     quantity: Field[int, GreaterThanOrEqual(0)]
 
 
-class StockController(BaseController):
-    async def __call__(self) -> StockOutput:
+class StockValidationController(BaseController):
+    """Expose synthetic output cases for this local demonstration."""
+
+    async def valid(self) -> StockOutput:
+        """Return a valid directly checked schema.
+
+        Returns
+        -------
+        StockOutput
+            Positive stock quantity.
+        """
         return StockOutput(quantity=5)
 
+    async def invalid(self) -> StockOutput:
+        """Return an invalid schema to demonstrate a server-side failure.
 
-Route.get("/stock", StockController)
+        Returns
+        -------
+        StockOutput
+            Deliberately invalid demonstration value.
+        """
+        return StockOutput(quantity=-1)
+
+    async def wrapped(self) -> JSONResponse:
+        """Serialize without activating the direct-schema output validator.
+
+        Returns
+        -------
+        JSONResponse
+            Response demonstrating the explicit-response boundary.
+        """
+        return JSONResponse(StockOutput(quantity=-1))
 ```
 
-Place the block in your API route file, or separate the classes and import them before registration. `GET /stock` returns `{"quantity": 5}`. If you change the return value to `StockOutput(quantity=-1)`, construction succeeds but output validation rejects the quantity. A string such as `StockOutput(quantity="bad")` is also rejected by its type.
+Append these local learning routes to `routes/api.py`:
 
-Invalid output raises `ResponseValidationException` from `orionis.http.exceptions.response_validation`. The application’s exception handler can inspect the original `ValidationException` through `__cause__`. Default server error handling returns HTTP `500`, with details determined by the debug setting.
+```python
+"""Register synthetic output cases only in the local learning application."""
 
-If you return the same schema received as a parameter, its rules run for both input and output. Account for this when a rule queries external services. Keep these checks free of side effects and declare an output schema appropriate for the data you publish.
+from app.http.controllers.stock_validation_controller import StockValidationController
+from orionis.support.facades import Route
 
-To control status or headers, return an explicit response, such as `response.json(schema, status_code=202)`, importing `response` from `orionis.http`. The result is already a response, so it does not activate the direct-Schema check. If its content needs validation, run `await Validator.validate(data, YourSchema)` before constructing it. See [HTTP responses](/en/http/responses) for response configuration.
+
+Route.get("/api/validation/stock", [StockValidationController, "valid"])
+Route.get("/api/validation/stock/invalid", [StockValidationController, "invalid"])
+Route.get("/api/validation/stock/wrapped", [StockValidationController, "wrapped"])
+```
+
+| GET | Result |
+| --- | --- |
+| `/api/validation/stock` | `200`, `{"quantity":5}`. |
+| `/api/validation/stock/invalid` | `500`: invalid output is an application bug. |
+| `/api/validation/stock/wrapped` | `200`, `{"quantity":-1}`: serialization alone is not validation. |
+
+These intentionally invalid endpoints belong only in the learning application. With an explicit response needed for custom status/headers, first call `await Validator.validate(data, OutputSchema)`, then build the response from that validated result. Avoid relying on debug text or stack traces as a client contract; handle failed output through the application's existing exception policy.
+
+Returning the same input Schema runs its rules for both input and output. A separate output contract can avoid repeated database/network checks and prevents publishing fields such as password hashes. Rules must remain free of write-side effects.
+
+<a id="explicit-validation-with-request"></a>
+<a id="services-and-other-input-sources"></a>
+
+<a id="schema-or-request"></a>
 
 ## Manual validation as an alternative
 
-Schema injection is the primary flow for the HTTP actions above: Orionis reads and validates the body before calling the method. Explicit validation is useful when another entry point obtains the data or when input needs preparation before validation.
+The controller's `explicit()` action demonstrates manual reading and validation end to end. Receiving `Request` alone does not validate anything. When only headers/cookies are needed alongside the already validated body, declare both `payload: CreateProfileSchema` and `request: Request`; do not repeat validation unnecessarily.
 
-### Explicit validation with Request
-
-When you need to control how input is obtained or prepared, keep `Request` and validate explicitly. This alternative for the same controller performs the reading that the container handles automatically in the earlier example:
-
-```python
-from app.http.schemas.create_user_schema import CreateUserSchema
-from app.http.schemas.user_preview_schema import UserPreviewSchema
-from orionis.http import Request
-from orionis.http.base import BaseController
-from orionis.schemas.validator import Schema as Validator
-
-
-class PreviewUserController(BaseController):
-    async def __call__(self, request: Request) -> UserPreviewSchema:
-        payload = await Validator.validate(await request.data(), CreateUserSchema)
-        return UserPreviewSchema(
-            name=payload.name,
-            email=payload.email,
-            age=payload.age,
-        )
-```
-
-Both approaches await `Validator.validate(...)`. Schema injection removes that manual reading and validation from the action; receiving only `Request` does not perform them by itself. You can also declare both parameters, such as `payload: CreateUserSchema, request: Request`, to inspect headers without repeating body validation.
-
-### Services and other input sources
-
-In a service or process receiving decoded records, supply the data explicitly; an annotation alone does not identify its source. This alternative does not require an active HTTP `Request`. MCP and Realtime have their own injection mechanisms, covered in the [integration guide](/en/validation/integrations).
-
-```python
-from app.http.schemas.create_user_schema import CreateUserSchema
-from orionis.schemas.validator import Schema as Validator
-
-
-class UserImportService:
-    async def validateRecord(self, record: dict) -> CreateUserSchema:
-        return await Validator.validate(record, CreateUserSchema)
-```
-
-The service's caller awaits `await service.validateRecord(record)` in its own asynchronous context. Rules and exceptions stay the same; data selection and decoding depend on that entry point.
-
-The [HTTP validation introduction](/en/http/validation) summarizes this flow. To extend payload checks, continue with the [rule catalog and examples](/en/validation/constraints-and-reference) and [custom rules](/en/validation/application-rules).
+For imports, jobs or external adapters, obtain data explicitly and await `Validator.validate(data, YourSchema)` in the caller's asynchronous context. Direct Python method calls do not activate the container's HTTP binding. Continue with [MCP, Realtime and other integrations](/en/validation/integrations).

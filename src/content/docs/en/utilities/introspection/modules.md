@@ -5,102 +5,40 @@ editUrl: true
 lastUpdated: false
 ---
 
+These guides run inside your **existing Orionis application**, using its current environment and bootstrap. Run commands from its root. They create no second application or event loop and do not change providers or dependencies.
+
+
 `ReflectionModule` imports a Python module and classifies the objects in its namespace: classes, constants, functions and imported modules. Use it to inspect extensions or build a catalog of loaded components. Unlike `ModuleInspector` file analysis, construction **can execute module code** through Python’s normal import system.
 
 ## Quick start
 
-```python
-from orionis.introspection import ReflectionModule
-
-metadata = ReflectionModule("orionis.metadata.framework")
-assert metadata.getConstant("NAME") == "orionis"
-```
 
 ## Example module
 
-Save this file as `app/plugins/catalog.py`. The following examples reuse that module and the `reflected` wrapper.
+The complete case below uses the trusted shared application module and restores its temporary module attribute.
 
-```python
-import math
-from pathlib import Path
-
-PUBLIC_LIMIT = 10
-_INTERNAL_LIMIT = 20
-__PRIVATE_LIMIT = 30
-
-
-class CatalogPlugin:
-    def run(self) -> str:
-        return "catalog"
-
-
-class _InternalPlugin:
-    pass
-
-
-class __PrivatePlugin:
-    pass
-
-
-def list_items() -> list[str]:
-    return ["book"]
-
-
-async def refresh_items() -> int:
-    return 1
-
-
-def _prepare() -> bool:
-    return True
-
-
-async def _prepare_async() -> bool:
-    return True
-
-
-def __sign() -> str:
-    return "signed"
-
-
-async def __sign_async() -> str:
-    return "signed"
-```
-
-```python
-from orionis.introspection import ReflectionModule
-
-reflected = ReflectionModule("app.plugins.catalog")
-```
 
 <a id="reflectionmodule-method-init"></a>
 
 ### `__init__`
 
-```python
+```text
 def __init__(self, module: str) -> None: ...
 ```
 
 `module` is a required string containing an importable name, not a file path or module object. An empty string, whitespace-only string or another type raises `TypeError`. Any exception raised during import is wrapped in `TypeError`, preserving its original cause. This does not reload a module already present in `sys.modules`.
 
-```python
-reflected = ReflectionModule("app.plugins.catalog")
-```
 
 <a id="reflectionmodule-method-getmodule"></a>
 
 ### `getModule`
 
-```python
+```text
 def getModule(self) -> object: ...
 ```
 
 Take no arguments. Return the imported module object (`object` in the signature), shared with other consumers of that module.
 
-```python
-import importlib
-
-assert reflected.getModule() is importlib.import_module("app.plugins.catalog")
-```
 
 ## Classes and class aliases
 
@@ -110,90 +48,67 @@ Any namespace value satisfying `isinstance(value, type)` is a class. Imported cl
 
 ### `getClasses`
 
-```python
+```text
 def getClasses(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` of all classes and aliases, including names beginning with `_`.
 
-```python
-assert "CatalogPlugin" in reflected.getClasses()
-assert "Path" in reflected.getClasses()
-```
 
 <a id="reflectionmodule-method-getpublicclasses"></a>
 
 ### `getPublicClasses`
 
-```python
+```text
 def getPublicClasses(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` whose names do not start with `_`.
 
-```python
-assert "CatalogPlugin" in reflected.getPublicClasses()
-assert "_InternalPlugin" not in reflected.getPublicClasses()
-```
 
 <a id="reflectionmodule-method-getprotectedclasses"></a>
 
 ### `getProtectedClasses`
 
-```python
+```text
 def getProtectedClasses(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` whose names start with `_`, but not `__`.
 
-```python
-assert "_InternalPlugin" in reflected.getProtectedClasses()
-```
 
 <a id="reflectionmodule-method-getprivateclasses"></a>
 
 ### `getPrivateClasses`
 
-```python
+```text
 def getPrivateClasses(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` whose names start with `__` and do not end with `__`. These are module names, without class name mangling.
 
-```python
-assert "__PrivatePlugin" in reflected.getPrivateClasses()
-```
 
 <a id="reflectionmodule-method-hasclass"></a>
 
 ### `hasClass`
 
-```python
+```text
 def hasClass(self, class_name: str) -> bool: ...
 ```
 
 `class_name` is required. Return `bool` indicating whether that name is in `getClasses()`.
 
-```python
-assert reflected.hasClass("CatalogPlugin")
-assert not reflected.hasClass("missing")
-```
 
 <a id="reflectionmodule-method-getclass"></a>
 
 ### `getClass`
 
-```python
+```text
 def getClass(self, class_name: str) -> type | None: ...
 ```
 
 `class_name` is required. Return the class object, or `None` when absent. This does not construct an instance.
 
-```python
-plugin_type = reflected.getClass("CatalogPlugin")
-assert plugin_type().run() == "catalog"
-assert reflected.getClass("missing") is None
-```
 
 ## Constants
 
@@ -203,72 +118,56 @@ Any name satisfying `str.isupper()` whose value is not callable is classified as
 
 ### `getConstant`
 
-```python
+```text
 def getConstant(self, constant_name: str) -> object | None: ...
 ```
 
 `constant_name` is required. Return its value (`object`), or `None` when absent; a constant set to `None` yields the same result.
 
-```python
-assert reflected.getConstant("PUBLIC_LIMIT") == 10
-assert reflected.getConstant("missing") is None
-```
 
 <a id="reflectionmodule-method-getconstants"></a>
 
 ### `getConstants`
 
-```python
+```text
 def getConstants(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` of all recognized constants, including names beginning with underscores.
 
-```python
-assert reflected.getConstants()["__PRIVATE_LIMIT"] == 30
-```
 
 <a id="reflectionmodule-method-getpublicconstants"></a>
 
 ### `getPublicConstants`
 
-```python
+```text
 def getPublicConstants(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` of constants without an `_` prefix.
 
-```python
-assert reflected.getPublicConstants()["PUBLIC_LIMIT"] == 10
-```
 
 <a id="reflectionmodule-method-getprotectedconstants"></a>
 
 ### `getProtectedConstants`
 
-```python
+```text
 def getProtectedConstants(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` of constants starting with `_`, but not `__`.
 
-```python
-assert reflected.getProtectedConstants()["_INTERNAL_LIMIT"] == 20
-```
 
 <a id="reflectionmodule-method-getprivateconstants"></a>
 
 ### `getPrivateConstants`
 
-```python
+```text
 def getPrivateConstants(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` of constants starting with `__` but not ending with `__`.
 
-```python
-assert reflected.getPrivateConstants()["__PRIVATE_LIMIT"] == 30
-```
 
 ## Sync and async functions
 
@@ -280,94 +179,57 @@ All these methods take no arguments and return a `dict` mapping names to functio
 
 ### `getFunctions`
 
-```python
+```text
 def getFunctions(self) -> dict: ...
 ```
 
 Return all Python functions, of every visibility.
 
-```python
-assert "list_items" in reflected.getFunctions()
-assert "__sign" in reflected.getFunctions()
-```
 
 <a id="reflectionmodule-method-getpublicfunctions"></a>
 
 `getPublicFunctions(self) -> dict` — Return public functions, both sync and async.
 
-```python
-assert "list_items" in reflected.getPublicFunctions()
-```
 
 <a id="reflectionmodule-method-getpublicsyncfunctions"></a>
 
 `getPublicSyncFunctions(self) -> dict` — Return public functions that are synchronous.
 
-```python
-assert "list_items" in reflected.getPublicSyncFunctions()
-```
 
 <a id="reflectionmodule-method-getpublicasyncfunctions"></a>
 
 `getPublicAsyncFunctions(self) -> dict` — Return public functions that are asynchronous.
 
-```python
-assert "refresh_items" in reflected.getPublicAsyncFunctions()
-```
 
 <a id="reflectionmodule-method-getprotectedfunctions"></a>
 
 `getProtectedFunctions(self) -> dict` — Return protected functions, both sync and async.
 
-```python
-assert "_prepare" in reflected.getProtectedFunctions()
-```
 
 <a id="reflectionmodule-method-getprotectedsyncfunctions"></a>
 
 `getProtectedSyncFunctions(self) -> dict` — Return protected functions that are synchronous.
 
-```python
-assert "_prepare" in reflected.getProtectedSyncFunctions()
-```
 
 <a id="reflectionmodule-method-getprotectedasyncfunctions"></a>
 
 `getProtectedAsyncFunctions(self) -> dict` — Return protected functions that are asynchronous.
 
-```python
-assert "_prepare_async" in reflected.getProtectedAsyncFunctions()
-```
 
 <a id="reflectionmodule-method-getprivatefunctions"></a>
 
 `getPrivateFunctions(self) -> dict` — Return private functions, both sync and async.
 
-```python
-assert "__sign" in reflected.getPrivateFunctions()
-```
 
 <a id="reflectionmodule-method-getprivatesyncfunctions"></a>
 
 `getPrivateSyncFunctions(self) -> dict` — Return private functions that are synchronous.
 
-```python
-assert "__sign" in reflected.getPrivateSyncFunctions()
-```
 
 <a id="reflectionmodule-method-getprivateasyncfunctions"></a>
 
 `getPrivateAsyncFunctions(self) -> dict` — Return private functions that are asynchronous.
 
-```python
-assert "__sign_async" in reflected.getPrivateAsyncFunctions()
-```
-
-```python
-async def inspect_and_refresh() -> int:
-    functions = reflected.getPublicAsyncFunctions()
-    return await functions["refresh_items"]()
-```
 
 ## Imports and source code
 
@@ -375,44 +237,34 @@ async def inspect_and_refresh() -> int:
 
 ### `getImports`
 
-```python
+```text
 def getImports(self) -> dict: ...
 ```
 
 With no arguments, return a `dict` of names whose values are `ModuleType` objects. `import math` appears as `math`; `from pathlib import Path` is not a module-object import, although `Path` appears among classes. This does not analyze file statements.
 
-```python
-assert "math" in reflected.getImports()
-assert "Path" not in reflected.getImports()
-```
 
 <a id="reflectionmodule-method-getfile"></a>
 
 ### `getFile`
 
-```python
+```text
 def getFile(self) -> str: ...
 ```
 
 With no arguments, return `str` using `inspect.getfile` and memoize the path. `TypeError` propagates for modules without an inspectable file, such as some built-in or dynamically created modules.
 
-```python
-assert reflected.getFile().endswith("catalog.py")
-```
 
 <a id="reflectionmodule-method-getsourcecode"></a>
 
 ### `getSourceCode`
 
-```python
+```text
 def getSourceCode(self) -> str: ...
 ```
 
 With no arguments, open `getFile()` as UTF-8, return the complete contents (`str`) and memoize them. File, decoding and inspection errors are wrapped in `ValueError`, preserving the cause.
 
-```python
-assert "class CatalogPlugin" in reflected.getSourceCode()
-```
 
 ## Change the namespace
 
@@ -422,34 +274,23 @@ These operations modify the module object in memory for all its consumers. They 
 
 ### `setClass`
 
-```python
+```text
 def setClass(self, class_name: str, cls: type) -> bool: ...
 ```
 
 Requires a class (`TypeError` otherwise) and a valid non-keyword identifier (`ValueError` otherwise). Assigns or replaces the module alias, clears all local cached categories and returns `True`.
 
-```python
-plugin_type = reflected.getClass("CatalogPlugin")
-assert reflected.setClass("ExtraPlugin", plugin_type) is True
-reflected.clearCache()
-assert reflected.getPublicClasses()["ExtraPlugin"] is plugin_type
-```
 
 <a id="reflectionmodule-method-removeclass"></a>
 
 ### `removeClass`
 
-```python
+```text
 def removeClass(self, class_name: str) -> bool: ...
 ```
 
 Deletes an existing class alias, clears all local cached categories and returns `True`. Names absent from `getClasses()` raise `ValueError`.
 
-```python
-assert reflected.removeClass("ExtraPlugin") is True
-reflected.clearCache()
-assert not reflected.hasClass("ExtraPlugin")
-```
 
 ## Wrapper cache
 
@@ -459,74 +300,56 @@ Result dictionaries are memoized and returned by reference. Do not modify them a
 
 ### `clearCache`
 
-```python
+```text
 def clearCache(self) -> None: ...
 ```
 
 Removes all local cached results and returns `None`. This does not reload the module or clear Python's import cache.
 
-```python
-assert reflected.clearCache() is None
-assert "CatalogPlugin" in reflected.getClasses()
-```
 
 <a id="reflectionmodule-method-setitem"></a>
 
 ### `__setitem__`
 
-```python
+```text
 def __setitem__(self, key: str, value: object) -> None: ...
 ```
 
 Store `value` under `key: str` and return `None`.
 
-```python
-reflected["custom:catalog"] = "loaded"
-```
 
 <a id="reflectionmodule-method-getitem"></a>
 
 ### `__getitem__`
 
-```python
+```text
 def __getitem__(self, key: str) -> object | None: ...
 ```
 
 Look up `key: str` and return the value or `None`; this does not raise `KeyError`.
 
-```python
-assert reflected["custom:catalog"] == "loaded"
-assert reflected["custom:missing"] is None
-```
 
 <a id="reflectionmodule-method-contains"></a>
 
 ### `__contains__`
 
-```python
+```text
 def __contains__(self, key: str) -> bool: ...
 ```
 
 Return whether `key: str` is present in the cache.
 
-```python
-assert "custom:catalog" in reflected
-```
 
 <a id="reflectionmodule-method-delitem"></a>
 
 ### `__delitem__`
 
-```python
+```text
 def __delitem__(self, key: str) -> None: ...
 ```
 
 Remove `key: str` if present; return `None` and do not fail for an absent key.
 
-```python
-del reflected["custom:catalog"]
-del reflected["custom:missing"]
-```
 
 Avoid writing internal keys such as `classes` or `functions`: they directly control wrapper reads.
 
@@ -534,22 +357,58 @@ Avoid writing internal keys such as `classes` or `functions`: they directly cont
 
 The target module is application data. Encapsulate wrapper construction in a service and inject that service through Orionis. Do not register a generic `ReflectionModule` instance without a module name; reflection itself does not automatically register plugins.
 
-```python
-from orionis.http import JSONResponse
-from orionis.introspection import ReflectionModule
-
-
-class PluginCatalog:
-    def names(self) -> list[str]:
-        module = ReflectionModule("app.plugins.catalog")
-        return sorted(module.getPublicClasses())
-
-
-class PluginController:
-    async def __call__(self, catalog: PluginCatalog) -> JSONResponse:
-        return JSONResponse({"classes": catalog.names()})
-```
 
 The wrapper contract is `IReflectionModule`, importable from `orionis.introspection.modules.contracts.reflection`. To inject that contract, explicitly register an instance or factory constructing the wrapper for the chosen module name.
 
 [Discover modules and load classes](/en/utilities/introspection/module-discovery).
+
+
+## Complete example inside the existing application
+
+First save the shared `app/services/introspection_examples.py` module shown in [the introduction](/en/utilities/introspection#shared-application-module). It contains the importable classes and functions used by this case. If those names already exist in your project, choose different names and adjust imports; do not overwrite existing code.
+
+```python title="tests/introspection_docs/test_modules.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Check modules within the existing application."""
+
+from orionis.test import TestCase
+from orionis.introspection import ReflectionModule
+from app.services.introspection_examples import ReportService
+
+
+class TestIntrospectionModules(TestCase):
+    """Verify the documented modules workflow."""
+
+    def testBehavior(self) -> None:
+        """Check metadata and preserve the state owned by this example.
+
+        Returns
+        -------
+        None
+            Complete the reflection assertions and restore any local mutation.
+        """
+        reflected = ReflectionModule("app.services.introspection_examples")
+        self.assertIs(reflected.getClass("ReportService"), ReportService)
+        self.assertEqual(reflected.getConstant("PUBLIC_LIMIT"), 10)
+        self.assertIn("math", reflected.getImports())
+        self.assertIn("describe_report", reflected.getPublicSyncFunctions())
+        self.assertIn("ReportOptions", reflected.getClasses())
+        self.assertIn("class ReportService", reflected.getSourceCode())
+        self.assertIsNone(reflected.getClass("Missing"))
+        try:
+            self.assertTrue(reflected.setClass("TemporaryReport", ReportService))
+            self.assertIs(reflected.getClass("TemporaryReport"), ReportService)
+        finally:
+            if reflected.hasClass("TemporaryReport"):
+                reflected.removeClass("TemporaryReport")
+        self.assertIsNone(reflected.getClass("TemporaryReport"))
+```
+
+Run the case using the same application’s CLI:
+
+```shell
+uv run orionis tests --start-dir tests/introspection_docs/test_modules.py --no-panel --verbosity 1
+```
+
+It should execute **one passing case**. The CLI provides the application and its services; `unittest.main()` does not perform that startup. The case inspects known code, keeps source in importable files and restores its mutations. Do not use reflection to accept or execute client-supplied code.

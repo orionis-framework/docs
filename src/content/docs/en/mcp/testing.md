@@ -1,11 +1,11 @@
 ---
 title: "Testing MCP tools in process"
-description: "Exercise tools, inspect JSON-RPC results and notifications, and read subscriptions with the in-process MCP test client."
+description: "Test MCP servers with the real dispatcher, assert results and errors, close subscriptions, and check browser HTTP integration."
 editUrl: true
 lastUpdated: false
 ---
 
-Save the complete module below as `tests/integration/test_greeting_mcp.py` in your generated project (create the directories if necessary). Its server declaration is local to the test: it does not require adding an HTTP route or running a separate MCP server.
+This chapter provides optional verification of the MCP components already integrated into your application. To test their real behavior, import the server class it publishes. The complete module below is an isolated greeting fixture you may add at `tests/integration/test_greeting_mcp.py` when that path is free; it does not replace application declarations or require an HTTP route or separate server.
 
 The MCP client sends encoded JSON-RPC through the real dispatcher and opens a new scope for each call. It integrates the protocol and container without sockets. It does not replace testing an HTTP proxy, allowed origin, or stdio transport. The following server declaration belongs in the test module and runs through the Orionis runner.
 
@@ -14,42 +14,234 @@ The MCP client sends encoded JSON-RPC through the real dispatcher and opens a ne
 ### Exercise a real MCP tool
 
 ```python
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions and exception checks.
+"""Verify greeting tools through the native MCP dispatcher."""
+
 from orionis.mcp import McpResponse, Server, Tool
 from orionis.schemas import Schema
 from orionis.test import TestCase
 
+
 class GreetingInput(Schema):
+    """Declare the greeting input."""
+
     name: str
 
+
 class HelloTool(Tool[GreetingInput]):
+    """Return greeting content for a validated name."""
+
     name = "hello"
 
     def handle(self, payload: GreetingInput) -> McpResponse:
+        """
+        Build a greeting for the supplied name.
+
+        Parameters
+        ----------
+        payload : GreetingInput
+            Validated greeting input.
+
+        Returns
+        -------
+        McpResponse
+            Greeting text content.
+        """
         return McpResponse.text(f"Hello, {payload.name}")
 
+
 class GreetingServer(Server):
+    """Publish the greeting tool and list-change capability."""
+
     name = "greetings"
     tools = (HelloTool,)
+    list_changed = True
+
 
 class TestGreetingServer(TestCase):
+    """Verify the greeting server's serialized protocol results."""
+
     async def testHello(self) -> None:
+        """
+        Require a successful greeting result.
+
+        Returns
+        -------
+        None
+            Verify the result and its text content.
+        """
         client = await self.mcp(GreetingServer)
         response = await client.tool("hello", {"name": "Ada"})
         response.assertOk()
         response.assertTextContains("Hello, Ada")
+        self.assertEqual(response.notifications, ())
+
+    async def testInvalidInput(self) -> None:
+        """
+        Reject an input missing the required name.
+
+        Returns
+        -------
+        None
+            Verify the tool error and success assertion.
+        """
+        client = await self.mcp(GreetingServer)
+        response = await client.tool("hello", {})
+        self.assertTrue(response.message["result"]["isError"])
+        with self.assertRaises(AssertionError):
+            response.assertOk()
+
+    async def testUnsupportedVersion(self) -> None:
+        """
+        Reject an unsupported protocol revision.
+
+        Returns
+        -------
+        None
+            Verify the error and the supplied correlation ID.
+        """
+        client = await self.mcp(GreetingServer)
+        response = await client.request(
+            "server/discover",
+            meta={"io.modelcontextprotocol/protocolVersion": "unsupported"},
+            request_id="unsupported-version",
+        )
+        self.assertEqual(response.message["id"], "unsupported-version")
+        self.assertEqual(response.message["error"]["code"], -32022)
 ```
 
 ## Run and interpret the test
 
 ```shell
-uv run python -B reactor test --start-dir tests/integration --file-pattern "test_greeting_mcp.py"
+uv run orionis tests --start-dir tests/integration --file-pattern "test_greeting_mcp.py"
 ```
 
-Expect one passing test and exit code 0. `assertOk()` rejects JSON-RPC errors and tool results marked `isError=True`; `assertTextContains()` checks the returned text content. The example returns `McpResponse.text(...)`. For several content items or a continuation requiring client input, see [MCP responses](/en/mcp/responses-and-content) and [advanced workflows](/en/mcp/advanced-workflows). To test an existing application tool, import its real server class instead of declaring the example server and call the tool with representative input.
+The initial module contains three tests and should exit with code 0. Adding the subscription test below runs four. If your application defines its own command named `tests`, use `uv run orionis test` to select the built-in runner. `assertOk()` rejects JSON-RPC errors and tool results marked `isError=True`; `assertTextContains()` checks the returned text content. The example returns `McpResponse.text(...)`. For several content items or a continuation requiring client input, see [MCP responses](/en/mcp/responses-and-content) and [advanced workflows](/en/mcp/advanced-workflows). To test an existing application tool, import its real server class instead of declaring the example server and call the tool with representative input.
 
-`await client.request(method, params)` collects a finite exchange into `McpTestResponse`. `params` defaults to `None`. Use the keyword arguments `meta` (default `None`) and `request_id` (default `1`) to override request metadata and the correlation ID. Read `response.message` for the final JSON-RPC mapping. A successful envelope has `result`, a protocol failure has `error`, and `{}` means the exchange ended without a final response. `response.notifications` is a tuple of decoded notification mappings in wire order. For an ongoing subscription, use `async for message in client.stream(method, params)` and close the stream when your test has observed the expected event.
+### Client, configuration, and assertions
 
-A tool can return explanatory text in an error result. For example, `McpResponse.error("No greeting available")` satisfies `response.assertTextContains("No greeting")` and makes `response.assertOk()` raise `AssertionError`. Use both checks when the test requires a successful operation with specific text.
+Import `McpTestClient`, `McpTestResponse`, and `TestCase` from `orionis.test`. `await self.mcp(ServerClass, config=None, *, app=None)` uses the current application unless you supply another container through `app`. You can also construct `McpTestClient(container, ServerClass, config=None)` directly without a listener. It also accepts a `CompiledMcpServer` and reuses its contracts.
+
+Omitting `config` creates `McpConfig()` with its environment defaults. It does not copy the running endpoint's configuration. Supply the same explicit configuration to verify its budgets. The client executes real application services and side effects. A call scope does not imply database rollback or singleton isolation between tests.
+
+| Operation | Result |
+| --- | --- |
+| `await client.tool(name, arguments=None)` | Executes `tools/call`; omitted arguments become `{}`. |
+| `await client.request(method, params=None, *, meta=None, request_id=1)` | Collects a finite exchange into `McpTestResponse`. |
+| `client.stream(method, params=None, *, meta=None, request_id=1)` | Returns an async iterator. Consume it with `async for` or `anext`, without `await client.stream(...)`. |
+
+The client adds the revision and empty capabilities in `_meta`. Use `meta` to override them for negotiation or error tests. `request_id` accepts an integer or string. Protocol failures can be returned in `response.message` rather than raised as Python exceptions.
+
+`assertOk()` requires an object result and rejects missing results, JSON-RPC errors, and `isError=True`. `assertTextContains()` only inspects `type="text"` blocks inside a tool's `result.content`; it does not traverse resource `contents` or prompt `messages`, and does not establish success. For those operations, call `assertOk()` and assert their corresponding fields in `response.message["result"]`. Call the helpers separately: both return `None` and cannot be chained.
+
+Read `response.message` for the last non-notification object, or `{}` if none arrived. `response.notifications` is a tuple of messages with a `method`, in wire order.
+
+### Close a subscription in the test
+
+Add the class below to the same module, placing its three imports at the top of the file alongside the existing imports. The server above enables `list_changed` to advertise the required capability. The test receives the initial identifier. It does not assert that the catalog changed. The deadline prevents an unbounded wait, and `aclosing` releases the producer and its scope on early exit.
+
+```python
+import asyncio
+from contextlib import aclosing
+
+from orionis.mcp.protocol.constants import SUBSCRIPTION_ID
+
+
+class TestGreetingSubscription(TestCase):
+    """Verify bounded subscription consumption and cleanup."""
+
+    async def testSubscriptionId(self) -> None:
+        """
+        Close a subscription after receiving its identifier.
+
+        Returns
+        -------
+        None
+            Verify the identifier and close the owned iterator.
+        """
+        client = await self.mcp(GreetingServer)
+        async with asyncio.timeout(5), aclosing(
+            client.stream(
+                "subscriptions/listen",
+                {"notifications": {"toolsListChanged": True}},
+                request_id="watch-tools",
+            ),
+        ) as messages:
+            first = await anext(messages)
+            self.assertEqual(first["params"]["_meta"][SUBSCRIPTION_ID], "watch-tools")
+```
+
+Reuse the same client for operations that need its in-memory event bus. Two `McpTestClient` instances do not share subscriptions. Do not use `request()` for a listen operation that stays open: it would collect the exchange until completion.
+
+<a id="mcp-private-server-tests"></a>
+
+## Check private-server access without HTTP
+
+After saving the two [private report modules](/en/mcp/http-and-clients#mcp-authentication), add this complete case to your existing tests. It deliberately uses the native client's guest context; metadata claiming a user or role must not authenticate it:
+
+```python title="tests/mcp_docs/test_private_reports_access.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify that the private MCP server rejects unauthenticated test calls."""
+
+from app.mcp.servers.private_reports_server import PrivateReportsServer
+from orionis.test import TestCase
+
+
+class TestPrivateReportsAccess(TestCase):
+    """Check guest rejection without pretending to authenticate over HTTP."""
+
+    async def testGuestCatalog(self) -> None:
+        """Hide protected components from an unauthenticated listing.
+
+        Returns
+        -------
+        None
+            Assert that the real dispatcher exposes no tool to the guest.
+        """
+        client = await self.mcp(PrivateReportsServer)
+        result = await client.request("tools/list")
+        result.assertOk()
+        self.assertEqual(result.message["result"]["tools"], [])
+
+    async def testGuestCall(self) -> None:
+        """Reject a direct call even when its tool name is known.
+
+        Returns
+        -------
+        None
+            Assert the protocol authorization error rather than a tool error.
+        """
+        client = await self.mcp(PrivateReportsServer)
+        result = await client.tool("report-preview", {"label": "Daily report"})
+        self.assertEqual(result.message["error"]["code"], -32602)
+        self.assertEqual(result.message["error"]["message"], "Access denied")
+
+    async def testMetadataDoesNotAuthenticate(self) -> None:
+        """Ignore client-declared identity and roles as authentication proof.
+
+        Returns
+        -------
+        None
+            Assert rejection even when the client claims an administrative role.
+        """
+        client = await self.mcp(PrivateReportsServer)
+        result = await client.request(
+            "tools/call",
+            {"name": "report-preview", "arguments": {"label": "Daily report"}},
+            meta={"identity": "administrator", "roles": ["report-reviewer"]},
+        )
+        self.assertEqual(result.message["error"]["code"], -32602)
+```
+
+Run it from the application's root with its current environment:
+
+```shell
+uv run orionis tests --start-dir tests/mcp_docs/test_private_reports_access.py --no-panel
+```
+
+Expect three passing cases. The error assertions check JSON-RPC, not an HTTP status: `self.mcp()` opens an independent call scope and directly uses the dispatcher. It accepts no HTTP Bearer headers, cookies or browser origin and does not run route authentication middleware. To verify valid/invalid/expired PAT or JWT credentials, use the [HTTP matrix](/en/mcp/http-and-clients#mcp-authentication-results) against the actual endpoint. Positive permission/role unit tests may use explicitly trusted test fixtures, but client `_meta` is never such a fixture.
 
 ## Inspect an HTTP server in the browser
 
@@ -74,6 +266,6 @@ A browser network error can indicate CORS, DNS, TLS, or another connectivity pro
 
 ## Reference and next steps
 
-[mcp.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/test/cases/case.py)
+[mcp.py](https://github.com/orionis-framework/framework/blob/v1.16.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.16.0/orionis/test/cases/case.py)
 
-[MCP](/en/mcp) · [Testing applications](/en/testing)
+[Return to the MCP index](/en/mcp) · [General testing guide](/en/testing).

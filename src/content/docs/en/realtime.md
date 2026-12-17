@@ -5,9 +5,9 @@ editUrl: true
 lastUpdated: false
 ---
 
-An application can keep a connection open to receive chat messages, update a dashboard, or display an operation's progress. Orionis provides three ways to build these flows. They share the server and routing system, but each defines a different exchange.
+Orionis **1.16.0** supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official JavaScript client **1.0.2** implements Realtime protocol v1 with JSON.
 
-This section starts with a project created through the [installation guide](/en/getting-started/installation). The examples explain which files to create, how to register their routes, what to run in Python, and how to connect from a browser.
+This section extends your existing Orionis application. Work from its root and preserve its configuration and bootstrap registrations. The examples explain which files to create, how to register their routes, what to run in Python, and how to connect from a browser.
 
 ## Choosing the right flow
 
@@ -35,6 +35,8 @@ The client must interpret its channel's format. `EventSource` does not consume a
 
 ```mermaid
 flowchart TD
+    accTitle: Orionis Realtime, WebSocket, and HTTP connections
+    accDescr: The application registers WebSocket handlers and Realtime hubs over WebSocket, alongside HTTP routes returning SSE events or byte streams. Each client consumes its endpoint's format.
     A["Orionis application and registered routes"] --> B["WebSocket connection"]
     A --> C["HTTP GET request"]
     B --> D["Route.websocket: connection handler"]
@@ -47,7 +49,7 @@ flowchart TD
     J --> K["JavaScript: fetch consumes bytes"]
 ```
 
-The diagram shows the available variants, not automatic negotiation between them. You select the flow when registering the route and constructing the client.
+Select the flow when registering the route and constructing the client. The official Realtime client uses JSON hub routes. A MessagePack client must implement the protocol's binary frames. See [protocol and streams](/en/realtime/protocol-and-streaming) for codec and message correspondence.
 
 | Registration | Usual file | Example client |
 | --- | --- | --- |
@@ -88,4 +90,18 @@ Realtime groups select connections; they do not store users, messages, or permis
 7. [WebSocket](/en/realtime/websocket): implement a connection handler and a client without the Realtime contract.
 8. [Streaming and SSE](/en/realtime/streaming-and-sse): deliver progress and other events, consume the flow, and handle disconnections.
 
-Browser examples use native JavaScript APIs. Run them from an HTTP page of your application, using its server's origin and port. Secure connections use `wss:` for WebSocket and `https:` for SSE.
+Browser examples use `RealtimeClient` or the native `WebSocket`, `EventSource`, and `fetch` APIs according to the endpoint. Run them from an HTTP page of your application using its server's origin and port. Secure connections use `wss:` for WebSocket and `https:` for SSE.
+
+## Run and check the examples
+
+Locate the route files your current application already registers and add the selected handler there. Keep its other routes and policies. If a required HTTP or WebSocket context is genuinely absent, review the focused registration described in that chapter rather than rebuilding bootstrap. The CLI query below is optional inventory verification.
+
+```bash
+uv run orionis route:list
+```
+
+With `APP_ENV=development`, the development server uses one worker on Windows and Unix. Check `/up` to verify the HTTP response, and wait for `ready` before invoking Realtime methods. The official client waits for that handshake during `connect()`.
+
+The running application's HTTP origin is also the starting point for the browser examples. ASGI was the interface verified for their complete Node.js lifecycle; the [Windows/Node shutdown compatibility note](/en/realtime/groups-and-deployment#node-rsgi-shutdown) explains the observed RSGI limitation. An interface change belongs to your existing runtime's restart procedure, not a second server to launch for this guide.
+
+`RealtimeClient` reconnection restores the transport within its configured limits. After reconnecting, rejoin authorized groups and restore application subscriptions. Operations that need message persistence or recovery require their own storage and replay policy.

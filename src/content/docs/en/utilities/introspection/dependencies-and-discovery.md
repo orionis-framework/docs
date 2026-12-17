@@ -5,38 +5,23 @@ editUrl: true
 lastUpdated: false
 ---
 
+These guides run inside your **existing Orionis application**, using its current environment and bootstrap. Run commands from its root. They create no second application or event loop and do not change providers or dependencies.
+
+
 `ReflectDependencies` turns the parameters of a constructor, method or callable into `Argument` metadata, grouped in a `Signature`. Use it to analyze handlers, build diagnostics or understand how Orionis prepares an invocation.
 
 Reflection **does not instantiate services, execute the callable or validate its payload**. The `resolved` flag describes a parameter's classification; it does not guarantee that the container can construct its value. For routine injection, see [Application and Container](/en/application/container). File discovery and class loading have their own guide in [Module discovery](/en/utilities/introspection/module-discovery).
 
 ## Imports and first inspection
 
-`ReflectDependencies` is exported from `orionis.introspection`. Import the entities and contract from their defining modules:
+`ReflectDependencies` is exported from `orionis.introspection`. Import the entities and contract from these defining modules:
 
-```python
-from orionis.introspection import ReflectDependencies
+```text
 from orionis.introspection.dependencies.contracts.reflection import IReflectDependencies
 from orionis.introspection.dependencies.entities.argument import Argument
 from orionis.introspection.dependencies.entities.signature import Signature
-
-
-class Repository:
-    pass
-
-
-def handler(repository: Repository, user_id: int, *, limit=25):
-    return repository, user_id, limit
-
-
-signature = ReflectDependencies(handler).callableSignature()
-assert isinstance(signature, Signature)
-assert isinstance(signature.ordered["repository"], Argument)
-assert list(signature.resolved) == ["repository", "limit"]
-assert list(signature.unresolved) == ["user_id"]
-assert list(signature.ordered) == ["repository", "user_id", "limit"]
-assert signature.ordered["limit"].is_keyword_only
-assert isinstance(ReflectDependencies(handler), IReflectDependencies)
 ```
+
 
 All these inspections are synchronous, including when the target is an `async def` function: reading its signature neither executes it nor requires `await`.
 
@@ -46,7 +31,7 @@ Analysis preserves declaration order and applies these rules in sequence:
 
 | Parameter | Classification and metadata |
 |---|---|
-| Named `self` or `cls`; `*args`; `**kwargs` | Omitted. The names `self` and `cls` are also omitted in ordinary functions. |
+| Bound receiver; `*args`; `**kwargs` | The receiver is omitted according to descriptor binding; variadic parameters are omitted. Ordinary parameters called `self` or `cls` remain in the signature. |
 | No annotation and no default | `resolved=False`; metadata describes `type(typing.Any)`, not an instance or the `typing.Any` object. |
 | Has a default | `resolved=True`; `type`, module and class name come from **`type(default)`**, even when another type was annotated. |
 | Type from module `builtins`, without a default | `resolved=False`; for example `int`, `str` or `list[int]`. |
@@ -54,68 +39,17 @@ Analysis preserves declaration order and applies these rules in sequence:
 
 `is_keyword_only=True` identifies only parameters declared after `*`. Parameters before `/` and those accepting either position or name are grouped together with `False`; `Argument` preserves no further distinction between them.
 
-```python
-from orionis.introspection import ReflectDependencies
 
-
-def options(required: int, /, ordinary: str, *items, count: str = 5, **extras):
-    return required, ordinary, items, count, extras
-
-
-signature = ReflectDependencies(options).callableSignature()
-assert list(signature.ordered) == ["required", "ordinary", "count"]
-assert list(signature.getPositionalOnly()) == ["required", "ordinary"]
-assert list(signature.getKeywordOnly()) == ["count"]
-assert signature.resolved["count"].type is int
-assert signature.resolved["count"].default == 5
-```
-
-The `count: str` annotation does not convert `5` to text. Inspection describes the existing default value.
+For a hypothetical parameter declared as `count: str = 5`, inspection describes the existing integer default; the annotation does not convert `5` to text. In the shared application function, `limit: int = 10` likewise derives its resolved metadata from the default.
 
 ### Forward references, generics and schemas
 
 For a string annotation **without a default**, the resolver attempts evaluation in the callable's module globals. If resolving all hints at once fails, it tries each reference separately. It replaces the string only when the result is a class object (`isinstance(result, type)`). It does not have arbitrary local variables from a function that has already returned.
 
-A reference that remains a string uses `module_name="typing"`, the annotation text as `class_name`, and `type=str`. It is marked `resolved=True`, although the container will reject it unless an explicit value is supplied. Parameterized aliases and unions receive no special injection selection: an actual `list[int]` stays unresolved because its module is builtin; an actual `int | None` is marked resolved from its metadata, but this does not automatically select an alternative dependency.
+Python 3.14 native deferred annotations are first inspected normally. If an unavailable name raises `NameError`, inspection is retried in `FORWARDREF` format, preserving unknown references rather than failing immediately. Other evaluation failures can propagate. A native `ForwardRef` or a reference that remains a string uses `module_name="typing"`, the annotation text as `class_name`, and `type=str`. It is marked `resolved=True`, although the container will reject it unless an explicit value is supplied. Parameterized aliases and unions receive no special injection selection: an actual `list[int]` stays unresolved because its module is builtin; an actual `int | None` is marked resolved from its metadata, but this does not automatically select an alternative dependency.
 
 `is_schema=True` is set only when the annotation, without a default, is a class derived from `msgspec.Struct`; this includes Orionis schemas. It does not perform validation or inspect field constraints. An annotated parameter with a default follows the default-value branch and keeps `is_schema=False`.
 
-```python
-import inspect
-from orionis.introspection import ReflectDependencies
-from orionis.schemas import Schema
-
-
-class Repository:
-    pass
-
-
-class CreateUser(Schema):
-    name: str
-
-
-def action(
-    payload: CreateUser,
-    repository: "Repository",
-    unknown: "UnavailableService",
-    rows: list[int],
-    optional: Repository = None,
-):
-    return payload, repository, unknown, rows, optional
-
-
-signature = ReflectDependencies(action).callableSignature()
-assert signature.ordered["payload"].is_schema
-assert signature.ordered["repository"].type is Repository
-assert signature.ordered["repository"].default is inspect.Parameter.empty
-assert signature.ordered["unknown"].type is str
-assert signature.ordered["unknown"].module_name == "typing"
-assert signature.ordered["unknown"].resolved
-assert not signature.ordered["rows"].resolved
-assert signature.ordered["optional"].type is type(None)
-assert signature.ordered["optional"].default is None
-assert not signature.ordered["optional"].is_schema
-```
 
 **Return annotations** are not part of `Signature`: this component performs no response inference or conversion.
 
@@ -137,23 +71,8 @@ Stores `target` for later operations without validating or inspecting it yet. It
 constructorSignature(self) -> Signature
 ```
 
-Inspects `target.__init__` without running the constructor. To describe a class without creating an instance, pass the class itself:
+Inspects `target.__init__` without running the constructor. To describe the shared class without creating an instance, use `ReflectDependencies(ReportService).constructorSignature()`.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-class Report:
-    def __init__(self, title: str, *, attempts=3):
-        self.title = title
-        self.attempts = attempts
-
-
-signature = ReflectDependencies(Report).constructorSignature()
-assert list(signature.ordered) == ["title", "attempts"]
-assert not signature.ordered["title"].resolved
-assert signature.ordered["attempts"].default == 3
-```
 
 Propagates `AttributeError` if `__init__` cannot be retrieved; inspection failures become `ValueError`. A callable may have a generic `__init__` that does not represent its call: use `callableSignature()` for functions.
 
@@ -168,32 +87,6 @@ Retrieves the attribute with `getattr(target, method_name)` and inspects its sig
 
 Descriptor binding removes instance/class receivers regardless of their name, including an ordinary method inspected through its class. Static methods and ordinary functions retain explicit parameters named `self` or `cls`. Variadic `*args` and `**kwargs` are excluded from dependency maps.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-class Actions:
-    def handle(receiver, item: int, *, limit=10):
-        return item, limit
-
-    @classmethod
-    def byClass(cls, page=1):
-        return page
-
-    @staticmethod
-    def byStatic(page=1):
-        return page
-
-
-bound = ReflectDependencies(Actions()).methodSignature("handle")
-unbound = ReflectDependencies(Actions).methodSignature("handle")
-assert list(bound.ordered) == ["item", "limit"]
-assert list(unbound.ordered) == ["item", "limit"]
-for target in (Actions, Actions()):
-    reflection = ReflectDependencies(target)
-    assert list(reflection.methodSignature("byClass").ordered) == ["page"]
-    assert list(reflection.methodSignature("byStatic").ordered) == ["page"]
-```
 
 <a id="reflectdependencies-method-callablesignature"></a>
 ### callableSignature
@@ -204,18 +97,6 @@ callableSignature(self) -> Signature
 
 Checks `callable(target)` and analyzes the Python call signature. Accepts functions, bound methods, classes and callable objects, including unhashable instances. For a class, the call signature need not be identical to inspecting its `__init__` under every metaclass.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-async def fetch(item_id: int, *, timeout=5):
-    return item_id, timeout
-
-
-signature = ReflectDependencies(fetch).callableSignature()
-assert signature.ordered["item_id"].type is int
-assert signature.ordered["timeout"].default == 5
-```
 
 Non-callable targets raise `TypeError`. Unhashable callable objects are inspected without the shared LRU cache. Uninspectable signatures raise `ValueError` with the original cause; `min` is one such builtin. `__wrapped__` and custom `__signature__` follow Python inspection behavior.
 
@@ -227,18 +108,6 @@ Python signatures and dependency metadata use two **1,024-entry** LRU caches loc
 
 `ReflectDependencies` has no public `clearCache()`. Calling `clearCache()` on a callable, class or instance reflection wrapper invalidates shared dependency signatures and invocation plans as well as that wrapper's local metadata. Other wrappers retain their local results until cleared. Clear after deliberate changes to annotations, defaults or signatures; inspection failures are not cached as successes.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-def cached(limit=25):
-    return limit
-
-
-first = ReflectDependencies(cached).callableSignature()
-second = ReflectDependencies(cached).callableSignature()
-assert first is second
-```
 
 ## Argument entity
 
@@ -280,30 +149,6 @@ __post_init__(self) -> None
 
 Runs automatically when constructing the entity. Checks that `module_name`, `class_name` and `full_class_path` are strings, raising `TypeError` otherwise. Rejects `type=None` together with `default=None` using `ValueError`. It does not exhaustively validate `name`, flags, correspondence between paths and classes or all typing objects.
 
-```python
-from dataclasses import FrozenInstanceError
-from orionis.introspection.dependencies.entities.argument import Argument
-
-
-argument = Argument(
-    name="limit",
-    resolved=True,
-    module_name="builtins",
-    class_name="int",
-    type=int,
-    full_class_path="builtins.int",
-    default=25,
-)
-assert argument.default == 25
-assert argument.is_keyword_only is False
-assert argument.is_schema is False
-try:
-    argument.name = "other"
-except FrozenInstanceError:
-    pass
-else:
-    raise AssertionError("Argument must reject field reassignment")
-```
 
 The dataclass generates representation and field-based equality; hashing works only if all participating values are hashable. A list default does not become immutable inside an `Argument`. The entity does not inherit `BaseEntity`: it has no `toDict()` or `getFields()` methods of its own.
 
@@ -312,65 +157,13 @@ The dataclass generates representation and field-based equality; hashing works o
 
 `dataclasses.replace()` and `copy.replace()` construct another `Argument` with changed fields and run its validation again. The dataclass generates `__replace__`; because it is frozen and uses slots, it also generates `__getstate__` and `__setstate__` to preserve fields during copying or serialization. These are standard Python protocols, separate from Orionis-implemented methods.
 
-Replacement and `copy.copy()` are shallow: they retain the mutable default. `copy.deepcopy()` copies its contents. This example uses a builtin type and a serializable default to also verify `pickle`:
+Replacement and `copy.copy()` are shallow: they retain the mutable default. `copy.deepcopy()` copies its contents.
 
-```python
-import copy
-import pickle
-from dataclasses import replace
-from orionis.introspection.dependencies.entities.argument import Argument
-
-
-original = Argument(
-    name="tags",
-    resolved=True,
-    module_name="builtins",
-    class_name="list",
-    type=list,
-    full_class_path="builtins.list",
-    default=["reports"],
-)
-renamed = replace(original, name="labels")
-replaced = copy.replace(original, name="categories")
-assert renamed.name == "labels" and replaced.name == "categories"
-assert renamed.default is original.default
-assert copy.copy(original).default is original.default
-assert copy.deepcopy(original).default is not original.default
-restored = pickle.loads(pickle.dumps(original))
-assert restored == original and restored is not original
-assert restored.default is not original.default
-```
 
 Serialization depends on field values: local classes, non-serializable functions or other defaults may prevent `pickle` from working.
 
-Construction errors can be handled without inspecting a callable:
+Entity construction validates its own fields independently of callable inspection, using the `TypeError` and `ValueError` rules above. The native case below verifies dependency classification and map copying; it does not serialize entities.
 
-```python
-from orionis.introspection.dependencies.entities.argument import Argument
-from orionis.introspection.dependencies.entities.signature import Signature
-
-
-try:
-    Argument(
-        name="invalid",
-        resolved=False,
-        module_name="builtins",
-        class_name="int",
-        type=None,
-        full_class_path="builtins.int",
-    )
-except ValueError:
-    pass
-else:
-    raise AssertionError("A missing type and default must fail")
-
-try:
-    Signature(resolved=[], unresolved={}, ordered={})
-except TypeError:
-    pass
-else:
-    raise AssertionError("Signature groups must be dictionaries")
-```
 
 ## Signature entity
 
@@ -398,27 +191,6 @@ Reflection puts the same `Argument` instances in `ordered` and their correspondi
 
 Python generates construction, representation, equality, frozen-field protection and `__replace__`. An ordinary `Signature` contains dictionaries, so it is not hashable even though its dataclass generates `__hash__`. `dataclasses.replace()` and `copy.replace()` create another validated entity, but share maps that are not replaced; they do not create an immutable snapshot.
 
-```python
-import copy
-import pickle
-from dataclasses import replace
-from orionis.introspection.dependencies.entities.signature import Signature
-
-
-original = Signature(resolved={}, unresolved={}, ordered={})
-assert replace(original).ordered is original.ordered
-assert copy.replace(original).resolved is original.resolved
-assert copy.copy(original).unresolved is original.unresolved
-assert copy.deepcopy(original).ordered is not original.ordered
-restored = pickle.loads(pickle.dumps(original))
-assert restored == original and restored.ordered is not original.ordered
-try:
-    hash(original)
-except TypeError:
-    pass
-else:
-    raise AssertionError("Dictionary-backed signatures are not hashable")
-```
 
 <a id="signature-method-post-init"></a>
 ### Construction validation
@@ -440,27 +212,6 @@ Checks that each group is a `dict`, raising `TypeError` otherwise. It does not v
 <a id="signature-method-hasunresolvedarguments"></a>
 **`hasUnresolvedArguments(self) -> bool`** returns `bool(unresolved)`.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-def empty():
-    return None
-
-
-def defaults(limit=25):
-    return limit
-
-
-first = ReflectDependencies(empty).callableSignature()
-second = ReflectDependencies(defaults).callableSignature()
-assert not first.hasParameters()
-assert first.noArgumentsRequired()
-assert not first.hasUnresolvedArguments()
-assert second.hasParameters()
-assert not second.noArgumentsRequired()
-assert not second.hasUnresolvedArguments()
-```
 
 ### Accessing parameters
 
@@ -479,22 +230,6 @@ assert not second.hasUnresolvedArguments()
 <a id="signature-method-getkeywordonly"></a>
 **`getKeywordOnly(self) -> dict[str, Argument]`** creates a new map with `is_keyword_only=True`.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-def search(term: str, *, limit=25):
-    return term, limit
-
-
-signature = ReflectDependencies(search).callableSignature()
-assert signature.getResolved() is signature.resolved
-assert signature.getUnresolved() is signature.unresolved
-assert signature.getAllOrdered() is signature.ordered
-assert list(signature.getPositionalOnly()) == ["term"]
-assert list(signature.getKeywordOnly()) == ["limit"]
-assert signature.getKeywordOnly()["limit"] is signature.ordered["limit"]
-```
 
 ### Copies and iteration
 
@@ -510,29 +245,6 @@ assert signature.getKeywordOnly()["limit"] is signature.ordered["limit"]
 <a id="signature-method-arguments"></a>
 **`arguments(self) -> dict_items[str, Argument]`** returns the live `ordered.items()` view, iterable as `(name, Argument)` pairs in declaration order.
 
-```python
-from orionis.introspection import ReflectDependencies
-
-
-def search(term: str, *, limit=25):
-    return term, limit
-
-
-signature = ReflectDependencies(search).callableSignature()
-all_copy = signature.toDict()
-resolved_copy = signature.resolvedToDict()
-unresolved_copy = signature.unresolvedToDict()
-assert all_copy is not signature.ordered
-assert resolved_copy is not signature.resolved
-assert unresolved_copy is not signature.unresolved
-assert all_copy["limit"] is signature.ordered["limit"]
-all_copy.pop("term")
-assert "term" in signature.ordered
-assert [(name, argument.resolved) for name, argument in signature.arguments()] == [
-    ("term", False),
-    ("limit", True),
-]
-```
 
 <a id="signature-method-getfields"></a>
 ### Inherited getFields
@@ -543,56 +255,15 @@ getFields(self, *, include_dynamic: bool = False) -> list[dict[str, Any]]
 
 Inherited from `BaseEntity`. Describes **the dataclass fields of `Signature`**, not the callable's parameters. Each entry contains `name`, `types`, `default` and `metadata`. Use `arguments()` to iterate parameters.
 
-```python
-from orionis.introspection.dependencies.entities.signature import Signature
-
-
-signature = Signature(resolved={}, unresolved={}, ordered={})
-fields = signature.getFields()
-assert [field["name"] for field in fields] == ["resolved", "unresolved", "ordered"]
-assert all(set(field) == {"name", "types", "default", "metadata"} for field in fields)
-```
 
 ## Dependency injection
 
 These utilities do not require application startup. `Argument` and `Signature` are data records constructed with explicit values. `ReflectDependencies` needs a target for each inspection; injecting its contract does not automatically provide a target.
 
-A component that needs inspection can receive an application service that constructs the reflector for its selected target. This example combines constructor and method injection with the container's real APIs:
-
-```python
-from orionis.container.container import Container
-from orionis.introspection import ReflectDependencies
-from orionis.introspection.dependencies.entities.signature import Signature
-from orionis.test import TestCase
+A component that needs inspection can receive an application service that constructs the reflector for its selected target. The introductory case invokes the shared `describe_report` function through the current application; the complete case below separately verifies dependency metadata.
 
 
-class SignatureReader:
-    def inspect(self, target) -> Signature:
-        return ReflectDependencies(target).callableSignature()
-
-
-class ImportService:
-    def __init__(self, reader: SignatureReader):
-        self.reader = reader
-
-    def describe(self, reader: SignatureReader, *, target):
-        return reader.inspect(target)
-
-
-def import_users(source: str, *, batch_size=100):
-    return source, batch_size
-
-
-class SignatureInjectionTest(TestCase):
-    async def testConstructorAndMethodInjection(self):
-        container = Container()
-        service = await container.make(ImportService)
-        self.assertIsInstance(service.reader, SignatureReader)
-        signature = await container.call(service, "describe", target=import_users)
-        self.assertEqual(list(signature.ordered), ["source", "batch_size"])
-```
-
-Save this case in the application's [Testing](/en/testing) directory. The container constructs `SignatureReader` as a concrete dependency; reflection only describes `import_users`. The function is not executed during inspection.
+Save the complete case below in the indicated [Testing](/en/testing) directory. Inspecting `describe_report` does not execute it; execution is a distinct operation owned by the caller.
 
 ### Relationship to actual resolution
 
@@ -601,3 +272,64 @@ The container prepares plans using these `Argument` objects. When invoking a com
 The container's constructor path also resolves some class-local references. A reference that remains pending in this reflector does not necessarily describe the final result of every framework invocation path. Likewise, `resolved=True` does not turn a union or arbitrary typing alias into a constructible service.
 
 See [Schemas and validation](/en/validation) for schema usage in supported contexts, and [Application and Container](/en/application/container) for registration, scopes and component invocation.
+
+
+## Complete example inside the existing application
+
+First save the shared `app/services/introspection_examples.py` module shown in [the introduction](/en/utilities/introspection#shared-application-module). It contains the importable classes and functions used by this case. If those names already exist in your project, choose different names and adjust imports; do not overwrite existing code.
+
+```python title="tests/introspection_docs/test_dependencies_and_discovery.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Check dependencies and discovery within the existing application."""
+
+from orionis.test import TestCase
+import inspect
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import (
+    ReportService,
+    describe_report,
+    named_inputs,
+)
+
+
+class TestIntrospectionDependenciesAndDiscovery(TestCase):
+    """Verify the documented dependencies and discovery workflow."""
+
+    def testBehavior(self) -> None:
+        """Check metadata and preserve the state owned by this example.
+
+        Returns
+        -------
+        None
+            Complete the reflection assertions and restore any local mutation.
+        """
+        signature = ReflectDependencies(describe_report).callableSignature()
+        self.assertEqual(list(signature.getAllOrdered()), ["service", "label", "limit"])
+        self.assertEqual(list(signature.getResolved()), ["service", "limit"])
+        self.assertEqual(list(signature.getUnresolved()), ["label"])
+        self.assertIs(signature.getResolved()["service"].type, ReportService)
+        self.assertIs(
+            signature.getResolved()["service"].default, inspect.Parameter.empty,
+        )
+        self.assertEqual(list(signature.getPositionalOnly()), ["service", "label"])
+        self.assertEqual(list(signature.getKeywordOnly()), ["limit"])
+        self.assertFalse(signature.noArgumentsRequired())
+        copy = signature.toDict()
+        self.assertIsNot(copy, signature.getAllOrdered())
+        bound = ReflectDependencies(ReportService()).methodSignature("render")
+        self.assertNotIn("self", bound.ordered)
+        self.assertEqual(list(bound.ordered), ["label"])
+        ordinary = ReflectDependencies(named_inputs).callableSignature()
+        self.assertEqual(list(ordinary.ordered), ["self", "cls"])
+        bound_class = ReflectDependencies(ReportService.displayName).callableSignature()
+        self.assertTrue(bound_class.noArgumentsRequired())
+```
+
+Run the case using the same application’s CLI:
+
+```shell
+uv run orionis tests --start-dir tests/introspection_docs/test_dependencies_and_discovery.py --no-panel --verbosity 1
+```
+
+It should execute **one passing case**. The CLI provides the application and its services; `unittest.main()` does not perform that startup. The case inspects known code, keeps source in importable files and restores its mutations. Do not use reflection to accept or execute client-supplied code.

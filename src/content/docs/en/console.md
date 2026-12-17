@@ -5,109 +5,227 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis console exposes application operations as commands with typed arguments, help, interactive output and dependency injection. **Reactor** executes them. The **scheduler** decides when to execute scheduled commands through the public **`Schedule`** facade.
+The console exposes application operations as **commands**: each signature selects a handler, its arguments are validated and the container injects its services. **Reactor** discovers and executes commands. The **scheduler** schedules their execution through the **`Schedule`** facade and a dedicated process.
 
-`Scheduler` is the conventional name of the application class extending `BaseScheduler`; it is not the exported facade name. Its configuration belongs in `config/scheduler.py`. `config/queue.py` configures [Queues](/en/queues), whose job storage and workers have a different lifecycle.
+This section uses **Orionis 1.16.0, Python 3.14 or later and your existing application**. Keep its environment, dependencies, `APP_KEY`, routes, providers and data. Examples add modules to the current project; the CLI and native test runner own its lifecycle.
+
+`Scheduler` is a conventional name for an application class extending `BaseScheduler`; the public facade is `Schedule`. Its configuration lives in `config/scheduler.py`. [Queues](/en/queues) use `config/queue.py`: persisting a job and scheduling a command are separate operations.
 
 ## Run the CLI
 
-From the project root, use either alternative with the project's dependencies available:
+Open a terminal at the application root containing `pyproject.toml` and `bootstrap/app.py`, then run:
 
 ```shell
-orionis list
-```
-
-```shell
-python -B reactor list
-```
-
-If you use uv to select the project environment:
-
-```shell
+uv run orionis about
 uv run orionis list
-uv run python -B reactor list
+uv run orionis make:console-command --help
 ```
 
-The `orionis` executable imports `bootstrap.app` from the current directory and calls the application without requiring a `reactor` file. The second alternative uses that local file. Both access the same registry and execution lifecycle; the direct command also disables bytecode writing in its process and sets this preference for child interpreters.
+`about` identifies the installed package; `list` shows this application's registry. A signature's help describes its arguments before executing its handler, although the CLI still loads bootstrap. Check that the selected environment belongs to the project.
+
+The `orionis` executable loads `bootstrap.app` from the current directory and dispatches the application; it requires no `reactor` file. If your project retains that compatibility entrypoint, `uv run python reactor list` uses its wrapper. These guides recommend **`uv run orionis ...`**. You can also use `orionis ...` in an already activated virtual environment.
+
+Before adding commands, inspect `bootstrap/app.py`: discovery uses `app_console_commands` (normally `app/console/commands`) and fluent routes need a file registered through `withRouting(console=...)`. Custom paths take precedence. If this context is missing, see [bootstrap:console](/en/console/built-in-bootstrap#command-bootstrap-console); retain the application's other registrations.
+
+If you see `Could not load bootstrap.app from this project`, return to the root and check that `bootstrap/app.py` exports the created application. Do not work around the error by constructing another application in each command. See [startup and lifecycle](/en/getting-started/architecture-and-lifecycle).
 
 <a id="cli-syntax"></a>
 
 ## Syntax, help and exit codes
 
 ```text
-orionis <signature> [arguments] [options]
-python -B reactor <signature> [arguments] [options]
+uv run orionis <signature> [arguments] [options]
 ```
 
-With no signature, or with `-h` / `--help` in its position, the command list is displayed. For an operation's help, append `--help` after its signature:
+Without a signature, or with initial `-h` / `--help`, the list is displayed. After a signature, `--help` inspects that operation. Positional values follow declaration order; long options cannot be abbreviated. Each command declares its flags: inspect its help before using `--force`, `--quiet` or other options.
 
-```shell
-orionis make:console-command --help
-python -B reactor make:console-command --help
-```
+| Result | Behavior |
+| --- | --- |
+| The handler returns `0` or a non-integer value | Reactor returns `0`. Always return an explicit `int` in your commands. |
+| The handler returns another integer | Reactor preserves that status and records the failed result. |
+| Reactor handles an ordinary exception | Returns `1` and presents diagnostics. A bootstrap or infrastructure failure can propagate outside this flow. |
+| `argparse` help or input error | Raises `SystemExit(0)` or normally `SystemExit(2)`. In a terminal this becomes the process status. |
+| Cancellation or interruption | Does not indicate success; handling depends on the runtime and command. |
 
-Positional arguments follow declaration order; options use each command's flags. Long-option abbreviation is disabled. There is no universal set of flags such as `--quiet` or `--force`: inspect the specific command's help.
+A `bool` is an `int` subtype in Python: returning `True` produces status `1`. Use `return 0` for success. The [built-in command reference](/en/console/built-in-commands) explains specific effects and statuses. For automation, check the process status (`$LASTEXITCODE` in PowerShell or `$?` in a POSIX shell).
 
-Status `0` normally means execution completed successfully; a command can return another integer for a business outcome. Parser errors normally produce `2`; an exception handled by Reactor produces `1`. Some built-in commands catch their errors without returning a nonzero code; these differences are documented in [the catalog](/en/console/built-in-commands).
+<a id="create-first-command"></a>
 
 ## Create and run your first command
 
-Generate the file and open `app/console/commands/greet_command.py`:
+Choose a signature absent from `list`. This generator creates `app/console/commands/docs_greet_command.py` with the default paths:
 
 ```shell
-orionis make:console-command greet --signature app:greet
+uv run orionis make:console-command docs_greet --signature docs:greet --description "Greet a person up to three times."
 ```
 
-```shell
-python -B reactor make:console-command greet --signature app:greet
-```
-
-Replace the unimplemented body with this complete module:
+The generator preserves existing files. If you already created this example, edit its module instead of generating it again. Replace the generated content with this complete module:
 
 ```python
+# ruff: noqa: PLR2004
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Expose a bounded greeting through the existing application's CLI."""
+
 from typing import ClassVar
+
 from orionis.console import Argument
 from orionis.console.base import BaseCommand
 
 
-class GreetCommand(BaseCommand):
-    signature = "app:greet"
-    description = "Print a greeting."
-    timestamps = False
+class DocsGreetCommand(BaseCommand):
+    """Print a greeting without changing application data."""
+
+    signature: str = "docs:greet"
+    description: str = "Greet a person up to three times."
+    timestamps: bool = False
     arguments: ClassVar[list[Argument]] = [
-        Argument(name_or_flags="name", type_=str),
+        Argument(name_or_flags="name", type_=str, help="Name to greet."),
+        Argument(
+            name_or_flags=("--times", "-n"),
+            type_=int,
+            default=1,
+            help="Number of greetings, from 1 to 3.",
+        ),
     ]
 
     async def handle(self) -> int:
-        self.writeLine(f"Hello, {self.getArgument('name')}!")
+        """Validate the repetition count and print each greeting.
+
+        Returns
+        -------
+        int
+            Return zero after printing, or two for a count outside 1 through 3.
+        """
+        count = self.getArgument("times")
+        if not 1 <= count <= 3:
+            self.error("--times must be between 1 and 3.", timestamp=False)
+            return 2
+        name = self.getArgument("name")
+        for _ in range(count):
+            self.writeLine(f"Hello, {name}!")
         return 0
 ```
 
 ```shell
-orionis app:greet Ada
-python -B reactor app:greet Ada
+uv run orionis docs:greet --help
+uv run orionis docs:greet Ada --times 2
 ```
 
-The loader discovers the class through its configured path. The parser supplies `name`, Reactor constructs the command and `handle()` writes `Hello, Ada!`. See [creation and injection](/en/console/creating-commands) for constructors, services, conventions and error handling.
+The second invocation prints two `Hello, Ada!` lines and returns `0`. The parser converts `--times` to an integer; `--times many` exits with `2` before entering the handler. `--times 0` reaches the handler, which rejects the range with `2`. This command does not change business data.
+
+The loader imports the class from the configured directory. You do not also need a route registration for discovery. Reactor creates an instance inside its scope, supplies values through `getArgument()` and invokes `handle()`. In a `BaseCommand` class, method parameters are reserved for injected services. See [creation and injection](/en/console/creating-commands#complete-command) for an example with services and several arguments.
+
+<a id="test-the-command-in-the-application"></a>
+
+## Optional check: Test the command in the application
+
+Save this module as `tests/console_docs/test_console_greeting.py`. The native runner injects `IReactor` and uses the project's real registry; you do not need a second test application or an event loop:
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+# Use Orionis native TestCase assertions without adding a pytest dependency.
+"""Check the greeting through the existing application's command registry."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+
+from orionis.console.core.contracts.reactor import IReactor
+from orionis.test import TestCase
+
+
+class TestConsoleGreeting(TestCase):
+    """Verify command discovery, output and input failures."""
+
+    async def testGreeting(self, reactor: IReactor) -> None:
+        """Execute the registered command with valid CLI tokens.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Dispatcher injected by the native application test runner.
+
+        Returns
+        -------
+        None
+            Assert the status and the exact two output lines.
+        """
+        self.assertTrue(await reactor.hasCommand("docs:greet"))
+        output = StringIO()
+        with redirect_stdout(output):
+            status = await reactor.call("docs:greet", ["Ada", "--times", "2"])
+        self.assertEqual(status, 0)
+        self.assertEqual(output.getvalue().splitlines(), ["Hello, Ada!"] * 2)
+
+    async def testRejectedCount(self, reactor: IReactor) -> None:
+        """Reject an out-of-range count through the command handler.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Dispatcher injected by the native application test runner.
+
+        Returns
+        -------
+        None
+            Assert the business status without printing any greeting.
+        """
+        output = StringIO()
+        with redirect_stdout(output):
+            status = await reactor.call("docs:greet", ["Ada", "--times", "0"])
+        self.assertEqual(status, 2)
+        self.assertNotIn("Hello,", output.getvalue())
+
+    async def testParserFailure(self, reactor: IReactor) -> None:
+        """Retain argparse's SystemExit for malformed input tokens.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Dispatcher injected by the native application test runner.
+
+        Returns
+        -------
+        None
+            Assert parser status two before the handler executes.
+        """
+        with self.assertRaises(SystemExit) as captured:
+            await reactor.call("docs:greet", ["Ada", "--times", "many"])
+        self.assertEqual(captured.exception.code, 2)
+```
+
+```shell
+uv run orionis tests --start-dir tests/console_docs/test_console_greeting.py --no-panel
+```
+
+There are three cases: correct output, handler validation and parser rejection. Stdout capture only isolates the output assertion within the test. `tests` is a dispatch alias for the native `test` runner; if your application declares its own `tests` command, use `uv run orionis test` with the same options.
 
 ## From commands to scheduling
 
 ```mermaid
 flowchart TD
     accTitle: Manual commands and scheduled tasks
-    A[Terminal or async component] --> R[Reactor]
-    B[Application Scheduler class] --> S[Schedule: register calendar and listeners]
+    A[Terminal: uv run orionis] --> R[Reactor]
+    B[Application Scheduler] --> S[Schedule: calendar and listeners]
     S --> P[Active schedule:work process]
     P --> R
+    C[Async component: await Reactor.call] --> R
     R --> L[Loader and parser]
     L --> D[Scope and container]
     D --> H[Command handler]
     H --> O[Exit code and diagnostics]
 ```
 
-A command can run manually, through `await Reactor.call(...)` or from a scheduled task. Configuring a calendar does not start a consumer process. The native `schedule:work` command keeps the scheduler active; `schedule:list` inspects it. There is no native `schedule:run` command.
+For a recurring operation, complete [the scheduler example](/en/console/task-scheduling), add its class through `withScheduler(...)` in the existing bootstrap and inspect the calendar:
 
-Task events belong to the scheduler: manual Reactor calls do not automatically trigger those listeners. Differences between nonzero returns, exceptions, missed execution and instance limits are explained under [events](/en/console/scheduler-listeners).
+```shell
+uv run orionis schedule:list
+uv run orionis schedule:work
+```
+
+The second command remains active until you stop it; use a supervised process to keep scheduling available. Declaring frequencies does not create a daemon. There is no native `schedule:run` command. If you choose a SQL store, configure and prepare its tables as described in [configuration](/en/console/scheduler-configuration).
+
+Manual Reactor calls do not activate task listeners. APScheduler treats an execution returning `1` as a completed execution carrying that value: `onSuccess` must inspect `event.retval` to distinguish a business failure. See [listeners](/en/console/scheduler-listeners) for exceptions, missed runs and concurrency limits.
 
 ## Guide map
 

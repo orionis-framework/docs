@@ -11,14 +11,10 @@ La clase hereda de `Hub`. Solo los métodos de instancia marcados con `@remote` 
 
 ## Generar un hub con el CLI
 
-Desde la raíz del proyecto, utiliza una de estas alternativas:
+Implementa la operación en un hub de tu aplicación. Si necesitas una clase nueva y su archivo de destino está libre, el generador siguiente es opcional; un hub existente solo necesita el método correspondiente y su registro de ruta.
 
 ```bash
-python -B reactor make:realtime-hub chat
-```
-
-```bash
-orionis make:realtime-hub chat
+uv run orionis make:realtime-hub chat
 ```
 
 El único argumento es `name`, obligatorio. Con `chat` y las rutas predeterminadas se crea `app/realtime/hubs/chat_hub.py`, con este contenido exacto:
@@ -49,7 +45,7 @@ class ChatHub(Hub):
 
 `ChatHub` hereda de `Hub`. Su única operación remota es `echo`: recibe un `str` validado y devuelve el mismo texto en una `completion`. La aceptación y el ciclo de conexión corresponden al runtime Realtime.
 
-El generador crea los directorios que falten. Si el archivo ya existe, informa un error y lo conserva; no dispone de `--force` ni otros flags propios. Consulta `python -B reactor make:realtime-hub --help` o `orionis make:realtime-hub --help`. El capítulo de [rutas y ciclo de vida](/es/realtime/routing-and-lifecycle) detalla nombres, subdirectorios y rutas de salida configurables.
+El generador crea los directorios que falten. Si el archivo ya existe, informa un error y lo conserva. Consulta las opciones disponibles con `uv run orionis make:realtime-hub --help`. El capítulo de [rutas y ciclo de vida](/es/realtime/routing-and-lifecycle) detalla nombres, subdirectorios y rutas de salida configurables.
 
 Llamar `chat` al componente no genera un chat completo: el stub no añade salas, difusión ni historial. El [chat con salas](/es/realtime/chat) amplía esta clase para implementar esas operaciones.
 
@@ -88,28 +84,41 @@ El resultado es:
 {"type":"completion","id":"echo-1","result":"Hola"}
 ```
 
-El [cliente JavaScript](/es/realtime/protocol-and-streaming) muestra cómo esperar `ready` y correlacionar la respuesta.
+El [cliente JavaScript](/es/realtime/javascript-client) muestra cómo esperar `ready` y correlacionar la respuesta.
 
 ### Personalizar un hub: aliases y valores predeterminados
 
 Para reproducir el siguiente ejemplo, genera otro componente:
 
 ```bash
-python -B reactor make:realtime-hub math
+uv run orionis make:realtime-hub math
 ```
 
-Su equivalente es `orionis make:realtime-hub math`. Sustituye el contenido generado en `app/realtime/hubs/math_hub.py` por:
+Utiliza la clase completa siguiente en un `math_hub.py` nuevo y aún sin uso, o integra su operación `add()` en un hub existente de la aplicación. Conserva los métodos actuales y ajusta el registro si eliges otra clase.
 
 ```python
 from orionis.realtime import Hub, remote
 
 
 class MathHub(Hub):
-
-    __slots__ = ()
+    """Expose a typed addition operation."""
 
     @remote(name="sum")
     async def add(self, first: int, second: int = 2) -> int:
+        """Add the supplied integer arguments.
+
+        Parameters
+        ----------
+        first : int
+            First integer supplied by the client.
+        second : int
+            Second integer, using the declared default when omitted.
+
+        Returns
+        -------
+        int
+            Sum of the validated arguments.
+        """
         return first + second
 ```
 
@@ -134,17 +143,16 @@ La respuesta es `{"type":"completion","id":"sum-1","result":5}`: `second` conser
 
 Anota todos los parámetros remotos. Orionis separa los datos enviados por el cliente de los servicios del contenedor.
 
-Los datos admiten tipos compatibles con `msgspec`: escalares como `str`, `int`, `float` y `bool`; colecciones tipadas; enums; schemas/estructuras; y otros tipos soportados como fechas, `UUID` o `Decimal`. La conversión y validación ocurren antes del método. No se lee un body HTTP para resolver la invocación.
+Se admiten métodos de instancia síncronos y asíncronos. El trabajo síncrono se ejecuta en el event loop, por lo que las operaciones bloqueantes deben delegarse a un servicio o executor apropiado. Los datos admiten tipos compatibles con `msgspec`: escalares como `str`, `int`, `float` y `bool`; colecciones tipadas; enums; schemas/estructuras; y otros tipos soportados como fechas, `UUID` o `Decimal`. La conversión y validación ocurren antes del método. No se lee un body HTTP para resolver la invocación.
 
-Los valores predeterminados hacen opcional un argumento. Los parámetros después de `*` solo pueden enviarse mediante `kwargs`:
+Los tipos son estrictos por defecto. Utiliza metadata `Coerce()` explícita en el campo o parámetro que necesite conversión. También se validan los valores predeterminados. Una anotación nullable necesita un argumento salvo que tenga un valor predeterminado. Los valores predeterminados hacen opcional un argumento. Los parámetros después de `*` solo pueden enviarse mediante `kwargs`.
 
 ```python
 from orionis.realtime import Hub, remote
 
 
 class SearchHub(Hub):
-
-    __slots__ = ()
+    """Return a search request with its selected limit."""
 
     @remote
     async def search(
@@ -153,6 +161,20 @@ class SearchHub(Hub):
         *,
         limit: int = 10,
     ) -> dict[str, object]:
+        """Return the search term and requested result limit.
+
+        Parameters
+        ----------
+        term : str
+            Client-supplied search term.
+        limit : int
+            Maximum result count supplied through keyword arguments.
+
+        Returns
+        -------
+        dict[str, object]
+            Search data returned as a protocol value.
+        """
         return {"term": term, "limit": limit}
 ```
 
@@ -176,16 +198,28 @@ from orionis.schemas.fields import Field
 
 
 class ProfileInput(Schema, forbid_unknown_fields=True):
+    """Describe a bounded display name."""
 
     display_name: Field[str, MinLength(2), MaxLength(40)]
 
 
 class ProfileHub(Hub):
-
-    __slots__ = ()
+    """Validate and preview a profile."""
 
     @remote
     async def preview(self, profile: ProfileInput) -> dict[str, str]:
+        """Return the validated preview value.
+
+        Parameters
+        ----------
+        profile : ProfileInput
+            Profile converted and validated before invocation.
+
+        Returns
+        -------
+        dict[str, str]
+            Selected connection or profile values.
+        """
         return {"display_name": profile.display_name}
 ```
 
@@ -205,10 +239,21 @@ Primero crea un servicio concreto en `app/services/message_formatter.py`:
 
 ```python
 class MessageFormatter:
-
-    __slots__ = ()
+    """Normalize text supplied to preview operations."""
 
     def format(self, text: str) -> str:
+        """Trim surrounding whitespace from the message.
+
+        Parameters
+        ----------
+        text : str
+            Client-supplied text to normalize.
+
+        Returns
+        -------
+        str
+            Normalized message text.
+        """
         return text.strip()
 ```
 
@@ -224,14 +269,39 @@ from orionis.realtime import Hub, remote
 
 
 class PreviewHub(Hub):
+    """Demonstrate constructor and method injection."""
 
     __slots__ = ("_formatter",)
 
     def __init__(self, formatter: MessageFormatter) -> None:
+        """Retain the formatter supplied by the container.
+
+        Parameters
+        ----------
+        formatter : MessageFormatter
+            Message formatter resolved from the active container scope.
+
+        Returns
+        -------
+        None
+            Store the formatter for the instance's operations.
+        """
         self._formatter = formatter
 
     @remote
     async def preview(self, text: str) -> str:
+        """Return the validated preview value.
+
+        Parameters
+        ----------
+        text : str
+            Client-supplied text to normalize.
+
+        Returns
+        -------
+        str
+            Normalized message text.
+        """
         return self._formatter.format(text)
 
     @remote
@@ -240,6 +310,20 @@ class PreviewHub(Hub):
         text: str,
         formatter: MessageFormatter,
     ) -> str:
+        """Normalize text with the injected formatter.
+
+        Parameters
+        ----------
+        text : str
+            Client-supplied text to normalize.
+        formatter : MessageFormatter
+            Message formatter resolved from the active container scope.
+
+        Returns
+        -------
+        str
+            Normalized message text.
+        """
         return formatter.format(text)
 ```
 
@@ -303,11 +387,17 @@ from orionis.realtime import Hub, remote
 
 
 class ProjectHub(Hub):
-
-    __slots__ = ()
+    """Expose the project selected by the connection URL."""
 
     @remote
     async def current(self) -> dict[str, int]:
+        """Return the project identifier from the connection route.
+
+        Returns
+        -------
+        dict[str, int]
+            Identifier returned by the operation.
+        """
         project_id = self.context.socket.routeParams()["project_id"]
         return {"project_id": project_id}
 ```
@@ -342,7 +432,7 @@ flowchart TD
     M --> N["Cerrar socket y liberar scope"]
 ```
 
-`onConnect()` corre antes de `ready`. Puede incorporar la conexión a grupos o rechazar el handshake mediante `await self.context.socket.reject(403)`. No necesita llamar `accept()`: el runtime lo hace después si sigue pendiente. Los destinatarios de eventos solo incluyen conexiones listas; aquí todavía no puedes esperar un resultado con `self.clients.caller.invoke(...)`.
+`onConnect()` se ejecuta antes de `ready`. Puede incorporar la conexión a grupos o rechazar el handshake con `await self.context.socket.reject(403)`. El runtime acepta después si la aceptación sigue pendiente. Los destinatarios de eventos solo incluyen conexiones listas. Utiliza el hook para preparar el estado de conexión y espera resultados del llamador desde un método remoto posterior a readiness. Limita la inicialización externa con su propio plazo, ya que `invocation_timeout` gobierna las invocaciones remotas.
 
 `onDisconnect(code, reason)` corre después de retirar la conexión del registro y sus grupos. Tiene un límite de cinco segundos; sus fallos se registran sin impedir el intento de cierre. Úsalo para liberar recursos propios de forma idempotente, sin enviar un último evento al cliente desconectado.
 
@@ -350,7 +440,7 @@ Las invocaciones pueden ejecutarse concurrentemente, cada una con su scope y una
 
 ## Respuestas y errores de negocio
 
-Un método devuelve un valor serializable por el protocolo, no una respuesta HTTP como `JSONResponse`. Un schema/estructura compatible, escalar, colección o `None` viaja en `completion`. Un iterable asíncrono produce un stream.
+Un método devuelve datos serializables por el protocolo. Un schema/estructura compatible, escalar, colección o `None` viaja en `completion`. Un iterable asíncrono produce un stream. El runtime Realtime codifica el valor real. Valida expresamente la salida con el validador de schemas cuando sus campos deban satisfacer reglas de salida. La anotación de retorno permite identificar streams declarados.
 
 Para un rechazo de negocio:
 
@@ -360,11 +450,27 @@ from orionis.realtime.errors import RPCError
 
 
 class OrderHub(Hub):
-
-    __slots__ = ()
+    """Demonstrate an application-defined RPC rejection."""
 
     @remote
     async def cancel(self, order_id: int) -> dict[str, int]:
+        """Cancel an order unless its status prevents the operation.
+
+        Parameters
+        ----------
+        order_id : int
+            Client-supplied order identifier.
+
+        Returns
+        -------
+        dict[str, int]
+            Identifier returned by the operation.
+
+        Raises
+        ------
+        RPCError
+            If the example order is already closed.
+        """
         if order_id == 42:
             raise RPCError("order_closed", "This order is already closed")
         return {"cancelled": order_id}

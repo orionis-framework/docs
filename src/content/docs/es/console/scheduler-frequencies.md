@@ -7,16 +7,34 @@ lastUpdated: false
 
 `Schedule.command()` devuelve una tarea fluida que implementa `ITask`. Sus configuradores devuelven la misma instancia (`Self`); los **93 métodos de frecuencia** establecen un trigger y devuelven `bool`, normalmente `True`. Elegir otra frecuencia en la misma instancia sustituye la anterior; no añade un segundo horario.
 
-Los ejemplos de frecuencia de esta página son **alternativas**, para el cuerpo de `tasks()` de este scheduler, después de registrar `reports:build` como se muestra en [Programar tareas](/es/console/task-scheduling):
+Ejecuta primero `uv run orionis docs:scheduled-report 2026-12 --format json` y `uv run orionis schedule:list` desde la aplicación existente. [Programar tareas](/es/console/task-scheduling) contiene el comando completo, su registro en el bootstrap y sus argumentos. Conserva los registros y las otras tareas de tu aplicación.
+
+Los ejemplos de frecuencia de esta página son **alternativas**, para el cuerpo de `tasks()` de este scheduler, después de registrar `docs:scheduled-report` como se muestra en [Programar tareas](/es/console/task-scheduling):
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(self, schedule: ISchedule) -> None:
-        schedule.command("reports:build").dailyAt(2, 30)
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
+        schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).dailyAt(2, 30)
 ```
 
 No pegues todas las alternativas juntas con la misma firma: la agenda usa la firma como clave y la última definición reemplaza la anterior. Todos los horarios usan la zona de `DateTime.getZoneInfo()`, que proviene de la configuración de la aplicación; no existe un setter de zona horaria por tarea en esta API.
@@ -34,13 +52,15 @@ Clase concreta exportada por `orionis.console.fluent`. `args` es obligatorio en 
 `kwargs` pertenece a la entidad y a la salida informativa. El ejecutor programado de Orionis pasa a Reactor **la firma y `args`**, no ese diccionario; usa tokens CLI en `args` para suministrar argumentos u opciones al comando.
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.fluent import Task
 
 
-task = Task("reports:build", args=[], purpose="Daily report")
+task = Task("docs:scheduled-report", args=["2026-12", "--format=json"], purpose="Daily report")
 task.dailyAt(2, 30)
 metadata = task.entity()
-assert metadata.signature == "reports:build"
+assert metadata.signature == "docs:scheduled-report"
 ```
 
 Construir una tarea directamente no la registra en un scheduler. La referencia siguiente permite inspeccionar sus entidades; para ejecutar tareas utiliza `schedule.command()`.
@@ -61,7 +81,7 @@ Construye una entidad `Task` sin registrar ni ejecutar nada. Exige firma y trigg
 
 
 ```python
-task = schedule.command("reports:build")
+task = schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"])
 task.dailyAt(2, 30)
 metadata = task.entity(random_delay=0, max_instances=1, misfire_grace_time=30, coalesce=True)
 assert metadata.max_instances == 1
@@ -80,7 +100,7 @@ Agrupa (`True`) o conserva (`False`) las ejecuciones atrasadas que el trigger en
 
 
 ```python
-schedule.command("reports:build").coalesce(coalesce=False).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).coalesce(coalesce=False).dailyAt(2, 30)
 ```
 
 
@@ -96,7 +116,7 @@ Define cuántos segundos puede llegar tarde una ejecución antes de considerarse
 
 
 ```python
-schedule.command("reports:build").misfireGraceTime(60).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).misfireGraceTime(60).dailyAt(2, 30)
 ```
 
 
@@ -112,7 +132,7 @@ Etiqueta la tarea para su inspección y nombre del job. Exige una cadena no vac�
 
 
 ```python
-schedule.command("reports:build").purpose("Build the daily report").dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).purpose("Build the daily report").dailyAt(2, 30)
 ```
 
 
@@ -128,7 +148,7 @@ Establece el límite inicial en la zona de la aplicación. Debe configurarse ant
 
 
 ```python
-schedule.command("reports:build").startDate(2030, 1, 1, 8, 0, 0).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).startDate(2030, 1, 1, 8, 0, 0).dailyAt(2, 30)
 ```
 
 
@@ -144,7 +164,7 @@ Establece el límite final en la zona de la aplicación; configúralo antes del 
 
 
 ```python
-schedule.command("reports:build").endDate(2030, 12, 31, 23, 59, 59).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).endDate(2030, 12, 31, 23, 59, 59).dailyAt(2, 30)
 ```
 
 
@@ -156,11 +176,11 @@ schedule.command("reports:build").endDate(2030, 12, 31, 23, 59, 59).dailyAt(2, 3
 randomDelay(max_seconds: int=10) -> Self
 ```
 
-Indica un entero entre `0` y `120`. Para un máximo positivo, `randomDelay()` toma una muestra entera entre cero y ese máximo con `secrets.randbelow(max_seconds + 1)`. La muestra fija el retraso máximo en segundos por ejecución para un trigger compatible. Un máximo o una muestra de cero desactiva el jitter de la tarea, incluido el valor global. [Límites y jitter](#límites-y-jitter)
+Muestrea con `secrets.randbelow(max_seconds + 1)` un entero entre `0` y el máximo, y lo usa como límite de jitter del trigger. Exige entero entre `0` y `120`; `0` lo desactiva. El máximo del setter y el valor muestreado no son necesariamente iguales. Los triggers compatibles aplican después su propio retraso aleatorio hasta ese valor.
 
 
 ```python
-schedule.command("reports:build").randomDelay(10).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).randomDelay(10).dailyAt(2, 30)
 ```
 
 
@@ -176,7 +196,7 @@ Limita las ejecuciones simultáneas de esta firma dentro del scheduler. Exige un
 
 
 ```python
-schedule.command("reports:build").maxInstances(1).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).maxInstances(1).dailyAt(2, 30)
 ```
 
 
@@ -192,15 +212,29 @@ Registra un callback para un miembro individual del enum `TaskEvent`. Exige enum
 
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.entities import TaskEvent as TaskEventData
 from orionis.console.enums.events import TaskEvent
 
 
 async def record_execution(event: TaskEventData) -> None:
+    """Record the completed command status.
+
+    Parameters
+    ----------
+    event : TaskEventData
+        Notification data supplied by the scheduler.
+
+    Returns
+    -------
+    None
+        Complete the registration or notification.
+    """
     print(f"{event.signature}: exit code {event.retval}")
 
 
-schedule.command("reports:build").on(TaskEvent.EXECUTED, record_execution).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).on(TaskEvent.EXECUTED, record_execution).dailyAt(2, 30)
 ```
 
 
@@ -216,11 +250,13 @@ Registra los siete hooks de una **instancia** de `BaseTaskListener`, incluidos l
 
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseTaskListener
 
 
 listener = BaseTaskListener()
-schedule.command("reports:build").registerListener(listener).dailyAt(2, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).registerListener(listener).dailyAt(2, 30)
 ```
 
 
@@ -239,7 +275,7 @@ Una ejecución en la fecha indicada, con un horario de fecha única. Fija inicio
 
 
 ```python
-schedule.command("reports:build").onceAt(2030, 6, 10, 9, 30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).onceAt(2030, 6, 10, 9, 30)
 ```
 
 
@@ -258,7 +294,7 @@ Intervalo de segundos transcurridos, no alineado al reloj del minuto. Exige ente
 
 
 ```python
-schedule.command("reports:build").everySeconds(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySeconds(15)
 ```
 
 
@@ -274,7 +310,7 @@ Atajo exacto de `everySeconds(5)`. Comparte su trigger, validación y reglas de 
 
 
 ```python
-schedule.command("reports:build").everyFiveSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveSeconds()
 ```
 
 
@@ -290,7 +326,7 @@ Atajo exacto de `everySeconds(10)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyTenSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTenSeconds()
 ```
 
 
@@ -306,7 +342,7 @@ Atajo exacto de `everySeconds(15)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFifteenSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFifteenSeconds()
 ```
 
 
@@ -322,7 +358,7 @@ Atajo exacto de `everySeconds(20)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyTwentySeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwentySeconds()
 ```
 
 
@@ -338,7 +374,7 @@ Atajo exacto de `everySeconds(25)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyTwentyFiveSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwentyFiveSeconds()
 ```
 
 
@@ -354,7 +390,7 @@ Atajo exacto de `everySeconds(30)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyThirtySeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThirtySeconds()
 ```
 
 
@@ -370,7 +406,7 @@ Atajo exacto de `everySeconds(35)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyThirtyFiveSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThirtyFiveSeconds()
 ```
 
 
@@ -386,7 +422,7 @@ Atajo exacto de `everySeconds(40)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFortySeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFortySeconds()
 ```
 
 
@@ -402,7 +438,7 @@ Atajo exacto de `everySeconds(45)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFortyFiveSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFortyFiveSeconds()
 ```
 
 
@@ -418,7 +454,7 @@ Atajo exacto de `everySeconds(50)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFiftySeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiftySeconds()
 ```
 
 
@@ -434,7 +470,7 @@ Atajo exacto de `everySeconds(55)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFiftyFiveSeconds()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiftyFiveSeconds()
 ```
 
 
@@ -453,7 +489,7 @@ Intervalo de minutos transcurridos. Exige entero positivo. Puede cruzar horas si
 
 
 ```python
-schedule.command("reports:build").everyMinutes(7)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyMinutes(7)
 ```
 
 
@@ -465,11 +501,11 @@ schedule.command("reports:build").everyMinutes(7)
 everyMinuteAt(seconds: int) -> bool
 ```
 
-Calendario cron: cada minuto en el segundo indicado (`0..59`). A diferencia de `everySeconds(60)`, alinea el momento con el reloj. Una muestra positiva del retraso de la tarea produce `ValueError` para este horario exacto.
+Calendario cron: cada minuto en el segundo indicado (`0..59`). A diferencia de `everySeconds(60)`, alinea el momento con el reloj. Este selector exacto ignora el jitter heredado y rechaza un límite positivo muestreado por tarea.
 
 
 ```python
-schedule.command("reports:build").everyMinuteAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyMinuteAt(15)
 ```
 
 
@@ -481,11 +517,11 @@ schedule.command("reports:build").everyMinuteAt(15)
 everyMinutesAt(minutes: int, seconds: int) -> bool
 ```
 
-Calendario cron con `minute="*/minutes"` y segundo fijo (`0..59`). `minutes` debe ser positivo y su paso debe ser válido para el campo cron; se reinicia dentro de cada hora. Por ejemplo, un paso de `25` produce minutos `00`, `25` y `50`, no intervalos continuos de 25 minutos. Una muestra positiva del retraso de la tarea produce `ValueError` para este horario exacto.
+Calendario cron con `minute="*/minutes"` y segundo fijo (`0..59`). `minutes` debe ser positivo y su paso debe ser válido para el campo cron; se reinicia dentro de cada hora. Por ejemplo, un paso de `25` produce minutos `00`, `25` y `50`, no intervalos continuos de 25 minutos. Este selector exacto ignora el jitter heredado y rechaza un límite positivo muestreado por tarea.
 
 
 ```python
-schedule.command("reports:build").everyMinutesAt(10, 15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyMinutesAt(10, 15)
 ```
 
 
@@ -501,7 +537,7 @@ Atajo exacto de `everyMinutes(5)`. Comparte su trigger, validación y reglas de 
 
 
 ```python
-schedule.command("reports:build").everyFiveMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveMinutes()
 ```
 
 
@@ -513,11 +549,11 @@ schedule.command("reports:build").everyFiveMinutes()
 everyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(5, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(5, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFiveMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveMinutesAt(15)
 ```
 
 
@@ -533,7 +569,7 @@ Atajo exacto de `everyMinutes(10)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyTenMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTenMinutes()
 ```
 
 
@@ -545,11 +581,11 @@ schedule.command("reports:build").everyTenMinutes()
 everyTenMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(10, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(10, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyTenMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTenMinutesAt(15)
 ```
 
 
@@ -565,7 +601,7 @@ Atajo exacto de `everyMinutes(15)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFifteenMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFifteenMinutes()
 ```
 
 
@@ -577,11 +613,11 @@ schedule.command("reports:build").everyFifteenMinutes()
 everyFifteenMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(15, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(15, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFifteenMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFifteenMinutesAt(15)
 ```
 
 
@@ -597,7 +633,7 @@ Atajo exacto de `everyMinutes(20)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyTwentyMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwentyMinutes()
 ```
 
 
@@ -609,11 +645,11 @@ schedule.command("reports:build").everyTwentyMinutes()
 everyTwentyMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(20, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(20, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyTwentyMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwentyMinutesAt(15)
 ```
 
 
@@ -629,7 +665,7 @@ Atajo exacto de `everyMinutes(25)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyTwentyFiveMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwentyFiveMinutes()
 ```
 
 
@@ -641,11 +677,11 @@ schedule.command("reports:build").everyTwentyFiveMinutes()
 everyTwentyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(25, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(25, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyTwentyFiveMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwentyFiveMinutesAt(15)
 ```
 
 
@@ -661,7 +697,7 @@ Atajo exacto de `everyMinutes(30)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyThirtyMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThirtyMinutes()
 ```
 
 
@@ -673,11 +709,11 @@ schedule.command("reports:build").everyThirtyMinutes()
 everyThirtyMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(30, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(30, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyThirtyMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThirtyMinutesAt(15)
 ```
 
 
@@ -693,7 +729,7 @@ Atajo exacto de `everyMinutes(35)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyThirtyFiveMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThirtyFiveMinutes()
 ```
 
 
@@ -705,11 +741,11 @@ schedule.command("reports:build").everyThirtyFiveMinutes()
 everyThirtyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(35, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(35, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyThirtyFiveMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThirtyFiveMinutesAt(15)
 ```
 
 
@@ -725,7 +761,7 @@ Atajo exacto de `everyMinutes(40)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFortyMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFortyMinutes()
 ```
 
 
@@ -737,11 +773,11 @@ schedule.command("reports:build").everyFortyMinutes()
 everyFortyMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(40, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(40, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFortyMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFortyMinutesAt(15)
 ```
 
 
@@ -757,7 +793,7 @@ Atajo exacto de `everyMinutes(45)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFortyFiveMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFortyFiveMinutes()
 ```
 
 
@@ -769,11 +805,11 @@ schedule.command("reports:build").everyFortyFiveMinutes()
 everyFortyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(45, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(45, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFortyFiveMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFortyFiveMinutesAt(15)
 ```
 
 
@@ -789,7 +825,7 @@ Atajo exacto de `everyMinutes(50)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFiftyMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiftyMinutes()
 ```
 
 
@@ -801,11 +837,11 @@ schedule.command("reports:build").everyFiftyMinutes()
 everyFiftyMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(50, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(50, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFiftyMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiftyMinutesAt(15)
 ```
 
 
@@ -821,7 +857,7 @@ Atajo exacto de `everyMinutes(55)`. Comparte su trigger, validación y reglas de
 
 
 ```python
-schedule.command("reports:build").everyFiftyFiveMinutes()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiftyFiveMinutes()
 ```
 
 
@@ -833,11 +869,11 @@ schedule.command("reports:build").everyFiftyFiveMinutes()
 everyFiftyFiveMinutesAt(seconds: int) -> bool
 ```
 
-Llama a `everyMinutesAt(55, seconds)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyMinutesAt(55, 15)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFiftyFiveMinutesAt(15)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiftyFiveMinutesAt(15)
 ```
 
 
@@ -856,7 +892,7 @@ Intervalo transcurrido de una hora. No significa necesariamente la hora en punto
 
 
 ```python
-schedule.command("reports:build").hourly()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).hourly()
 ```
 
 
@@ -872,7 +908,7 @@ Calendario cron: cada hora en el minuto (`0..59`) y segundo (`0..59`) indicados.
 
 
 ```python
-schedule.command("reports:build").hourlyAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).hourlyAt(30, 0)
 ```
 
 
@@ -888,7 +924,7 @@ Calendario cron para horas `1, 3, 5, …, 23`, en minuto y segundo cero. Útil p
 
 
 ```python
-schedule.command("reports:build").everyOddHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyOddHours()
 ```
 
 
@@ -904,7 +940,7 @@ Calendario cron para horas `0, 2, 4, …, 22`, en minuto y segundo cero.
 
 
 ```python
-schedule.command("reports:build").everyEvenHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyEvenHours()
 ```
 
 
@@ -920,7 +956,7 @@ Intervalo de horas transcurridas; exige un entero positivo. El inicio y los camb
 
 
 ```python
-schedule.command("reports:build").everyHours(3)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyHours(3)
 ```
 
 
@@ -936,7 +972,7 @@ Calendario cron con `hour="*/hours"`, minuto y segundo fijos (`0..59`). Se reini
 
 
 ```python
-schedule.command("reports:build").everyHoursAt(3, 20, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyHoursAt(3, 20, 0)
 ```
 
 
@@ -952,7 +988,7 @@ Atajo exacto de `everyHours(2)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everyTwoHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwoHours()
 ```
 
 
@@ -968,7 +1004,7 @@ Atajo exacto de `everyHoursAt(2, 30, 0)`. Comparte su trigger, validación y reg
 
 
 ```python
-schedule.command("reports:build").everyTwoHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwoHoursAt(30, 0)
 ```
 
 
@@ -984,7 +1020,7 @@ Atajo exacto de `everyHours(3)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everyThreeHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThreeHours()
 ```
 
 
@@ -996,11 +1032,11 @@ schedule.command("reports:build").everyThreeHours()
 everyThreeHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(3, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(3, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyThreeHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThreeHoursAt(30, 0)
 ```
 
 
@@ -1016,7 +1052,7 @@ Atajo exacto de `everyHours(4)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everyFourHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFourHours()
 ```
 
 
@@ -1028,11 +1064,11 @@ schedule.command("reports:build").everyFourHours()
 everyFourHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(4, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(4, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFourHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFourHoursAt(30, 0)
 ```
 
 
@@ -1048,7 +1084,7 @@ Atajo exacto de `everyHours(5)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everyFiveHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveHours()
 ```
 
 
@@ -1060,11 +1096,11 @@ schedule.command("reports:build").everyFiveHours()
 everyFiveHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(5, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(5, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFiveHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveHoursAt(30, 0)
 ```
 
 
@@ -1080,7 +1116,7 @@ Atajo exacto de `everyHours(6)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everySixHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySixHours()
 ```
 
 
@@ -1092,11 +1128,11 @@ schedule.command("reports:build").everySixHours()
 everySixHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(6, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(6, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everySixHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySixHoursAt(30, 0)
 ```
 
 
@@ -1112,7 +1148,7 @@ Atajo exacto de `everyHours(7)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everySevenHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySevenHours()
 ```
 
 
@@ -1124,11 +1160,11 @@ schedule.command("reports:build").everySevenHours()
 everySevenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(7, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(7, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everySevenHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySevenHoursAt(30, 0)
 ```
 
 
@@ -1144,7 +1180,7 @@ Atajo exacto de `everyHours(8)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everyEightHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyEightHours()
 ```
 
 
@@ -1156,11 +1192,11 @@ schedule.command("reports:build").everyEightHours()
 everyEightHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(8, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(8, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyEightHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyEightHoursAt(30, 0)
 ```
 
 
@@ -1176,7 +1212,7 @@ Atajo exacto de `everyHours(9)`. Comparte su trigger, validación y reglas de ca
 
 
 ```python
-schedule.command("reports:build").everyNineHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyNineHours()
 ```
 
 
@@ -1188,11 +1224,11 @@ schedule.command("reports:build").everyNineHours()
 everyNineHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(9, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(9, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyNineHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyNineHoursAt(30, 0)
 ```
 
 
@@ -1208,7 +1244,7 @@ Atajo exacto de `everyHours(10)`. Comparte su trigger, validación y reglas de c
 
 
 ```python
-schedule.command("reports:build").everyTenHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTenHours()
 ```
 
 
@@ -1220,11 +1256,11 @@ schedule.command("reports:build").everyTenHours()
 everyTenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(10, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(10, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyTenHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTenHoursAt(30, 0)
 ```
 
 
@@ -1240,7 +1276,7 @@ Atajo exacto de `everyHours(11)`. Comparte su trigger, validación y reglas de c
 
 
 ```python
-schedule.command("reports:build").everyElevenHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyElevenHours()
 ```
 
 
@@ -1252,11 +1288,11 @@ schedule.command("reports:build").everyElevenHours()
 everyElevenHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(11, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(11, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyElevenHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyElevenHoursAt(30, 0)
 ```
 
 
@@ -1272,7 +1308,7 @@ Atajo exacto de `everyHours(12)`. Comparte su trigger, validación y reglas de c
 
 
 ```python
-schedule.command("reports:build").everyTwelveHours()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwelveHours()
 ```
 
 
@@ -1284,11 +1320,11 @@ schedule.command("reports:build").everyTwelveHours()
 everyTwelveHoursAt(minute: int, second: int=0) -> bool
 ```
 
-Llama a `everyHoursAt(12, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyHoursAt(12, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyTwelveHoursAt(30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwelveHoursAt(30, 0)
 ```
 
 
@@ -1307,7 +1343,7 @@ Calendario cron todos los días a `00:00:00` en la zona de la aplicación.
 
 
 ```python
-schedule.command("reports:build").daily()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).daily()
 ```
 
 
@@ -1323,7 +1359,7 @@ Calendario cron diario con hora `0..23`, minuto y segundo `0..59`. Útil para pr
 
 
 ```python
-schedule.command("reports:build").dailyAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).dailyAt(2, 30, 0)
 ```
 
 
@@ -1339,7 +1375,7 @@ Intervalo de días transcurridos; exige un entero positivo. No es el calendario 
 
 
 ```python
-schedule.command("reports:build").everyDays(3)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyDays(3)
 ```
 
 
@@ -1355,7 +1391,7 @@ Calendario cron con `day="*/days"`, hora `0..23`, minuto y segundo `0..59`. Cuen
 
 
 ```python
-schedule.command("reports:build").everyDaysAt(3, 2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyDaysAt(3, 2, 30, 0)
 ```
 
 
@@ -1371,7 +1407,7 @@ Atajo exacto de `everyDays(2)`. Comparte su trigger, validación y reglas de cal
 
 
 ```python
-schedule.command("reports:build").everyTwoDays()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwoDays()
 ```
 
 
@@ -1383,11 +1419,11 @@ schedule.command("reports:build").everyTwoDays()
 everyTwoDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Llama a `everyDaysAt(2, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyDaysAt(2, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyTwoDaysAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTwoDaysAt(2, 30, 0)
 ```
 
 
@@ -1403,7 +1439,7 @@ Atajo exacto de `everyDays(3)`. Comparte su trigger, validación y reglas de cal
 
 
 ```python
-schedule.command("reports:build").everyThreeDays()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThreeDays()
 ```
 
 
@@ -1415,11 +1451,11 @@ schedule.command("reports:build").everyThreeDays()
 everyThreeDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Llama a `everyDaysAt(3, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyDaysAt(3, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyThreeDaysAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThreeDaysAt(2, 30, 0)
 ```
 
 
@@ -1435,7 +1471,7 @@ Atajo exacto de `everyDays(4)`. Comparte su trigger, validación y reglas de cal
 
 
 ```python
-schedule.command("reports:build").everyFourDays()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFourDays()
 ```
 
 
@@ -1447,11 +1483,11 @@ schedule.command("reports:build").everyFourDays()
 everyFourDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Llama a `everyDaysAt(4, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyDaysAt(4, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFourDaysAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFourDaysAt(2, 30, 0)
 ```
 
 
@@ -1467,7 +1503,7 @@ Atajo exacto de `everyDays(5)`. Comparte su trigger, validación y reglas de cal
 
 
 ```python
-schedule.command("reports:build").everyFiveDays()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveDays()
 ```
 
 
@@ -1479,11 +1515,11 @@ schedule.command("reports:build").everyFiveDays()
 everyFiveDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Llama a `everyDaysAt(5, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyDaysAt(5, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everyFiveDaysAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFiveDaysAt(2, 30, 0)
 ```
 
 
@@ -1499,7 +1535,7 @@ Atajo exacto de `everyDays(6)`. Comparte su trigger, validación y reglas de cal
 
 
 ```python
-schedule.command("reports:build").everySixDays()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySixDays()
 ```
 
 
@@ -1511,11 +1547,11 @@ schedule.command("reports:build").everySixDays()
 everySixDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Llama a `everyDaysAt(6, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyDaysAt(6, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everySixDaysAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySixDaysAt(2, 30, 0)
 ```
 
 
@@ -1531,7 +1567,7 @@ Atajo exacto de `everyDays(7)`. Comparte su trigger, validación y reglas de cal
 
 
 ```python
-schedule.command("reports:build").everySevenDays()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySevenDays()
 ```
 
 
@@ -1543,11 +1579,11 @@ schedule.command("reports:build").everySevenDays()
 everySevenDaysAt(hour: int, minute: int=0, second: int=0) -> bool
 ```
 
-Llama a `everyDaysAt(7, hour, minute, second)` con los argumentos de tiempo que recibe el atajo.
+Atajo exacto de `everyDaysAt(7, 2, 30, 0)`. Comparte su trigger, validación y reglas de calendario; úsalo cuando este intervalo fijo describa mejor la intención de la tarea.
 
 
 ```python
-schedule.command("reports:build").everySevenDaysAt(2, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySevenDaysAt(2, 30, 0)
 ```
 
 
@@ -1566,7 +1602,7 @@ Calendario cron los lunes a la hora indicada. Hora `0..23`, minuto y segundo `0.
 
 
 ```python
-schedule.command("reports:build").everyMondayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyMondayAt(9, 30, 0)
 ```
 
 
@@ -1582,7 +1618,7 @@ Calendario cron los martes a la hora indicada. Hora `0..23`, minuto y segundo `0
 
 
 ```python
-schedule.command("reports:build").everyTuesdayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyTuesdayAt(9, 30, 0)
 ```
 
 
@@ -1598,7 +1634,7 @@ Calendario cron los miércoles a la hora indicada. Hora `0..23`, minuto y segund
 
 
 ```python
-schedule.command("reports:build").everyWednesdayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyWednesdayAt(9, 30, 0)
 ```
 
 
@@ -1614,7 +1650,7 @@ Calendario cron los jueves a la hora indicada. Hora `0..23`, minuto y segundo `0
 
 
 ```python
-schedule.command("reports:build").everyThursdayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyThursdayAt(9, 30, 0)
 ```
 
 
@@ -1630,7 +1666,7 @@ Calendario cron los viernes a la hora indicada. Hora `0..23`, minuto y segundo `
 
 
 ```python
-schedule.command("reports:build").everyFridayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyFridayAt(9, 30, 0)
 ```
 
 
@@ -1646,7 +1682,7 @@ Calendario cron los sábados a la hora indicada. Hora `0..23`, minuto y segundo 
 
 
 ```python
-schedule.command("reports:build").everySaturdayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySaturdayAt(9, 30, 0)
 ```
 
 
@@ -1662,7 +1698,7 @@ Calendario cron los domingos a la hora indicada. Hora `0..23`, minuto y segundo 
 
 
 ```python
-schedule.command("reports:build").everySundayAt(9, 30, 0)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everySundayAt(9, 30, 0)
 ```
 
 
@@ -1678,7 +1714,7 @@ Calendario cron los domingos a `00:00:00`. Para otra hora o día usa el helper d
 
 
 ```python
-schedule.command("reports:build").weekly()
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).weekly()
 ```
 
 
@@ -1694,7 +1730,7 @@ Intervalo de semanas transcurridas; exige un entero positivo. Para un día civil
 
 
 ```python
-schedule.command("reports:build").everyWeeks(2)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).everyWeeks(2)
 ```
 
 
@@ -1713,7 +1749,7 @@ Combina semanas, días, horas, minutos y segundos en un único intervalo. Todos 
 
 
 ```python
-schedule.command("reports:build").every(days=1, hours=2, minutes=30)
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).every(days=1, hours=2, minutes=30)
 ```
 
 
@@ -1729,7 +1765,7 @@ Calendario cron por campos independientes. Al menos un campo debe ser distinto d
 
 
 ```python
-schedule.command("reports:build").cron(day_of_week="mon-fri", hour="9", minute="0", second="0")
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day_of_week="mon-fri", hour="9", minute="0", second="0")
 ```
 
 
@@ -1754,53 +1790,53 @@ Para evitar ambigüedades, especifica los campos de hora, minuto y segundo relev
 Cada ejemplo siguiente es otra alternativa dentro de `tasks()`. Estos patrones configuran el calendario cron de Orionis:
 
 ```python
-# Valor fijo: día 15 de cada mes a las 09:00.
-schedule.command("reports:build").cron(day="15", hour="9", minute="0")
+# Fixed value: the 15th of each month at 09:00.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day="15", hour="9", minute="0")
 ```
 
 ```python
-# Lista: lunes, miércoles y viernes a las 09:00.
-schedule.command("reports:build").cron(day_of_week="mon,wed,fri", hour="9")
+# List: Monday, Wednesday, and Friday at 09:00.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day_of_week="mon,wed,fri", hour="9")
 ```
 
 ```python
-# Rango: cada hora de 09:00 a 17:00, de lunes a viernes.
-schedule.command("reports:build").cron(day_of_week="mon-fri", hour="9-17")
+# Range: hourly from 09:00 through 17:00 on weekdays.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day_of_week="mon-fri", hour="9-17")
 ```
 
 ```python
-# Paso desde el mínimo del campo: cada 10 minutos, segundo cero.
-schedule.command("reports:build").cron(minute="*/10", second="0")
+# Step from the field minimum: every ten minutes, at second zero.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(minute="*/10", second="0")
 ```
 
 ```python
-# Paso dentro de un rango: 09:00, 11:00, 13:00, 15:00 y 17:00.
-schedule.command("reports:build").cron(hour="9-17/2", minute="0")
+# Range step: 09:00, 11:00, 13:00, 15:00, and 17:00.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(hour="9-17/2", minute="0")
 ```
 
 ```python
-# Paso desde un valor hasta el máximo del campo: minutos 5, 20, 35 y 50.
-schedule.command("reports:build").cron(minute="5/15", second="0")
+# Step from a value to the field maximum: minutes 5, 20, 35, and 50.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(minute="5/15", second="0")
 ```
 
 ```python
-# Rango de meses por nombre: primer día de enero a marzo.
-schedule.command("reports:build").cron(month="jan-mar", day="1", hour="9")
+# Named month range: first day of January through March.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(month="jan-mar", day="1", hour="9")
 ```
 
 ```python
-# Último día de cada mes, aunque tenga 28, 29, 30 o 31 días.
-schedule.command("reports:build").cron(day="last", hour="18")
+# Last day of every month, whether it has 28, 29, 30, or 31 days.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day="last", hour="18")
 ```
 
 ```python
-# Segundo lunes de cada mes.
-schedule.command("reports:build").cron(day="2nd mon", hour="9")
+# Second Monday of each month.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day="2nd mon", hour="9")
 ```
 
 ```python
-# Último viernes de cada mes.
-schedule.command("reports:build").cron(day="last fri", hour="18")
+# Last Friday of each month.
+schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).cron(day="last fri", hour="18")
 ```
 
 Las posiciones admitidas en `day` son `1st`, `2nd`, `3rd`, `4th`, `5th` y `last`, seguidas de un nombre de día. Si una fecha no existe, el calendario no inventa otra: por ejemplo, un día 31 no se ejecuta en febrero. Combinar `day` y `day_of_week` exige **ambas condiciones**, no la regla OR de algunos crontabs del sistema.
@@ -1811,9 +1847,9 @@ Las fechas usan la zona de la aplicación y deben representar días existentes. 
 
 ### Límites y jitter
 
-Configura `startDate()` y `endDate()` antes de seleccionar la frecuencia para que el trigger capture esos límites. Una frecuencia compatible admite `randomDelay()` antes o después de la selección. Si se llama después, actualiza el trigger existente.
+Configura `startDate()` y `endDate()` antes de elegir frecuencia: el trigger captura esos límites y no se reconstruye al cambiar metadatos después. Los selectores exactos (`onceAt`, `everySeconds` y sus atajos, `everyMinuteAt`, `everyMinutesAt` y sus atajos, `hourlyAt`, `everyHoursAt` y sus atajos) rechazan un límite positivo muestreado por tarea e ignoran el jitter heredado. `randomDelay()` también rechaza un valor positivo después de un selector exacto.
 
-`onceAt()`, `everySeconds()`, `everyMinuteAt()`, `everyMinutesAt()`, `hourlyAt()` y `everyHoursAt()` y sus atajos usan jitter cero. Para estas frecuencias, una muestra positiva de `randomDelay()` produce `ValueError` en cualquiera de los dos órdenes. Las demás frecuencias usan la muestra de la tarea o, si carece de un ajuste local, el [jitter global del programador](/es/console/scheduler-configuration#alcance-real-de-jitter).
+Los selectores compatibles utilizan la opción de tarea o el límite global al cargar entidades. `randomDelay(0)` anula un valor global positivo. El intervalo compuesto `every(seconds=...)` admite jitter, mientras que `everySeconds(...)` es exacto. Consulta [configuración](/es/console/scheduler-configuration#alcance-real-de-jitter).
 
 <a id="task-entity-data"></a>
 
@@ -1827,7 +1863,7 @@ Configura `startDate()` y `endDate()` antes de seleccionar la frecuencia para qu
 | `args` | `list[str] \| None`, lista nueva `[]`. Tokens para Reactor. |
 | `kwargs` | `dict \| None`, diccionario nuevo `{}`. Metadato; el ejecutor no lo envía al comando. |
 | `purpose` | `str \| None = None`. Etiqueta. |
-| `random_delay` | `int \| None = None`. Límite efectivo de retraso en segundos tras aplicar el valor de la tarea o del programador. Los horarios exactos usan cero. |
+| `random_delay` | `int \| None = None`. Jitter informativo o configurado en la tarea. |
 | `start_date`, `end_date` | `datetime \| None = None`. Límites temporales. |
 | `trigger` | Objeto de calendario cron, fecha única o intervalo; inicialmente `None`. Permite calcular las próximas ejecuciones. |
 | `details` | `str \| None = None`. Descripción generada por el selector. |

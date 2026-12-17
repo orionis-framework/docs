@@ -5,151 +5,154 @@ editUrl: true
 lastUpdated: false
 ---
 
-A console route registers a CLI signature through `Reactor.command()`. It exposes a class and method without extending `BaseCommand`. It is not an HTTP route or a URL endpoint: it runs through the same CLI and uses the same exit codes as class commands.
+Console routes expose a class method as a CLI command through `Reactor.command()`. Use this style when an operation already belongs to a regular class. It runs through the same parser, console scope and exit-code handling as a discovered command.
 
 <a id="console-routes"></a>
 
 ## Where to register routes
 
-The distributed application includes this in `bootstrap/app.py`:
+Open your existing `bootstrap/app.py` and find the `console` entry in its `app.withRouting(...)` call. Use the file registered there, normally `routes/console.py`. If there is no console entry, add `console="routes/console.py"` to **that existing call**, before `app.create()`, and create the importable file. Preserve the other route contexts and providers. To load several files, set that argument to `["routes/console.py", "routes/reports.py"]` and create both files.
 
-```python
-app.withRouting(console="routes/console.py")
-```
-
-This fragment replaces only the `console` argument of your complete configuration. A list of files is also accepted:
-
-```python
-app.withRouting(console=["routes/console.py", "routes/reports.py"])
-```
-
-Create these files inside the project and configure them before `app.create()`. The loader imports their modules when constructing the command registry. Do not perform business I/O at module level: declare the operation there and perform it inside the handler. A valid metadata cache can skip route imports for command registration.
+The loader imports console route modules while discovering metadata. Module-level code should declare routes; business work belongs in the handler. A valid compiled metadata cache can bypass route discovery, so do not rely on route imports for application startup side effects.
 
 <a id="fluent-construction"></a>
 
 ## Register an invokable class
 
-Save this module as `routes/console.py`:
+First complete the [inventory tutorial](/en/console/creating-commands#complete-command), which supplies `InventoryCatalog`. Create `app/console/handlers/stock_level_handler.py` and save this module. The health handler demonstrates `__call__`; the stock handler selects a named method and mixes CLI values with injection.
 
 ```python
-from orionis.console import Argument, Console
-from orionis.support.facades import Reactor
+"""Expose inventory lookup methods for fluent CLI routes."""
 
-
-class GreetHandler:
-    async def __call__(self, name: str, console: Console) -> int:
-        console.writeLine(f"Hello, {name}!")
-        return 0
-
-
-Reactor.command("app:greet-route", GreetHandler).description(
-    "Greet through a console route."
-).arguments([
-    Argument(name_or_flags="name", type_=str),
-]).timestamp(enabled=False)
-```
-
-```shell
-orionis app:greet-route Ada
-python -B reactor app:greet-route Ada
-```
-
-Passing the class directly selects `__call__`. Although the service annotation mentions `str`, **the current validation does not support an import string as a handler**: use an actual class reference. A free function is not supported as a direct substitute for this class-and-method contract.
-
-## Select a method and combine arguments with DI
-
-You can separate the operation from the route file. For example, in `app/services/report_runner.py`:
-
-```python
-from orionis.storage.contracts.manager import IStorageManager
+from app.services.inventory_report_service import InventoryCatalog
 from orionis.console import Console
 
 
-class ReportRunner:
-    def __init__(self, storage: IStorageManager) -> None:
-        self.storage = storage
+class StockLevelHandler:
+    """Display stock using named CLI values and injected services."""
 
-    async def run(self, report_id: int, console: Console) -> int:
-        await self.storage.disk("local").put(
-            f"reports/{report_id}.txt", f"Report {report_id}\n",
-        )
-        console.success(f"Report {report_id} created.", timestamp=False)
+    async def show(
+        self, warehouse: str, sku: str, row_limit: int,
+        catalog: InventoryCatalog,
+    ) -> int:
+        """Print the selected stock rows.
+
+        Parameters
+        ----------
+        warehouse : str
+            Warehouse parsed from the positional argument.
+        sku : str
+            SKU parsed from the required option.
+        row_limit : int
+            Row limit parsed using the option's destination name.
+        catalog : InventoryCatalog
+            Catalog service resolved by the container.
+
+        Returns
+        -------
+        int
+            Zero after printing the selection.
+
+        Raises
+        ------
+        ValueError
+            If the warehouse is unknown.
+        """
+        rows = catalog.rowsFor(warehouse, [sku], row_limit)
+        Console().writeLine(f"Stock: {rows}")
+        return 0
+
+
+class InventoryHealthHandler:
+    """Provide a minimal invokable CLI handler."""
+
+    async def __call__(self) -> int:
+        """Print readiness and return a successful status.
+
+        Returns
+        -------
+        int
+            Zero after printing the message.
+        """
+        Console().writeLine("Inventory ready")
         return 0
 ```
 
-In `routes/reports.py`:
+## Select a method and combine arguments with DI
+
+Append the following registration code to your configured console route file. Keep its existing definitions and combine duplicate imports:
 
 ```python
-from app.services.report_runner import ReportRunner
+"""Register documentation commands alongside existing console routes."""
+
+from app.console.handlers.stock_level_handler import (
+    InventoryHealthHandler,
+    StockLevelHandler,
+)
 from orionis.console import Argument
 from orionis.support.facades import Reactor
 
-Reactor.command("reports:run", [ReportRunner, "run"]).description(
-    "Write one report."
-).arguments([
-    Argument(name_or_flags="report_id", type_=int),
-])
+(
+    Reactor.command("docs:stock-level", [StockLevelHandler, "show"])
+    .description("Show stock for one SKU.")
+    .arguments([
+        Argument(name_or_flags="warehouse"),
+        Argument(name_or_flags="--sku", required=True),
+        Argument(name_or_flags=("-l", "--limit"), type_=int, default=1,
+                 choices=(1, 2, 3), dest="row_limit"),
+    ])
+    .timestamp(enabled=False)
+)
+
+(
+    Reactor.command("docs:inventory-health", [InventoryHealthHandler])
+    .description("Check inventory command wiring.")
+    .timestamp(enabled=False)
+)
 ```
 
 ```shell
-orionis reports:run 42
-python -B reactor reports:run 42
+uv run orionis docs:inventory-health
+uv run orionis docs:stock-level --help
+uv run orionis docs:stock-level north --sku A-100 --limit 2
 ```
 
-Reactor constructs `ReportRunner` through the container and invokes `run(report_id=42, ...)`. Parser names must match method parameters; other annotated dependencies resolve through DI. CLI values are passed by name because the class **does not** implement `IBaseCommand`. A registered class that does implement it uses `getArgument()`, like a conventional command.
+The health command prints `Inventory ready`. The stock command prints `Stock: [('A-100', 12)]`; both return `0`. Missing `--sku`, `--limit 4` and abbreviated `--lim` fail parsing with `SystemExit(2)`.
+
+For a handler that does not implement `IBaseCommand`, Reactor forwards parsed values to `app.call()` as keyword arguments. Here `warehouse`, `sku` and `row_limit` must exactly match the method parameters. `dest="row_limit"` maps `--limit` to that name. The annotated `catalog` parameter is resolved as a service. A missing option without a default is omitted from those keywords; give your handler a Python default when omission is intended, or declare an explicit parser default. Avoid reusing a CLI destination as the name of a service dependency.
+
+`[StockLevelHandler, "show"]` selects a method; `[InventoryHealthHandler]` selects `__call__`. Passing a class directly also selects `__call__`. Use importable class references, not instances, import strings, lambdas, closures or free functions. Metadata stores module and class names. Although the broad annotation includes `str`, a raw import path is not accepted as a handler. A fluent handler implementing `IBaseCommand` instead receives values through `setArguments()` and reads `getArgument()`, just like a discovered command.
 
 <a id="fluent-api"></a>
 
 ## Fluent builder API
 
-`Reactor.command(signature, handler)` returns `ICommand`, implemented by `orionis.console.fluent.command.Command`. Options mutate the same builder and return `Self`, except `get()`.
+`Reactor.command(signature, handler)` synchronously returns `ICommand`, implemented by `orionis.console.fluent.command.Command`. Configure the returned object before the first registry lookup. Fluent signature and description validation differs from discovered class validation: use the [same naming grammar](/en/console/creating-commands#base-command) and nonempty descriptions deliberately.
 
-In 1.13.1, the fluent API keeps the signature you register. An existing route named `legacy.sync` still runs as `orionis legacy.sync`. For new routes, follow the [class command naming rules](/en/console/creating-commands#base-command) if you plan to move the handler into a command class. Remove the old registration before passing its signature to `make:console-command`, which checks for duplicates. Registering `app:sync_users` gives you that exact spelling. `app:sync-users` is a separate registration.
-
-```text
-Command(signature: str, concrete: Callable[..., Any], method: str = "handle")
-```
-
-The technical constructor defaults to `handle`. The Reactor service normalizes that to `__call__` when passed a class directly or a list without a method. It verifies that `concrete` is callable, `method` is a `str` and a callable method with that name exists; otherwise it raises `TypeError` or `AttributeError`. The loader also requires a callable with `__name__`. Use importable classes whose module/class names can be reconstructed from metadata.
+The low-level constructor is `Command(signature: str, concrete: Callable[..., Any], method: str = "handle")`. Unlike `Reactor.command()`, its default method is `handle`. It validates a callable reference, a string method name, and an existing callable method; invalid definitions raise `TypeError` or `AttributeError`. Loader registration additionally requires a callable with `__name__` and a nonempty handler list. Use the class/method forms above for reliable reconstruction.
 
 <a id="fluent-timestamp"></a>
 
 ### timestamp(*, enabled: bool = True) -> Self
 
-Enables or disables executor messages for the command. The builder starts at `True`; a nonboolean value raises `TypeError`. The argument is keyword-only: `.timestamp(enabled=False)`.
+Enable or disable executor running/completion messages. The initial value is `True`. Pass the keyword `enabled`; a non-boolean raises `TypeError`. This does not change individual output calls.
 
 <a id="fluent-description"></a>
 
 ### description(desc: str) -> Self
 
-Replaces the default help text, `No description provided.`. Passing a value of a type other than `str` raises `TypeError`.
+Replace help text, initially `No description provided.`. Non-string values raise `TypeError`; this builder does not reject an empty string.
 
 <a id="fluent-arguments"></a>
 
 ### arguments(args: list[Argument]) -> Self
 
-Replaces the entire argument list rather than appending to it. The initial list is empty. A non-list value or a list containing other types raises `TypeError`. See [arguments and options](/en/console/commands-and-arguments).
+Replace the complete argument list, initially empty. It does not append to the old list. A non-list or a list containing non-`Argument` values raises `TypeError`. See [argument definitions](/en/console/commands-and-arguments).
 
 <a id="fluent-get"></a>
 
 ### get() -> tuple[str, CommandEntity]
 
-Returns the signature and metadata entity containing class, method, timestamps, description and arguments. It does not execute the command. The loader consumes this result and constructs the parser. Normal usage only needs the registration chain; you do not need to call `get()`.
+Return the signature and metadata entity (class, method, description, timestamps and argument definitions). This neither executes a handler nor builds a parser; the loader consumes the entity. Ordinary route registration only needs the chain above.
 
-```python
-from orionis.console.fluent.command import Command
-
-
-class HealthHandler:
-    async def handle(self) -> int:
-        return 0
-
-
-builder = Command("app:health", HealthHandler)
-builder.description("Check application command wiring.")
-signature, metadata = builder.get()
-assert signature == "app:health"
-assert metadata.method == "handle"
-```
-
-Do not add registrations after materializing the loader registry or calling `Reactor.info()` and expect an automatic reload. The [cache](/en/console/command-cache) retains both persistent metadata and in-memory objects throughout the service lifetime.
+`timestamp()`, `description()` and `arguments()` mutate and return the same builder. Register and configure everything before `call()`, `hasCommand()` or `info()` can load metadata. Later registration does not invalidate an existing loader or Reactor's cached metadata list. For persisted changes, use the [cache refresh procedure](/en/console/command-cache#invalidate-command-cache) and restart long-running processes.

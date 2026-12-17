@@ -1,34 +1,11 @@
 ---
 title: "Guardar archivos y recorrer directorios"
-description: "Referencia práctica de Disk, File y Directory: contenido, rutas, listados, metadatos, visibilidad y URLs."
+description: "Usar referencias de los discos de la aplicación para rutas, lecturas, escrituras, movimiento, metadatos, visibilidad y listados, con una comprobación aislada opcional."
 editUrl: true
 lastUpdated: false
 ---
 
-Obtén un disco configurado mediante `Storage` y trabaja con sus objetos de archivo y directorio. Las rutas son relativas a ese disco: el código de aplicación puede utilizar almacenamiento local, memoria o un backend cloud.
-
-```python
-from orionis.support.facades import Storage
-
-
-class ReportStorage:
-    async def save(self, report_id: int, contents: str) -> dict[str, object]:
-        disk = Storage.disk("local")
-        report = await disk.put(
-            f"reports/{report_id}/summary.txt",
-            contents,
-            visibility="private",
-        )
-        return {
-            "disk": disk.name(),
-            "path": report.path(),
-            "bytes": await report.size(),
-        }
-```
-
-Los ejemplos se ejecutan dentro de una aplicación Orionis iniciada. `local` debe estar configurado; `Storage.disk()` selecciona el disco predeterminado. Importa siempre la fachada con `from orionis.support.facades import Storage`. Consulta la [configuración de discos](/es/storage/disks-and-drivers) para elegir el backend.
-
-`disk()`, `name()`, `file()`, `directory()` y `path()` son síncronos. Las operaciones de almacenamiento utilizan `await`; `readStream()` devuelve un iterador asíncrono y `open()` un administrador de contexto asíncrono. Estas dos fábricas no se esperan con `await`.
+Un disco define una raíz de almacenamiento y un driver; una referencia de archivo o directorio identifica una ubicación lógica dentro de ese disco. La API separa construir referencias de realizar I/O. Usa el [contexto de la aplicación existente](/es/storage#storage-demo) y su disco configurado. El comando del final es una comprobación aislada opcional; guárdalo como `app/console/commands/storage_files_demo_command.py` solo si deseas ejecutarla.
 
 ## Referencias y rutas
 
@@ -65,18 +42,28 @@ from orionis.support.facades import Storage
 
 
 class ReportReferences:
+    """Inspect normalized references without creating their targets."""
+
     async def inspect(self) -> dict[str, object]:
+        """Inspect the stored report or its normalized reference.
+
+        Returns
+        -------
+        dict[str, object]
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         disk = Storage.disk("local")
-        report = disk.file(r"reports\drafts\..\annual.txt")
+        report = disk.file("reports\\drafts\\..\\annual.txt")
         folder = disk.directory("/reports//")
         return {
-            "file": report.path(),       # reports/annual.txt
-            "directory": folder.path(),  # reports
+            "file": report.path(),
+            "directory": folder.path(),
             "exists": await report.exists(),
         }
 ```
 
-La normalización es léxica. El driver local une la clave normalizada con su raíz; no verifica que el destino permanezca dentro de ella después de seguir enlaces simbólicos. Mantén esa raíz y sus enlaces bajo control de la aplicación.
+La normalización en sí es léxica. El driver local nativo también resuelve el destino bajo su raíz dentro de las operaciones del sistema de archivos y rechaza escapes por enlaces simbólicos o junctions de Windows. Los listados recursivos no entran en junctions ni siguen symlinks a directorios. La entrada del enlace puede aparecer como referencia de archivo en un listado recursivo; eso no garantiza que sea un archivo regular legible. Esto no sustituye autorización ni protege por sí solo frente a un proceso hostil que modifique concurrentemente el sistema de archivos: mantén la raíz y sus enlaces bajo control de la aplicación.
 
 ## Referencia de Disk
 
@@ -141,7 +128,22 @@ from orionis.support.facades import Storage
 
 
 class ReportArchive:
+    """Copy and move application-owned reports on one disk."""
+
     async def archive(self, report_id: int) -> dict[str, str]:
+        """Copy the report and move its original into the archive.
+
+        Parameters
+        ----------
+        report_id : int
+        Identifier of the report already authorized by the application.
+
+        Returns
+        -------
+        dict[str, str]
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         disk = Storage.disk("local")
         source = f"reports/{report_id}.txt"
         backup = await disk.copy(source, f"backups/{report_id}.txt")
@@ -149,6 +151,19 @@ class ReportArchive:
         return {"backup": backup.path(), "archive": archived.path()}
 
     async def removeBackup(self, report_id: int) -> bool:
+        """Remove the backup matching the supplied report identifier.
+
+        Parameters
+        ----------
+        report_id : int
+        Identifier of the report already authorized by the application.
+
+        Returns
+        -------
+        bool
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         return await Storage.disk("local").delete(f"backups/{report_id}.txt")
 ```
 
@@ -176,7 +191,20 @@ Estos métodos síncronos exponen ubicaciones del sistema de archivos en el driv
 from orionis.support.facades import Storage
 
 
-def report_locations(report_id: int) -> dict[str, str]:
+async def report_locations(report_id: int) -> dict[str, str]:
+    """Resolve logical, absolute and application-relative report paths.
+
+    Parameters
+    ----------
+    report_id : int
+    Identifier of the report already authorized by the application.
+
+    Returns
+    -------
+    dict[str, str]
+    Result of the operation on the application-owned report.
+    """
+    await Storage.pin()
     file = Storage.disk("local").file(f"reports/{report_id}.csv")
     return {
         "key": file.path(),
@@ -206,7 +234,24 @@ from orionis.support.facades import Storage
 
 
 class ReportText:
+    """Replace the contents of an application-owned text report."""
+
     async def replace(self, report_id: int, contents: str) -> str:
+        """Replace and reread the report's UTF-8 content.
+
+        Parameters
+        ----------
+        report_id : int
+        Identifier of the report already authorized by the application.
+        contents : str
+        Trusted report text to encode as UTF-8.
+
+        Returns
+        -------
+        str
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         report = Storage.disk("local").file(f"reports/{report_id}.txt")
         await report.write(contents, visibility="private")
         return (await report.read()).decode("utf-8")
@@ -229,7 +274,24 @@ from orionis.support.facades import Storage
 
 
 class ReportTransfer:
+    """Transfer report contents between explicitly selected disks."""
+
     async def copyContents(self, source_disk: str, target_disk: str) -> str:
+        """Write the source report's chunks to the selected target disk.
+
+        Parameters
+        ----------
+        source_disk : str
+        Configured disk containing the source report.
+        target_disk : str
+        Configured disk receiving the copied contents.
+
+        Returns
+        -------
+        str
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         source = Storage.disk(source_disk).file("reports/annual.csv")
         target = Storage.disk(target_disk).file("imports/annual.csv")
         await target.writeStream(source.readStream(), visibility="private")
@@ -249,7 +311,22 @@ from orionis.support.facades import Storage
 
 
 class AuditLog:
+    """Append application messages to an owned log file."""
+
     async def append(self, message: str) -> None:
+        """Append one UTF-8 message to the application log.
+
+        Parameters
+        ----------
+        message : str
+        Application message to append.
+
+        Returns
+        -------
+        None
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         log = Storage.disk("local").file("logs/business.log")
         async with log.open("ab") as stream:
             await stream.write((message + "\n").encode("utf-8"))
@@ -275,7 +352,22 @@ from orionis.support.facades import Storage
 
 
 class StoredReportReader:
+    """Read or remove one application-owned report."""
+
     async def readIfAvailable(self, report_id: int) -> bytes | None:
+        """Read the report and distinguish absence from other failures.
+
+        Parameters
+        ----------
+        report_id : int
+        Identifier of the report already authorized by the application.
+
+        Returns
+        -------
+        bytes | None
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         report = Storage.disk("local").file(f"reports/{report_id}.txt")
         try:
             return await report.read()
@@ -283,6 +375,19 @@ class StoredReportReader:
             return None
 
     async def delete(self, report_id: int) -> bool:
+        """Remove the report matching the supplied identifier.
+
+        Parameters
+        ----------
+        report_id : int
+        Identifier of the report already authorized by the application.
+
+        Returns
+        -------
+        bool
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         return await Storage.disk("local").file(f"reports/{report_id}.txt").delete()
 ```
 
@@ -304,14 +409,24 @@ Mueve dentro del mismo disco. Ejemplo: `archived = await report.moveTo("archive/
 
 ### `async rename(name: str) -> IFile`
 
-Construye el destino a partir del directorio padre actual y el nuevo nombre, y llama a `moveTo()`. Ejemplo: `renamed = await archived.rename("annual-final.txt")`. Los nombres vacíos y los separadores de directorio producen `StoragePathException`. Utiliza un nombre de archivo concreto, no `.` ni `..`: la normalización de rutas también se aplica al destino construido. Un origen ausente produce `StorageFileNotFoundException`.
+Construye el destino a partir del directorio padre actual y el nuevo nombre, y llama a `moveTo()`. Ejemplo: `renamed = await archived.rename("annual-final.txt")`. Los nombres vacíos y los separadores de directorio producen `StoragePathException`. Los segmentos `.` y `..` se rechazan explícitamente como nombres; también se aplica la validación normal de rutas de archivo. Un origen ausente produce `StorageFileNotFoundException`.
 
 ```python
 from orionis.support.facades import Storage
 
 
 class ReportRelocation:
+    """Keep the returned references after moving a report."""
+
     async def finalize(self) -> dict[str, str]:
+        """Copy, move and rename the existing draft report.
+
+        Returns
+        -------
+        dict[str, str]
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         report = Storage.disk("local").file("drafts/annual.txt")
         backup = await report.copyTo("backups/annual.txt")
         moved = await report.moveTo("published/annual.txt")
@@ -323,7 +438,7 @@ class ReportRelocation:
         }
 ```
 
-Mover un archivo existente a la misma ruta normalizada en el disco de memoria conserva su contenido. S3, Azure y GCS comprueban que el objeto existe antes de finalizar un movimiento a la misma ruta. En una copia local, indica el nombre completo del archivo de destino. Si pasas un directorio existente, la operación de copia coloca el archivo dentro de él.
+Mover a la misma clave normalizada conserva el contenido en los drivers nativos de memoria y cloud tras comprobar el origen; el reemplazo local a la misma ruta también conserva el archivo. No significa que todas las copias a la misma ruta se comporten igual: una copia local puede producir el error nativo de mismo archivo. En una copia local utiliza un archivo de destino, no un directorio existente, que la operación subyacente interpreta como contenedor.
 
 Los movimientos cloud copian y después eliminan; no son renombrados atómicos. Si falla la eliminación, pueden quedar ambas copias. Se pueden sobrescribir destinos existentes; conservar fechas, visibilidad y metadatos del proveedor depende del backend. Reaplica la visibilidad requerida cuando esté soportado.
 
@@ -345,7 +460,7 @@ Devuelve un tipo MIME o `None` si se desconoce. Ejemplo: `content_type = await r
 
 ### `async lastModified() -> datetime`
 
-Devuelve la fecha de modificación. Ejemplo: `modified = (await report.lastModified()).isoformat()`. El contrato utiliza fechas con zona horaria; local/memoria generan fechas UTC y los drivers cloud devuelven metadatos del SDK. Un archivo ausente produce `StorageFileNotFoundException`.
+Devuelve la fecha de modificación con la zona de `config/app.py`. Por ejemplo, con `America/Bogota`, un archivo modificado a las `2026-11-24T02:00:00Z` devuelve `2026-11-23T21:00:00-05:00` al llamar a `(await report.lastModified()).isoformat()`. Si el archivo no existe, se lanza `StorageFileNotFoundException`.
 
 <a id="file-hash"></a>
 
@@ -391,10 +506,10 @@ Devuelve un snapshot inmutable; un archivo ausente produce `StorageFileNotFoundE
 | --- | --- | --- |
 | `path` | `str` | Ruta canónica de almacenamiento. |
 | `size` | `int` | Bytes de contenido. |
-| `lastModified` | `datetime` | Última modificación. |
+| `lastModified` | `datetime` | Última modificación, en la zona de la aplicación. |
 | `visibility` | `str` | Nivel de acceso informado por el backend. |
 | `mimeType` | `str \| None` | Tipo de contenido según metadatos/extensión. |
-| `createdAt` | `datetime \| None` | Creación cuando está disponible. |
+| `createdAt` | `datetime \| None` | Fecha de creación en la zona de la aplicación si está disponible. |
 | `etag` | `str \| None` | Entity tag; no siempre es un MD5. |
 | `checksum` | `str \| None` | Checksum del driver; el algoritmo varía. |
 | `url` | `str \| None` | URL pública construida cuando está disponible. |
@@ -407,14 +522,24 @@ Devuelve un snapshot inmutable; un archivo ausente produce `StorageFileNotFoundE
 | Azure | Fecha de creación del SDK. | ETag del proveedor. | MD5 del contenido almacenado, hexadecimal, cuando se informa. |
 | GCS | Fecha de creación del SDK. | ETag del proveedor. | MD5 almacenado decodificado a hexadecimal, cuando se informa. |
 
-`info()` calcula digests en local/memoria; para un archivo local grande se lee todo su contenido. Solicita `size()` o `lastModified()` cuando sean suficientes. El snapshot no se actualiza después de escribir, copiar o cambiar visibilidad.
+`info()` calcula digests en local/memoria; el driver local calcula los digests con lecturas acotadas de 64 KiB, mientras memoria ya conserva el contenido completo. Solicita `size()` o `lastModified()` cuando sean suficientes. El snapshot no se actualiza después de escribir, copiar o cambiar visibilidad.
 
 ```python
 from orionis.support.facades import Storage
 
 
 class ReportMetadata:
+    """Inspect a stored report and its metadata snapshot."""
+
     async def inspect(self) -> dict[str, object]:
+        """Inspect the stored report or its normalized reference.
+
+        Returns
+        -------
+        dict[str, object]
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         report = Storage.disk("local").file("reports/annual.txt")
         await report.setVisibility("private")
         snapshot = await report.info()
@@ -450,10 +575,38 @@ from orionis.support.facades import Storage
 
 
 class ReportLinks:
+    """Build report links after the application authorizes access."""
+
     async def publicLink(self, disk_name: str) -> str:
+        """Build the report's unsigned URL on the selected disk.
+
+        Parameters
+        ----------
+        disk_name : str
+        Configured disk selected by application policy.
+
+        Returns
+        -------
+        str
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         return await Storage.disk(disk_name).file("reports/public.pdf").url()
 
     async def privateLink(self, disk_name: str) -> str:
+        """Sign the authorized report URL for five minutes.
+
+        Parameters
+        ----------
+        disk_name : str
+        Configured disk selected by application policy.
+
+        Returns
+        -------
+        str
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         report = Storage.disk(disk_name).file("reports/private.pdf")
         return await report.temporaryUrl(expires_in=300)
 ```
@@ -474,7 +627,17 @@ from orionis.support.facades import Storage
 
 
 class ReportExport:
+    """Copy a report into an owned local export directory."""
+
     async def inspectDownload(self) -> str:
+        """Download a report into a temporary server directory.
+
+        Returns
+        -------
+        str
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         report = Storage.disk("local").file("reports/annual.csv")
         with TemporaryDirectory() as destination:
             saved = await report.download(destination)
@@ -515,6 +678,8 @@ Comprueba existencia según el backend. Ejemplo: `available = await reports.exis
 
 Lista referencias de archivos hijos directos, ordenadas por ruta. Ejemplo: `names = [item.path() for item in await reports.files()]`. Excluye archivos anidados y marcadores cloud de directorio. Los resultados son objetos, no cadenas ni bytes de contenido.
 
+Consulta `await item.info()` sobre un archivo de `files()` o `allFiles()` para obtener sus fechas en la zona de la aplicación.
+
 Los listados locales solo excluyen nombres de staging interno terminados en `.<16 caracteres hexadecimales minúsculos>.tmp`. Los archivos de la aplicación como `report.tmp` siguen siendo visibles, incluso en los listados recursivos.
 
 <a id="directory-allfiles"></a>
@@ -540,20 +705,36 @@ from orionis.support.facades import Storage
 
 
 class ReportFolders:
+    """Create and list application-owned report directories."""
+
     async def prepare(self) -> bool:
+        """Create the report directory and check its existence.
+
+        Returns
+        -------
+        bool
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         reports = await Storage.disk("local").directory("reports/2026").create()
         return await reports.exists()
 
     async def inventory(self) -> dict[str, object]:
+        """List direct and recursive report files and directories.
+
+        Returns
+        -------
+        dict[str, object]
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         reports = Storage.disk("local").directory("reports")
         return {
             "path": reports.path(),
             "files": [item.path() for item in await reports.files()],
             "all_files": [item.path() for item in await reports.allFiles()],
             "directories": [item.path() for item in await reports.directories()],
-            "all_directories": [
-                item.path() for item in await reports.allDirectories()
-            ],
+            "all_directories": [item.path() for item in await reports.allDirectories()],
         }
 ```
 
@@ -574,7 +755,17 @@ from orionis.support.facades import Storage
 
 
 class ReportCleanup:
+    """Remove only the explicit obsolete report subtree."""
+
     async def removeObsolete(self) -> bool:
+        """Remove the application-controlled obsolete report directory.
+
+        Returns
+        -------
+        bool
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         obsolete = Storage.disk("local").directory("reports/obsolete")
         return await obsolete.delete()
 ```
@@ -586,3 +777,169 @@ class ReportCleanup:
 Captura el fallo pertinente en vez de tratar `exists()` como una garantía. Los permisos del SO, las colisiones entre archivos/directorios y los fallos del SDK pueden conservar sus excepciones nativas. Un archivo almacenado y una fila de base de datos no comparten transacción: coordina su ciclo de vida en la aplicación.
 
 Continúa con [configuración y drivers](/es/storage/disks-and-drivers), [streams y uploads](/es/storage/streaming-and-uploads) o la [introducción a Storage](/es/storage).
+
+<a id="ejecutar-un-ciclo-completo-de-archivos-aislados"></a>
+
+## Comprobación opcional: Ejecutar un ciclo completo de archivos aislados
+
+El comando utiliza un directorio local real y un disco de memoria independiente. Crea todos sus archivos de origen, verifica resultados y elimina únicamente su propio `TemporaryDirectory`; no modifica archivos de la aplicación ni necesita credenciales cloud ni base de datos.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Exercise file references on an owned temporary local disk."""
+
+import asyncio
+
+from orionis.console.base import BaseCommand
+
+import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.storage import Disk, LocalStorageDriver, MemoryStorageDriver
+from orionis.storage.exceptions import (
+    StorageFileNotFoundException,
+    StoragePathException,
+    UnsupportedStorageOperationException,
+)
+from orionis.storage.paths import normalize_file_path, normalize_path
+
+
+class StorageFilesDemoCommand(BaseCommand):
+    """Run the isolated resource exercise inside the current application."""
+
+    signature: str = "storage:files-demo"
+    description: str = "Verify owned demonstration resources."
+    timestamps: bool = False
+
+    async def handle(self) -> int:  # noqa: C901, PLR0915
+        """Create, inspect, relocate and remove only this example's files.
+
+        Returns
+        -------
+        int
+            Verify the lifecycle and remove the owned temporary workspace.
+        """
+        with TemporaryDirectory(prefix="orionis-storage-files-") as directory:
+            project = await asyncio.to_thread(Path(directory).resolve)
+            disk = Disk(
+                "demo",
+                LocalStorageDriver(
+                    project / "disk",
+                    base_url="https://files.example.test",
+                    base_path=project,
+                ),
+            )
+            reference = disk.file(r"/reports//drafts/../annual.txt")
+            assert reference.path() == "reports/annual.txt"
+            assert reference.relativePath() == "disk/reports/annual.txt"
+            assert Path(reference.absolutePath()) == project / "disk/reports/annual.txt"
+            assert not await reference.exists()
+            try:
+                await reference.read()
+            except StorageFileNotFoundException:
+                pass
+            else:
+                message = "A missing source must fail at read time"
+                raise AssertionError(message)
+
+            assert await reference.write("Café", visibility="private") is reference
+            assert await reference.read() == "Café".encode()
+            snapshot = await reference.info()
+            assert snapshot.size == 5
+            assert await reference.size() == 5
+            assert snapshot.checksum == hashlib.sha256("Café".encode()).hexdigest()
+            assert len(await reference.hash("sha512")) == 128
+            assert snapshot.lastModified.tzinfo is not None
+            assert await reference.write("Updated", visibility="private") is reference
+            assert snapshot.size == 5
+            assert (await reference.info()).size == 7
+
+            backup = await reference.copyTo("backups/annual.txt")
+            moved = await reference.moveTo("published/annual.txt")
+            assert reference.path() == "reports/annual.txt"
+            assert not await reference.exists()
+            renamed = await moved.rename("annual-final.txt")
+            assert renamed.path() == "published/annual-final.txt"
+            assert not await moved.exists()
+            assert await backup.read() == b"Updated"
+            same = await renamed.moveTo("/published//annual-final.txt")
+            assert await same.read() == b"Updated"
+            for invalid_name in ("", ".", "..", "other/file.txt"):
+                try:
+                    await renamed.rename(invalid_name)
+                except StoragePathException:
+                    pass
+                else:
+                    message = "A rename requires a basename"
+                    raise AssertionError(message)
+
+            export = project / "export"
+            export.mkdir()
+            downloaded = await renamed.download(export)
+            assert downloaded == export / "annual-final.txt"
+            assert downloaded.read_bytes() == b"Updated"
+            assert await disk.file("assets/my report.txt").url() == (
+                "https://files.example.test/assets/my%20report.txt"
+            )
+
+            await disk.directory("reports/2026").create()
+            await disk.put("reports/summary.txt", "Summary")
+            await disk.put("reports/2026/january.txt", "January")
+            await disk.put("reports/report.tmp", "Ordinary application file")
+            reports = disk.directory("reports")
+            assert [file.path() for file in await reports.files()] == [
+                "reports/report.tmp",
+                "reports/summary.txt",
+            ]
+            assert [file.path() for file in await reports.allFiles()] == [
+                "reports/2026/january.txt",
+                "reports/report.tmp",
+                "reports/summary.txt",
+            ]
+            assert [folder.path() for folder in await reports.directories()] == [
+                "reports/2026",
+            ]
+            assert [folder.path() for folder in await reports.allDirectories()] == [
+                "reports/2026",
+            ]
+            assert await disk.directory("reports/2026").delete()
+            assert not await disk.directory("reports/2026").delete()
+            assert await backup.delete()
+            assert not await backup.delete()
+
+            memory = Disk("scratch", MemoryStorageDriver())
+            item = await memory.put("notes/item.txt", b"Memory")
+            assert await (await item.moveTo("notes/item.txt")).read() == b"Memory"
+            try:
+                item.absolutePath()
+            except UnsupportedStorageOperationException:
+                pass
+            else:
+                message = "Memory has no local filesystem path"
+                raise AssertionError(message)
+
+            assert normalize_path(r"reports\drafts\..\summary") == "reports/summary"
+            assert normalize_file_path("/reports//summary.txt") == "reports/summary.txt"
+            for invalid_path in ("../secret.txt", "a:stream", "\x00", ""):
+                try:
+                    disk.file(invalid_path)
+                except StoragePathException:
+                    pass
+                else:
+                    message = "An invalid file path must be rejected"
+                    raise AssertionError(message)
+        print("files: UTF-8, snapshots, paths, relocation, listings and cleanup: OK")
+        return 0
+```
+
+```shell
+uv run orionis storage:files-demo
+```
+
+Salida esperada: `files: UTF-8, snapshots, paths, relocation, listings and cleanup: OK`. Las rutas temporales del sistema varían entre equipos. El constructor local crea su raíz; construir una referencia no crea el archivo ni su directorio padre. La URL usa un dominio reservado de ejemplo y es solo una cadena: el comando no publica un servidor HTTP.
+
+La referencia siguiente conserva fragmentos de aplicación para cada API. Se ejecutan dentro de una aplicación iniciada con sus discos configurados y fijan explícitamente la fachada diferida antes de los selectores síncronos. Un fragmento que lee o mueve `reports/annual.txt` supone que guardaste esa clave exacta antes; son ilustraciones independientes de referencia, mientras el comando completo crea todos sus propios datos de entrada. No ejecutes `asyncio.run()` dentro de un controlador o comando ya iniciado: allí espera la operación con `await`.
+
+`disk()`, `name()`, `file()`, `directory()` y `path()` son síncronos. Espera los métodos de I/O. `readStream()` devuelve un iterador asíncrono y `open()` un gestor de contexto asíncrono; no esperes esas fábricas directamente. Guarda el nombre del disco junto con `file.path()`, en lugar de una ruta absoluta propia de la máquina.

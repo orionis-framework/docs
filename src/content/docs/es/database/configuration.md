@@ -5,6 +5,10 @@ editUrl: true
 lastUpdated: false
 ---
 
+Los bloques de configuración siguientes son referencias para adaptar opciones de tu aplicación cuando esa sea tu intención. Integra únicamente los campos necesarios en sus fábricas existentes; conserva las demás conexiones, discos, credenciales y el predeterminado actual. No reemplaces un archivo de configuración completo ni cambies el backend compartido para ejecutar un ejercicio.
+
+Revisa la configuración efectiva de la [aplicación existente](/es/database), sin cambiar su motor ni sus valores para copiar esta referencia. No necesitas todos los conectores. La configuración nativa funciona sin un archivo local `config/database.py`; genera su plantilla con `uv run orionis bootstrap:config database` únicamente si falta y necesitas personalizarla. Si el archivo ya existe, conserva sus ajustes.
+
 `config/database.py` define `BootstrapDatabase` como dataclass congelada con argumentos de palabra clave, heredada de `Database`. El archivo lee `Env.get(...)` y construye entidades validadas; las opciones de esta página corresponden a esa plantilla real.
 
 Un campo existente no implica que el runtime aplique automáticamente todas sus opciones. Se indican expresamente los campos conservados pero no consumidos. La configuración no abre conexiones ni valida que el servidor contenga la base solicitada.
@@ -88,6 +92,7 @@ La plantilla construye las seis entidades, incluso cuando sólo utilizas una. `D
 | `nencoding: str \| OracleNencoding` | `DB_NENCODING` | `'AL16UTF16'` | Campo Oracle de compatibilidad validado contra OracleNencoding; no se pasa al conector actual. |
 
 Sin DSN/TNS exige host no vacío, puerto válido y al menos servicio o SID. Con DSN/TNS omite esa validación de direccionamiento. Los únicos valores de encoding/nencoding actuales figuran en el catálogo de enums.
+| `thick_mode: bool` | `DB_ORACLE_THICK_MODE` | `False` | Thin usa async nativo; True selecciona Oracle Client y un motor síncrono con worker. Un modo por proceso; reinicia al cambiarlo. |
 
 ## SQLServer
 
@@ -134,6 +139,8 @@ Sin DSN/TNS exige host no vacío, puerto válido y al menos servicio o SID. Con 
 Ejemplo completo para definir dos motores con credenciales independientes; las otras entradas de `Connections` conservan sus entidades predeterminadas:
 
 ```python
+"""Configure independent database targets using application environment values."""
+
 from dataclasses import dataclass, field
 from orionis.environment import Env
 from orionis.foundation.config.database import (
@@ -143,6 +150,8 @@ from orionis.foundation.config.database import (
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapDatabase(Database):
+    """Declare independent database addresses and validated options."""
+
     default: str = "pgsql"
     connections: Connections = field(
         default_factory=lambda: Connections(
@@ -243,3 +252,11 @@ sqlite = SQLite(journal_mode=SQLiteJournalMode.WAL, foreign_key_constraints=True
 ```
 
 Consulta [drivers](/es/database/drivers) para instalación y ejemplos `.env`, y [conexiones](/es/database/connections) para registrar nombres adicionales. No hay variables nativas `DB_POOL_*`, URL genérica prioritaria ni opción de aislamiento global en esta plantilla.
+
+## Tipos de entorno, secretos y activación
+
+Usa valores dotenv tipados como `DB_PORT=int:5432`, `DB_STRICT=bool:true`, `DB_REDSHIFT_TIMEOUT=null` y `DB_FOREIGN_KEYS=ON`. `DB_ENCRYPT=yes` conserva una política ODBC como texto, no una opción booleana general. El lector puede convertir credenciales que parecen números o booleanos: utiliza `str:` cuando necesites su texto exacto, por ejemplo `DB_PASSWORD=str:0000`. Para una contraseña vacía explícita utiliza `DB_PASSWORD=str:`; `DB_PASSWORD=` resuelve `None`, que es otro valor y las entradas que exigen texto lo rechazan. No recortes ni normalices credenciales en la aplicación.
+
+`DB_URL` no es un override universal. La plantilla estándar solo lo lee para el `url` informativo de SQLite; el runtime construye el URL del motor a partir de `database`. Los demás motores utilizan sus campos específicos. Crear variables arbitrarias `DB_POOL_*` no añade opciones al pool.
+
+La plantilla valida las seis entradas sin abrir seis conexiones. Una variable compartida también puede afectar una entrada inactiva. Para destinos independientes, utiliza variables propias distintas como en el ejemplo. Después de cambiar ajustes, reinicia los procesos e invalida los snapshots compilados que monitoricen `.env` o configuración. Una conexión o motor ya resuelto no se actualiza automáticamente. Protege los snapshots y diccionarios de configuración: pueden contener contraseñas.

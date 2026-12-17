@@ -5,41 +5,16 @@ editUrl: true
 lastUpdated: false
 ---
 
-This reference covers 100 facade names in the I-L range. The whole catalog contains **675 typed methods** (694 signatures including overloads) and **7 backend helpers accessible at runtime**, organized alphabetically. The locale counts and runtime defaults below apply to Faker 40.54.0, the version in the Orionis 1.10.3 lockfile. A provider may be specific to one locale.
-
-## Preparing examples
-
-Examples generate values in memory. They neither create tables nor insert records. Define this factory once, then use snippets inside its `definition()`, a seeder or a service/controller as shown in [Faker and simulated data](/en/faker).
-
-```python
-from orionis.orm import Integer, Model, String
-from orionis.orm.factories import Factory
+This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-class SampleRecord(Model):
-    id = Integer().primary().autoIncrement()
-    value = String(180)
-    timestamps = False
-    fillable = ["value"]
+This reference covers **100 public names** in the I-L range. For Orionis **1.16.0**, the complete catalog contains **675 typed provider methods** (**694 declarations including overloads**), **7 dynamically exposed backend helpers** and **6 additional runtime-only providers**. Availability and concrete defaults below were checked against **Faker 40.69.0 and its 111 locales**. The Orionis typing file was originally derived from Faker 40.43.0: typed declarations and installed runtime signatures are shown separately instead of assuming they always match.
 
-
-class SampleFactory(Factory[SampleRecord]):
-    model = SampleRecord
-
-    def definition(self):
-        return {"value": self.fake.word()}
-```
-
-Each entry selects a compatible locale, presents the typed contract and the backend's actual defaults. **`...` in a typed signature means the stub does not specify that default**, not a value to pass. Runtime signatures show concrete defaults. Locale variants are distinguished when they differ; examples retain native parameter names while facade methods use camelCase.
-
-Types `T` and `TEnum` preserve received value/Enum types; `Callable`, `Iterable`, `Sequence`, `Collection`, `Any`, `Decimal`, `UUID` and `datetime` types belong to the provider's Python contract. `Optional` permits None and `Literal` restricts concrete values. Results are not automatically converted to ORM attributes or JSON: apply the appropriate cast/encoder.
-
-Methods ordinarily propagate backend parameter errors (`TypeError`, `ValueError`, formatting errors). If a locale does not publish a name, the facade raises `AttributeError`. `image` and `xml` need specific dependencies explained in their entries. See the [usage guide](/en/faker) for `unique` and `optional`; unhashable results can prevent uniqueness checks. No claim is made that every method exists for every locale.
+In an existing factory, use `self.fake`; in a service, use an owned `Fake` generator as in the [current project’s preview](/en/faker#generate-data-from-the-current-service-and-controller). Each entry uses `SampleFactory` only as a verification-fixture alias. Retain the entry’s explicit locale and choose providers available in the installed backend. Using Faker in the application requires no new model, migration or dependency version.
 
 ## Catalog index
 
 [A-D](/en/faker/reference/a-d) · [E-H](/en/faker/reference/e-h) · [I-L](/en/faker/reference/i-l) · [M-P](/en/faker/reference/m-p) · [Q-T](/en/faker/reference/q-t) · [U-Z](/en/faker/reference/u-z)
-
 
 <a id="faker-ianaid"></a>
 
@@ -59,12 +34,12 @@ Actual signature for `en_US`:
 fake.ianaId() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.ianaId()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-iban"></a>
@@ -85,12 +60,12 @@ Actual signature for `en_US`:
 fake.iban() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.iban()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-ide"></a>
@@ -111,12 +86,12 @@ Actual signature for `fr_CH`:
 fake.ide() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `fr_CH`.
+Verified availability: 1 locale. Example locales: `fr_CH`.
 
 ```python
 fake = SampleFactory(locale="fr_CH", seed=7).fake
 value = fake.ide()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-identitycardnumber"></a>
@@ -137,12 +112,12 @@ Actual signature for `pl_PL`:
 fake.identityCardNumber() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `pl_PL`.
+Verified availability: 1 locale. Example locales: `pl_PL`.
 
 ```python
 fake = SampleFactory(locale="pl_PL", seed=7).fake
 value = fake.identityCardNumber()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-idi"></a>
@@ -163,12 +138,12 @@ Actual signature for `fr_CH`:
 fake.idi() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `fr_CH`.
+Verified availability: 1 locale. Example locales: `fr_CH`.
 
 ```python
 fake = SampleFactory(locale="fr_CH", seed=7).fake
 value = fake.idi()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-image"></a>
@@ -189,7 +164,6 @@ Actual signature for `en_US`:
 fake.image(size: Tuple[int, int] = (256, 256), image_format: str = 'png', hue: int | Sequence[int] | str | None = None, luminosity: str | None = None) -> bytes
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `size` | Image (width, height) pair in pixels. |
@@ -197,9 +171,13 @@ fake.image(size: Tuple[int, int] = (256, 256), image_format: str = 'png', hue: i
 | `hue` | Provider-supported hue or color family. |
 | `luminosity` | Color luminosity category. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
-The example handles a missing dependency; install `Pillow` for images or `xmltodict` for XML in the environment using that provider.
+The example catches `UnsupportedFeature` and prints `NoneType None` when Pillow is absent. To generate actual bytes, install the image dependency in this application and rerun the script; a PNG result prints `bytes` and its byte count:
+
+```shell
+uv add Pillow
+```
 
 ```python
 from faker.exceptions import UnsupportedFeature
@@ -209,6 +187,7 @@ try:
     value = fake.image(size=(32, 32), image_format="png")
 except UnsupportedFeature:
     value = None
+print(type(value).__name__, len(value) if value is not None else None)
 ```
 
 <a id="faker-imageurl"></a>
@@ -229,18 +208,18 @@ Actual signature for `en_US`:
 fake.imageUrl(width: int | None = None, height: int | None = None, placeholder_url: str | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `width` | Placeholder image width in pixels. |
 | `height` | Placeholder image height in pixels. |
 | `placeholder_url` | URL template with {width}/{height} placeholders; only generates text, without downloading an image. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.imageUrl()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-individualsinn"></a>
@@ -261,12 +240,12 @@ Actual signature for `ru_RU`:
 fake.individualsInn() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ru_RU`.
+Verified availability: 1 locale. Example locales: `ru_RU`.
 
 ```python
 fake = SampleFactory(locale="ru_RU", seed=7).fake
 value = fake.individualsInn()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-individualsogrn"></a>
@@ -287,12 +266,12 @@ Actual signature for `ru_RU`:
 fake.individualsOgrn() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ru_RU`.
+Verified availability: 1 locale. Example locales: `ru_RU`.
 
 ```python
 fake = SampleFactory(locale="ru_RU", seed=7).fake
 value = fake.individualsOgrn()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-initials"></a>
@@ -313,12 +292,12 @@ Actual signature for `ar_JO`:
 fake.initials() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ar_JO`.
+Verified availability: 1 locale. Example locales: `ar_JO`.
 
 ```python
 fake = SampleFactory(locale="ar_JO", seed=7).fake
 value = fake.initials()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-internetexplorer"></a>
@@ -339,12 +318,12 @@ Actual signature for `en_US`:
 fake.internetExplorer() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.internetExplorer()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-invalidssn"></a>
@@ -365,12 +344,12 @@ Actual signature for `en_US`:
 fake.invalidSsn() -> str
 ```
 
-
-Verified availability: 52 locales. Example locales: `en_US`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_EG`, `ar_JO`, `ar_PS`.
+Verified availability: 51 locales. Example locales: `en_US`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_EG`, `ar_JO`, `ar_PS`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.invalidSsn()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-iosplatformtoken"></a>
@@ -391,12 +370,12 @@ Actual signature for `en_US`:
 fake.iosPlatformToken() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.iosPlatformToken()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-ipv4"></a>
@@ -417,18 +396,18 @@ Actual signature for `en_US`:
 fake.ipv4(network: bool = False, address_class: str | None = None, private: str | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `network` | Returns network specification rather than a host address. |
 | `address_class` | IPv4 network class restricting the generated range. |
 | `private` | Selects private IPv4 range when not None. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.ipv4()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-ipv4networkclass"></a>
@@ -449,12 +428,12 @@ Actual signature for `en_US`:
 fake.ipv4NetworkClass() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.ipv4NetworkClass()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-ipv4private"></a>
@@ -475,17 +454,17 @@ Actual signature for `en_US`:
 fake.ipv4Private(network: bool = False, address_class: str | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `network` | Returns network specification rather than a host address. |
 | `address_class` | IPv4 network class restricting the generated range. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.ipv4Private()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-ipv4public"></a>
@@ -506,17 +485,17 @@ Actual signature for `en_US`:
 fake.ipv4Public(network: bool = False, address_class: str | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `network` | Returns network specification rather than a host address. |
 | `address_class` | IPv4 network class restricting the generated range. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.ipv4Public()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-ipv6"></a>
@@ -537,46 +516,16 @@ Actual signature for `en_US`:
 fake.ipv6(network: bool = False) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `network` | Returns network specification rather than a host address. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.ipv6()
-```
-
-<a id="faker-isleapyear"></a>
-
-## `isLeapYear`
-
-Checks whether the supplied year is a leap year; returns bool and requires a locale publishing this helper.
-
-Orionis typed contract:
-
-```text
-def isLeapYear(year: int) -> bool
-```
-
-Actual signature for `it_IT`:
-
-```text
-fake.isLeapYear(year: int) -> bool
-```
-
-
-| Parameter | Purpose |
-| --- | --- |
-| `year` | Year generated or evaluated by this provider. |
-
-Verified availability: 1 locales. Example locales: `it_IT`.
-
-```python
-fake = SampleFactory(locale="it_IT", seed=7).fake
-value = fake.isLeapYear(year=2024)
+print(type(value).__name__, value)
 ```
 
 <a id="faker-isbn10"></a>
@@ -597,16 +546,16 @@ Actual signature for `en_US`:
 fake.isbn10(separator: str = '-') -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `separator` | Textual format separator. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.isbn10()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-isbn13"></a>
@@ -627,16 +576,46 @@ Actual signature for `en_US`:
 fake.isbn13(separator: str = '-') -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `separator` | Textual format separator. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.isbn13()
+print(type(value).__name__, value)
+```
+
+<a id="faker-isleapyear"></a>
+
+## `isLeapYear`
+
+Checks whether the supplied year is a leap year; returns bool and requires a locale publishing this helper.
+
+Orionis typed contract:
+
+```text
+def isLeapYear(year: int) -> bool
+```
+
+Actual signature for `it_IT`:
+
+```text
+fake.isLeapYear(year: int) -> bool
+```
+
+| Parameter | Purpose |
+| --- | --- |
+| `year` | Year generated or evaluated by this provider. |
+
+Verified availability: 1 locale. Example locales: `it_IT`.
+
+```python
+fake = SampleFactory(locale="it_IT", seed=7).fake
+value = fake.isLeapYear(year=2024)
+print(type(value).__name__, value)
 ```
 
 <a id="faker-iso8601"></a>
@@ -657,7 +636,6 @@ Actual signature for `en_US`:
 fake.iso8601(tzinfo: datetime.tzinfo | None = None, end_datetime: datetime.date | datetime.datetime | datetime.timedelta | str | int | None = None, sep: str = 'T', timespec: str = 'auto') -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `tzinfo` | Omit to use the application timezone. An explicit value, including `None`, is passed to the provider. |
@@ -665,11 +643,14 @@ fake.iso8601(tzinfo: datetime.tzinfo | None = None, end_datetime: datetime.date 
 | `sep` | Format separator. |
 | `timespec` | Temporal precision of ISO 8601 text. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
-fake = SampleFactory(locale="en_US", seed=7).fake
-value = fake.iso8601()
+from datetime import UTC
+
+fake = SampleFactory(locale='en_US', seed=7).fake
+value = fake.iso8601(tzinfo=UTC)
+print(type(value).__name__, value)
 ```
 
 <a id="faker-items"></a>
@@ -686,11 +667,12 @@ Actual signature for `en_US`:
 fake.items() -> 'list[tuple[str, Generator | Faker]]'
 ```
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = [(locale, type(generator).__name__) for locale, generator in fake.items()]
+print(type(value).__name__, value)
 ```
 
 <a id="faker-itin"></a>
@@ -711,12 +693,12 @@ Actual signature for `en_US`:
 fake.itin() -> str
 ```
 
-
-Verified availability: 52 locales. Example locales: `en_US`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_EG`, `ar_JO`, `ar_PS`.
+Verified availability: 51 locales. Example locales: `en_US`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_EG`, `ar_JO`, `ar_PS`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.itin()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-jan"></a>
@@ -737,16 +719,16 @@ Actual signature for `ja_JP`:
 fake.jan(length: int = 13) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `length` | Value length/size; units depend on this provider. |
 
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.jan()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-jan13"></a>
@@ -767,12 +749,12 @@ Actual signature for `ja_JP`:
 fake.jan13() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.jan13()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-jan8"></a>
@@ -793,12 +775,12 @@ Actual signature for `ja_JP`:
 fake.jan8() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.jan8()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-job"></a>
@@ -819,12 +801,12 @@ Actual signature for `en_US`:
 fake.job() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.job()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-jobfemale"></a>
@@ -845,12 +827,12 @@ Actual signature for `en_US`:
 fake.jobFemale() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.jobFemale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-jobmale"></a>
@@ -871,12 +853,12 @@ Actual signature for `en_US`:
 fake.jobMale() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.jobMale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-json"></a>
@@ -897,7 +879,6 @@ Actual signature for `en_US`:
 fake.json(data_columns: List | None = None, num_rows: int = 10, indent: int | None = None, cls: Type[json.encoder.JSONEncoder] | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `data_columns` | Structure, column or generator-token definition. |
@@ -905,11 +886,12 @@ fake.json(data_columns: List | None = None, num_rows: int = 10, indent: int | No
 | `indent` | JSON indentation or None for compact output. |
 | `cls` | JSON encoder class. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.json(num_rows=2)
+print(type(value).__name__, value)
 ```
 
 <a id="faker-jsonbytes"></a>
@@ -930,7 +912,6 @@ Actual signature for `en_US`:
 fake.jsonBytes(data_columns: List | None = None, num_rows: int = 10, indent: int | None = None, cls: Type[json.encoder.JSONEncoder] | None = None) -> bytes
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `data_columns` | Structure, column or generator-token definition. |
@@ -938,11 +919,12 @@ fake.jsonBytes(data_columns: List | None = None, num_rows: int = 10, indent: int
 | `indent` | JSON indentation or None for compact output. |
 | `cls` | JSON encoder class. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.jsonBytes(num_rows=2)
+print(type(value).__name__, value)
 ```
 
 <a id="faker-kana"></a>
@@ -963,12 +945,12 @@ Actual signature for `ja_JP`:
 fake.kana() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.kana()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-kananame"></a>
@@ -989,12 +971,12 @@ Actual signature for `ja_JP`:
 fake.kanaName() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.kanaName()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-kananamefemale"></a>
@@ -1015,12 +997,12 @@ Actual signature for `ja_JP`:
 fake.kanaNameFemale() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.kanaNameFemale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-kananamemale"></a>
@@ -1041,12 +1023,12 @@ Actual signature for `ja_JP`:
 fake.kanaNameMale() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.kanaNameMale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-kpp"></a>
@@ -1067,12 +1049,12 @@ Actual signature for `ru_RU`:
 fake.kpp() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ru_RU`.
+Verified availability: 1 locale. Example locales: `ru_RU`.
 
 ```python
 fake = SampleFactory(locale="ru_RU", seed=7).fake
 value = fake.kpp()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-kvnr"></a>
@@ -1093,12 +1075,12 @@ Actual signature for `de_DE`:
 fake.kvnr() -> str
 ```
 
-
 Verified availability: 2 locales. Example locales: `de`, `de_DE`.
 
 ```python
 fake = SampleFactory(locale="de_DE", seed=7).fake
 value = fake.kvnr()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-landaddress"></a>
@@ -1119,38 +1101,12 @@ Actual signature for `ko_KR`:
 fake.landAddress() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ko_KR`.
+Verified availability: 1 locale. Example locales: `ko_KR`.
 
 ```python
 fake = SampleFactory(locale="ko_KR", seed=7).fake
 value = fake.landAddress()
-```
-
-<a id="faker-landnumber"></a>
-
-## `landNumber`
-
-`landNumber` generates addresses and geographic subdivisions for test forms, deliveries and profiles.
-
-Orionis typed contract:
-
-```text
-def landNumber() -> str
-```
-
-Actual signature for `ko_KR`:
-
-```text
-fake.landNumber() -> str
-```
-
-
-Verified availability: 1 locales. Example locales: `ko_KR`.
-
-```python
-fake = SampleFactory(locale="ko_KR", seed=7).fake
-value = fake.landNumber()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-landlinecode"></a>
@@ -1171,12 +1127,12 @@ Actual signature for `de_CH`:
 fake.landlineCode() -> str
 ```
 
-
 Verified availability: 2 locales. Example locales: `de_CH`, `es_CL`.
 
 ```python
 fake = SampleFactory(locale="de_CH", seed=7).fake
 value = fake.landlineCode()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-landlinenumber"></a>
@@ -1197,12 +1153,38 @@ Actual signature for `az_AZ`:
 fake.landlineNumber() -> str
 ```
 
-
 Verified availability: 4 locales. Example locales: `az_AZ`, `en_PH`, `fil_PH`, `tl_PH`.
 
 ```python
 fake = SampleFactory(locale="az_AZ", seed=7).fake
 value = fake.landlineNumber()
+print(type(value).__name__, value)
+```
+
+<a id="faker-landnumber"></a>
+
+## `landNumber`
+
+`landNumber` generates addresses and geographic subdivisions for test forms, deliveries and profiles.
+
+Orionis typed contract:
+
+```text
+def landNumber() -> str
+```
+
+Actual signature for `ko_KR`:
+
+```text
+fake.landNumber() -> str
+```
+
+Verified availability: 1 locale. Example locales: `ko_KR`.
+
+```python
+fake = SampleFactory(locale="ko_KR", seed=7).fake
+value = fake.landNumber()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-languagecode"></a>
@@ -1223,12 +1205,12 @@ Actual signature for `en_US`:
 fake.languageCode() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.languageCode()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-languagename"></a>
@@ -1249,12 +1231,12 @@ Actual signature for `en_US`:
 fake.languageName() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.languageName()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-largecompany"></a>
@@ -1275,12 +1257,12 @@ Actual signature for `az_AZ`:
 fake.largeCompany() -> str
 ```
 
-
 Verified availability: 4 locales. Example locales: `az_AZ`, `nl_NL`, `ru_RU`, `tr_TR`.
 
 ```python
 fake = SampleFactory(locale="az_AZ", seed=7).fake
 value = fake.largeCompany()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastkananame"></a>
@@ -1301,12 +1283,12 @@ Actual signature for `ja_JP`:
 fake.lastKanaName() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.lastKanaName()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastname"></a>
@@ -1327,12 +1309,12 @@ Actual signature for `en_US`:
 fake.lastName() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.lastName()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamecommon"></a>
@@ -1353,12 +1335,12 @@ Actual signature for `bn_BD`:
 fake.lastNameCommon() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `bn_BD`.
+Verified availability: 1 locale. Example locales: `bn_BD`.
 
 ```python
 fake = SampleFactory(locale="bn_BD", seed=7).fake
 value = fake.lastNameCommon()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnameest"></a>
@@ -1379,12 +1361,12 @@ Actual signature for `et_EE`:
 fake.lastNameEst() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `et_EE`.
+Verified availability: 1 locale. Example locales: `et_EE`.
 
 ```python
 fake = SampleFactory(locale="et_EE", seed=7).fake
 value = fake.lastNameEst()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamefemale"></a>
@@ -1405,12 +1387,12 @@ Actual signature for `en_US`:
 fake.lastNameFemale() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.lastNameFemale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamefemaleislamic"></a>
@@ -1431,12 +1413,12 @@ Actual signature for `bn_BD`:
 fake.lastNameFemaleIslamic() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `bn_BD`.
+Verified availability: 1 locale. Example locales: `bn_BD`.
 
 ```python
 fake = SampleFactory(locale="bn_BD", seed=7).fake
 value = fake.lastNameFemaleIslamic()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamehinduism"></a>
@@ -1457,12 +1439,12 @@ Actual signature for `bn_BD`:
 fake.lastNameHinduism() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `bn_BD`.
+Verified availability: 1 locale. Example locales: `bn_BD`.
 
 ```python
 fake = SampleFactory(locale="bn_BD", seed=7).fake
 value = fake.lastNameHinduism()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnameislamic"></a>
@@ -1483,12 +1465,12 @@ Actual signature for `bn_BD`:
 fake.lastNameIslamic() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `bn_BD`.
+Verified availability: 1 locale. Example locales: `bn_BD`.
 
 ```python
 fake = SampleFactory(locale="bn_BD", seed=7).fake
 value = fake.lastNameIslamic()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamemale"></a>
@@ -1509,12 +1491,12 @@ Actual signature for `en_US`:
 fake.lastNameMale() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.lastNameMale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamenonbinary"></a>
@@ -1535,12 +1517,12 @@ Actual signature for `en_US`:
 fake.lastNameNonbinary() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.lastNameNonbinary()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamepair"></a>
@@ -1561,12 +1543,12 @@ Actual signature for `ja_JP`:
 fake.lastNamePair() -> Tuple[str, str, str]
 ```
 
-
-Verified availability: 1 locales. Example locales: `ja_JP`.
+Verified availability: 1 locale. Example locales: `ja_JP`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.lastNamePair()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnamerus"></a>
@@ -1587,12 +1569,12 @@ Actual signature for `et_EE`:
 fake.lastNameRus() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `et_EE`.
+Verified availability: 1 locale. Example locales: `et_EE`.
 
 ```python
 fake = SampleFactory(locale="et_EE", seed=7).fake
 value = fake.lastNameRus()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnameuniquetofemale"></a>
@@ -1613,12 +1595,12 @@ Actual signature for `az_AZ`:
 fake.lastNameUniqueToFemale() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `az_AZ`.
+Verified availability: 1 locale. Example locales: `az_AZ`.
 
 ```python
 fake = SampleFactory(locale="az_AZ", seed=7).fake
 value = fake.lastNameUniqueToFemale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnameuniquetomale"></a>
@@ -1639,12 +1621,12 @@ Actual signature for `az_AZ`:
 fake.lastNameUniqueToMale() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `az_AZ`.
+Verified availability: 1 locale. Example locales: `az_AZ`.
 
 ```python
 fake = SampleFactory(locale="az_AZ", seed=7).fake
 value = fake.lastNameUniqueToMale()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastnameunisex"></a>
@@ -1665,12 +1647,12 @@ Actual signature for `az_AZ`:
 fake.lastNameUnisex() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `az_AZ`.
+Verified availability: 1 locale. Example locales: `az_AZ`.
 
 ```python
 fake = SampleFactory(locale="az_AZ", seed=7).fake
 value = fake.lastNameUnisex()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lastromanizedname"></a>
@@ -1691,12 +1673,12 @@ Actual signature for `ja_JP`:
 fake.lastRomanizedName() -> str
 ```
 
-
 Verified availability: 3 locales. Example locales: `ja_JP`, `zh_CN`, `zh_TW`.
 
 ```python
 fake = SampleFactory(locale="ja_JP", seed=7).fake
 value = fake.lastRomanizedName()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-latitude"></a>
@@ -1717,12 +1699,12 @@ Actual signature for `en_US`:
 fake.latitude() -> decimal.Decimal
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.latitude()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-latlng"></a>
@@ -1743,12 +1725,12 @@ Actual signature for `en_US`:
 fake.latlng() -> Tuple[decimal.Decimal, decimal.Decimal]
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.latlng()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-legalpersonnit"></a>
@@ -1769,12 +1751,12 @@ Actual signature for `es_CO`:
 fake.legalPersonNit() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_CO`.
+Verified availability: 1 locale. Example locales: `es_CO`.
 
 ```python
 fake = SampleFactory(locale="es_CO", seed=7).fake
 value = fake.legalPersonNit()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-legalpersonnitwithcheckdigit"></a>
@@ -1795,12 +1777,12 @@ Actual signature for `es_CO`:
 fake.legalPersonNitWithCheckDigit() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_CO`.
+Verified availability: 1 locale. Example locales: `es_CO`.
 
 ```python
 fake = SampleFactory(locale="es_CO", seed=7).fake
 value = fake.legalPersonNitWithCheckDigit()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lexify"></a>
@@ -1821,17 +1803,17 @@ Actual signature for `en_US`:
 fake.lexify(text: str = '????', letters: str = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `text` | Template or text processed by the provider. |
 | `letters` | Alphabetic character population. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.lexify()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplate"></a>
@@ -1852,6 +1834,17 @@ Actual signature for `en_US`:
 fake.licensePlate() -> str
 ```
 
+`ar_SA`:
+
+```text
+fake.licensePlate(ar: bool = True) -> str
+```
+
+`uk_UA`:
+
+```text
+fake.licensePlate(region_name: str | None = None, temporary_plate: bool = False) -> str
+```
 
 | Parameter | Purpose |
 | --- | --- |
@@ -1879,11 +1872,12 @@ fake.licensePlate(ar: bool = True) -> str
 fake.licensePlate(region_name: str | None = None, temporary_plate: bool = False) -> str
 ```
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.licensePlate()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatear"></a>
@@ -1904,12 +1898,12 @@ Actual signature for `ar_SA`:
 fake.licensePlateAr() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ar_SA`.
+Verified availability: 1 locale. Example locales: `ar_SA`.
 
 ```python
 fake = SampleFactory(locale="ar_SA", seed=7).fake
 value = fake.licensePlateAr()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatebyprovince"></a>
@@ -1930,7 +1924,6 @@ Actual signature for `es_ES`:
 fake.licensePlateByProvince(province_prefix: str | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `province_prefix` | Locale-supported province prefix. |
@@ -1940,6 +1933,7 @@ Verified availability: 2 locales. Example locales: `es_ES`, `es`.
 ```python
 fake = SampleFactory(locale="es_ES", seed=7).fake
 value = fake.licensePlateByProvince()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatebystate"></a>
@@ -1960,16 +1954,16 @@ Actual signature for `es_MX`:
 fake.licensePlateByState(state_abbr: str | None = None) -> str
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `state_abbr` | State abbreviation restricting localized output. |
 
-Verified availability: 1 locales. Example locales: `es_MX`.
+Verified availability: 1 locale. Example locales: `es_MX`.
 
 ```python
 fake = SampleFactory(locale="es_MX", seed=7).fake
 value = fake.licensePlateByState()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatecar"></a>
@@ -1990,12 +1984,12 @@ Actual signature for `nl_NL`:
 fake.licensePlateCar() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `nl_NL`.
+Verified availability: 1 locale. Example locales: `nl_NL`.
 
 ```python
 fake = SampleFactory(locale="nl_NL", seed=7).fake
 value = fake.licensePlateCar()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatecdmx"></a>
@@ -2016,12 +2010,12 @@ Actual signature for `es_MX`:
 fake.licensePlateCdmx() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_MX`.
+Verified availability: 1 locale. Example locales: `es_MX`.
 
 ```python
 fake = SampleFactory(locale="es_MX", seed=7).fake
 value = fake.licensePlateCdmx()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatediplomatic"></a>
@@ -2042,12 +2036,12 @@ Actual signature for `es_CL`:
 fake.licensePlateDiplomatic() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_CL`.
+Verified availability: 1 locale. Example locales: `es_CL`.
 
 ```python
 fake = SampleFactory(locale="es_CL", seed=7).fake
 value = fake.licensePlateDiplomatic()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplateen"></a>
@@ -2068,12 +2062,12 @@ Actual signature for `ar_SA`:
 fake.licensePlateEn() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `ar_SA`.
+Verified availability: 1 locale. Example locales: `ar_SA`.
 
 ```python
 fake = SampleFactory(locale="ar_SA", seed=7).fake
 value = fake.licensePlateEn()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatemercosur"></a>
@@ -2094,12 +2088,12 @@ Actual signature for `es_AR`:
 fake.licensePlateMercosur() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_AR`.
+Verified availability: 1 locale. Example locales: `es_AR`.
 
 ```python
 fake = SampleFactory(locale="es_AR", seed=7).fake
 value = fake.licensePlateMercosur()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatemotorbike"></a>
@@ -2120,12 +2114,12 @@ Actual signature for `nl_NL`:
 fake.licensePlateMotorbike() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `nl_NL`.
+Verified availability: 1 locale. Example locales: `nl_NL`.
 
 ```python
 fake = SampleFactory(locale="nl_NL", seed=7).fake
 value = fake.licensePlateMotorbike()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatenew"></a>
@@ -2146,12 +2140,12 @@ Actual signature for `es_CL`:
 fake.licensePlateNew() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_CL`.
+Verified availability: 1 locale. Example locales: `es_CL`.
 
 ```python
 fake = SampleFactory(locale="es_CL", seed=7).fake
 value = fake.licensePlateNew()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplateold"></a>
@@ -2172,12 +2166,12 @@ Actual signature for `es_AR`:
 fake.licensePlateOld() -> str
 ```
 
-
 Verified availability: 3 locales. Example locales: `es_AR`, `es_CL`, `es_MX`.
 
 ```python
 fake = SampleFactory(locale="es_AR", seed=7).fake
 value = fake.licensePlateOld()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatepolice"></a>
@@ -2198,12 +2192,12 @@ Actual signature for `es_CL`:
 fake.licensePlatePolice() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_CL`.
+Verified availability: 1 locale. Example locales: `es_CL`.
 
 ```python
 fake = SampleFactory(locale="es_CL", seed=7).fake
 value = fake.licensePlatePolice()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplateregexformats"></a>
@@ -2224,12 +2218,12 @@ Actual signature for `pl_PL`:
 fake.licensePlateRegexFormats() -> List[str]
 ```
 
-
-Verified availability: 1 locales. Example locales: `pl_PL`.
+Verified availability: 1 locale. Example locales: `pl_PL`.
 
 ```python
 fake = SampleFactory(locale="pl_PL", seed=7).fake
 value = fake.licensePlateRegexFormats()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatestate"></a>
@@ -2250,12 +2244,12 @@ Actual signature for `es_MX`:
 fake.licensePlateState() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_MX`.
+Verified availability: 1 locale. Example locales: `es_MX`.
 
 ```python
 fake = SampleFactory(locale="es_MX", seed=7).fake
 value = fake.licensePlateState()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatestateabbr"></a>
@@ -2276,12 +2270,12 @@ Actual signature for `es_MX`:
 fake.licensePlateStateAbbr() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_MX`.
+Verified availability: 1 locale. Example locales: `es_MX`.
 
 ```python
 fake = SampleFactory(locale="es_MX", seed=7).fake
 value = fake.licensePlateStateAbbr()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplatetemporary"></a>
@@ -2302,12 +2296,12 @@ Actual signature for `es_CL`:
 fake.licensePlateTemporary() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `es_CL`.
+Verified availability: 1 locale. Example locales: `es_CL`.
 
 ```python
 fake = SampleFactory(locale="es_CL", seed=7).fake
 value = fake.licensePlateTemporary()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-licenseplateunified"></a>
@@ -2328,12 +2322,12 @@ Actual signature for `es_ES`:
 fake.licensePlateUnified() -> str
 ```
 
-
 Verified availability: 3 locales. Example locales: `es_ES`, `es`, `es_MX`.
 
 ```python
 fake = SampleFactory(locale="es_ES", seed=7).fake
 value = fake.licensePlateUnified()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-lineaddress"></a>
@@ -2354,12 +2348,12 @@ Actual signature for `el_GR`:
 fake.lineAddress() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `el_GR`.
+Verified availability: 1 locale. Example locales: `el_GR`.
 
 ```python
 fake = SampleFactory(locale="el_GR", seed=7).fake
 value = fake.lineAddress()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-linuxplatformtoken"></a>
@@ -2380,12 +2374,12 @@ Actual signature for `en_US`:
 fake.linuxPlatformToken() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.linuxPlatformToken()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-linuxprocessor"></a>
@@ -2406,12 +2400,120 @@ Actual signature for `en_US`:
 fake.linuxProcessor() -> str
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.linuxProcessor()
+print(type(value).__name__, value)
+```
+
+<a id="faker-locale"></a>
+
+## `locale`
+
+`locale` returns this localized provider's simulated value.
+
+Orionis typed contract:
+
+```text
+def locale() -> str
+```
+
+Actual signature for `en_US`:
+
+```text
+fake.locale() -> str
+```
+
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+
+```python
+fake = SampleFactory(locale="en_US", seed=7).fake
+value = fake.locale()
+print(type(value).__name__, value)
+```
+
+<a id="faker-localizedean"></a>
+
+## `localizedEan`
+
+`localizedEan` generates product codes and check digits for test catalogs.
+
+Orionis typed contract:
+
+```text
+def localizedEan(length: int=...) -> str
+```
+
+Actual signature for `en_US`:
+
+```text
+fake.localizedEan(length: int = 13) -> str
+```
+
+| Parameter | Purpose |
+| --- | --- |
+| `length` | Value length/size; units depend on this provider. |
+
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+
+```python
+fake = SampleFactory(locale="en_US", seed=7).fake
+value = fake.localizedEan()
+print(type(value).__name__, value)
+```
+
+<a id="faker-localizedean13"></a>
+
+## `localizedEan13`
+
+`localizedEan13` generates product codes and check digits for test catalogs.
+
+Orionis typed contract:
+
+```text
+def localizedEan13() -> str
+```
+
+Actual signature for `en_US`:
+
+```text
+fake.localizedEan13() -> str
+```
+
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+
+```python
+fake = SampleFactory(locale="en_US", seed=7).fake
+value = fake.localizedEan13()
+print(type(value).__name__, value)
+```
+
+<a id="faker-localizedean8"></a>
+
+## `localizedEan8`
+
+`localizedEan8` generates product codes and check digits for test catalogs.
+
+Orionis typed contract:
+
+```text
+def localizedEan8() -> str
+```
+
+Actual signature for `en_US`:
+
+```text
+fake.localizedEan8() -> str
+```
+
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+
+```python
+fake = SampleFactory(locale="en_US", seed=7).fake
+value = fake.localizedEan8()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-locallatitude"></a>
@@ -2432,12 +2534,12 @@ Actual signature for `de_AT`:
 fake.localLatitude() -> decimal.Decimal
 ```
 
-
 Verified availability: 3 locales. Example locales: `de_AT`, `el_GR`, `mk_MK`.
 
 ```python
 fake = SampleFactory(locale="de_AT", seed=7).fake
 value = fake.localLatitude()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-locallatlng"></a>
@@ -2458,6 +2560,17 @@ Actual signature for `en_US`:
 fake.localLatlng(country_code: str = 'US', coords_only: bool = False) -> Tuple[str, ...] | None
 ```
 
+`bn_BD`:
+
+```text
+fake.localLatlng(country_code: str = 'BD', coords_only: bool = False) -> Tuple[str, ...] | None
+```
+
+`el_GR`:
+
+```text
+fake.localLatlng(*args: Any, **kwargs: Any) -> Tuple[str, str]
+```
 
 | Parameter | Purpose |
 | --- | --- |
@@ -2484,11 +2597,12 @@ fake.localLatlng(country_code: str = 'BD', coords_only: bool = False) -> Tuple[s
 fake.localLatlng(*args: Any, **kwargs: Any) -> Tuple[str, str]
 ```
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.localLatlng()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-locallongitude"></a>
@@ -2509,12 +2623,12 @@ Actual signature for `de_AT`:
 fake.localLongitude() -> decimal.Decimal
 ```
 
-
 Verified availability: 3 locales. Example locales: `de_AT`, `el_GR`, `mk_MK`.
 
 ```python
 fake = SampleFactory(locale="de_AT", seed=7).fake
 value = fake.localLongitude()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-localregon"></a>
@@ -2535,120 +2649,12 @@ Actual signature for `pl_PL`:
 fake.localRegon() -> str
 ```
 
-
-Verified availability: 1 locales. Example locales: `pl_PL`.
+Verified availability: 1 locale. Example locales: `pl_PL`.
 
 ```python
 fake = SampleFactory(locale="pl_PL", seed=7).fake
 value = fake.localRegon()
-```
-
-<a id="faker-locale"></a>
-
-## `locale`
-
-`locale` returns this localized provider's simulated value.
-
-Orionis typed contract:
-
-```text
-def locale() -> str
-```
-
-Actual signature for `en_US`:
-
-```text
-fake.locale() -> str
-```
-
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
-
-```python
-fake = SampleFactory(locale="en_US", seed=7).fake
-value = fake.locale()
-```
-
-<a id="faker-localizedean"></a>
-
-## `localizedEan`
-
-`localizedEan` generates product codes and check digits for test catalogs.
-
-Orionis typed contract:
-
-```text
-def localizedEan(length: int=...) -> str
-```
-
-Actual signature for `en_US`:
-
-```text
-fake.localizedEan(length: int = 13) -> str
-```
-
-
-| Parameter | Purpose |
-| --- | --- |
-| `length` | Value length/size; units depend on this provider. |
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
-
-```python
-fake = SampleFactory(locale="en_US", seed=7).fake
-value = fake.localizedEan()
-```
-
-<a id="faker-localizedean13"></a>
-
-## `localizedEan13`
-
-`localizedEan13` generates product codes and check digits for test catalogs.
-
-Orionis typed contract:
-
-```text
-def localizedEan13() -> str
-```
-
-Actual signature for `en_US`:
-
-```text
-fake.localizedEan13() -> str
-```
-
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
-
-```python
-fake = SampleFactory(locale="en_US", seed=7).fake
-value = fake.localizedEan13()
-```
-
-<a id="faker-localizedean8"></a>
-
-## `localizedEan8`
-
-`localizedEan8` generates product codes and check digits for test catalogs.
-
-Orionis typed contract:
-
-```text
-def localizedEan8() -> str
-```
-
-Actual signature for `en_US`:
-
-```text
-fake.localizedEan8() -> str
-```
-
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
-
-```python
-fake = SampleFactory(locale="en_US", seed=7).fake
-value = fake.localizedEan8()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-locationonland"></a>
@@ -2669,16 +2675,16 @@ Actual signature for `en_US`:
 fake.locationOnLand(coords_only: bool = False) -> Tuple[str, ...]
 ```
 
-
 | Parameter | Purpose |
 | --- | --- |
 | `coords_only` | Returns coordinates only, without location metadata. |
 
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.locationOnLand()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-longitude"></a>
@@ -2699,12 +2705,12 @@ Actual signature for `en_US`:
 fake.longitude() -> decimal.Decimal
 ```
 
-
-Verified availability: 110 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
+Verified availability: 111 locales. Example locales: `en_US`, `es_CO`, `es_ES`, `am_ET`, `ar_AA`, `ar_AE`, `ar_BH`, `ar_DZ`.
 
 ```python
 fake = SampleFactory(locale="en_US", seed=7).fake
 value = fake.longitude()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-luzonprovince"></a>
@@ -2725,12 +2731,12 @@ Actual signature for `en_PH`:
 fake.luzonProvince() -> str
 ```
 
-
 Verified availability: 3 locales. Example locales: `en_PH`, `fil_PH`, `tl_PH`.
 
 ```python
 fake = SampleFactory(locale="en_PH", seed=7).fake
 value = fake.luzonProvince()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-luzonprovinceaddress"></a>
@@ -2751,12 +2757,12 @@ Actual signature for `en_PH`:
 fake.luzonProvinceAddress() -> str
 ```
 
-
 Verified availability: 3 locales. Example locales: `en_PH`, `fil_PH`, `tl_PH`.
 
 ```python
 fake = SampleFactory(locale="en_PH", seed=7).fake
 value = fake.luzonProvinceAddress()
+print(type(value).__name__, value)
 ```
 
 <a id="faker-luzonprovincepostcode"></a>
@@ -2777,10 +2783,92 @@ Actual signature for `en_PH`:
 fake.luzonProvincePostcode() -> str
 ```
 
-
 Verified availability: 3 locales. Example locales: `en_PH`, `fil_PH`, `tl_PH`.
 
 ```python
 fake = SampleFactory(locale="en_PH", seed=7).fake
 value = fake.luzonProvincePostcode()
+print(type(value).__name__, value)
 ```
+
+## Preparing examples
+
+**Optional CLI runner.** Copy this module only to execute literal catalog entries without adapting them; its model is test metadata, not an application requirement.
+
+Use the [current Faker application](/en/faker#faker-demo) and preserve its installed backend and lockfile. The 40.69.0 catalog is a versioned reference, not an instruction to replace your dependency. A locale is a language/country selection such as `en_US` or `es_CO`, not an application timezone.
+
+Save this **complete native command** as `app/console/commands/docs_faker_reference_command.py` at the project root. Its model is only factory metadata: no new table, connection, migration or HTTP route is needed. Accessing `factory.fake` does not call `definition()` or persist a model.
+
+```python
+"""Generate catalog values inside the current application without writing records."""
+
+from typing import ClassVar
+from orionis.orm import Integer, Model, String
+from orionis.orm.factories import Factory
+from orionis.console.base import BaseCommand
+
+
+class SampleRecord(Model):
+    """Describe the in-memory model required by the sample factory."""
+
+    id = Integer().primary().autoIncrement()
+    value = String(180)
+    timestamps: ClassVar[bool] = False
+    fillable: ClassVar[list[str]] = ["value"]
+
+
+class SampleFactory(Factory[SampleRecord]):
+    """Supply a typed Faker instance without creating database rows."""
+
+    model = SampleRecord
+
+    def definition(self) -> dict[str, object]:
+        """Build the sample model's assignable attributes.
+
+        Returns
+        -------
+        dict of str to object
+            One generated word for the declared value column.
+        """
+        return {"value": self.fake.word()}
+
+
+class DocsFakerReferenceCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:faker-reference"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        fake = SampleFactory(locale="en_US", seed=7).fake
+        value = fake.word()
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(type(value).__name__, value)  # noqa: T201
+        return 0
+```
+
+Run it from that root:
+
+```shell
+uv run orionis docs:faker-reference
+```
+
+The output begins with `str`, followed by a generated word. To run an entry below, replace **only the three example statements inside `handle()`** (`fake`, `value` and `print`), keeping their indentation with that entry's full Python block; retain the imports, model and factory. Run the same command again. Each entry selects a verified compatible locale and seed and prints its result type and value. The image example prints the byte count instead of binary contents. Different entries are independent; they do not require previous snippets to have run.
+
+Each catalog entry includes the additional datetime imports it needs. Copy those imports into the module import group; inside `handle()`, replace only the three sample statements with the entry's executable statements, retaining their indentation. The template does not import unused datetime names.
+
+Temporal examples that accept `tzinfo` pass `UTC` explicitly so the example declares its temporal policy explicitly. In a booted application, omitting that argument uses Orionis's application timezone for native temporal providers; `tzinfo=None` explicitly requests the backend's naive/native behavior. A seed does not freeze the clock: relative date ranges and current-date providers can change on another day.
+
+Each entry preserves the Orionis typed contract and shows concrete runtime defaults for a selected locale, followed by other signature variants where necessary. **`...` in a typed declaration means that the stub leaves the default unspecified**; it is not an argument to pass. Method names are camelCase, while keyword arguments retain the native provider's names. A method absent from a selected locale raises `AttributeError`; constructor fallback for an unsupported locale does not add a missing provider.
+
+Types `T` and `TEnum` preserve supplied value/Enum types. `Callable`, `Iterable`, `Sequence`, `Collection`, `Any`, `Decimal`, `UUID` and `datetime` describe Python results, not automatic ORM casts or JSON encoding. Convert/encode values deliberately when building responses. A generated filename, URL or address is data: it does not create a file or open a network connection.
+
+Providers propagate their parameter and formatting errors. Image generation optionally needs Pillow, and XML generation optionally needs xmltodict; install them only when using those providers. The [usage guide](/en/faker) explains unique/optional views, extension and safe development use. Uniqueness is instance-local and needs hashable call arguments. The backend recursively converts dict/list/set results for comparison, while other nested unhashable shapes can still fail. It does not replace a database constraint. These examples do not establish that every provider exists in every locale or that generated identifiers belong to no real person.

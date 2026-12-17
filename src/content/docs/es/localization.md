@@ -5,15 +5,15 @@ editUrl: true
 lastUpdated: false
 ---
 
-La localización permite que tu aplicación muestre un mensaje en distintos idiomas sin repetir el texto en cada controlador o plantilla. Orionis carga archivos JSON, resuelve claves, aplica reemplazos y selecciona formas plurales mediante un traductor compartido.
+La localización permite que tu aplicación muestre un mensaje en distintos idiomas sin repetir el texto en cada controlador o plantilla. Orionis **1.16.0** carga archivos JSON, resuelve claves, aplica reemplazos y selecciona formas plurales mediante un traductor compartido.
 
 El componente `orionis/localization` es el motor de traducciones. Las vistas lo utilizan a través de globals de Jinja, y el mismo servicio está disponible en controladores, comandos y otros servicios de la aplicación.
 
 ## Tu primera traducción
 
-Antes de la primera consulta en el esqueleto Blank, inicializa los archivos de idioma vacíos como objetos JSON. [Preparar los archivos de traducción](/es/localization/application-and-views#preparar-los-mensajes).
+Utiliza el traductor y catálogos ya configurados por tu aplicación. Añade las entradas UTF-8 siguientes bajo su `app.language_path` actual; las rutas `resources/lang` solo ilustran el valor predeterminado. Combina las claves con los archivos existentes y elige otro grupo si `quickstart` ya se utiliza, ajustando también la clave del controlador.
 
-Crea `resources/lang/en/quickstart.json`:
+En `resources/lang/en/quickstart.json`:
 
 ```json
 {
@@ -21,7 +21,7 @@ Crea `resources/lang/en/quickstart.json`:
 }
 ```
 
-Crea `resources/lang/es/quickstart.json`:
+En `resources/lang/es/quickstart.json`:
 
 ```json
 {
@@ -39,7 +39,22 @@ from orionis.support.facades import Lang
 
 
 class QuickTranslationController:
+    """Serve greetings in the application's supported languages."""
+
     async def show(self, language: str) -> JSONResponse:
+        """
+        Translate a greeting using the explicitly selected locale.
+
+        Parameters
+        ----------
+        language : str
+            Language code supplied by the route.
+
+        Returns
+        -------
+        JSONResponse
+            Localized greeting, or a rejection for an unsupported code.
+        """
         if language not in {"en", "es"}:
             return response.json(
                 {"message": "Unsupported language."},
@@ -67,9 +82,15 @@ from orionis.support.facades import Route
 Route.get("/hello/{language:slug}", [QuickTranslationController, "show"])
 ```
 
-Con la aplicación iniciada, `GET /hello/es` devuelve `{"message":"Hola Ada"}` y `GET /hello/en` devuelve `{"message":"Hello Ada"}`. Un código con formato válido pero fuera de la lista, como `fr`, devuelve `422` porque así lo decide este controlador. La anotación `slug` controla el formato del segmento; la lista `{"en", "es"}` decide qué idiomas admite el ejemplo.
+Integra la acción en el archivo API que tu aplicación ya registra y conserva sus demás rutas. Si realmente falta el contexto necesario, revisa el [registro HTTP](/es/http/routing) antes de añadir ese registro puntual. El servidor actual incorpora el cambio mediante la recarga habitual del proyecto; `route:list` solo es una comprobación opcional del inventario.
 
-`Lang.get()` es **síncrono**: no se espera con `await`, aunque se llame desde una acción asíncrona. El primer acceso a un idioma puede leer sus archivos; después se utiliza su mapa en memoria.
+```shell
+uv run orionis route:list
+```
+
+En el origen actual de la aplicación, `GET /hello/es` devuelve `{"message":"Hola Ada"}` y `GET /hello/en`, `{"message":"Hello Ada"}` con estas entradas. La lista `en`/`es` es una política de ejemplo: alinéala con los idiomas admitidos por tu aplicación. Un código bien formado excluido, como `fr`, devuelve `422` aquí. El convertidor `slug` comprueba el formato del segmento; el nombre del archivo API no añade prefijo a la URL.
+
+`Lang.get()` es **síncrono**: no se espera con `await`, aunque se llame desde una acción asíncrona. El primer acceso a un idioma puede leer sus archivos; después se utiliza su mapa en memoria. Una cadena vacía registrada también es una traducción válida. El fallback resuelve claves ausentes; los errores al cargar un catálogo se propagan.
 
 ## Tres formas de utilizar el mismo traductor
 
@@ -83,7 +104,7 @@ La fachada se importa con `from orionis.support.facades import Lang`. El contrat
 
 ## Idioma de la aplicación e idioma de una petición
 
-`config/app.py` establece `locale`, `fallback_locale` y `language_path`. El idioma activo pertenece al traductor compartido por proceso; no se selecciona automáticamente a partir de `Accept-Language`, la URL o una sesión.
+La sección `app` establece `locale`, `fallback_locale` y `language_path`, con valores del core y sus variables de entorno aunque no exista un archivo editable `config/app.py`. El idioma activo pertenece al traductor compartido por aplicación y proceso; no se selecciona automáticamente a partir de `Accept-Language`, la URL o una sesión.
 
 Cuando una petición elige su idioma, valídalo según los idiomas que tu aplicación ofrece y pásalo como `locale=` a cada traducción. En las vistas utiliza una variable como `page_language`. `setLocale()` cambia el estado compartido y puede afectar a otras peticiones concurrentes.
 
@@ -93,6 +114,8 @@ El fallback es un idioma configurado para claves ausentes. No se deduce una cade
 
 ```mermaid
 flowchart TD
+    accTitle: Resolución de una traducción en Orionis
+    accDescr: El traductor consulta el idioma explícito o activo, utiliza el fallback ante una clave ausente y aplica pluralización y reemplazos al texto resuelto.
     A["Lang, ITranslator o global de vista"] --> B["Elegir locale explícito o activo"]
     B --> C["Mapa del idioma en memoria; cargar JSON si falta"]
     C --> D{"Existe la clave"}
@@ -109,10 +132,12 @@ flowchart TD
 
 Las traducciones son texto. El traductor no escapa HTML, no formatea automáticamente fechas o monedas y no aplica reglas plurales ICU/CLDR. En una vista HTML, el escape corresponde al motor de vistas.
 
+La caché predeterminada conserva hasta 256 mapas por repositorio. Los mapas vacíos expiran a los 30 segundos; los que contienen mensajes permanecen hasta su expulsión o invalidación. `Lang.reload()` invalida entradas del proceso actual y la lectura ocurre en el siguiente acceso. La carga es síncrona: preparar los idiomas conocidos antes de atender tráfico puede evitar lecturas frías durante una petición. Consulta la guía de archivos e idiomas para límites, errores y despliegues con varios workers.
+
 ## Recorrido de la guía
 
 - [Archivos e idiomas](/es/localization/messages-and-locales): JSON agrupado o literal, directorios, precedencia y configuración.
 - [Mensajes y plurales](/es/localization/translating-content): `get`, `has`, reemplazos, fallback y selectores de `choice`.
-- [Fachada, inyección y vistas](/es/localization/application-and-views): uso desde controladores, servicios y plantillas.
+- [Fachada, inyección y vistas](/es/localization/application-and-views): uso desde controladores, servicios y plantillas, y formato de fechas con un locale y zona explícitos.
 
 Para componer páginas HTML, continúa con [Vistas](/es/views).

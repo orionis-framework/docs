@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Globals are names available in every template without passing them from each controller. Orionis registers functions that query services and an `errors` object for form errors. Jinja also provides six template utilities.
+Globals are names available in every template without passing them from each controller. Orionis 1.16.0 registers 30 names for service helpers and the form error bag `errors`. With Jinja 3.1.6, six standard utilities complete a catalog of 36 names, including the `__` alias.
 
 The environment is async: write `{{ asset("css/app.css") }}` and Jinja awaits its result. Do not write `await` inside a template. Call global functions with `()`; for example, `request()` retrieves the request, whereas `request` is the function. The exception is `errors`, which is already a bag exposing methods.
 
@@ -19,7 +19,17 @@ from orionis.support.facades import View
 
 
 class DashboardController:
+    """Render dashboard data without changing shared globals."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Render the dashboard with page-specific data.
+
+        Returns
+        -------
+        HTMLResponse
+            Dashboard page containing its title and statistics.
+        """
         return await View.make(
             "dashboard.index",
             page_title="Dashboard",
@@ -36,6 +46,8 @@ In `resources/views/dashboard/index.html`:
 ```
 
 `page_title` and `stats` belong to that render. A global registered in a provider belongs to the shared environment; do not store a request's user there. Helpers look up services when called, according to the contracts registered in the scope. Requests and sessions have different requirements, explained below. Avoid context names such as `request`, `config`, or `errors`, which would shadow the corresponding helpers.
+
+These helpers are registered when `ViewServiceProvider` boots; an isolated Jinja environment does not automatically include Orionis services. Synchronous callables run in the rendering thread and async mode does not offload them to a worker. Keep templates under application control: the environment can call services and methods and is not a sandbox for user code.
 
 ## Application, configuration, and cache
 
@@ -83,11 +95,24 @@ Build links from a path. They prefix `baseUrl` only when the container can resol
 Builds the URL of a route registered with `.name()`. Parameters used by the path are encoded as segments; remaining parameters become a query string. First register a route in `routes/web.py`, for example:
 
 ```python
-from orionis.http import response
+from orionis.http import PlainTextResponse, response
 from orionis.support.facades import Route
 
 
-async def show_report(report_id: int):
+async def show_report(report_id: int) -> PlainTextResponse:
+    """
+    Return the report identifier for the named route.
+
+    Parameters
+    ----------
+    report_id : int
+        Identifier extracted from the route path.
+
+    Returns
+    -------
+    PlainTextResponse
+        Text identifying the selected report.
+    """
     return response.text(f"Report {report_id}")
 
 
@@ -132,7 +157,22 @@ from orionis.support.facades import View
 
 
 class RequestContextController:
+    """Pass request details as explicit template variables."""
+
     async def __call__(self, request: Request) -> HTMLResponse:
+        """
+        Render the active request's method and path.
+
+        Parameters
+        ----------
+        request : Request
+            Request supplied by the HTTP kernel.
+
+        Returns
+        -------
+        HTMLResponse
+            Page containing the selected request details.
+        """
         return await View.make(
             "pages.request-context",
             request_info={"method": request.method, "path": request.path},
@@ -231,7 +271,7 @@ A bag of errors saved with `withErrors()`, not a function or dictionary. Its fiv
 {% endfor %}
 ```
 
-Without an available session, the bag behaves as empty: `all()` returns `{}`, `get()` returns `[]`, `first()` returns `""`, and boolean methods return `False`.
+Without an available session, the bag behaves as empty: `all()` returns a new `{}`, `get()` returns `[]`, `first()` returns `""`, and boolean methods return `False`. `any()` and `has()` require at least one message; a key containing `[]` does not count as an error. With a session, `all()` returns its current dictionary rather than an independent copy: read it without mutating it from the template.
 
 ### csrf_token() and csrf_field()
 
@@ -246,7 +286,7 @@ Without an available session, the bag behaves as empty: `all()` returns `{}`, `g
 </form>
 ```
 
-Both functions require a resolvable session service. If the session exists but has no token yet, the value is empty; the helpers do not generate one themselves. WEB's CSRF middleware issues and validates the token. The `{% csrf %}` extension is equivalent to `{{ csrf_field() }}`; see [Providers and extensions](/en/views/providers-and-extensions).
+Both functions require a resolvable session service; unlike `session()`, a failure to resolve it propagates. If the session exists but has no token yet, the value is empty; the helpers do not generate one themselves. The session key name is captured when helpers are registered at startup: change that configuration before creating the environment. WEB's CSRF middleware issues and validates the token. The `{% csrf %}` extension is equivalent to `{{ csrf_field() }}`; see [Providers and extensions](/en/views/providers-and-extensions).
 
 See [Rendering views](/en/views/rendering-templates) for the complete flow that saves input, errors, and messages.
 
@@ -254,11 +294,9 @@ See [Rendering views](/en/views/rendering-templates) for the complete flow that 
 
 ### trans(key, locale=None, **replace) and __(…)
 
-`trans` translates a key and replaces `:name` placeholders using named arguments. `__` is exactly the same callable registered under another name. If both the requested language and the fallback lack the message, the default text is the key. An application can supply its own text through `Lang.missing(handler)`. Template arguments also fill placeholders in that text. See [translation lookup](/en/localization/translating-content).
+`trans` translates a key and replaces `:name` placeholders using named arguments. `__` is exactly the same callable registered under another name. If neither the selected locale nor the fallback has the key, both helpers use the shared translator’s missing-key handler. A string from the handler becomes the translation and receives the same placeholder substitutions. With no handler, or when it returns `None`, the key itself is used. See [customizing missing keys](/en/localization/translating-content).
 
-If your project contains an empty `resources/lang/en.json`, put `{}` in that file before rendering the template. Orionis loads the root English file alongside the message groups. An empty file raises `TranslationSyntaxException` even when the group contains the requested key. See [Prepare the messages](/en/localization/application-and-views#prepare-the-messages) for the Blank skeleton setup.
-
-Create `resources/lang/en/messages.json` with the following messages. If the group already exists, add the keys to its JSON object.
+For a reproducible example, create `resources/lang/en/messages.json`:
 
 ```json
 {

@@ -5,159 +5,178 @@ editUrl: true
 lastUpdated: false
 ---
 
-`FreezeThaw` convierte estructuras de contenedores compatibles para consultarlas en modo de solo lectura o editarlas después. Sus dos operaciones públicas son estáticas: usa `FreezeThaw.freeze(value)` y `FreezeThaw.thaw(value)` sin construir un auxiliar. Solo los diccionarios, listas, tuplas y proxies de diccionario participan en el recorrido; los objetos Python arbitrarios no se congelan.
+Utiliza este helper dentro de los servicios y handlers de tu **aplicación Orionis existente**. Conserva el entorno, la configuración y el runtime actuales. Las operaciones de referencia siguientes actúan sobre valores que tu aplicación ya posee; los comandos y las pruebas del final son diagnósticos opcionales.
+
+En un servicio existente de instantáneas o reportes, llama a `FreezeThaw.freeze(source)` sobre los contenedores admitidos que pertenecen a esa operación. Entrega el resultado congelado a sus lectores y usa `FreezeThaw.thaw(snapshot)` cuando otra operación necesite una copia editable de los contenedores. Mantén el resultado dentro de ese flujo en lugar de sustituir la configuración de la aplicación. Los objetos no admitidos y los mapping proxies existentes conservan referencias compartidas, como se detalla abajo; congelar no valida ni serializa una respuesta.
 
 ## Importación y uso directo
 
-Importa el módulo que lo define: `orionis.support.structures` no reexporta `FreezeThaw`.
-
-```python
-from orionis.support.structures.freezer import FreezeThaw
-
-frozen = FreezeThaw.freeze({"items": [1, 2]})
-editable = FreezeThaw.thaw(frozen)
-editable["items"].append(3)
-assert editable == {"items": [1, 2, 3]}
-assert frozen["items"] == (1, 2)
-```
+Importa `FreezeThaw` desde `orionis.support.structures.freezer`; `orionis.support.structures` no lo reexporta. Sus operaciones públicas son estáticas y no necesitan instancia ni binding.
 
 ## Inyección de dependencias
 
-Las llamadas estáticas no requieren contenedor ni inicio de la aplicación. Si el constructor de una aplicación depende explícitamente de esta clase auxiliar, Orionis puede inyectar una instancia sin estado y las mismas operaciones estáticas siguen disponibles. No hay un contrato de servicio ni una configuración correspondiente que resolver.
-
-```python
-import asyncio
-from orionis.container.container import Container
-from orionis.support.structures.freezer import FreezeThaw
-
-class Snapshot:
-    def __init__(self, converter: FreezeThaw) -> None:
-        self.converter = converter
-
-async def main() -> None:
-    class LocalContainer(Container):
-        pass
-
-    snapshot = await LocalContainer().make(Snapshot)
-    assert snapshot.converter.freeze([1, 2]) == (1, 2)
-
-asyncio.run(main())
-```
+Usa llamadas estáticas en el código habitual. Un constructor anotado explícitamente puede recibir una instancia concreta sin estado mediante el contenedor de la aplicación actual, pero esto no cambia la conversión ni su propiedad. No necesitas otro `Container` ni arrancar otra aplicación.
 
 <a id="freezethaw-method-freeze"></a>
 
 ## `freeze(obj: object) -> object`
 
-Este método estático copia contenedores compatibles y devuelve los valores de tipo `dict` como `MappingProxyType`, y los valores `list`/`tuple` como tuplas. Los diccionarios vacíos se convierten en proxies vacíos; las listas y tuplas vacías, en `()`. Recorre los valores de diccionario y los elementos de secuencia, dejando las claves sin cambios. No modifica la entrada. Los objetos que no son contenedores se devuelven por identidad, incluidos conjuntos y objetos mutables personalizados. Un `MappingProxyType` existente se devuelve sin cambios y sin recorrer su contenido.
+Los diccionarios admitidos pasan a `MappingProxyType`; listas y tuplas pasan a tuplas. Se recorren valores y elementos, mientras que las claves de diccionario se conservan. Los diccionarios vacíos pasan a proxies vacíos y las secuencias vacías a `()`. La fuente no se modifica.
 
-En árboles ordinarios de contenedores, los contenedores anidados compatibles se convierten recursivamente. Esto no garantiza inmutabilidad profunda para cualquier objeto: los proxies existentes y los valores mutables no compatibles pueden seguir exponiendo cambios. El método no declara una excepción propia de validación. Asignar sobre el proxy o la tupla resultante produce el `TypeError` de Python.
-
-```python
-from types import MappingProxyType
-from orionis.support.structures.freezer import FreezeThaw
-
-source = {"items": [1, {"enabled": True}], "pair": (2, 3)}
-frozen = FreezeThaw.freeze(source)
-assert isinstance(frozen, MappingProxyType)
-assert isinstance(frozen["items"], tuple)
-assert isinstance(frozen["items"][1], MappingProxyType)
-assert frozen["items"][1]["enabled"] is True
-source["items"].append(4)
-assert len(frozen["items"]) == 2
-try:
-    frozen["new"] = 1
-except TypeError:
-    pass
-
-mutable = []
-proxy = MappingProxyType({"items": mutable})
-assert FreezeThaw.freeze(proxy) is proxy
-mutable.append(1)
-assert proxy["items"] == [1]
-unsupported = {1, 2}
-assert FreezeThaw.freeze(unsupported) is unsupported
-```
+Un mapping proxy existente se devuelve **sin cambios**, sin inspeccionar su contenido. Los sets y objetos arbitrarios también conservan su identidad. Es congelación de contenedores, no una garantía universal de inmutabilidad profunda: un set, objeto propio o valor mutable detrás de un proxy existente puede seguir compartido y mutable. Asignar sobre el proxy o tupla nuevos produce el `TypeError` de Python.
 
 <a id="freezethaw-method-thaw"></a>
 
 ## `thaw(obj: object) -> object`
 
-Este método estático devuelve copias mutables: los diccionarios y `MappingProxyType` se convierten en diccionarios estándar; las listas y tuplas, en listas. Recorre recursivamente sus valores/elementos, conserva las referencias repetidas a contenedores compatibles mediante una caché de identidad y reconecta sus ciclos. Los mapas vacíos se convierten en `{}` y las secuencias vacías, en `[]`. No convierte las claves de diccionario. El origen permanece intacto; los objetos no compatibles se devuelven por identidad, por lo que conjuntos y objetos mutables personalizados anidados siguen compartidos. No declara una excepción propia de validación.
-
-Un recorrido de congelación y descongelación normaliza las tuplas a listas y las subclases de diccionario a diccionarios estándar; no reconstruye las clases originales de los contenedores.
-
-```python
-from types import MappingProxyType
-from orionis.support.structures.freezer import FreezeThaw
-
-shared = (1, 2)
-source = MappingProxyType({"first": shared, "second": shared})
-mutable = FreezeThaw.thaw(source)
-assert type(mutable) is dict
-assert type(mutable["first"]) is list
-assert mutable["first"] is mutable["second"]
-mutable["first"].append(3)
-assert source["first"] == (1, 2)
-
-cycle = {}
-cycle["self"] = cycle
-copied_cycle = FreezeThaw.thaw(cycle)
-assert copied_cycle is not cycle
-assert copied_cycle["self"] is copied_cycle
-
-assert FreezeThaw.thaw(FreezeThaw.freeze({"pair": (1, 2)})) == {
-    "pair": [1, 2]
-}
-```
+Los diccionarios y proxies pasan a diccionarios nuevos; listas y tuplas pasan a listas nuevas. Los descendientes admitidos se copian y sus referencias se reconectan. Las claves no cambian y los objetos no admitidos conservan identidad. Los mappings vacíos pasan a `{}`; las secuencias vacías a `[]`. Una tupla original no vuelve como tupla: la descongelación la convierte en lista.
 
 <a id="freezethaw-boundaries"></a>
 
 ## Grafos compartidos y ciclos al congelar
 
-`freeze()` conserva referencias compartidas y ciclos que pasan por diccionarios, incluidos ciclos mixtos de diccionario/lista. Un ciclo formado solo por listas y tuplas lanza `ValueError`: las tuplas inmutables no pueden representarlo. Los objetos `MappingProxyType` existentes permanecen sin cambios, incluidos sus valores mutables. `thaw()` conserva referencias y ciclos al crear contenedores mutables.
-
-```python
-from orionis.support.structures.freezer import FreezeThaw
-
-shared = [1]
-source = {"outer": {"shared": shared}, "direct": shared}
-frozen = FreezeThaw.freeze(source)
-assert type(frozen["outer"]["shared"]) is tuple
-assert type(frozen["direct"]) is tuple
-assert frozen["outer"]["shared"] is frozen["direct"]
-
-cycle = {}
-cycle["self"] = cycle
-frozen_cycle = FreezeThaw.freeze(cycle)
-assert frozen_cycle["self"] is frozen_cycle
-```
+Ambas conversiones conservan referencias repetidas de contenedores admitidos. `freeze()` también conserva ciclos que atraviesan diccionarios, incluidos ciclos mixtos de diccionario y lista. Un ciclo formado solo por listas y tuplas produce `ValueError`, porque las tuplas inmutables no pueden representarlo. `thaw()` conserva los ciclos al construir contenedores mutables. El recorrido es iterativo y evita los límites de profundidad de recursión de Python para esos grafos.
 
 <a id="freezethaw-protocol-serialization"></a>
 
 ## Protocolos de Python y serialización
 
-`FreezeThaw` no define dunders propios de construcción, igualdad, hash, copia, copia profunda ni serialización. Es un contenedor sin estado de operaciones estáticas; sus resultados tienen los protocolos nativos de `MappingProxyType`, `tuple`, `dict` o `list`.
+El helper no define protocolos propios de igualdad, hash, construcción, copia o serialización. Los resultados utilizan los protocolos nativos de sus contenedores. Un mapping proxy no se serializa directamente con JSON o pickle; `copy.copy()` y `copy.deepcopy()` también lo rechazan. Descongela primero y codifica solo si las claves y valores restantes son compatibles con el formato. No deserialices pickle de entradas no confiables.
 
-Un proxy de diccionario congelado no es directamente serializable con JSON ni con pickle, y `copy.copy`/`copy.deepcopy` no pueden copiarlo mediante la ruta habitual de reducción. Usa `thaw()` antes de codificar cuando las claves y los valores restantes sean compatibles con el formato elegido. `thaw()` convierte contenedores; no es un serializador: los objetos arbitrarios restantes aún pueden impedir la codificación. JSON convierte tuplas en arreglos y no conserva la identidad de los objetos Python.
+Convertir no es serializar: objetos propios, sets o referencias cíclicas restantes pueden impedir JSON. Sus arrays no conservan identidad de objetos Python.
 
-```python
+## Opcional: comprobar un caso sintético con un comando
+
+Si quieres una comprobación aislada, añade este módulo completo solo cuando su ruta esté libre y el descubrimiento de comandos existente incluya ese directorio. Usa datos sintéticos mediante el despacho normal del CLI; no es necesario instalarlo para utilizar el helper en un servicio.
+
+```python title="app/console/commands/utility_freeze_command.py"
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+import json
+from orionis.console.base import BaseCommand
+from orionis.support.structures.freezer import FreezeThaw
+
+
+class UtilityFreezeCommand(BaseCommand):
+    """Publish an editable copy of a supported container snapshot."""
+
+    signature: str = "docs:utility-freeze"
+    description: str = "Edit a container snapshot without changing the source list."
+    timestamps: bool = False
+
+    def handle(self) -> int:
+        """
+        Execute the documented operation in the existing application.
+
+        Returns
+        -------
+        int
+            Zero after completing the documented command.
+        """
+        source = {"items": ["summary"]}
+        frozen = FreezeThaw.freeze(source)
+        editable = FreezeThaw.thaw(frozen)
+        if not isinstance(editable, dict):
+            message = "The snapshot must contain a mapping."
+            raise TypeError(message)
+        editable["items"].append("daily")
+        self.writeLine(json.dumps({"source": source, "editable": editable}))
+        return 0
+```
+
+```shell
+uv run orionis docs:utility-freeze
+```
+
+La fuente contiene solo `summary`; la copia editable también contiene `daily`.
+
+## Comprobaciones nativas opcionales
+
+Las pruebas siguientes son comprobaciones de regresión opcionales dentro de la aplicación actual. No forman parte de la preparación del runtime del helper.
+
+Estas tres pruebas completas cubren referencias compartidas, ciclos, valores no admitidos y límites de serialización:
+
+```python title="tests/utility_runtime_docs/test_freeze.py"
+# ruff: noqa: PT009, PT027
+# Preserve native TestCase assertions and explicit expected fixture values.
+"""Exercise the runtime helper inside the existing Orionis application."""
+
 import copy
 import json
 import pickle
+from types import MappingProxyType
 from orionis.support.structures.freezer import FreezeThaw
+from orionis.test import TestCase
 
-frozen = FreezeThaw.freeze({"items": [1, 2]})
-for encode in (json.dumps, pickle.dumps, copy.copy, copy.deepcopy):
-    try:
-        encode(frozen)
-    except TypeError:
-        pass
-    else:
-        raise AssertionError("Mapping proxies are not supported directly")
 
-mutable = FreezeThaw.thaw(frozen)
-assert json.loads(json.dumps(mutable)) == {"items": [1, 2]}
-assert pickle.loads(pickle.dumps(mutable)) == mutable
+class TestUtilityFreeze(TestCase):
+    """Verify supported container graphs and conversion boundaries."""
+
+    def testSharedReferences(self) -> None:
+        """
+        Verify container copying and shared-reference preservation.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        shared = [1]
+        source = {"first": shared, "second": shared}
+        frozen = FreezeThaw.freeze(source)
+        self.assertIs(frozen["first"], frozen["second"])
+        self.assertIsInstance(frozen["first"], tuple)
+        editable = FreezeThaw.thaw(frozen)
+        self.assertIs(editable["first"], editable["second"])
+        editable["first"].append(2)
+        self.assertEqual(source["first"], [1])
+        with self.assertRaises(TypeError):
+            frozen["added"] = True
+
+    def testCyclesAndUnsupportedValues(self) -> None:
+        """
+        Verify cycle handling and the limits of freezing.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        source = {}
+        source["self"] = source
+        frozen = FreezeThaw.freeze(source)
+        self.assertIs(frozen["self"], frozen)
+        editable = FreezeThaw.thaw(frozen)
+        self.assertIs(editable["self"], editable)
+        sequence = []
+        sequence.append(sequence)
+        with self.assertRaises(ValueError):
+            FreezeThaw.freeze(sequence)
+        mutable = []
+        proxy = MappingProxyType({"items": mutable})
+        self.assertIs(FreezeThaw.freeze(proxy), proxy)
+        mutable.append("shared")
+        self.assertEqual(proxy["items"], ["shared"])
+        unsupported = {1, 2}
+        self.assertIs(FreezeThaw.freeze(unsupported), unsupported)
+
+    def testSerializationBoundary(self) -> None:
+        """
+        Verify that serialization requires a mutable container snapshot.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        frozen = FreezeThaw.freeze({"pair": (1, 2)})
+        for encode in (json.dumps, pickle.dumps, copy.copy, copy.deepcopy):
+            with self.subTest(encoder=encode), self.assertRaises(TypeError):
+                encode(frozen)
+        editable = FreezeThaw.thaw(frozen)
+        self.assertEqual(json.loads(json.dumps(editable)), {"pair": [1, 2]})
 ```
 
-El método estático `_isContainer` es un predicado interno del recorrido, no una operación pública de conversión.
+```shell
+uv run orionis tests --start-dir tests/utility_runtime_docs/test_freeze.py --no-panel --verbosity 1
+```

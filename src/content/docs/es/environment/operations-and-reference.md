@@ -5,18 +5,16 @@ editUrl: true
 lastUpdated: false
 ---
 
-Utiliza el componente de entorno **únicamente en los archivos de configuración**. Esta referencia explica sus operaciones para preparar esos valores; no debes llamar a `Env`, `env()` o `DotEnv` desde controladores, middleware, comandos, jobs ni servicios en ejecución. Durante el runtime, consume la configuración resuelta mediante `IApplication.config()`, como muestra [Bootstrap y archivos JSON](/es/environment/compiled-configuration#runtime-configuration).
+Utiliza `Env` para operaciones que necesitan el entorno actual del proceso o administran deliberadamente su archivo dotenv. La API funciona antes del bootstrap y dentro de un comando o servicio en ejecución. Para ajustes de negocio, prefiere la configuración ya resuelta por `app.config()`: consulta el [ejemplo completo de reportes](/es/environment#reports-example). Una mutación del entorno no reconfigura un servicio existente.
 
-Para definir ajustes habituales, edita `.env` y léelos en una dataclass de `config/`: [Variables y tipos](/es/environment/typed-configuration). No necesitas escribir ni recargar el archivo mediante Python en cada arranque.
+Esta guía amplía tu **aplicación existente**. Ejecuta los comandos desde su raíz con su entorno actual. El comando ejecutable modifica una variable sintética del proceso y la restaura; la persistencia se demuestra únicamente con un archivo temporal propiedad del test.
 
 <a id="env-api"></a>
 ## Importaciones y contrato
 
-```python
-from orionis.environment import Env, env
-```
+Importa `Env` y `env` desde `orionis.environment`. Son las exportaciones del paquete raíz. `Env` implementa `IEnv` mediante métodos de clase y delega en el singleton compartido `DotEnv`. No construyas `Env()` ni registres un binding en el contenedor. Todas las operaciones son síncronas: no añadas `await`, incluso dentro de un handler de comando asíncrono.
 
-Son las dos exportaciones del paquete raíz. `Env` implementa `IEnv` mediante métodos de clase y delega en el mismo singleton `DotEnv`; no necesitas `Env()` ni un binding del contenedor. Todas sus operaciones son síncronas y no llevan `await`. `IEnv`, disponible en `orionis.environment.contracts.env`, declara los mismos cinco métodos; no proporciona otra fuente de valores.
+`IEnv`, en `orionis.environment.contracts.env`, declara los mismos cinco métodos; no introduce otra fuente. Las tablas siguientes distinguen tres estados: el archivo de respaldo en disco, su snapshot en caché y el entorno actual del proceso (`os.environ`).
 
 <a id="env-get"></a>
 <a id="env-helper"></a>
@@ -27,28 +25,12 @@ Env.get(key: str, default: object | None = None) -> object
 env(key: str, default: object | None = None) -> object
 ```
 
-`key` es el nombre exacto de la variable. Ambos validan el nombre, leen `os.environ` y convierten el texto conforme a las [reglas de tipado](/es/environment/typed-configuration). El helper delega directamente en `Env.get()` y acepta los mismos dos argumentos; no tiene un tercer argumento de conversión.
+Ambos validan la clave exacta, leen su **valor actual en el proceso** y aplican las [reglas de tipado](/es/environment/typed-configuration). `env()` delega en `Env.get()` y acepta esos dos argumentos; no tiene un argumento de conversión. Los nombres públicos para consultar y modificar deben coincidir con `[A-Z][A-Z0-9_]*`: la primera posición es una letra mayúscula, seguida de mayúsculas, dígitos o guiones bajos.
 
-En los campos de tu archivo de configuración puedes utilizar cualquiera de las dos formas:
-
-```python
-# config/reports.py
-from dataclasses import dataclass, field
-from orionis.environment import Env, env
-
-
-@dataclass(frozen=True, kw_only=True)
-class Reports:
-    limit: int = field(default_factory=lambda: Env.get("REPORT_LIMIT", 100))
-    region: str = field(default_factory=lambda: env("REPORT_REGION", "eu"))
-```
-
-Con `REPORT_LIMIT=int:50`, `limit` recibe el entero `50`. El default se devuelve exactamente como lo proporcionas **solo cuando la clave no existe en el proceso**; no convierte un valor incompatible, no sustituye `None` o una cadena vacía ya almacenada y no valida por sí solo la anotación del campo. Un nombre inválido produce `TypeError` o `ValueError`; un prefijo válido con contenido inválido puede producir errores de conversión en vez de usar el default.
+El default se devuelve intacto solo cuando la clave está ausente del proceso. Un valor vacío o nulo presente puede devolver `None`; un prefijo reconocido inválido, como `int:invalid`, produce un error de conversión. El default no valida la anotación de un campo de configuración ni corrige contenido inválido. El comando de operaciones siguiente demuestra ambas formas de lectura.
 
 <a id="env-set"></a>
 ## Escribir: Env.set()
-
-La firma declarada es:
 
 ```text
 Env.set(
@@ -60,32 +42,77 @@ Env.set(
 ) -> bool
 ```
 
-| Parámetro | Efecto |
+| Parámetro | Significado |
 |---|---|
-| `key` | Obligatorio. Nombre validado con el mismo formato de `get()`. |
-| `value` | Obligatorio. Valor que se serializa antes de almacenarlo. |
-| `type_hint` | Opcional, `None`. Un nombre de tipo o miembro de `EnvironmentValueType` selecciona la serialización explícita con prefijo. |
-| `only_os` | Solo por nombre, `False`. Con `True`, actualiza únicamente `os.environ`; no escribe el archivo ni el snapshot de `all()`. |
+| `key` | Nombre validado obligatorio. |
+| `value` | Valor Python obligatorio que se serializará. |
+| `type_hint` | Opcional, `None`. Selecciona un prefijo tipado mediante un miembro de `EnvironmentValueType` o texto como `"INT"`, sin distinguir mayúsculas. No se eliminan espacios alrededor del hint. |
+| `only_os` | Solo por nombre, `False`. Utiliza `True` para actualizar únicamente el proceso actual después de inicializar. |
 
-Sin `type_hint`, el serializador recorta las cadenas con `strip()`, escribe los booleanos como `true`/`false`, convierte los números a texto y usa `repr()` para las colecciones. Escribe `None` como `null`. Para los demás objetos almacena el resultado de `str()`, de modo que una lectura posterior puede devolver un tipo distinto.
+Sin hint, la serialización convierte `None` en `null`, recorta strings, escribe booleanos como `true`/`false`, números como texto y colecciones mediante `repr()`. Los demás objetos utilizan `str()`. La lectura vuelve a aplicar inferencia; no se conserva la identidad ni el tipo de objetos arbitrarios.
 
-Con un hint, `ValidateTypes` admite valores `str`, `int`, `float`, `bool`, `list`, `dict`, `tuple` y `set`. Por ejemplo, `"INT"` se normaliza a `"int"`; los espacios en el nombre no se eliminan. Los valores `None`, `Path` o `bytes` se rechazan por ese validador cuando se proporciona un hint, aunque el conversor de menor nivel tenga otras capacidades. Para `path` o `base64`, utiliza texto compatible. Los [diez tipos y el conversor](/es/environment/typed-configuration) detallan sus restricciones.
+Con hint, el validador admite `str`, `int`, `float`, `bool`, `list`, `dict`, `tuple` y `set`; después, el conversor seleccionado impone sus requisitos. Esta ruta rechaza `None`, `Path` y `bytes`. Utiliza texto compatible para `path` o `base64`; consulta los [detalles de conversión](/es/environment/typed-configuration#caster-construction). Un hint de texto desconocido produce `RuntimeError`, los tipos de valor o hint no admitidos producen `TypeError`, y una conversión inválida puede producir `ValueError`.
 
-Este helper ilustra una escritura explícita en la preparación de configuración; **definirlo no lo ejecuta**. No lo llames desde el código de negocio ni lo añadas como escritura incondicional en cada arranque:
+La operación predeterminada persiste el valor serializado, actualiza la entrada del snapshot y publica el valor en `os.environ`. Devuelve `True` al terminar. `only_os=True` conserva el archivo y el snapshot **después de inicializar**: incluso una primera llamada que solo modifica el proceso puede seleccionar, crear y cargar el archivo de respaldo.
+
+### Ejecutar una operación solo en el proceso
+
+Guarda este comando completo como `app/console/commands/environment_operations_command.py`, dentro de la ruta de comandos que descubre tu aplicación. Con las rutas estándar no requiere registro adicional; en otro caso utiliza el registro existente del proyecto. Ejecútalo después de implementar el archivo:
 
 ```python
-# config/reports.py: helper de preparación, separado de la dataclass anterior.
-from orionis.environment import Env
+"""Demonstrate process-only environment operations in the existing application."""
+
+import os
+from orionis.console.base import BaseCommand
+from orionis.environment import Env, env
 from orionis.environment.enums import EnvironmentValueType
 
 
-def persist_report_limit(value: int) -> bool:
-    return Env.set("REPORT_LIMIT", value, EnvironmentValueType.INT)
+class EnvironmentOperationsCommand(BaseCommand):
+    """Inspect one synthetic process value and restore its original text."""
+
+    signature: str = "docs:environment-operations"
+    description: str = "Demonstrate process-only environment operations."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Demonstrate reads and mutations without persisting a setting.
+
+        Returns
+        -------
+        int
+            Zero after restoring the original process value.
+        """
+        key = "ORIONIS_DOC_OPERATIONS_LIMIT"
+        original = os.environ.get(key)
+        snapshot = Env.all()
+        try:
+            Env.set(key, 8, EnvironmentValueType.INT, only_os=True)
+            self.writeLine(f"Process value: {env(key)}")
+            self.writeLine(f"File snapshot unchanged: {Env.all() == snapshot}")
+            Env.unset(key, only_os=True)
+            self.writeLine(f"Absent default: {Env.get(key, 2)}")
+        finally:
+            if original is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = original
+        return 0
 ```
 
-Al invocarlo con `50` durante esa preparación, guarda un valor equivalente a `REPORT_LIMIT='int:50'`, actualiza el snapshot del archivo y el entorno del proceso. Con `only_os=True`, `Env.get()` vería el valor nuevo, pero `Env.all()` conservaría el anterior.
+```shell
+uv run --no-sync orionis docs:environment-operations
+```
 
-Devuelve `True` si el flujo termina; no es una transacción entre archivo, snapshot y proceso. Un hint desconocido produce `RuntimeError`, un tipo de hint o valor incompatible puede producir `TypeError`, y una conversión fallida puede producir `ValueError`. Los fallos de acceso/escritura se propagan. No incorpora bloqueo entre varios procesos ni una reversión de cambios parciales.
+Salida esperada del comando:
+
+```text
+Process value: 8
+File snapshot unchanged: True
+Absent default: 2
+```
+
+El bloque `finally` restaura el **texto original sin convertir**, incluida una cadena vacía presente. Restaurarlo mediante `Env.set()` volvería a serializarlo. Este comando nunca escribe un ajuste en el `.env` de la aplicación; utiliza el singleton ya seleccionado por el bootstrap. No llama a `reload()`, que podría volver a publicar todas las asignaciones del archivo. Evita cambios temporales globales del proceso durante la atención concurrente de peticiones.
 
 <a id="env-unset"></a>
 ## Eliminar: Env.unset()
@@ -94,41 +121,19 @@ Devuelve `True` si el flujo termina; no es una transacción entre archivo, snaps
 Env.unset(key: str, *, only_os: bool = False) -> bool
 ```
 
-Elimina la entrada del `.env`, del snapshot y de `os.environ`. Con `only_os=True` solo retira la entrada del proceso: una lectura posterior de `all()` aún puede mostrar la del archivo, y una recarga puede volver a introducirla en el proceso. Una clave válida ausente también devuelve `True`; no es un indicador de que hubiera una entrada previa. El nombre inválido produce `TypeError` o `ValueError`, y los errores de archivo se propagan.
-
-Un helper de limpieza explícita dentro de configuración puede ser:
-
-```python
-from orionis.environment import Env
-
-
-def remove_obsolete_report_option() -> bool:
-    return Env.unset("REPORT_LEGACY_OPTION")
-```
-
-La función solo actúa cuando se invoca deliberadamente durante la preparación de configuración; no es un mecanismo de limpieza por petición.
+Por defecto elimina la entrada del archivo, del snapshot y del proceso. Con `only_os=True`, elimina únicamente el valor del proceso; `all()` todavía puede mostrar la entrada del archivo, y una recarga puede publicarla de nuevo. Una clave válida ausente también devuelve `True`, por lo que el resultado no demuestra que existiera antes. Los nombres inválidos producen `TypeError` o `ValueError`; los fallos de archivo se propagan. El comando anterior demuestra la eliminación solo en el proceso y el test aislado siguiente comprueba la persistencia.
 
 <a id="env-all"></a>
-## Inspeccionar el archivo: Env.all()
+<a id="inspeccionar-el-archivo-envall"></a>
+## Inspeccionar el snapshot del archivo: Env.all()
 
 ```text
 Env.all() -> dict[str, Any]
 ```
 
-Devuelve un diccionario nuevo con las entradas del **snapshot del archivo** y sus valores convertidos. No enumera todo `os.environ`, no relee el disco y no incluye una variable creada solo mediante `only_os=True`. Las colecciones se vuelven a parsear, por lo que no son referencias al snapshot interno.
+Devuelve un diccionario nuevo con las **entradas del archivo en caché**, convertidas. No enumera `os.environ` ni relee el disco. Una mutación solo en el proceso puede cambiar `get()` y conservar `all()` intacto. Las colecciones anidadas se vuelven a convertir en objetos nuevos. Una clave del archivo sin `=` aparece como `None` en este diccionario y deja intacto un valor existente del proceso durante la carga.
 
-Para comprobar la presencia de claves durante la preparación de configuración sin imprimir sus valores:
-
-```python
-from orionis.environment import Env
-
-
-def has_report_configuration() -> bool:
-    names = Env.all().keys()
-    return "REPORT_LIMIT" in names and "REPORT_REGION" in names
-```
-
-Un valor inválido del archivo puede hacer fallar la conversión del conjunto completo. `all()` también puede contener claves con `None` cuando aparecen sin asignación en el archivo. No vuelques su resultado en logs: incluye los valores de credenciales que estén en `.env`.
+Un valor tipado inválido puede hacer fallar la conversión del diccionario completo. Evita imprimir o registrar `all()`: incluye las credenciales almacenadas en el archivo seleccionado. El comando compara snapshots y solo imprime un booleano.
 
 <a id="env-reload"></a>
 ## Recargar: Env.reload()
@@ -137,17 +142,11 @@ Un valor inválido del archivo puede hacer fallar la conversión del conjunto co
 Env.reload() -> bool
 ```
 
-Vuelve a leer el archivo seleccionado y actualiza su snapshot. En la recarga también se aplican las [reglas de precedencia entre archivo y proceso](#dotenv-service). La operación devuelve `True` si termina correctamente. Si falla la recarga, `DotEnv.reload()` envuelve el error en `RuntimeError` y la fachada lo propaga. La fachada devuelve `False` únicamente si obtener o construir el singleton produce `OSError` o `ValueError` antes de la recarga.
+La recarga lee el **mismo archivo seleccionado** y reemplaza su snapshot. Las asignaciones resueltas del archivo sobrescriben valores del proceso con los mismos nombres, salvo que la publicación esté desactivada. Una llamada satisfactoria devuelve `True`. Eliminar una línea externamente y recargar la retira de `all()`, pero no elimina su entrada previa del proceso; retira explícitamente el valor del proceso cuando esa sea la operación deseada.
 
-```python
-from orionis.environment import Env
+`DotEnv.reload()` envuelve los fallos en `RuntimeError`, que la fachada propaga. Un archivo ilegible o con UTF-8 inválido, o una asignación no publicable en el proceso, conserva el snapshot anterior. La fachada devuelve `False` solo si recibe directamente un `OSError` o `ValueError`, por ejemplo un archivo inaccesible durante la primera inicialización. Los errores de conversión pueden aparecer después, al llamar a `get()` o `all()`.
 
-
-def refresh_configuration_source() -> bool:
-    return Env.reload()
-```
-
-Este helper corresponde exclusivamente a preparación de configuración. La recarga **no reconstruye** dataclasses ya instanciadas, servicios ni archivos de configuración compilada. Tampoco borra del proceso claves que hayas eliminado manualmente del archivo: pueden desaparecer de `all()` y seguir siendo visibles mediante `get()`. Para aplicar cambios a la aplicación sigue [el flujo de invalidación y reinicio](/es/environment/compiled-configuration#refresh-compiled-configuration).
+La recarga no reconstruye dataclasses, instancias de servicios ni archivos de configuración compilada. Aplica el [flujo de invalidación de caché y reinicio](/es/environment/compiled-configuration#refresh-compiled-configuration) de la aplicación para modificar los ajustes usados por servicios existentes. El siguiente test nativo permite observar la recarga sin aplicarla a la fuente de la aplicación en ejecución.
 
 <a id="dotenv-service"></a>
 ## DotEnv y selección del archivo
@@ -156,18 +155,151 @@ Este helper corresponde exclusivamente a preparación de configuración. La reca
 DotEnv(path: str | None = None) -> None
 ```
 
-La implementación está en `orionis.environment.core.dot_env`. El primer acceso crea una única instancia por proceso. Sin ruta usa `.env` del directorio de trabajo; una ruta explícita se expande y resuelve. Si falta el archivo, intenta crearlo; no crea automáticamente sus directorios padres.
+Importa `DotEnv` desde `orionis.environment.core.dot_env`. Su primera inicialización **satisfactoria** fija una ruta resuelta para todo el proceso. Sin ruta utiliza `.env` del directorio de trabajo en ese momento. Una ruta explícita expande `~` y se resuelve. Si falta el archivo se crea cuando existe su directorio padre; los directorios padres no se crean automáticamente.
 
-Arranca la aplicación desde la raíz del proyecto para que `Env` y `env()` seleccionen su `.env` en el primer acceso. Las llamadas posteriores reutilizan ese archivo. Al arrancar y al llamar a `Env.reload()`, las asignaciones del archivo normalmente reemplazan las variables del proceso con el mismo nombre. Una línea con solo la clave conserva el valor del proceso. Una asignación vacía como `REPORT_REGION=` lo cambia a una cadena vacía. `Env.get()` convierte ese valor vacío en `None`. Usa `REPORT_REGION=str:` si la configuración necesita una cadena vacía.
+Los constructores posteriores y todas las llamadas de la fachada comparten la instancia y ruta originales. Llamar a `DotEnv("another.env")` desde un comando ya iniciado no cambia de archivo. Selecciona una ruta explícita antes de cualquier llamada de la fachada en un proceso independiente. En una aplicación, conserva la selección realizada por su bootstrap. El test siguiente inicia un intérprete nuevo únicamente para ser propietario de un archivo desechable.
 
-Si el gestor del servicio proporciona los valores, define `PYTHON_DOTENV_DISABLED=1` **en el entorno del proceso antes del arranque** para conservarlos. Orionis sigue leyendo el archivo para `Env.all()`. Por ejemplo, con `REPORT_REGION=west` en el proceso y `REPORT_REGION=east` en el archivo, la configuración obtiene `"west"` de `Env.get("REPORT_REGION")` y `"east"` de `Env.all()["REPORT_REGION"]`. El interruptor también acepta `true`, `t`, `yes` e `y`, sin distinguir mayúsculas.
+`DotEnv` expone los métodos de instancia `get`, `set`, `unset`, `all` y `reload` con los mismos parámetros y efectos de la fachada. La anotación de `all()` es `dict`; `reload()` devuelve `True` o produce `RuntimeError`. Un `threading.Lock` de clase coordina el acceso dentro del proceso. La API es síncrona y no proporciona bloqueo distribuido ni reconfiguración automática de servicios en ejecución.
 
-`DotEnv` ofrece los mismos cinco métodos `get`, `set`, `unset`, `all` y `reload`; sus parámetros y efectos corresponden a los descritos arriba. Su `all()` está anotado como `dict`, y su `reload()` propaga `RuntimeError` sin el tratamiento adicional de la fachada. Un `threading.Lock` serializa estas operaciones dentro del proceso; no es un lock distribuido. El componente no ofrece una API HTTP, async, de inyección por petición ni un sistema de configuración recargable durante runtime.
+### Carga, referencias y desactivación
+
+El archivo UTF-8 se analiza una vez con python-dotenv durante la inicialización y la recarga. En la interpolación `${NAME}`, las asignaciones previas del archivo tienen precedencia sobre valores ya presentes en el proceso. Por eso, una referencia a una asignación posterior del archivo puede utilizar el valor del proceso anterior a la carga. `$NAME` sin llaves no se expande. Los valores resueltos alimentan tanto la caché como el proceso. Con `set()`, el texto que contiene una referencia se publica literalmente de inmediato; una recarga posterior del archivo evalúa esa referencia.
+
+Establece `PYTHON_DOTENV_DISABLED` en el proceso como `1`, `true`, `t`, `yes` o `y`, sin distinguir mayúsculas, **antes de cargar** para omitir la publicación automática en el proceso. La inicialización y la recarga siguen analizando el archivo y llenando el snapshot. Las operaciones explícitas `set()` y `unset()` siguen funcionando. Este interruptor no desactiva la interpolación ni la conversión de tipos de Orionis.
+
+### Verificar operaciones de archivo con el runner nativo
+
+Crea `tests/environment/` en la aplicación existente. Guarda este helper como `tests/environment/dotenv_probe.py`. Importa únicamente la API de entorno y se ejecuta en otro proceso; nunca inicia otra aplicación. Solo su archivo propiedad del test recibe escrituras persistentes.
+
+```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in documentation assertions.
+# Keep assertions in documentation verification commands and test helpers.
+"""Exercise a disposable dotenv file in a fresh interpreter."""
+
+import os
+import sys
+from pathlib import Path
+from orionis.environment import Env, env
+from orionis.environment.core.dot_env import DotEnv
+
+
+def exercise_dotenv(path: Path) -> None:
+    """Verify persistence, reloads, and process publication on an owned file.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        File inside the test-owned temporary directory.
+
+    Returns
+    -------
+    None
+        Complete the assertions without printing environment values.
+    """
+    mode = "ORIONIS_DOC_MODE"
+    workers = "ORIONIS_DOC_WORKERS"
+    os.environ["PYTHON_DOTENV_DISABLED"] = "0"
+    os.environ[mode] = "process"
+    path.write_text(
+        "ORIONIS_DOC_MODE=file\n"
+        "ORIONIS_DOC_LABEL=${ORIONIS_DOC_MODE}\n",
+        encoding="utf-8",
+    )
+    service = DotEnv(str(path))
+    assert env(mode) == "file"
+    assert Env.all()["ORIONIS_DOC_LABEL"] == "file"
+    assert DotEnv(str(path.with_name("unused.env"))) is service
+    assert not path.with_name("unused.env").exists()
+
+    assert Env.set(workers, 4, "INT")
+    assert Env.set(workers, 8, "int", only_os=True)
+    assert Env.get(workers) == 8
+    assert Env.all()[workers] == 4
+    assert Env.unset(workers, only_os=True)
+    assert Env.get(workers, 2) == 2
+    assert Env.all()[workers] == 4
+
+    path.write_text("ORIONIS_DOC_WORKERS=int:6\n", encoding="utf-8")
+    assert Env.all()[workers] == 4
+    assert Env.reload()
+    assert Env.get(workers) == 6
+    assert mode not in Env.all()
+    assert Env.get(mode) == "file"
+    assert Env.unset(workers)
+    assert workers not in Env.all()
+    assert Env.get(workers, 2) == 2
+
+    os.environ["PYTHON_DOTENV_DISABLED"] = "true"
+    path.write_text("ORIONIS_DOC_MODE=disabled-file\n", encoding="utf-8")
+    assert Env.reload()
+    assert Env.all()[mode] == "disabled-file"
+    assert Env.get(mode) == "file"
+    assert Env.set(mode, "explicit", only_os=True)
+    assert Env.get(mode) == "explicit"
+
+
+if __name__ == "__main__":
+    exercise_dotenv(Path(sys.argv[1]))
+```
+
+Guarda el caso nativo como `tests/environment/test_operations.py`:
+
+```python
+# ruff: noqa: PT009, S603
+# Keep the framework's native TestCase assertions.
+# Run only the trusted local helper with the selected interpreter and owned path.
+"""Verify dotenv persistence without changing the application's selected file."""
+
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.test import TestCase
+
+
+class TestEnvironmentOperations(TestCase):
+    """Run file operations against a test-owned temporary file."""
+
+    def testDisposableFile(self) -> None:
+        """Verify the public API in a separate interpreter.
+
+        Returns
+        -------
+        None
+            Assert that the isolated helper finishes successfully.
+        """
+        helper = Path(__file__).with_name("dotenv_probe.py").resolve()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.env"
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", str(helper), str(path)],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+```
+
+```shell
+uv run --no-sync orionis tests --start-dir=tests/environment --no-panel
+```
+
+El caso pasa cuando se cumplen todas las aserciones del helper y no se imprime nada. Comprueba precedencia e interpolación iniciales, selección fija del archivo, persistencia frente a valores solo en el proceso, snapshots desactualizados antes de recargar, entradas del proceso retenidas al borrar líneas y publicación desactivada. El singleton y el entorno de la aplicación padre permanecen intactos. El directorio temporal se elimina al finalizar el caso.
+
+### Fallos, atomicidad y concurrencia
+
+Las operaciones públicas validan claves con el formato estricto en mayúsculas. La carga acepta nombres dotenv y, cuando la publicación está habilitada, comprueba que las claves no estén vacías ni contengan `=` o NUL. Un valor serializado con NUL se rechaza antes de modificar estados; Windows también comprueba que `KEY=VALUE` quepa en 32.767 unidades UTF-16. La recarga valida todas las asignaciones antes de publicarlas, evitando que una entrada posterior inválida publique las anteriores.
+
+Las escrituras persistentes utilizan el archivo temporal en el mismo directorio y el reemplazo de destino de python-dotenv. Esto protege cada reescritura del archivo; no es una transacción entre archivo, snapshot y proceso, ni existe rollback ante fallos posteriores arbitrarios. Los errores de acceso al archivo se propagan y la inicialización puede envolver otros fallos en `RuntimeError`. Coordina por separado otros escritores y editores externos. Evita escrituras síncronas a disco en operaciones frecuentes del event loop.
 
 <a id="environment-validators"></a>
 ## Validadores de claves y hints
 
-Los dos callables se exportan desde `orionis.environment.validators`:
+Ambos callables se exportan desde `orionis.environment.validators`:
 
 ```text
 ValidateKeyName(key: str) -> str
@@ -178,20 +310,9 @@ ValidateTypes(
 ) -> str
 ```
 
-`ValidateKeyName` es un alias de función: devuelve el nombre intacto si coincide con `[A-Z][A-Z0-9_]*`. No lo convierte a mayúsculas ni elimina espacios. Rechaza tipos distintos de `str` y formatos incorrectos.
+`ValidateKeyName` es un alias de función. Devuelve intacto un nombre válido, sin convertirlo a mayúsculas ni recortarlo. Una entrada distinta de string produce `TypeError`; un formato inválido produce `ValueError`.
 
-`ValidateTypes` es una instancia invocable. Comprueba los tipos Python admitidos y devuelve el hint normalizado, o el nombre del tipo inferido si se omite. **No realiza la conversión ni comprueba que una cadena sea un entero válido**. Un hint como `"unknown"` produce `RuntimeError`; un valor o tipo de hint no admitido produce `TypeError`.
-
-```python
-# Comprobaciones auxiliares al preparar config/.
-from orionis.environment.validators import ValidateKeyName, ValidateTypes
-
-assert ValidateKeyName("REPORT_LIMIT") == "REPORT_LIMIT"
-assert ValidateTypes(value="50", type_hint="INT") == "int"
-assert ValidateTypes(value=["eu", "us"]) == "list"
-```
-
-Para convertir el contenido utiliza [EnvironmentCaster](/es/environment/typed-configuration#caster-construction); para la lectura habitual, `Env.get()` o `env()`.
+`ValidateTypes` es una instancia invocable que también admite `int` durante la ejecución. Devuelve un hint canónico, o el nombre del tipo base admitido cuando no se proporciona hint. Por ejemplo, `ValidateTypes(value="50", type_hint="INT")` devuelve `"int"`, y `ValidateTypes(value=["eu", "us"])` devuelve `"list"`. No convierte el valor ni comprueba si el texto numérico es válido. Los hints de texto desconocidos producen `RuntimeError`; los tipos de valor o hint no admitidos producen `TypeError`. Utiliza [EnvironmentCaster](/es/environment/typed-configuration#caster-construction) para convertir y `Env.get()` para lecturas habituales.
 
 <a id="environment-key-generator"></a>
 ## Generación de APP_KEY
@@ -200,17 +321,53 @@ Para convertir el contenido utiliza [EnvironmentCaster](/es/environment/typed-co
 SecureKeyGenerator.generate(cipher: str | Cipher = Cipher.AES_256_GCM) -> str
 ```
 
-`SecureKeyGenerator`, en `orionis.environment.key.key_generator`, genera bytes aleatorios con `os.urandom` y devuelve texto con prefijo `base64:`. `KEY_SIZES` relaciona las cuatro opciones con su tamaño:
+Importa `SecureKeyGenerator` desde `orionis.environment.key.key_generator` y `Cipher` desde `orionis.foundation.config.app.enums`. El generador utiliza `os.urandom` y devuelve texto con prefijo `base64:`. `KEY_SIZES` contiene estas opciones admitidas exactas:
 
-| Cipher o texto exacto | Bytes generados |
+| Cipher o texto exacto | Bytes aleatorios |
 |---|---|
 | `Cipher.AES_128_CBC` / `"AES-128-CBC"` | 16 |
 | `Cipher.AES_256_CBC` / `"AES-256-CBC"` | 32 |
 | `Cipher.AES_128_GCM` / `"AES-128-GCM"` | 16 |
 | `Cipher.AES_256_GCM` / `"AES-256-GCM"` | 32 |
 
-La tabla describe el generador de claves independiente. Para cifrar datos de la aplicación, `APP_CIPHER` solo admite las dos variantes GCM. El valor predeterminado es `AES-256-GCM`.
+El valor predeterminado es `AES-256-GCM`. Los textos desconocidos o con otras mayúsculas producen `ValueError`. El generador independiente conserva los identificadores CBC; el cifrado de la aplicación y `APP_CIPHER` solo admiten variantes GCM autenticadas.
 
-Una cadena de algoritmo desconocida produce `ValueError`; no se normalizan sus mayúsculas. Generar una clave no la persiste por sí solo. La entidad nativa de configuración `App` utiliza este generador si falta la clave y escribe `APP_KEY` durante su validación.
+Generar por sí solo no persiste nada. La entidad nativa de configuración `App` genera y escribe `APP_KEY` cuando su clave está ausente. Conserva la clave existente entre reinicios para poder descifrar el contenido almacenado. Para aprovisionar o rotar deliberadamente utiliza el [comando key:generate](/es/console/built-in-application#command-key-generate) y la [guía de cifrado](/es/cryptography/encryption).
 
-No generes una clave nueva cada vez que se construya tu configuración: conserva la existente para poder descifrar los datos previos. Para la operación explícita utiliza el [comando key:generate](/es/console/built-in-application#command-key-generate) y consulta [Hashing y cifrado](/es/cryptography/encryption).
+Para comprobar la generación sin reemplazar ni mostrar la clave de la aplicación, guarda este caso completo como `tests/environment/test_keys.py` y ejecuta el mismo comando de tests acotado anterior:
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+"""Check generated key sizes without changing APP_KEY."""
+
+import base64
+from orionis.environment.key.key_generator import SecureKeyGenerator
+from orionis.foundation.config.app.enums import Cipher
+from orionis.test import TestCase
+
+
+class TestEnvironmentKeys(TestCase):
+    """Validate generated keys entirely in memory."""
+
+    def testCipherSizes(self) -> None:
+        """Check every cipher and reject an unknown spelling.
+
+        Returns
+        -------
+        None
+            Assert the prefix, decoded sizes, and invalid-cipher error.
+        """
+        for cipher, size in SecureKeyGenerator.KEY_SIZES.items():
+            with self.subTest(cipher=cipher.value):
+                generated = SecureKeyGenerator.generate(cipher.value)
+                self.assertTrue(generated.startswith("base64:"))
+                raw = base64.b64decode(generated[7:], validate=True)
+                self.assertEqual(len(raw), size)
+        default = SecureKeyGenerator.generate()
+        self.assertEqual(len(base64.b64decode(default[7:], validate=True)), 32)
+        self.assertEqual(SecureKeyGenerator.KEY_SIZES[Cipher.AES_128_GCM], 16)
+        with self.assertRaises(ValueError):
+            SecureKeyGenerator.generate("aes-256-gcm")
+```

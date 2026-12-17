@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-`bootstrap/app.py` constructs and exports the application. Keep one instance, configure its registrations, and finish with `app.create()`. The server imports that object; Reactor uses the same bootstrap in its own process.
+Edit the existing `bootstrap/app.py`. Its `app` instance and final `app.create()` already belong to the project; place the following registrations between them. Preserve the project's current routes, providers, handler, scheduler and monitored paths. The server and Reactor load that bootstrap in their respective processes.
 
 <a id="bootstrap-order"></a>
 ## File order
@@ -19,16 +19,9 @@ Callbacks registered through `on()` remain in memory and are not serialized. Reg
 <a id="bootstrap-construction"></a>
 ## Constructor and root
 
-In `bootstrap/app.py`:
+Keep the existing application instance and explicit project root. The resolved root is exposed as `app.basePath`; relative string paths in these registrations use that root. The instance is retained per concrete class and process. See [IApplication](/en/application/api#application-construction) for its properties.
 
-```python
-from pathlib import Path
-from orionis import Application
-
-app = Application(base_path=Path(__file__).parent.parent)
-```
-
-The root resolves configuration, routes, providers, and storage. The instance is retained per class and process. See [IApplication](/en/application/api#application-construction) for its signature and properties.
+The Python blocks on this page are edits inside the existing bootstrap, where `app` is already defined. Combine them with that file's existing registrations before its final `app.create()`.
 
 <a id="bootstrap-compile"></a>
 ## compile(): persistence
@@ -39,15 +32,33 @@ compile(path: str | None = None,
 ```
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Configure compilation inside the existing bootstrap."""
+
+# Edit the existing compile() call in bootstrap/app.py, before app.create().
 app.compile(
     path="storage/framework/bootstrap",
-    invalidation_paths=["app", "bootstrap", "config", "routes", ".env"],
+    invalidation_paths=[
+        "app",
+        "bootstrap",
+        "config",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
+        "resources",
+        "routes",
+        ".env",
+    ],
 )
 ```
 
-The default location is `storage/framework/cache`; the generated project selects `storage/framework/bootstrap`. Paths that do not exist when registered are ignored; create them before including them in the watch list. Directories contribute Python files; include `.env` explicitly. The call can restore metadata immediately from the `config` file.
+This is the Blank skeleton's existing call. Keep additional inputs used by your project. The default path when omitted is `<basePath>/storage/framework/cache`; the skeleton selects `storage/framework/bootstrap`. Compilation creates the cache directory. Existing directories contribute recursive `*.py` files; list `.env` and other non-Python inputs explicitly. Missing inputs are ignored when registered.
 
-[Directories and cache](/en/application/paths-and-caching) explains scope per process, server, and Fargate task. [Environment](/en/environment/compiled-configuration) covers JSON, invalidation, and variable changes.
+`app.compiled` means caching is enabled, including a cache miss; `app.compiledPath` identifies the resolved directory. The invalidation-path properties expose registered inputs. Core path, configuration and provider registries are always monitored. A valid `config` artifact is restored and committed immediately, before later setters; those setters retain its values. Callbacks must still be registered per process.
+
+[Directories and cache](/en/application/paths-and-caching) explains process scope and invalidation. [Environment](/en/environment/compiled-configuration) covers JSON persistence and process-variable changes.
 
 <a id="bootstrap-on"></a>
 ## on(): callbacks
@@ -57,19 +68,35 @@ on(lifespan: Lifespan, *callbacks: Callable[..., Any] |
    Callable[..., Awaitable[Any]], runtime: Runtime | None = None) -> Self
 ```
 
-Accepts `Lifespan.STARTUP` and `Lifespan.SHUTDOWN`; use `Runtime.HTTP`, `Runtime.CLI`, or `None` for both. Requires at least one callable. An incompatible event or callback raises `TypeError`; no callbacks raises `ValueError`. A hashable runtime outside the registry is treated as global: use the enum to avoid that fallback.
+Accepts `Lifespan.STARTUP` and `Lifespan.SHUTDOWN`; use `Runtime.HTTP`, `Runtime.CLI`, or `None` for both. Requires at least one callable. An incompatible event or callback raises `TypeError`; no callbacks raises `ValueError`. An unknown string runtime raises `ValueError`; a runtime of another type raises `TypeError`. Use the runtime enums.
 
 ```python
-from orionis.foundation.enums import Lifespan, Runtime
+# ruff: noqa: F821, S101
+# Use the app already defined in the existing bootstrap/app.py.
+# Keep assertions in documentation verification commands and test helpers.
+"""Register a callback on the existing application."""
+
 from orionis.foundation.contracts.application import IApplication
+from orionis.foundation.enums import Lifespan, Runtime
 
 
-async def prepare_http(app: IApplication) -> None:
-    # Initialize application-owned resources here.
-    pass
+async def verify_http_settings(app: IApplication) -> None:
+    """Check resolved identity during HTTP startup.
+
+    Parameters
+    ----------
+    app : IApplication
+        Existing application injected into the lifespan callback.
+
+    Returns
+    -------
+    None
+        Complete the configured identity assertion.
+    """
+    assert isinstance(app.config("app.name"), str)
 
 
-app.on(Lifespan.STARTUP, prepare_http, runtime=Runtime.HTTP)
+app.on(Lifespan.STARTUP, verify_http_settings, runtime=Runtime.HTTP)
 ```
 
 Callbacks are invoked through DI and stored in sets: execution order is not guaranteed, and the same callable is not duplicated within a set. [Application lifecycle](/en/application/lifecycle) explains execution and errors.
@@ -100,8 +127,12 @@ withRouting(
 Lists preserve order. `None` produces an empty list; tuples are not accepted. Each call replaces **all** contexts: successive partial calls do not accumulate options.
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Preserve the application's configured route files."""
+
 app.withRouting(
-    api=["routes/api.py", "routes/admin.py"],
+    api="routes/api.py",
     web="routes/web.py",
     console="routes/console.py",
     ai="routes/ai.py",
@@ -110,7 +141,7 @@ app.withRouting(
 )
 ```
 
-Create `routes/admin.py` before using it. Files are resolved against `basePath`, must exist, and must pass the `orionis.support.facades` import validation, or be an accepted empty file. An incompatible type raises `TypeError`; a missing file raises `FileNotFoundError`. Bootstrap repair commands can temporarily allow the repaired context's file to be missing.
+Files are resolved against `basePath`, must exist, and must pass the `orionis.support.facades` import validation, or be an accepted empty file. An incompatible type raises `TypeError`; a missing file raises `FileNotFoundError`. Bootstrap repair commands can temporarily allow the repaired context's file to be missing.
 
 Registration syntax is covered in [HTTP routes](/en/http/routing), [console](/en/console/command-routing), [MCP](/en/mcp), and [Realtime](/en/realtime).
 
@@ -124,6 +155,10 @@ withProviders(*providers: type[IServiceProvider]) -> Self
 Accepts compatible classes, not instances. The application also loads native providers and discovers concrete classes in `app_providers`. Eager and deferred providers differ in construction and boot timing; see [Providers](/en/application/container/providers) for creation, ordering, and DI.
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Register the existing application service provider."""
+
 from app.providers.app_service_provider import AppServiceProvider
 
 app.withProviders(AppServiceProvider)
@@ -137,12 +172,39 @@ withMiddleware(*middleware: type[IBaseMiddleware]) -> Self
 getMiddleware() -> list[type[IBaseMiddleware]]
 ```
 
-Adds classes in order and avoids duplicates by module/class. Rejects instances and classes outside the contract with `TypeError`. Does not start the chain or configure CLI command middleware.
+Adds classes in order and avoids duplicates by module/class. Define the example middleware in an importable application module and register that class in bootstrap. Rejects instances and classes outside the contract with `TypeError`. Does not start the chain or configure CLI command middleware.
 
 ```python
-from app.http.middleware.global_middleware import GlobalMiddleware
+# ruff: noqa: ARG002, F821
+# Preserve the required middleware hook signature.
+# Use the app already defined in the existing bootstrap/app.py.
+"""Declare and register application middleware."""
 
-app.withMiddleware(GlobalMiddleware)
+from orionis.http import BaseMiddleware, NextCallable, Request, Response
+
+
+class ApplicationDocsMiddleware(BaseMiddleware):
+    """Continue the request through the configured HTTP stack."""
+
+    async def handle(self, request: Request, call_next: NextCallable) -> Response:
+        """Return the next response without changing its content.
+
+        Parameters
+        ----------
+        request : Request
+            Current HTTP request supplied by the kernel.
+        call_next : NextCallable
+            Callable that continues middleware and route dispatch.
+
+        Returns
+        -------
+        Response
+            Response produced by the next middleware or route.
+        """
+        return await call_next()
+
+
+app.withMiddleware(ApplicationDocsMiddleware)
 ```
 
 [Middleware](/en/http/middleware) explains how the kernel combines this registration with its native layer and route middleware.
@@ -157,6 +219,10 @@ withExceptionHandler(handler: type[IBaseExceptionHandler]) -> Self
 Replaces the descriptor with the selected class; incompatible types or classes raise `TypeError`.
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Select the existing application exception handler."""
+
 from app.exceptions.handler import ExceptionHandler
 
 app.withExceptionHandler(ExceptionHandler)
@@ -174,6 +240,10 @@ withScheduler(scheduler: type[IBaseScheduler]) -> Self
 Replaces the schedule class. Requires a subclass of `IBaseScheduler`; otherwise it raises `TypeError`.
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Select the existing application scheduler."""
+
 from app.console.scheduler import Scheduler
 
 app.withScheduler(Scheduler)
@@ -184,42 +254,51 @@ app.withScheduler(Scheduler)
 <a id="bootstrap-config-setters"></a>
 ## withConfig...(): section values
 
-All these signatures are synchronous and return `Self`:
+All setters are synchronous, accept optional keyword fields and return `Self`. `options` refers to `orionis.foundation.config.options`; the TypedDicts describe native keyword types. Omitted fields use their entity defaults at cold creation, after merging configuration files.
 
 | Signature | Section |
-|---|---|
-| `withConfigApp(**app_config: object) -> Self` | `app` |
-| `withConfigAuth(**auth_config: object) -> Self` | `auth` |
-| `withConfigMcp(**mcp_config: object) -> Self` | `mcp` |
-| `withConfigCache(**cache_config: object) -> Self` | `cache` |
-| `withConfigHttp(**http_config: object) -> Self` | `http` |
-| `withConfigHttpClient(**http_client_config) -> Self` | [`http_client`](/en/http-client/configuration) |
-| `withConfigDatabase(**database_config: object) -> Self` | `database` |
-| `withConfigFilesystems(**filesystems_config: object) -> Self` | `filesystems` |
-| `withConfigLogging(**logging_config: object) -> Self` | `logging` |
-| `withConfigMail(**mail_config: object) -> Self` | `mail` |
-| `withConfigQueue(**queue_config: object) -> Self` | `queue` |
-| `withConfigSession(**session_config: object) -> Self` | `session` |
-| `withConfigTesting(**testing_config: object) -> Self` | `testing` |
+| --- | --- |
+| `withConfigApp(**app_config: Unpack[options.AppOptions]) -> Self` | `app` |
+| `withConfigAuth(**auth_config: Unpack[options.AuthOptions]) -> Self` | `auth` |
+| `withConfigMcp(**mcp_config: Unpack[options.McpOptions]) -> Self` | `mcp` |
+| `withConfigCache(**cache_config: Unpack[options.CacheOptions]) -> Self` | `cache` |
+| `withConfigHttp(**http_config: Unpack[options.HttpOptions]) -> Self` | `http` |
+| `withConfigHttpClient(**http_client_config: Unpack[options.HttpClientOptions]) -> Self` | `http_client` |
+| `withConfigDatabase(**database_config: Unpack[options.DatabaseOptions]) -> Self` | `database` |
+| `withConfigFilesystems(**filesystems_config: Unpack[options.FilesystemsOptions]) -> Self` | `filesystems` |
+| `withConfigLogging(**logging_config: Unpack[options.LoggingOptions]) -> Self` | `logging` |
+| `withConfigMail(**mail_config: Unpack[options.MailOptions]) -> Self` | `mail` |
+| `withConfigQueue(**queue_config: Unpack[options.QueueOptions]) -> Self` | `queue` |
+| `withConfigSession(**session_config: Unpack[options.SessionOptions]) -> Self` | `session` |
+| `withConfigTesting(**testing_config: Unpack[options.TestingOptions]) -> Self` | `testing` |
 
-Calling a setter again replaces its pending dictionary. At application creation, discovered configuration fields override programmatic fields. Each built-in section is then constructed with its effective values and its entity applies defaults and validation.
+A repeated setter replaces its pending section dictionary. Configuration files then override matching top-level fields; nested values supplied by a file replace matching pending values. The effective built-in sections are constructed and validated through their native entities during cold `create()`. The setter itself only records options. See [Typed configuration](/en/application/configuration) for discovery, defaults and errors.
 
 ```python
-app.withConfigApp(name="Reports", debug=False)
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Record pending application options before creation."""
+
+# Keep this with the existing bootstrap settings, before app.create().
+app.withConfigApp(name="Application settings demo", debug=False)
 ```
 
-This override takes effect if no dataclass replaces it; in a generated project, normally edit `config/app.py`. The `hashing`, `realtime`, `scheduler`, and `view` sections have no dedicated setter in this API: configure their files.
+A discovered `config/app.py` can override both fields; edit the source that owns the option. The `hashing`, `realtime`, `scheduler`, and `view` sections have no dedicated setter: use their configuration files. On a valid compiled restore every setter retains the snapshot, including after creation. Without a restored snapshot a setter after creation raises `RuntimeError`. Runtime edits use `app.config(...)` and do not rewrite the compiled artifact.
 
 <a id="bootstrap-paths"></a>
 ## withConfigPaths(): directories
 
 ```text
-withConfigPaths(**paths: str | Path | None) -> Self
+withConfigPaths(**paths: Unpack[options.PathsOptions]) -> Self
 ```
 
-Use actual keys such as `app_http_controllers` or `resources_views`. A relative string resolves against `basePath`; a relative `Path` resolves against the working directory. `None` and unhandled types use the default; unknown keys are not included. `root` always comes from `basePath`.
+Use actual keys such as `app_http_controllers` or `resources_views`. A relative string resolves against `basePath`; a relative `Path` resolves against the working directory. `None` or an omitted known key uses its default; another type for a known key raises `TypeError` and preserves the previous map. Unknown keys are ignored. `root` always comes from `basePath`.
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Override selected application directory paths."""
+
 app.withConfigPaths(
     resources_views="resources/templates",
     app_http_controllers="app/http/handlers",
@@ -231,6 +310,6 @@ Rebuilds the entire registry: another partial call can reset other paths to thei
 <a id="bootstrap-create"></a>
 ## create(), boot() and execution
 
-`create() -> Self` completes configuration and registration. `await boot() -> Self` additionally awaits eager asynchronous initialization, prepares the shared handler and activates headless failure observation; it does not execute HTTP/CLI hooks or kernels. Pair headless ownership with `await app.aclose()` in `finally`. [Entry points](/en/application/server-entrypoints) and [Application lifecycle](/en/application/lifecycle) cover HTTP and CLI startup/shutdown.
+Keep the existing final `app.create()`. It commits configuration and registers eager providers; synchronous provider boot hooks run then, while asynchronous hooks are awaited by the owning runtime. Creation is idempotent. `isCreated` and legacy `isBooted` describe creation; `areProvidersBooted` also requires completion of pending eager hooks. `isHttpReady` additionally requires both HTTP handlers.
 
-Default kernels come from native metadata. There is no `withKernel()` method or constructor protocol option: ASGI/RSGI is selected by the server.
+Run commands and application-aware tests through the project's native CLI. Let the server or CLI own startup and shutdown. See [Entry points](/en/application/server-entrypoints) and [Application lifecycle](/en/application/lifecycle) for runtime ownership. The server selects ASGI/RSGI; there is no `withKernel()` bootstrap method.

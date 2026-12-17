@@ -11,7 +11,7 @@ This page focuses on message resolution. To create the files and configure the d
 
 ## Resources for the examples
 
-Create these UTF-8 JSON files. If they already exist, merge the keys with their translations. These examples use `en` as the fallback locale.
+Merge these UTF-8 entries into the application's catalog root from `app.language_path`, preserving existing translations; `resources/lang` illustrates its default location. Use a free group/key namespace and update the service keys together when needed. The fallback example later assumes an existing `en` fallback; another application keeps its own configured fallback rather than changing it for this guide.
 
 `resources/lang/en/messages.json`:
 
@@ -57,8 +57,24 @@ from orionis.support.facades import Lang
 
 
 class WelcomeMessages:
+    """Prepare translated welcome text."""
 
     def forUser(self, name: str, locale: str) -> dict[str, str]:
+        """
+        Translate the welcome text for the selected person and locale.
+
+        Parameters
+        ----------
+        name : str
+            Name inserted into the greeting.
+        locale : str
+            Validated locale selected by the application.
+
+        Returns
+        -------
+        dict[str, str]
+            Localized title and greeting.
+        """
         return {
             "title": Lang.get("messages.welcome", locale=locale),
             "greeting": Lang.get(
@@ -90,8 +106,22 @@ from orionis.support.facades import Lang
 
 
 class ContactMessages:
+    """Prepare translated placeholder examples."""
 
     def preview(self, locale: str) -> dict[str, str]:
+        """
+        Render capitalization, overlapping names and missing values.
+
+        Parameters
+        ----------
+        locale : str
+            Validated locale selected by the application.
+
+        Returns
+        -------
+        dict[str, str]
+            Translations demonstrating literal replacements.
+        """
         return {
             "variants": Lang.get(
                 "messages.names",
@@ -114,9 +144,9 @@ With `locale="es"`:
 - `contact` is `Ada (Ada Lovelace)`.
 - `pending` is `Hola :name` because no `name` was supplied.
 
-Longer names are replaced before shorter ones: `name_full` is processed before `name`. Replacement is literal, without expressions or date, number, or HTML formatters. A placeholder without a supplied value remains in the message. The translator returns text; HTML escaping belongs to the presentation context, such as view autoescaping.
+Longer names are replaced before shorter ones: `name_full` is processed before `name`. Replacement is literal, and inserted values are never interpreted again as placeholders. For example, with `name_full=":name"` and `name="Ada"`, `messages.contacts` becomes `Ada (:name)`. No expressions or date, number, or HTML formatters are evaluated. A placeholder without a supplied value remains in the message. The translator returns text; HTML escaping belongs to the presentation context, such as view autoescaping.
 
-Inserted values are used once. With the resources above, `Lang.get("messages.contacts", locale="en", name=":name_full", name_full="Ada")` returns `:name_full (Ada)`. A colon inside a replacement value stays part of the displayed text.
+The names `key` and `locale` belong to the `get()` signature; `count` also belongs to the `choice()` signature. They are unavailable as independent replacement arguments in those calls. Choose different message data names when they would collide with an API parameter.
 
 ## Fallback and missing keys
 
@@ -129,6 +159,8 @@ For each `get()` call, Orionis checks:
 
 An empty translation (`""`) counts as present and does not trigger fallback. Regional locales are not traversed automatically: requesting `es-CO` does not try `es` before the fallback. Locale codes are not normalized either: `es-CO` and `es_CO` are different identifiers.
 
+Fallback resolves missing keys, not loading errors. A locale without catalog files supplies an empty map. Invalid JSON in a selected file, an inaccessible path or a loader failure can propagate its exception before the fallback or callback is consulted. A malformed locale raises `InvalidLocaleException`. See catalog errors in [Files and locales](/en/localization/messages-and-locales).
+
 ### Check whether a translation exists with has()
 
 Use `Lang.has(key, locale=None, *, fallback=True)` to check existence. It includes the fallback by default; with `fallback=False` it only checks the requested locale.
@@ -138,8 +170,22 @@ from orionis.support.facades import Lang
 
 
 class TranslationStatus:
+    """Inspect translated and missing message keys."""
 
     def inspect(self, locale: str) -> dict[str, str | bool]:
+        """
+        Compare lookup results with catalog membership.
+
+        Parameters
+        ----------
+        locale : str
+            Validated locale whose translations are inspected.
+
+        Returns
+        -------
+        dict[str, str | bool]
+            Message text and existence checks with and without fallback.
+        """
         return {
             "text": Lang.get("messages.only_in_english", locale=locale),
             "available": Lang.has("messages.only_in_english", locale=locale),
@@ -173,6 +219,36 @@ With `locale="es"`, fallback `en`, and no custom callback, the result is:
 
 Configure this behavior once during application startup. `Lang.missing(None)` removes the callback. Registration is shared: avoid installing and removing callbacks per request, recursively calling the translator from the callback, or passing an `async` function.
 
+Only if the application's missing-key policy needs this behavior, integrate this callback into its existing localization/provider startup after the translator is ready. It is an optional policy extension; retain a current callback rather than replacing it merely to run a translation example.
+
+```python
+from orionis.support.facades import Lang
+
+
+def missing_message(key: str, locale: str) -> str | None:
+    """
+    Label a missing translation with its requested locale.
+
+    Parameters
+    ----------
+    key : str
+        Key absent from both requested and fallback catalogs.
+    locale : str
+        Requested locale, preserved without normalization.
+
+    Returns
+    -------
+    str | None
+        Replacement line, or None to retain the original key.
+    """
+    return f"[{locale}] {key}"
+
+
+Lang.missing(missing_message)
+```
+
+With this callback, `Lang.get("messages.unknown", locale="es")` returns `[es] messages.unknown`, while `Lang.has(...)` still returns `False`. Callback exceptions propagate instead of becoming missing translations. `choice()` also uses the callback's returned text before selecting a plural form.
+
 ## Select plural forms with choice()
 
 `Lang.choice(key, count, locale=None, **replace)` retrieves a message with the same fallback as `get()`, selects a segment, and replaces its placeholders. `count` represents the quantity and is available as `:count` without repeating it among replacement arguments.
@@ -182,8 +258,24 @@ from orionis.support.facades import Lang
 
 
 class ReportMessages:
+    """Prepare pluralized report summaries."""
 
     def summary(self, count: int, locale: str) -> str:
+        """
+        Select the report message for a validated quantity.
+
+        Parameters
+        ----------
+        count : int
+            Quantity used for plural selection and replacement.
+        locale : str
+            Validated locale selected by the application.
+
+        Returns
+        -------
+        str
+            Localized report summary.
+        """
         return Lang.choice("messages.reports", count, locale=locale)
 ```
 
@@ -217,11 +309,42 @@ from orionis.support.facades import Lang
 
 
 class InventoryMessages:
+    """Prepare stock and notification messages."""
 
     def stock(self, quantity: int, locale: str) -> str:
+        """
+        Select the stock message for a validated quantity.
+
+        Parameters
+        ----------
+        quantity : int
+            Quantity evaluated against the stock ranges.
+        locale : str
+            Validated locale selected by the application.
+
+        Returns
+        -------
+        str
+            Localized stock message.
+        """
         return Lang.choice("messages.stock", quantity, locale=locale)
 
     def notifications(self, quantity: int, locale: str) -> str:
+        """
+        Select the notification message for a validated quantity.
+
+        Parameters
+        ----------
+        quantity : int
+            Quantity evaluated against the notification selectors.
+        locale : str
+            Validated locale selected by the application.
+
+        Returns
+        -------
+        str
+            Localized notification message.
+        """
         return Lang.choice("messages.universal", quantity, locale=locale)
 ```
 
@@ -237,15 +360,31 @@ When no explicit selector matches:
 - With multiple segments, `count == 1` selects the first.
 - Any other quantity selects the second.
 
-Condition markers are removed from the selected segment. A third segment without a condition is not selected by this rule; add explicit selectors when you need more cases.
+Condition markers are removed from the selected segment. A segment whose selector did not match can still supply the text chosen by the positional rule; its condition does not exclude it. A third segment without a condition is not selected by this rule; add explicit selectors when you need more cases.
 
 ```python
 from orionis.support.facades import Lang
 
 
 class ItemMessages:
+    """Prepare positional plural messages."""
 
     def summary(self, count: int, locale: str) -> str:
+        """
+        Select the singular or plural item message.
+
+        Parameters
+        ----------
+        count : int
+            Validated quantity used for positional selection.
+        locale : str
+            Validated locale selected by the application.
+
+        Returns
+        -------
+        str
+            Localized item summary.
+        """
         return Lang.choice("messages.items", count, locale=locale)
 ```
 

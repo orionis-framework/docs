@@ -1,11 +1,11 @@
 ---
 title: "HTTP requests and MCP clients"
-description: "Discover servers, list and invoke tools, resources, and prompts over HTTP, and configure clients such as Hermes Agent in stateless mode."
+description: "Discover servers and call tools, resources, and prompts over HTTP with mirrored headers and clients supporting MCP 2026-07-28."
 editUrl: true
 lastUpdated: false
 ---
 
-This guide uses `DemoServer` and the `/mcp/demo` endpoint from [Servers and routes](/en/mcp/servers-and-routes). Register that server and start Orionis with `orionis serve` or `python -B reactor serve`. Examples use `http://localhost:8000`; adjust the host and port to your application's console output.
+Use the MCP endpoint your application already publishes. The examples retain `DemoServer` and `/mcp/demo` from [Servers and routes](/en/mcp/servers-and-routes) as their component names; map them to the current server when integrating. The HTTP process remains the existing one. Curl and standalone Node clients are optional protocol checks, not prerequisites for calling tools from your normal MCP client.
 
 ## One endpoint, several MCP methods
 
@@ -26,8 +26,6 @@ Send every operation as **POST to the same endpoint**. Listing tools does not cr
 
 `server/discover` inspects capabilities but does not initialize a session or need to precede each operation. Orionis implements only [MCP `2026-07-28`](/en/mcp#supported-protocol-revision).
 
-`MCP_PROTOCOL_VERSION` is exported from `orionis.mcp`. A Python client can import it to populate both version fields from the same value.
-
 ## Required headers and metadata
 
 | Element | Value and purpose |
@@ -39,7 +37,11 @@ Send every operation as **POST to the same endpoint**. Listing tools does not cr
 | `MCP-Name` | For `tools/call` and `prompts/get`, the `name`; for `resources/read`, the complete `uri`. Not needed for lists. |
 | `params._meta` | Include `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` in every request. |
 
-Tools whose schema declares `x-mcp-header` also require those arguments to be mirrored in their declared headers. The transport checks values before executing the handler. Do not send an MCP session header: every request is processed independently.
+These revision, method, and name requirements apply to requests with an `id`. Notifications without an identifier require no mirrored headers and are not dispatched as tool calls. They still pass HTTP controls and envelope validation before receiving an empty `202`.
+
+Tools whose schema declares `x-mcp-header` require present, non-null arguments to be mirrored in `MCP-Param-<name>`. A header for an absent or null argument is also rejected. The transport checks values before executing the handler. Do not send an MCP session header: every request is processed independently.
+
+`MCP-Name` and mirrored string parameters accept valid ASCII text or the format `=?base64?<Base64 of the UTF-8 bytes>?=` for Unicode values or values that cannot appear literally in a header. Mirror booleans as `true` or `false`. Integers must be in JSON's safe range from `-9007199254740991` to `9007199254740991`. Use one occurrence of each required header. The following examples use ASCII names and URIs.
 
 ### Browser origins
 
@@ -65,7 +67,7 @@ Save this UTF-8 body as `discover.json`:
 }
 ```
 
-Run from the directory containing the file. On Windows, use the `curl.exe` executable; on other systems change its name to `curl`:
+As an optional check, run this request against the endpoint already published by the application. Replace the illustrative `http://localhost:8000/mcp/demo` URL with that actual endpoint. Windows can use `curl.exe`; other systems use `curl`.
 
 ```shell
 curl.exe --request POST http://localhost:8000/mcp/demo --header "Content-Type: application/json" --header "Accept: application/json, text/event-stream" --header "MCP-Protocol-Version: 2026-07-28" --header "MCP-Method: server/discover" --data-binary "@discover.json"
@@ -77,10 +79,14 @@ Send a string or integer `id` for requests expecting a result. A notification wi
 
 ## Complete JavaScript queries
 
-To test finite operations from Node.js with `fetch` available, create `mcp-http.mjs` and copy this function. Append the query blocks to the same file and run `node mcp-http.mjs`:
+If you need an optional standalone check of finite operations, put this client helper in an application-owned script. It accepts the existing endpoint from `MCP_URL` in that client process or its first command argument; it does not edit application configuration or launch a server. Append the selected query blocks and invoke `node mcp-http.mjs` with that endpoint when no client environment value is set.
 
 ```javascript
-const endpoint = process.env.MCP_URL || "http://localhost:8000/mcp/demo";
+const endpoint = process.env.MCP_URL || process.argv[2];
+if (!endpoint) {
+    throw new TypeError("Pass the existing application MCP endpoint as an argument or MCP_URL.");
+}
+const accessToken = process.env.MCP_ACCESS_TOKEN;
 let nextId = 1;
 
 async function rpc(method, params = {}) {
@@ -91,12 +97,14 @@ async function rpc(method, params = {}) {
         "MCP-Protocol-Version": "2026-07-28",
         "MCP-Method": method,
     };
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (["tools/call", "prompts/get", "resources/read"].includes(method)) {
         headers["MCP-Name"] = method === "resources/read" ? params.uri : params.name;
     }
 
     const response = await fetch(endpoint, {
         method: "POST",
+        redirect: "error",
         headers,
         signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
@@ -218,6 +226,8 @@ Finite operations return JSON. Tool progress or a subscription can keep the **sa
 
 ```mermaid
 sequenceDiagram
+    accTitle: Lifecycle of an MCP operation over HTTP
+    accDescr: A POST request passes HTTP controls and the dispatcher and receives JSON or SSE in the same response.
     participant C as Client
     participant H as Orionis HTTP
     participant M as MCP dispatcher
@@ -233,63 +243,379 @@ sequenceDiagram
 
 ## Configure Hermes Agent and other clients
 
-The `/mcp/demo` and `/mcp/support` endpoints are registered in the [multiple-server example](/en/mcp/servers-and-routes). Each client must point to its server's complete URL.
+The `/mcp/demo` and `/mcp/support` endpoints are registered in the [multiple-server example](/en/mcp/servers-and-routes). Configure the complete server URL, credentials, and a client implementing **MCP `2026-07-28`**.
 
-For a client or importer using the JSON `mcpServers` format, use:
+Check these requirements in the specific Hermes Agent or other client version you use:
+
+- Discovery through `server/discover`, without requiring `initialize` or a previous MCP session.
+- Revision and capability metadata in each request and the mirrored HTTP headers described in this guide.
+- Consumption of finite JSON and SSE messages in the POST response when the operation requires them.
+- Explicit support for any advanced capabilities the client advertises, such as continuation or subscriptions.
+
+A client's configuration belongs to that product. Keys such as `mcpServers`, `mcp_servers`, or an option named `stateless` are not an Orionis configuration contract and do not establish compatibility with this revision. Verify the format and support in your installed client's documentation. First check the endpoint using the JavaScript helper above or [Orionis MCP Inspector](/en/mcp/testing#inspect-an-http-server-in-the-browser).
+
+If the client allows parallel calls, design your tools for that concurrency and retain server admission limits. Parallel execution does not make an operation idempotent.
+
+<a id="private-endpoints"></a>
+<a id="mcp-authentication"></a>
+
+## Authentication in the existing application
+
+Protect **two boundaries**: authentication establishes who called the HTTP endpoint; authorization decides which MCP operations that identity and its credential may perform. A registered `Mcp.web()` endpoint is not private by default. Resolving a Bearer identity permits a guest when no credential is present; requiring authentication needs middleware.
+
+Keep your current application, identity provider, accounts, permissions, keys, database and HTTP process. The following modules add report access checks; they do not create accounts, issue credentials, prepare tables or rebuild login. If an equivalent service or server already exists, integrate the checks there and preserve its other components.
+
+| Credential/transport | How to use it |
+| --- | --- |
+| Existing personal access token (PAT) | Select `token` and require `AuthenticateTokenMiddleware`. Send its original `NewAccessToken.plain_text` as Bearer, not the SQL hash or token ID. |
+| Existing JWT access token | Select `jwt` and require `AuthenticateJwtMiddleware`; the JWT profile must already be enabled and configured. Send the **access token**, never its refresh token. |
+| Browser session cookie | The MCP route has API semantics. A WEB login does not authenticate this Bearer endpoint. Use the application's authorized PAT/JWT issuance flow. |
+| STDIO or the in-process test client | No HTTP middleware or Bearer-header exchange. The native call begins as a guest unless a trusted application integration establishes its context. See [STDIO access](/en/mcp/stdio-and-configuration#context-and-access). |
+
+### 1. Define permission checks in an application service
+
+Save this complete module under an unused name. It reads the context established by the framework, never `params._meta`, client capabilities or a claimed role in the arguments:
+
+```python title="app/services/mcp_report_access.py"
+"""Evaluate report access using the current MCP authentication context."""
+
+from orionis.mcp import McpRequest
+
+
+class McpReportAccess:
+    """Apply application permissions and credential limits to MCP operations."""
+
+    async def canRead(self, request: McpRequest) -> bool:
+        """Allow a report reader whose credential permits the operation.
+
+        Parameters
+        ----------
+        request : McpRequest
+            MCP request carrying the framework's trusted authentication context.
+
+        Returns
+        -------
+        bool
+            Whether the current identity and credential allow reports.read.
+        """
+        context = request.authentication
+        if context.isGuest:
+            return False
+        snapshot = await context.authorization()
+        return context.isAuthenticated and snapshot.can("reports.read")
+
+    async def canReview(self, request: McpRequest) -> bool:
+        """Require reviewer membership and the effective report permission.
+
+        Parameters
+        ----------
+        request : McpRequest
+            MCP request carrying the framework's trusted authentication context.
+
+        Returns
+        -------
+        bool
+            Whether role membership and the credential permit report reading.
+        """
+        context = request.authentication
+        if context.isGuest:
+            return False
+        snapshot = await context.authorization()
+        return (
+            context.isAuthenticated
+            and snapshot.hasRole("report-reviewer")
+            and snapshot.can("reports.read")
+        )
+```
+
+`authorization()` obtains a request-local snapshot. `can("reports.read")` requires both the identity's permission, whether direct or inherited from a role, and permission to use it within this credential's abilities/scopes. After the asynchronous lookup, the service also confirms that the context remains authenticated.
+
+`hasRole("report-reviewer")` checks membership only. Combining it with `can()` prevents a role from bypassing a restricted PAT/JWT. The names are application policy: they do not create roles or grant permissions. Reuse your existing assignments and server-selected issuance profile; see [roles and permissions](/en/authentication/authorization) and [JWT permissions and scopes](/en/authentication/jwt-authorization).
+
+| Identity permission | Credential abilities/scopes | Reviewer role | Read tool/resource | Review prompt |
+| --- | --- | --- | --- | --- |
+| `reports.read` | Contains `reports.read` | No | Allowed | Denied |
+| `reports.read` | Contains `reports.read` | Yes | Allowed | Allowed |
+| `reports.read` | Empty or contains only another capability | Yes | Denied | Denied |
+| No `reports.read` | Contains `reports.read` | Yes | Denied | Denied |
+| `reports.read` | Unrestricted PAT (`None`) | Yes | Allowed | Allowed |
+
+This `None` row describes an unrestricted PAT. JWT always supplies an explicit scope set, which may be empty. An unrestricted credential still needs the identity's permission. An empty ability set permits none. A JWT claim named `roles` or a tool named `report-preview` does not automatically grant `reports.read`.
+
+<a id="mcp-component-authorization"></a>
+
+### 2. Apply the policy to tools, resources and prompts
+
+Save this complete module, or add its three components to your current server. The tool returns a **preview** label and the caller's actual identifier; it does not pretend to query or modify business records. The resource and prompt contain fixed example text. All three use the same application policy:
+
+```python title="app/mcp/servers/private_reports_server.py"
+"""Expose report previews with per-component MCP authorization."""
+
+from app.services.mcp_report_access import McpReportAccess
+from orionis.mcp import McpRequest, McpResponse, Prompt, Resource, Server, Tool
+from orionis.schemas import Schema
+from orionis.schemas.constraints import MaxLength, MinLength
+from orionis.schemas.fields import Field
+
+
+class ReportPreviewInput(Schema, forbid_unknown_fields=True):
+    """Accept a bounded label for the authorized preview."""
+
+    label: Field[str, MinLength(1), MaxLength(80)]
+
+
+class ReportPreviewTool(Tool[ReportPreviewInput]):
+    """Return a preview label and the authenticated caller's identifier."""
+
+    name = "report-preview"
+    description = "Preview report metadata without reading business records."
+
+    async def authorize(self, request: McpRequest, access: McpReportAccess) -> bool:
+        """Require the effective reports.read permission before validation.
+
+        Parameters
+        ----------
+        request : McpRequest
+            Current MCP call with server-established authentication.
+        access : McpReportAccess
+            Application policy supplied by the container.
+
+        Returns
+        -------
+        bool
+            Whether the operation may continue.
+        """
+        return await access.canRead(request)
+
+    async def handle(
+        self, payload: ReportPreviewInput, request: McpRequest,
+    ) -> McpResponse:
+        """Return metadata after authorization and argument validation.
+
+        Parameters
+        ----------
+        payload : ReportPreviewInput
+            Validated preview arguments.
+        request : McpRequest
+            Current MCP request carrying the resolved identity.
+
+        Returns
+        -------
+        McpResponse
+            Structured preview metadata without credentials or business writes.
+        """
+        identity = request.identity
+        return McpResponse.structured({
+            "label": payload.label,
+            "requested_by": str(identity.getAuthIdentifier()) if identity else None,
+            "guard": request.authentication.guard,
+        })
+
+
+class PrivateReportGuide(Resource):
+    """Expose fixed guidance only to authorized report readers."""
+
+    name = "private-report-guide"
+    uri = "reports://access-guide"
+    mime_type = "text/plain"
+
+    async def authorize(self, request: McpRequest, access: McpReportAccess) -> bool:
+        """Apply the same report permission to resource access.
+
+        Parameters
+        ----------
+        request : McpRequest
+            Current MCP call with server-established authentication.
+        access : McpReportAccess
+            Shared application access policy.
+
+        Returns
+        -------
+        bool
+            Whether listing or reading this resource is allowed.
+        """
+        return await access.canRead(request)
+
+    async def handle(self) -> McpResponse:
+        """Return guidance after the resource access check succeeds.
+
+        Returns
+        -------
+        McpResponse
+            Private guidance without loading application records.
+        """
+        return McpResponse.text(
+            "Read reports through the application's authorized service.",
+        )
+
+
+class ReviewReportPrompt(Prompt):
+    """Restrict report review instructions to authorized reviewers."""
+
+    name = "review-report"
+    description = "Prepare review instructions for an authorized reviewer."
+
+    async def authorize(self, request: McpRequest, access: McpReportAccess) -> bool:
+        """Require reviewer membership and the effective report permission.
+
+        Parameters
+        ----------
+        request : McpRequest
+            Current MCP call with server-established authentication.
+        access : McpReportAccess
+            Shared application access policy.
+
+        Returns
+        -------
+        bool
+            Whether listing or obtaining the prompt is allowed.
+        """
+        return await access.canReview(request)
+
+    async def handle(self) -> McpResponse:
+        """Build review instructions after the access check succeeds.
+
+        Returns
+        -------
+        McpResponse
+            User message for the client to review before use.
+        """
+        return McpResponse.text("Review only reports the current identity may access.")
+
+
+class PrivateReportsServer(Server):
+    """Publish independently protected report tools, resources and prompts."""
+
+    name = "PrivateReports"
+    version = "1.0.0"
+    tools = (ReportPreviewTool,)
+    resources = (PrivateReportGuide,)
+    prompts = (ReviewReportPrompt,)
+```
+
+`authorize()` returns a boolean: `False` omits the component from listings and denies direct access. Use the same hook on every primitive that needs protection. There is no automatic `Server.authorize()` gate covering its entire catalog.
+
+Availability and authorization hooks run before validating a tool's arguments. Do not inject `ReportPreviewInput` into these hooks or treat `request.arguments` as validated. Keep constructors and hooks free of business writes: listing a catalog can construct the component and run them.
+
+For a policy involving a specific record, load that record through the application's service **after input validation**, then evaluate a boolean decision such as `await Auth.allows("view", record)`. On denial, explicitly raise `McpAuthorizationException` from `orionis.mcp.exceptions`. A restricted credential needs the literal `view` ability for that policy; if the policy also checks `reports.read`, it needs both. See [resource policies](/en/authentication/policies).
+
+Do not use `return await Auth.authorize(...)` as an MCP hook: that API returns `None` on success and raises authentication/authorization exceptions on denial. An ordinary Auth exception inside a tool can become `result.isError=true` rather than the intended MCP access-denied error; an ordinary hook exception can become an internal error. Use boolean queries in hooks.
+
+### 3. Require authentication on the current HTTP endpoint
+
+In the AI route file your bootstrap **already loads**, normally `routes/ai.py`, use this PAT variant. Update an existing equivalent registration rather than adding a duplicate path; retain other routes, middleware and deployment prefixes:
+
+```python title="routes/ai.py"
+"""Protect the MCP endpoint in the existing AI route file."""
+
+from app.mcp.servers.private_reports_server import PrivateReportsServer
+from orionis.auth.middleware import AuthenticateTokenMiddleware
+from orionis.support.facades import Mcp
+
+Mcp.web("/mcp/reports", PrivateReportsServer).authGuard("token").middleware(
+    AuthenticateTokenMiddleware,
+)
+```
+
+Explicit `.authGuard("token")` keeps this route on PAT even when the application default is JWT. Do not add `.public()`: it skips automatic identity resolution. Every MCP operation at this protected endpoint, including `server/discover` and listings, requires a valid credential.
+
+If the application already uses [JWT](/en/authentication/jwt), select this **alternative** on the same registration; use only one variant:
+
+```python title="routes/ai.py"
+"""Select the existing JWT profile for the MCP endpoint."""
+
+from app.mcp.servers.private_reports_server import PrivateReportsServer
+from orionis.auth.middleware import AuthenticateJwtMiddleware
+from orionis.support.facades import Mcp
+
+Mcp.web("/mcp/reports", PrivateReportsServer).authGuard("jwt").middleware(
+    AuthenticateJwtMiddleware,
+)
+```
+
+Changing a route is not a request to replace the application's global `AUTH_API_GUARD`, keys, configuration or bootstrap. A disabled/incomplete JWT profile or incompatible guard/middleware is a configuration problem; fix the selected integration rather than treating it as a bad user token. Keep using the current server and its normal reload mechanism.
+
+Do not assume that `Mcp.local()` inherits this HTTP policy. A private local handle needs its own trusted process policy, and the primitive hooks still apply.
+
+<a id="mcp-client-credentials"></a>
+
+### 4. Send the credential on each request
+
+Use a credential already issued by the application's authorized flow: [PAT issuance](/en/authentication/personal-access-tokens) or [JWT issuance and renewal](/en/authentication/jwt). A PAT is not a JWT; the two Bearer formats require their matching guard. Renew JWTs through the existing refresh flow and send the resulting **access** token in later MCP calls. MCP does not renew it automatically.
+
+The optional Node helper earlier reads `MCP_ACCESS_TOKEN`. For an optional curl check, save the following body as `mcp-report-call.json`:
 
 ```json
 {
-  "mcpServers": {
-    "DEMO_MCP": {
-      "url": "http://localhost:8000/mcp/demo",
-      "protocol": "stateless",
-      "supports_parallel_tool_calls": true
+  "jsonrpc": "2.0",
+  "id": "auth-1",
+  "method": "tools/call",
+  "params": {
+    "name": "report-preview",
+    "arguments": {
+      "label": "Daily report"
     },
-    "SUPPORT_MCP": {
-      "url": "http://localhost:8000/mcp/support",
-      "protocol": "stateless",
-      "supports_parallel_tool_calls": true
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
     }
   }
 }
 ```
 
-Replace `localhost:8000` with a host reachable from the agent process. `DEMO_MCP` and `SUPPORT_MCP` are client labels, rather than STDIO handles, route names, or required `Server.name` values.
+Set `MCP_URL` in the **client process** to the actual protected endpoint, including its current origin and prefix. Obtain `MCP_ACCESS_TOKEN` from your normal credential mechanism; keep its value out of checked-in files. These are client inputs, not changes to the application's `.env`.
 
-For **Hermes Agent**, the native format is `mcp_servers` in `~/.hermes/config.yaml`. Its equivalent is:
+Bash:
 
-```yaml
-mcp_servers:
-  DEMO_MCP:
-    url: "http://localhost:8000/mcp/demo"
-    protocol: stateless
-    supports_parallel_tool_calls: true
-  "SUPPORT_MCP":
-    url: "http://localhost:8000/mcp/support"
-    protocol: stateless
-    supports_parallel_tool_calls: true
+```bash
+curl "$MCP_URL" \
+  --header "Authorization: Bearer $MCP_ACCESS_TOKEN" \
+  --header "Content-Type: application/json" \
+  --header "Accept: application/json, text/event-stream" \
+  --header "MCP-Protocol-Version: 2026-07-28" \
+  --header "MCP-Method: tools/call" \
+  --header "MCP-Name: report-preview" \
+  --data-binary @mcp-report-call.json
 ```
 
-`protocol: stateless` tells Hermes to start with `server/discover`, appropriate for this revision; `supports_parallel_tool_calls: true` allows the client to overlap calls. It does not configure Orionis limits or make a tool safe for concurrent execution. These options are documented in the [official Hermes reference](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/reference/mcp-config-reference.md); its [official guide](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md) explains the mapping between root keys.
+PowerShell:
 
-After changing configuration, use `/reload-mcp` inside Hermes to reload servers. The client must support MCP `2026-07-28`; choosing `stateless` does not guarantee support for every advanced capability.
-
-### Private endpoints
-
-When the registration uses token authentication middleware, include credentials in client headers. This is one server entry:
-
-```json
-{
-  "url": "https://api.example.com/mcp/demo",
-  "protocol": "stateless",
-  "supports_parallel_tool_calls": true,
-  "headers": {
-    "Authorization": "Bearer YOUR_TOKEN"
-  }
-}
+```powershell
+curl.exe "$env:MCP_URL" `
+  --header "Authorization: Bearer $env:MCP_ACCESS_TOKEN" `
+  --header "Content-Type: application/json" `
+  --header "Accept: application/json, text/event-stream" `
+  --header "MCP-Protocol-Version: 2026-07-28" `
+  --header "MCP-Method: tools/call" `
+  --header "MCP-Name: report-preview" `
+  --data-binary "@mcp-report-call.json"
 ```
 
-Use a valid token issued by your application. Endpoint authentication and tool authorization are separate controls; the latter can reject an operation even with a valid token. [Server registration](/en/mcp/servers-and-routes) shows how to protect the endpoint.
+Do not put credentials in the URL, `arguments`, `_meta` or client capabilities. Use HTTPS for a published endpoint and do not log Bearer values. Keep all required MCP headers: an `Authorization` header alone is not a valid MCP request. The Node helper rejects redirects rather than forwarding a private request to another endpoint.
+
+In [Orionis MCP Inspector](/en/mcp/testing#inspect-an-http-server-in-the-browser), choose **Authentication → Bearer token** and paste only the credential in **Credential**; the inspector adds `Bearer `. Disconnect before changing it and reconnect afterward. It sends Bearer headers, not the WEB login cookie. For a browser client, also permit its exact MCP origin and the `Authorization` request header through HTTP CORS; a successful preflight must not require the POST's credential. Manual Bearer use does not require enabling cookie credentials.
+
+The [MCP HTTP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) describes an OAuth flow. The routes above demonstrate Orionis PAT/JWT validation and explicit Bearer configuration; they do not provide OAuth discovery, consent or token endpoints. A client requiring automatic OAuth negotiation needs a compatible authorization integration; a manually accepted token does not establish that compatibility.
+
+<a id="mcp-authentication-results"></a>
+
+### 5. Verify authentication and authorization separately
+
+| Check | Expected outcome for this example |
+| --- | --- |
+| Protected POST without a credential, or with an invalid PAT | HTTP `401`, JSON-RPC error and `WWW-Authenticate: Bearer`; do not expect an HTML login page. |
+| Expired/invalid JWT access token | HTTP `401`, with `WWW-Authenticate: Bearer error="invalid_token"`. |
+| More than one `Authorization` header on the JWT route, even identical | HTTP `400`, with `WWW-Authenticate: Bearer error="invalid_request"`. |
+| Valid identity without `reports.read`, or without its required token scope | Listing omits tool/resource; a direct call denied by `authorize()` returns HTTP `403`, JSON-RPC `-32602` (`Access denied`). |
+| `reports.read` allowed, no reviewer role | Tool/resource work; the review prompt remains hidden and denied. |
+| Matching permission, scope and reviewer role | All three example components are accessible. |
+| Disallowed browser `Origin` | HTTP `403` from origin policy, independently of whether the token is valid. |
+
+`server/discover` describes the server's static capabilities and instructions; it does not execute each primitive's authorization hook. An authorized discovery response does not prove that a tool may be invoked. List and directly call the actual operation. `shouldRegister() == False` also hides an entry, but direct invocation then reports unknown/unavailable (`-32602`, HTTP `400`) rather than an authorization denial.
+
+Each POST authenticates independently. A PAT revocation affects subsequent authentications. Revoking JWT refresh state does not immediately invalidate an access JWT: its expiration and leeway still apply. An open stream retains its original context and cached authorization snapshot; there is no per-chunk token revalidation. Renew/close connections according to your application's policy. Resource subscription hooks run again for updates, but using a cached request snapshot is not proof that revocation was rechecked. Once SSE has started, HTTP remains `200`; supported tool failures may become protocol error frames, while a subscription, disconnect or transport failure can close the stream without a final error frame.
+
+The [native guest checks](/en/mcp/testing#mcp-private-server-tests) verify hooks and metadata isolation. They do not send a Bearer token or validate the HTTP guard: also exercise this matrix against the endpoint using the current client.
 
 ## Diagnose a query
 

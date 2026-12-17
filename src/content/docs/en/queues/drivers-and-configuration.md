@@ -13,11 +13,13 @@ The default connection is `sync`: awaiting a dispatch runs the job in that same 
 
 | Driver | Storage | When execution happens | Uses and considerations |
 |---|---|---|---|
-| `sync` | No pending-job storage. | While awaiting the dispatch. | Useful when execution must finish before the producer continues, or to exercise the pipeline without a consumer. The producer incurs execution time; delay and persistent retries are unavailable. |
+| `sync` | No pending-job storage. | While awaiting the dispatch. | Useful when an attempt must finish before the producer continues, or to exercise the pipeline without a consumer. Dispatch returns the job ID, rather than `handle()`'s return value. The producer incurs execution time; delay and persistent retries are unavailable. |
 | `database` | A table in a [Database](/en/database) connection. | When a worker reserves an available row. | Reuses SQL infrastructure and can insert the job in the same transaction as business data. Queries, writes, and reservations add load to that database. |
 | `redis` | Sorted sets and hashes in Redis. | When a worker reserves an available job. | Uses atomic Lua transitions and separates transport from the business database. Requires a Redis server and persistence settings appropriate for your needs. |
 
 The [configuration guide](/en/queues/configuration) covers every field, environment variable, and named connection.
+
+Keep the connection your application already uses. If you want an optional isolated SQL check, follow [the dedicated queue exercise](/en/queues#queues-demo) to add a separate durable connection; it is not required for this reference or for the current dispatch flow. Its successful path creates only its own jobs table lazily. `queue:migrate` has broader scope: it also accesses existing SQL queues and the current global failure repository. Redis examples below describe the backend; use a known local test server with a dedicated prefix before exercising it.
 
 ## Included dependencies
 
@@ -32,13 +34,6 @@ Terminal failures are stored in SQL through `failed`, including when jobs use `s
 ## `sync`: immediate execution
 
 `SyncQueueDriver.push()` serializes the envelope, creates a reservation with `attempts=1`, and uses the same execution pipeline as workers. The producer waits for `handle()` to finish; the identifier is returned after successful execution. If the job fails, dispatch propagates its original exception after failure handling.
-
-```dotenv
-QUEUE_CONNECTION=sync
-QUEUE_SYNC_QUEUE=default
-QUEUE_SYNC_RETRY_AFTER=90.0
-QUEUE_WORKER_TIMEOUT=60.0
-```
 
 This backend has these characteristics:
 
@@ -56,14 +51,6 @@ Do not create a worker for a `sync` connection: `Queue.worker()` rejects it with
 
 This driver uses a connection from the Database service. `QUEUE_DB_CONNECTION` names that **SQL connection**, whereas `database` is the default name of the **queue connection**.
 
-```dotenv
-QUEUE_CONNECTION=database
-QUEUE_TABLE=jobs
-QUEUE_DB_QUEUE=default
-QUEUE_DB_RETRY_AFTER=90.0
-QUEUE_WORKER_TIMEOUT=60.0
-```
-
 Omitting `QUEUE_DB_CONNECTION` selects the default SQL connection. Configure Database before submitting or consuming jobs.
 
 ### Table creation and compatibility
@@ -78,11 +65,10 @@ The connection must enforce unique constraints: `DatabaseQueueDriver` rejects a 
 
 ### Prepare tables: queue:migrate
 
-Run either alternative from the project root:
+Run from the existing project root after checking **every** configured SQL target and the global failed-job connection:
 
 ```shell
-orionis queue:migrate
-python reactor queue:migrate
+uv run orionis queue:migrate
 ```
 
 The command takes no arguments or command-specific options; it supports `-h` / `--help`. It reads the application's queue configuration and creates missing tables with their columns and indexes:
@@ -131,17 +117,6 @@ An insertion participates in the [task's SQL transaction](/en/database/transacti
 
 ## `redis`: persistence and atomic transitions
 
-```dotenv
-QUEUE_CONNECTION=redis
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-REDIS_DB=0
-QUEUE_REDIS_PREFIX=example:queues
-QUEUE_REDIS_QUEUE=default
-QUEUE_REDIS_RETRY_AFTER=90.0
-QUEUE_WORKER_TIMEOUT=60.0
-```
-
 Set `REDIS_PASSWORD` when required by your server. Configuration uses separate fields; the queue Redis entity has no `url` field. The driver constructs an asynchronous client with `protocol=2`; network I/O starts when it is used, rather than when the manager is constructed.
 
 For prefix `example:queues` and queue `reports`, these keys are used:
@@ -156,7 +131,7 @@ For prefix `example:queues` and queue `reports`, these keys are used:
 
 The `{reports}` hash tag colocates the keys needed for each transition. Prefixes cannot contain `{` or `}`; the driver constructor rejects them with `QueueStorageError`. This key format does not mean the manager configures a Redis Cluster client.
 
-`push`, `reserve`, `release`, and `delete` run Lua scripts with `EVAL`. They verify the five key types before changing state. Your server and permissions must allow the operations used by those scripts. Transport and script errors become `QueueStorageError`, preserving the Redis exception as their cause.
+`push`, `reserve`, `release`, and `delete` run Lua scripts with `EVALSHA`, falling back once to `EVAL` only after `NOSCRIPT` (see [script-cache recovery](#redis-script-cache)). They verify the five key types before changing state. Your server and permissions must allow the operations used by those scripts. Transport and script errors become `QueueStorageError`, preserving the Redis exception as their cause.
 
 When reserving, the script reclaims up to 100 expired reservations into the available set. That operation prefers an already available job over an expired one being reclaimed. It then increments the counter, assigns a new token, and establishes one job's reservation. Queue selection follows configured priority order; there is no global ordering promise across queues.
 
@@ -188,16 +163,7 @@ The reservation protects transport transitions; it does not make external `handl
 
 These methods belong to the **driver** returned by `Queue.connection()`. The included manager has no `Queue.size()` or `Queue.clear()` method.
 
-```python
-from orionis.support.facades import Queue
-
-
-class QueueMonitor:
-
-    async def pendingReports(self) -> int:
-        driver = await Queue.connection("database")
-        return await driver.size("reports")
-```
+See the complete injected inspection command in [facade and injection](/en/queues/manager-and-injection#facade).
 
 `size(queue)` counts all persisted jobs in that channel: available, delayed, and reserved. `clear(queue)` returns the number removed and also removes active reservations. It does not stop code already executing inside a job; a later acknowledgement no longer owns a valid reservation. Use it when deliberately discarding that channel's complete contents.
 
@@ -210,6 +176,7 @@ class QueueMonitor:
 The failure repository creates its table lazily; it must differ from the jobs table when using the same configured connection. All queue connections share the application's `failed` repository; there is no native Redis failure repository.
 
 See the [API reference](/en/queues/api-reference) for signatures of `IQueueDriver`, `SyncQueueDriver`, `DatabaseQueueDriver`, and `RedisQueueDriver`. Each exposes asynchronous `push`, `reserve`, `release`, `delete`, `size`, `clear`, and `close`. Implementing `IQueueDriver` alone does not add a driver to the included manager's resolution.
+
 
 ### Schema functions
 
@@ -228,3 +195,5 @@ Import them from `orionis.queues.schema`. They are infrastructure helpers; norma
 Queue transitions first use `EVALSHA` with the script's digest. If the owning Redis node returns `NOSCRIPT`, the driver retries that transition once with `EVAL`, which executes and caches the same script. The next call returns to `EVALSHA`; Redis restarts and script-cache eviction do not require an application-wide loaded flag.
 
 This recovery applies only to `NOSCRIPT`, where Redis did not execute the missing script. Other transport failures are not converted into an unconditional replay by the driver; the Redis client's configured retry policy still applies. Queue keys, hash tags, reservation tokens and fencing behavior remain unchanged. The digest identifies cached Lua source and is not a security or authentication mechanism.
+
+When concurrent schema creation or failure insertion encounters an error, recovery checks whether another operation completed it. If the recovery query also fails, Orionis preserves the original SQL error and cause, reports the recovery error centrally, and does not claim the schema or failure is persisted.

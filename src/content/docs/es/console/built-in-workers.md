@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-`queue:work`, `schedule:work` y `mcp:start` son procesos de consumo o servicio; no se sustituyen entre sí. Los demás comandos inspeccionan o modifican sus registros. Cada uno se ejecuta desde la raíz del proyecto, mediante `orionis` o el archivo local `reactor`.
+`queue:work`, `schedule:work` y `mcp:start` son procesos de consumo o servicio; no se sustituyen entre sí. Los demás comandos inspeccionan o modifican sus registros. Cada uno se ejecuta desde la raíz del proyecto, mediante `uv run orionis`.
 
 Todas las firmas admiten `-h` / `--help`. Las políticas de reintento/persistencia pertenecen al servicio de Queues o al scheduler: no infieras flags de otros sistemas de workers.
 
@@ -20,8 +20,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Consulta `IMcpManager.servers()` y muestra transporte, endpoint o handle y clase de servidor. Sin registros informa que no hay servidores; no inicia ninguno ni recibe filtros.
 
 ```shell
-orionis mcp:list
-python -B reactor mcp:list
+uv run orionis mcp:list
 ```
 
 <a id="command-mcp-start"></a>
@@ -32,13 +31,12 @@ Inicia un servidor MCP local mediante STDIO.
 
 | Argumento u opción | Tipo y presencia | Valor efectivo al omitir | Propósito |
 |---|---|---|---|
-| `name` | str, obligatorio | — | Identificador del servidor local registrado con `Mcp.local()`. |
+| `name` | str, obligatorio | — | Handle local de servidor registrado. |
 
 `name` es el handle local obligatorio registrado en MCP, no una URL ni una clase. Comprueba su existencia y ejecuta `IMcpManager.startLocal(name)`. Un handle ausente/inválido devuelve `1`; la finalización normal devuelve `0`. El proceso utiliza STDIN/STDOUT para el protocolo y redirige diagnósticos de arranque/comando/apagado a STDERR. No ejecuta un servidor HTTP ni recibe `--host`, `--port` o `--transport`. Consulta la guía MCP para registrar el handle y la revisión de protocolo implementada.
 
 ```shell
-orionis mcp:start catalog
-python -B reactor mcp:start catalog
+uv run orionis mcp:start catalog
 ```
 
 <a id="command-queue-clear"></a>
@@ -55,8 +53,7 @@ Vacía una cola, incluidos jobs retrasados o reservados.
 `connection` es opcional (`None`: predeterminada). `--queue` es una cadena con default literal `default`, incluso si la conexión configura otro nombre de cola; no admite una lista separada por comas. Elimina jobs listos, retrasados y reservados y muestra el conteo. No pide confirmación ni tiene `--force`; no borra el repositorio de fallos ni puede deshacer efectos de un `handle()` que ya se ejecuta. Devuelve `0` o `1` ante `QueueError`.
 
 ```shell
-orionis queue:clear database --queue reports
-python -B reactor queue:clear database --queue reports
+uv run orionis queue:clear database --queue reports
 ```
 
 <a id="command-queue-failed"></a>
@@ -70,8 +67,7 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 No admite conexión, paginación ni flags. Consulta el repositorio SQL de fallos configurado en `queue.failed`, aunque el backend de jobs sea Redis o sync. Muestra ID del registro fallido, ID del job, conexión/cola, intentos y excepción. Usa el primer ID para retry/forget. Devuelve `0` si la consulta termina y `1` ante `QueueError`.
 
 ```shell
-orionis queue:failed
-python -B reactor queue:failed
+uv run orionis queue:failed
 ```
 
 <a id="command-queue-forget"></a>
@@ -87,8 +83,7 @@ Elimina un registro de fallo.
 `id` es una cadena posicional obligatoria del repositorio de fallos. No reintenta el job ni borra trabajo de las colas activas. Devuelve `0` al eliminarlo y `1` si no existe o se produce `QueueError`.
 
 ```shell
-orionis queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
-python -B reactor queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
+uv run orionis queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
 ```
 
 <a id="command-queue-migrate"></a>
@@ -104,8 +99,7 @@ Usa la configuración de colas de la aplicación y respeta las conexiones SQL, n
 El usuario SQL necesita permisos de creación y el motor debe imponer restricciones únicas. No admite `--database`, una conexión posicional ni `--force`. Una ejecución correcta imprime `Queue tables migrated successfully.` y devuelve `0`; un `DatabaseException` o `QueueError` capturado devuelve `1`. Consulta [preparación de tablas](/es/queues/drivers-and-configuration#command-migrate) y [`Queue.migrate()`](/es/queues/manager-and-injection#manager-migrate).
 
 ```shell
-orionis queue:migrate
-python reactor queue:migrate
+uv run orionis queue:migrate
 ```
 
 <a id="command-queue-retry"></a>
@@ -121,8 +115,7 @@ Reenvía un job fallido identificado.
 `id` es el identificador obligatorio del registro fallido mostrado por `queue:failed`. Reencola el envelope original en su conexión y cola, conserva el ID del job y elimina el registro fallido después del push. Si venció `retryUntil()` o no existe el fallo, devuelve `1` mediante `QueueError`. No tiene `all`, `--all` ni selección de conexión. El push y el borrado del fallo son pasos separados; consulta sus límites de atomicidad en Queues.
 
 ```shell
-orionis queue:retry 866a127d-3185-4e5c-b21c-65eef9cd78a8
-python -B reactor queue:retry 866a127d-3185-4e5c-b21c-65eef9cd78a8
+uv run orionis queue:retry 866a127d-3185-4e5c-b21c-65eef9cd78a8
 ```
 
 <a id="command-queue-work"></a>
@@ -144,8 +137,7 @@ Consume jobs persistidos en una conexión de colas.
 La conexión `sync` no permite crear workers. Se instalan handlers de señales para solicitar una parada ordenada. El resultado exitoso muestra el número de intentos y devuelve `0`; un `QueueError` devuelve `1`. `--tries`, `--timeout`, `--backoff`, `--sleep` y `--retry-after` no son opciones de este comando: se resuelven desde configuración y política del job.
 
 ```shell
-orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty
-python -B reactor queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty
+uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty
 ```
 
 <a id="command-schedule-list"></a>
@@ -159,8 +151,19 @@ No recibe argumentos ni opciones específicas; solo la ayuda automática.
 Obtiene `app.getScheduler()`, resuelve `ISchedule` e invoca `tasks(schedule=...)` mediante el contenedor antes de consultar `info()`. Muestra firma, argumentos, propósito, random delay, coalescing, máximo de instancias, tolerancia de misfire y fechas. No ejecuta `boot()` del servicio ni procesa las tareas. El método `tasks()` sí se evalúa, por lo que debe concentrarse en declarar la programación.
 
 ```shell
-orionis schedule:list
-python -B reactor schedule:list
+uv run orionis schedule:list
+```
+
+<a id="command-schedule-migrate"></a>
+
+## schedule:migrate
+
+Crea la tabla configurada para tareas sin iniciar el scheduler.
+
+No recibe argumentos ni opciones propias. La conexión y tabla proceden de `scheduler.stores.database`, aunque el store predeterminado seleccionado sea memory o Redis. Crea el esquema faltante y conserva las filas, sin aplicar migraciones de la aplicación ni reparar tablas existentes incompatibles. Devuelve `0` al preparar la tabla o `1` ante una `DatabaseException` o un `RuntimeError` capturado, incluida la ausencia de configuración del store de base de datos o un backend no compatible.
+
+```shell
+uv run orionis schedule:migrate
 ```
 
 <a id="command-schedule-work"></a>
@@ -176,8 +179,7 @@ Carga el scheduler registrado, exige `tasks()` invocable, registra las tareas y 
 Si ya inició y recibe `KeyboardInterrupt` o cancelación, llama a `shutdown()` y espera el cierre. Los errores reconocidos de conexión, persistencia y sistema de archivos se muestran con estado `1`; otras excepciones se propagan. Las excepciones de jobs programados y sus listeners se explican en la guía del scheduler.
 
 ```shell
-orionis schedule:work
-python -B reactor schedule:work
+uv run orionis schedule:work
 ```
 
 Consulta [Workers de colas](/es/queues/workers), [Reintentos y fallos](/es/queues/failures-and-retries), [Programación de tareas](/es/console/task-scheduling) y [MCP](/es/mcp) para configurar los servicios y sus componentes.

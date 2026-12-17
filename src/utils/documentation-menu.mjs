@@ -7,8 +7,8 @@ export const documentationRedirects = {
   '/': '/en/getting-started',
   '/en': '/en/getting-started',
   '/es': '/es/getting-started',
-  '/en/http/client': '/en/http-client',
-  '/es/http/client': '/es/http-client',
+  '/en/http/client': '/en/http-client/reference',
+  '/es/http/client': '/es/http-client/reference',
   '/en/http-client/query': '/en/http-client/requests#query',
   '/es/http-client/query': '/es/http-client/requests#query',
 };

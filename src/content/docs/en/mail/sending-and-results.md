@@ -5,27 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-The `Mail` facade starts an independent message declaration. Synchronous fluent methods configure it; asynchronous `send`, `raw`, and `html` methods prepare and deliver it, returning `MailResult`.
-
-The examples run in an initialized Orionis application. They explicitly select the configured `file` mailer, which publishes an `.eml` file instead of contacting an SMTP server. See [configuration](/en/mail/configuration) before selecting the mailer intended for real delivery.
-
-```python
-from orionis.mail import MailResult
-from orionis.support.facades import Mail
-
-
-class NotificationService:
-
-    async def publish(self, recipient: str) -> MailResult:
-        manager = await Mail.resolve()
-        return await (
-            manager.mailer("file")
-            .fromAddress("notifications@example.com", "Example App")
-            .to(recipient)
-            .subject("Account ready")
-            .raw("Your account is ready.")
-        )
-```
+From your existing application root, see the [application context guide](/en/mail#mail-demo), using Orionis **1.16.0**. A terminal method starts the operation when awaited: building `.to(...)` or `.subject(...)` alone sends nothing.
 
 ## Facade, manager, and independent chains
 
@@ -169,8 +149,16 @@ from orionis.support.facades import Mail, Storage
 
 
 class MonthlyReportService:
+    """Publish a multipart report with every fluent envelope option."""
 
     async def publish(self) -> MailResult:
+        """Create and publish a synthetic report with an attachment.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome including every intended recipient.
+        """
         storage = await Storage.resolve()
         await storage.disk("local").file("reports/monthly.txt").write(
             "Monthly total: 42\n",
@@ -254,24 +242,64 @@ from orionis.support.facades import Mail
 
 
 class StatusMail(Mailable):
+    """Declare a reusable service-status message."""
 
     def envelope(self) -> Envelope:
+        """Declare the service-status sender and subject.
+
+        Returns
+        -------
+        Envelope
+            Reusable envelope without operation-specific recipients.
+        """
         return Envelope(
             from_address="status@example.com",
             subject="Service status",
         )
 
     def content(self) -> Content:
+        """Declare the literal service-status body.
+
+        Returns
+        -------
+        Content
+            Plain text for the reusable message.
+        """
         return Content(text="All systems operational.")
 
 
 class StatusNotificationService:
+    """Publish instance and container-built status declarations."""
 
     async def fromInstance(self, recipient: str) -> MailResult:
+        """Publish an existing status declaration.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for the supplied recipient.
+        """
         manager = await Mail.resolve()
         return await manager.mailer("file").to(recipient).send(StatusMail())
 
     async def fromContainer(self, recipient: str) -> MailResult:
+        """Build and publish a status declaration through the container.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for a fresh declaration.
+        """
         manager = await Mail.resolve()
         return await manager.mailer("file").to(recipient).send(StatusMail)
 ```
@@ -296,8 +324,23 @@ from orionis.support.facades import Mail
 
 
 class WelcomeNotificationService:
+    """Render and publish a welcome HTML template."""
 
     async def publish(self, recipient: str, name: str) -> MailResult:
+        """Render the welcome template with the supplied name.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+        name : str
+            Display value supplied to the welcome template.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for the rendered HTML message.
+        """
         manager = await Mail.resolve()
         return await (
             manager.mailer("file")
@@ -318,8 +361,21 @@ from orionis.support.facades import Mail
 
 
 class AccountNotificationService:
+    """Publish explicit plain-text and HTML alternatives."""
 
     async def publish(self, recipient: str) -> MailResult:
+        """Publish a message with explicit text and HTML bodies.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for both MIME alternatives.
+        """
         manager = await Mail.resolve()
         return await (
             manager.mailer("file")
@@ -365,8 +421,21 @@ from orionis.support.facades import Mail
 
 
 class LiteralNotificationService:
+    """Publish literal bodies without template rendering."""
 
     async def plain(self, recipient: str) -> MailResult:
+        """Publish plain text while retaining literal template syntax.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for the plain-text message.
+        """
         manager = await Mail.resolve()
         return await (
             manager.mailer("file")
@@ -376,6 +445,18 @@ class LiteralNotificationService:
         )
 
     async def rich(self, recipient: str) -> MailResult:
+        """Publish literal HTML without creating a text alternative.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for the HTML message.
+        """
         manager = await Mail.resolve()
         return await (
             manager.mailer("file")
@@ -406,14 +487,39 @@ from orionis.support.facades import Mail, Storage
 
 
 class CallbackNotificationService:
+    """Configure one report send using its mutable Message."""
 
     async def publish(self, recipient: str) -> MailResult:
+        """Create a report and configure its send with a callback.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome for the report attachment.
+        """
         storage = await Storage.resolve()
         await storage.disk("local").file("reports/summary.txt").write(
             "Summary total: 42\n",
         )
 
         def configure(message: Message) -> Message:
+            """Set headers and attach the report on this operation.
+
+            Parameters
+            ----------
+            message : Message
+                Mutable configurator exclusive to the current direct send.
+
+            Returns
+            -------
+            Message
+                The same configurator containing the report declarations.
+            """
             return (
                 message.fromAddress("reports@example.com", "Reports")
                 .to(recipient)
@@ -440,13 +546,40 @@ from orionis.support.facades import Mail
 
 
 class AsyncCallbackNotificationService:
+    """Load a subject before configuring one notification."""
 
     async def publish(
         self,
         recipient: str,
         load_subject: Callable[[], Awaitable[str]],
     ) -> MailResult:
+        """Load the notification subject through an asynchronous callback.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+        load_subject : Callable[[], Awaitable[str]]
+            Asynchronous callable returning the notification subject.
+
+        Returns
+        -------
+        MailResult
+            File-publication outcome after the configurator completes.
+        """
         async def configure(message: Message) -> None:
+            """Load and apply the subject to the current configurator.
+
+            Parameters
+            ----------
+            message : Message
+                Mutable configurator exclusive to the current direct send.
+
+            Returns
+            -------
+            None
+                Configure the recipient and subject before preparation.
+            """
             message.to(recipient).subject(await load_subject())
 
         manager = await Mail.resolve()
@@ -476,6 +609,7 @@ There is no fluent method for clearing a recipient collection. Start a different
 
 ```mermaid
 flowchart TD
+    accTitle: Mail preparation and delivery lifecycle
     A["Await send / raw / html"] --> B["Resolve Mailable declarations or run direct callback"]
     B --> C["Resolve selected mailer and driver; fill missing global sender"]
     C --> D["Validate final sender and recipients"]
@@ -539,8 +673,21 @@ from orionis.mail import MailResult, MailStatus
 
 
 class DeliverySummaryService:
+    """Summarize a transport outcome without exposing recipients."""
 
-    async def summarize(self, result: MailResult) -> dict:
+    async def summarize(self, result: MailResult) -> dict[str, object]:
+        """Report status and counts without disclosing recipient addresses.
+
+        Parameters
+        ----------
+        result : MailResult
+            Transport outcome returned by an awaited mail terminal.
+
+        Returns
+        -------
+        dict[str, object]
+            Outcome metadata for a suitably authorized application caller.
+        """
         return {
             "message_id": result.message_id,
             "mailer": result.mailer,
@@ -554,6 +701,8 @@ class DeliverySummaryService:
 ```
 
 Keep recipient details and rejection diagnostics in appropriately scoped application records rather than exposing them in a public response.
+
+These status guarantees describe native transports. `MailResult(...)` copies collections and sanitizes reasons but does not validate consistency between status, accepted/rejected recipients and path; manually constructing it does not prove delivery. A custom transport must supply coherent data reflecting its confirmed outcome. The manager trusts the return contract of `IMailTransport.send()` and adds no such validation.
 
 ## Errors and cancellation
 
@@ -583,8 +732,16 @@ from orionis.support.facades import Mail
 
 
 class IndependentNotificationsService:
+    """Publish independent recipient branches concurrently."""
 
     async def publish(self) -> list[MailResult]:
+        """Publish two branches without mixing their recipients.
+
+        Returns
+        -------
+        list[MailResult]
+            Separate publication outcomes in the order supplied to gather.
+        """
         manager = await Mail.resolve()
         base = (
             manager.mailer("file")
@@ -618,7 +775,7 @@ TransportFactory = Callable[
 
 Register during provider startup, before concurrent sends. `driver` is a required, nonblank string retained exactly. `factory` is required and callable. Built-in `smtp`/`file` names and previously registered names cannot be replaced; invalid/duplicate registration raises `MailConfigurationException`.
 
-Registration performs no I/O and does not invoke the factory. At sending, it receives the application and an immutable snapshot of the selected mailer configuration, including `driver`. Its result is awaited when necessary and must implement `IMailTransport`. The factory runs per send; only its registration is retained.
+Registration performs no I/O and does not invoke the factory. At sending, it receives the application and a snapshot of the selected mailer configuration, including `driver`: mappings are read-only, and lists, tuples and sets become immutable containers. Nested application objects retain their identity and may remain mutable. Its result is awaited when necessary and must implement `IMailTransport`. The factory runs per send; only its registration is retained.
 
 An application startup component can receive its concrete factory and register it through the resolved manager:
 
@@ -628,8 +785,23 @@ from orionis.support.facades import Mail
 
 
 class MailDriverRegistration:
+    """Register one transport factory before application sends."""
 
     async def register(self, driver: str, factory: TransportFactory) -> None:
+        """Register a factory on the resolved mail manager.
+
+        Parameters
+        ----------
+        driver : str
+            Unique implementation name referenced by a configured mailer.
+        factory : TransportFactory
+            Callable constructing a transport for one selected mailer.
+
+        Returns
+        -------
+        None
+            Retain the factory without constructing a transport.
+        """
         manager = await Mail.resolve()
         manager.extend(driver, factory)
 ```
@@ -718,8 +890,21 @@ from orionis.mail.entities import MailOptions
 
 
 class DeliveryOptionsService:
+    """Merge explicit delivery options into a base envelope."""
 
     async def envelopeFor(self, recipient: str) -> Envelope:
+        """Apply an empty subject and recipient to a base envelope.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+
+        Returns
+        -------
+        Envelope
+            New validated envelope containing the explicit overrides.
+        """
         options = MailOptions(
             subject="",
             to=(Address(recipient),),
@@ -756,3 +941,168 @@ All five fields are required and keyword-only. `sender` is the transport mailbox
 Use the [API reference](/en/mail/api-reference) for contracts and helpers and [content and views](/en/mail/content-and-views) to continue with body declarations.
 
 For already composed messages, use [SMTP batches at the transport boundary](/en/mail/transports-and-extensions#smtp-batches). The facade remains a single-message API.
+
+<a id="run-every-format-without-an-smtp-account"></a>
+
+## Optional check: Run every format without an SMTP account
+
+From your existing application root, add this complete module as `app/console/commands/mail_sending_demo_command.py` (or the equivalent directory your bootstrap already discovers). Run `uv run orionis mail:sending-demo`. The command receives services from the active container; it neither starts nor closes another application. It selects the configured `file` mailer and retains its output for inspection. First add `resources/views/emails/docs_mail_sending.html` without overwriting an existing file:
+
+```html
+<p>Hello, {{ name }}.</p>
+```
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+import asyncio
+from email import policy
+from email.parser import BytesParser
+
+from orionis.console.base import BaseCommand
+from orionis.mail import Content, Envelope, Mailable, MailResult, MailStatus, Message
+from orionis.mail.contracts import IMailManager
+from orionis.mail.exceptions import MailCompositionException
+
+
+class NoticeMail(Mailable):
+    """Declare a reusable notice with no constructor dependencies."""
+
+    def envelope(self) -> Envelope:
+        """Declare the reusable notice subject.
+
+        Returns
+        -------
+        Envelope
+            Subject declaration; the sending chain supplies the recipient.
+        """
+        return Envelope(subject="Reusable notice")
+
+    def content(self) -> Content:
+        """Declare a literal plain-text notice.
+
+        Returns
+        -------
+        Content
+            Body reused by instance and container-built sends.
+        """
+        return Content(text="The notice is ready.")
+
+
+def configure_copy(message: Message) -> Message:
+    """Add a hidden copy to one operation's mutable configurator.
+
+    Parameters
+    ----------
+    message : Message
+        Configurator created for the current direct send.
+
+    Returns
+    -------
+    Message
+        The same configurator after adding its Bcc recipient.
+    """
+    return message.bcc("archive@example.com")
+
+
+async def configure_subject(message: Message) -> None:
+    """Override one operation's subject through an asynchronous callback.
+
+    Parameters
+    ----------
+    message : Message
+        Configurator created for the current direct send.
+
+    Returns
+    -------
+    None
+        Update the subject without returning a different configurator.
+    """
+    await asyncio.sleep(0)
+    message.subject("Async callback")
+
+
+class MailSendingDemoCommand(BaseCommand):
+    """Inspect mail terminals in the existing application."""
+
+    signature: str = "mail:sending-demo"
+    description: str = "Inspect mail terminals in the existing application."
+    timestamps: bool = False
+
+    async def handle(self, manager: IMailManager) -> int:
+        """Inspect mail terminals in the existing application.
+
+        Parameters
+        ----------
+        manager : IMailManager
+            Native mail manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        base = (
+            manager.mailer("file").fromAddress("notices@example.com").subject("Notice")
+        )
+        results: list[MailResult] = [
+            await base.to("ana@example.com").raw("Literal {{ name }}"),
+            await base.to("ben@example.com").html(
+                "<p>Literal HTML.</p>",
+                callback=configure_subject,
+            ),
+            await base.to("chen@example.com").send(
+                Content(text="Report ready.", html="<p>Report ready.</p>"),
+                callback=configure_copy,
+            ),
+            await base.to("dana@example.com").send(
+                "emails.docs_mail_sending",
+                {"name": "Dana"},
+            ),
+            await base.to("eli@example.com").send(NoticeMail()),
+            await base.to("fatima@example.com").send(NoticeMail),
+        ]
+        for result in results:
+            assert result.status is MailStatus.STORED
+            assert result.mailer == "file"
+            assert result.driver == "file"
+            assert result.accepted_recipients == ()
+            assert not result.rejected_recipients
+            assert result.file_path is not None
+        messages = [
+            BytesParser(policy=policy.default).parsebytes(result.file_path.read_bytes())
+            for result in results
+        ]
+        assert "{{ name }}" in messages[0].get_content()
+        assert messages[1]["Subject"] == "Async callback"
+        assert messages[2].get_body(preferencelist=("plain",)) is not None
+        assert messages[2].get_body(preferencelist=("html",)) is not None
+        assert messages[2]["Bcc"] is None
+        assert results[2].recipients == ("chen@example.com", "archive@example.com")
+        assert "Hello, Dana." in messages[3].get_content()
+        assert messages[4]["Subject"] == "Notice"
+        assert messages[5]["Subject"] == "Notice"
+        try:
+            await base.to("ana@example.com").send(NoticeMail(), callback=None)
+        except MailCompositionException:
+            pass
+        else:
+            message = "A mailable must reject an extra callback"
+            raise AssertionError(message)
+        branches = await asyncio.gather(
+            base.to("one@example.com").raw("First branch."),
+            base.to("two@example.com").raw("Second branch."),
+        )
+        assert [result.recipients for result in branches] == [
+            ("one@example.com",),
+            ("two@example.com",),
+        ]
+        assert len({result.file_path for result in [*results, *branches]}) == 8
+        print("terminals=6; callback_modes=2; independent_branches=2; stored=8")
+        print("bcc_hidden=True; invalid_mailable_arguments_publish_nothing=True")
+        return 0
+```
+
+Run `uv run orionis mail:sending-demo`. It should exit with code zero and print the checks described in its code. Published `.eml` files remain under your application retention policy; the command changes neither the default mailer nor SMTP settings. Composition errors occur before invoking the transport.

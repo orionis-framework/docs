@@ -21,13 +21,15 @@ El scheduler mantiene definiciones de tareas y sus próximas ejecuciones. Config
 | `coalesce: bool` | `TASKS_COALESCE` | `True`. Agrupa varias ejecuciones atrasadas pendientes en una sola. |
 | `misfire_grace_time: int \| None` | `TASKS_MISFIRE_GRACE_TIME` | `30`. Tolerancia de retraso en segundos; entero positivo o `None` para no limitarla. |
 | `replace_existing: bool` | `TASKS_REPLACE_EXISTING` | `True`. Sustituye la definición persistida que ya tenga la misma firma al iniciar. |
-| `jitter: int` | `TASKS_JITTER` | `0`. Retraso máximo en segundos para los horarios que admiten jitter. Debe ser un entero no negativo. |
+| `jitter: int` | `TASKS_JITTER` | `0`. Límite predeterminado de jitter en segundos para triggers compatibles; entero no negativo. La opción de cada tarea tiene prioridad. |
 
 Los booleanos deben ser booleanos reales en configuración Python; los campos enteros generales rechazan `bool`. Un driver desconocido, un store seleccionado con valor `None`, un máximo menor que uno o una tolerancia no positiva producen `ValueError`; los tipos incompatibles producen `TypeError`.
 
 ### Alcance real de jitter
 
-Para una frecuencia compatible, `Schedule.info()` muestra el jitter configurado en `random_delay` y `Schedule.boot()` registra el trabajo con ese límite en su trigger. Por ejemplo, `TASKS_JITTER=13` permite que `dailyAt(2, 30)` se retrase hasta 13 segundos. La muestra de `randomDelay()` de la tarea prevalece sobre el límite global, incluso si vale cero. Los horarios exactos usan jitter cero. [Frecuencias compatibles](/es/console/scheduler-frequencies#límites-y-jitter) · [`randomDelay()`](/es/console/scheduler-frequencies#task-randomdelay)
+Al cargar las entidades, el servicio aplica `TASKS_JITTER` a los triggers compatibles si la tarea no define `.randomDelay(...)`. `randomDelay(0)` desactiva explícitamente el jitter heredado. El método de tarea primero elige un límite entre cero y su argumento; después el trigger elige un retraso hasta ese límite en cada ejecución.
+
+Los selectores exactos (`onceAt`, `everySeconds` y sus atajos, `everyMinuteAt`, `everyMinutesAt` y sus atajos, `hourlyAt`, `everyHoursAt` y sus atajos) ignoran el jitter global y rechazan un límite positivo muestreado por tarea. Usa `every(seconds=...)` si necesitas un intervalo de segundos con jitter. Configura los modificadores antes del selector terminal. [La referencia de frecuencias](/es/console/scheduler-frequencies#task-randomdelay) explica las opciones.
 
 ### Stores y enumeración de drivers
 
@@ -39,6 +41,8 @@ Para una frecuencia compatible, `Schedule.info()` muestra el jitter configurado 
 `Drivers` expone `MEMORY = "memory"`, `REDIS = "redis"` y `DATABASE = "database"`. Los campos `driver` de las entidades individuales exigen su nombre exacto. No hay un mecanismo de registro de drivers personalizados en este servicio.
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.foundation.config.scheduler import (
     Database,
     Drivers,
@@ -99,11 +103,10 @@ TASKS_REPLACE_EXISTING=True
 
 La conexión `sqlite` debe existir en [Database](/es/database/configuration). El store usa sus credenciales y opciones de motor, pero crea un **motor de conexión SQL síncrono propio**. No comparte la conexión async ni las transacciones de una petición. Si SQLite usa `:memory:`, ese engine tiene su propia base en memoria; no proporciona persistencia en disco ni comparte automáticamente los datos de otra conexión.
 
-Al arrancar, el store crea la tabla si no existe. puedes prepararla antes de iniciar el scheduler con una de estas alternativas:
+Un scheduler con store de base de datos puede crear su tabla nativa al iniciar. Si el despliegue necesita prepararla antes, revisa la conexión y la tabla en la configuración existente y ejecuta:
 
 ```shell
-orionis schedule:migrate
-python -B reactor schedule:migrate
+uv run orionis schedule:migrate
 ```
 
 [`schedule:migrate`](/es/database/commands#schedule-migrate) usa la configuración `scheduler.stores.database` aunque `TASKS_STORE` seleccione memoria o Redis. Crea la tabla e índices nativos de APScheduler sin arrancar tareas, conserva los jobs existentes y cierra su engine temporal. No admite `--database`; selecciona la conexión con `DB_TASK_CONNECTION`. `DB_TASK_TABLE` se utiliza directamente, sin el prefijo SQL de la conexión Orionis. El comando no importa migraciones de aplicación, escribe historial ni modifica tablas incompatibles.
@@ -130,14 +133,7 @@ Los componentes del scheduler, el acceso SQL y el cliente de Redis ya forman par
 | `oracle` | `oracledb` | `orionis[oracle]` |
 | `sqlserver` | `pyodbc` | `orionis[sqlserver]`; requiere también el driver ODBC del sistema. |
 
-Puedes instalar los paquetes opcionales desde el selector del proyecto:
-
-```shell
-orionis packages
-python -B reactor packages
-```
-
-Selecciona el extra del motor que realmente vas a utilizar; [drivers de Database](/es/database/drivers) detalla sus requisitos. Redshift se rechaza explícitamente para este store porque necesita claves únicas impuestas e índices. En Oracle, la implementación adapta la precisión de `next_run_time` al dialecto.
+Si falta el cliente síncrono necesario, el store informa del error de dependencia. Trata los cambios de dependencias por separado de la configuración de horarios; [drivers de Database](/es/database/drivers) detalla sus requisitos. Redshift se rechaza explícitamente para este store porque necesita claves únicas impuestas e índices. En Oracle, la implementación adapta la precisión de `next_run_time` al dialecto.
 
 ## Redis
 
@@ -166,6 +162,8 @@ Necesitas un servidor Redis accesible. No debes instalar otro cliente Python par
 
 Este store usa el cliente **síncrono** de Redis. Sus dos claves pertenecen al scheduler, no al prefijo del driver Redis de colas ni a las claves de Cache. Usa claves propias para agendas independientes. La configuración pública no expone usuario, TLS, cluster ni una URL de conexión; no agregues esos parámetros a estas entidades esperando que se apliquen.
 
+Antes de cambiar store, conexión, tabla o claves de Redis, coordina la transición con quien administra la aplicación. Cambiar estos valores selecciona otra agenda; no traslada los registros existentes. Conserva los valores actuales de `.env` y el resto de `BootstrapScheduler` al añadir una opción. Tras cambiar configuración compilada, aplica el procedimiento normal de reconstrucción y reinicia el proceso del scheduler.
+
 ## Qué se recupera al reiniciar
 
 La implementación persiste una referencia importable al ejecutor del framework y le pasa **firma y lista de argumentos**. Reactor vuelve a resolver el comando y sus dependencias al ejecutar. No guarda una instancia del contenedor, el objeto comando, un scope de petición ni los listeners Python.
@@ -174,7 +172,7 @@ Los almacenes persistentes del scheduler usan serialización interna basada en p
 
 Con `replace_existing=True`, cada arranque vuelve a declarar las tareas del código y sustituye las entradas con la misma firma. Esto puede recalcular su próxima ejecución según el trigger; no equivale a reproducir exactamente todos los horarios que ocurrieron con el proceso detenido. `coalesce` y `misfire_grace_time` se aplican a las ejecuciones atrasadas que el trigger y el store finalmente entreguen.
 
-Con `replace_existing=False`, una firma ya persistida puede provocar `ConflictingIdError` durante el arranque. Quitar una declaración del código **no borra automáticamente** una entrada antigua de un store persistente; gestiona su eliminación antes de retirarla y comprueba las entradas existentes. `info()` y `schedule:list` describen las declaraciones cargadas, no inventarían un historial completo del store.
+Con `replace_existing=False`, una firma ya persistida puede provocar `ConflictingIdError` durante el arranque. Quitar una declaración del código **no borra automáticamente** una entrada antigua de un store persistente; gestiona su eliminación antes de retirarla y comprueba las entradas existentes. `info()` y `schedule:list` describen las declaraciones cargadas, no enumeran todas las entradas del store ni un historial de ejecuciones.
 
 `max_instances` limita ejecuciones dentro de un scheduler; no implementa un bloqueo distribuido entre procesos. Ninguno de estos stores incorpora elección de líder ni una reserva de trabajo como las de Queues. Mantén un proceso responsable de una agenda si no has implementado coordinación externa.
 
@@ -211,15 +209,31 @@ Devuelve el objeto de almacenamiento Redis que utiliza el scheduler, con las cla
 Ejemplo de inspección mediante inyección, sin crear stores adicionales:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseCommand
 from orionis.console.contracts.store import IScheduleStore
 
 
 class SchedulerSettingsCommand(BaseCommand):
+    """Print the existing scheduler store and policies."""
+
     signature = "scheduler:settings"
     description = "Show scheduler settings."
 
     async def handle(self, stores: IScheduleStore) -> int:
+        """Run the command and report its status.
+
+        Parameters
+        ----------
+        stores : IScheduleStore
+            Validated scheduler configuration supplied by the container.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         self.writeLine(f"Store: {stores.store}")
         self.writeLine(f"Max instances: {stores.config.max_instances}")
         self.writeLine(f"Replace existing: {stores.config.replace_existing}")
@@ -227,3 +241,7 @@ class SchedulerSettingsCommand(BaseCommand):
 ```
 
 Deja normalmente la creación y el cierre de los objetos de almacenamiento al servicio `Schedule`; llamar directamente a `database()` o `redis()` es una API de integración, no un requisito para usar la agenda.
+
+### `async migrate() -> None`
+
+Crea la tabla SQL configurada y sus índices si faltan, en un hilo de trabajo, y cierra el motor temporal. Conserva los registros existentes. El comando público `uv run orionis schedule:migrate` utiliza este método y devuelve `0` al terminar correctamente o `1` ante errores de configuración o base de datos notificados. Prepara el esquema; no traslada agendas entre stores.

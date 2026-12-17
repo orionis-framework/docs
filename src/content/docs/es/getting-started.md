@@ -1,13 +1,13 @@
 ---
 title: "Fundamentos de Orionis"
-description: "Instala Orionis Framework 1.13.2, ejecuta tu primer endpoint HTTP y crea un comando de consola."
+description: "Conoce Orionis Framework 1.16.0 y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
 editUrl: true
 lastUpdated: false
 ---
 
-El esqueleto oficial proporciona los archivos iniciales de la aplicación. Elige un stack para tu proyecto o sigue el tutorial de Blank que aparece a continuación. El archivo generado `bootstrap/app.py` conecta la aplicación, el kernel y el contenedor de servicios.
+Orionis es un framework para Python que integra aplicaciones web, APIs, WebSockets, servidores MCP, acceso a datos y procesos de consola. Las guías de funcionalidades parten de una aplicación Orionis ya configurada; incorpora sus componentes a ese proyecto. Su archivo `bootstrap/app.py` configura `Application`, registra las rutas y exporta el objeto `app` que utilizan el servidor y la consola.
 
-La instalación y los primeros pasos utilizan **Orionis Framework 1.13.2** con Python 3.14 o posterior. Esta versión permite [usar expresiones SQL nativas como valores predeterminados en las migraciones](/es/database/schema-modifiers#columndefinition-defaultraw) y actualiza el formato de los docstrings en los [controladores HTTP generados](/es/http/controllers). Comprueba la versión instalada desde la raíz de la aplicación.
+Estas guías de primeros pasos corresponden a **Orionis Framework 1.16.0** y al **instalador 1.3.0**. El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -15,36 +15,53 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Tu primera sesión de desarrollo
 
-1. [Crea el proyecto Blank para Orionis 1.13.2](/es/getting-started/installation#obtener-un-stack-manualmente). Fija la revisión del esqueleto y la versión del framework y ejecuta las dos pruebas de ejemplo.
-2. [Arranca la aplicación y devuelve JSON](/es/getting-started/quick-start). Abre `/up` en el servidor local para comprobar su estado, añade `/greeting` y verifica que devuelve `Hello`.
-3. [Configura la aplicación](/es/application/configuration): utiliza `.env` para los valores de cada entorno y `config/` para los ajustes tipados.
-4. [Añade parámetros a una ruta o asígnale un nombre](/es/http/routing). Usa [plantillas](/es/views) para servir HTML junto a tu endpoint JSON.
-5. [Escribe y ejecuta una prueba](/es/testing/writing-and-running-tests) antes de incorporar persistencia, autenticación, trabajos en segundo plano, Realtime o MCP.
+1. Abre la raíz de tu aplicación existente, donde están `pyproject.toml` y `bootstrap/app.py`. Conserva su `.env`, `APP_KEY`, lock de dependencias y registros de bootstrap. Si todavía no tienes una aplicación, sigue [Instalación](/es/getting-started/installation) una vez antes de continuar.
+2. Continúa utilizando el servicio HTTP activo de la aplicación y su origen real. Comprueba su endpoint de salud configurado cuando sea útil; [Crear y arrancar una aplicación](/es/getting-started/quick-start) explica la inspección opcional y cómo reanudar un runtime local detenido.
+3. Revisa las rutas registradas en `bootstrap/app.py` y configura los servicios que vayas a utilizar mediante `.env` y los archivos tipados de `config/`. Consulta la [configuración de la aplicación](/es/application/configuration).
+4. Implementa una ruta, un comando, un job o un servidor MCP según el propósito de tu aplicación. Empieza por [rutas HTTP](/es/http/routing), [consola](/es/console), [colas](/es/queues) o [MCP](/es/mcp).
+5. Añade casos concretos para el cambio. Ejecutarlos es una comprobación opcional, con los fixtures y servicios de la aplicación actual; consulta cómo [escribir y ejecutar pruebas](/es/testing/writing-and-running-tests).
 
-Ejecuta los comandos de la aplicación desde la carpeta generada que contiene `reactor` y `pyproject.toml`. En la guía de instalación, esa carpeta se llama `blog`.
+Utiliza **`uv run orionis ...`** desde la raíz de la aplicación para ejecutar el CLI del framework en el entorno del proyecto.
+
+```bash
+uv run orionis list
+uv run orionis tests
+```
+
+La creación de proyectos corresponde a [Instalación](/es/getting-started/installation). Las demás guías se ejecutan dentro del proyecto existente. Los esqueletos también incluyen `reactor` como lanzador de compatibilidad mediante `uv run python reactor ...`; prefiere el CLI nativo mostrado arriba.
 
 ## Descripción general
 
-`Application` extiende el `Container` de inyección y es el objeto exportado desde `orionis`. Coordina bootstrap, sirve como entrada ASGI/RSGI, despacha CLI, guarda configuración y rutas, carga providers y posee el ciclo de vida.
+`from orionis import Application` importa la clase que extiende el contenedor de inyección de dependencias. La instancia configurada en `bootstrap/app.py` coordina la configuración, los servicios, las rutas y el ciclo de vida. El CLI carga esa instancia y despacha el comando solicitado. El servidor HTTP utiliza sus interfaces ASGI o RSGI.
 
-Foundation también define entidades congeladas para cada subsistema, metadata core inmutable, el servicio de rutas `Directory`, enums y presentación de startup/shutdown. Las aplicaciones lo configuran en `bootstrap/app.py`, llaman `create()` y dejan que servidor HTTP o Reactor dirijan el runtime.
+El esqueleto define qué capacidades se habilitan mediante sus registros de bootstrap. Por ejemplo, una aplicación SSR registra rutas web, API y consola, mientras que Slim Worker registra consola. Los drivers opcionales se instalan mediante extras y necesitan su propia configuración y servicios externos cuando corresponda. La guía de [arquitectura y ciclo de vida](/es/getting-started/architecture-and-lifecycle) explica cómo se preparan los servicios y quién controla el arranque y el cierre de cada runtime.
 
-<a id="requisitos"></a>
+| Ruta de la aplicación | Propósito |
+| --- | --- |
+| `bootstrap/app.py` | Componer la aplicación y exportar `app`. |
+| `app/` | Organizar controladores, comandos, jobs, providers y demás código de la aplicación. |
+| `routes/` | Declarar las rutas de los contextos registrados en bootstrap. |
+| `config/` | Personalizar la configuración tipada del framework. |
+| `.env` y `.env.reference` | Guardar los valores privados del entorno y consultar los ajustes disponibles. |
+| `tests/` | Mantener las pruebas de la aplicación. |
 
-## Estructura del proyecto
+Cada esqueleto incluye los directorios que necesita. Los generadores del CLI permiten añadir componentes al proyecto.
 
-El proyecto generado incluye la raíz de la aplicación, el módulo de arranque y los archivos de rutas. Orionis construye la configuración predeterminada y aplica las dataclasses congeladas que descubre en `config/`. Añade tu propia dataclass allí para [definir una sección de configuración](/es/application/configuration#configuration-own).
+## Requisitos
 
-Un archivo de rutas registrado en `bootstrap/app.py` debe existir y puede estar vacío. Cuando añadas rutas, importa la fachada desde `orionis.support.facades`, como en el [ejemplo del primer controlador](/es/getting-started/quick-start).
+- Una aplicación Orionis existente con su entorno uv y lock de dependencias.
+- Python 3.14 o posterior y uv disponibles para ese proyecto.
+- Permisos de escritura sobre los archivos y recursos utilizados por la guía elegida.
+- Servicios externos y credenciales configurados solo cuando la funcionalidad los requiera.
+
+Mantén `.env` privado y versiona `uv.lock` con el código de tu aplicación para conservar las versiones resueltas.
 
 ## Recorrido del módulo
 
-- [Referencia de API: clases, métodos y firmas](https://api.orionis-framework.com/) corresponde a la versión vigente del framework. Consulta la implementación de estos ejemplos en el [código de 1.13.2](https://github.com/orionis-framework/framework/tree/v1.13.2/orionis).
+- [Referencia de API: clases, métodos y firmas](https://api.orionis-framework.com/)
 - [Arquitectura y ciclo de vida de la aplicación](/es/getting-started/architecture-and-lifecycle)
 - [Ciclo de vida y recursos de aplicación](/es/application/lifecycle)
 - [Configuración tipada y valores en ejecución](/es/application/configuration)
 - [Preparar un despliegue](/es/deployment)
 - [Crear y arrancar una aplicación](/es/getting-started/quick-start)
 - [Directorios y caché de arranque](/es/application/paths-and-caching)
-
-Consulta también [variables de entorno](/es/environment), [inyección de dependencias](/es/application/container), [HTTP](/es/http) y [comandos de consola](/es/console).

@@ -25,7 +25,7 @@ flowchart TD
 
 Use a Windows Server edition supported by the selected tools; the reference scenario is Windows Server 2022 or later, x64. You need PowerShell, .NET Framework 4.8 or 4.8.1 enabled for the wrapper below, outbound HTTPS for dependency downloads and certificates, and administrator privileges to register services and firewall rules. Follow [.NET installation on Windows Server](https://learn.microsoft.com/en-us/dotnet/framework/install/on-server-2019) if the feature is disabled.
 
-Your application artifact must include `pyproject.toml`, its up-to-date `uv.lock`, `reactor`, `bootstrap`, `config`, `app`, the routes, and the resources it uses. Deploy your application code; do not replace its bootstrap with another template or copy a `.venv` from another machine.
+Your application artifact must include `pyproject.toml`, its up-to-date `uv.lock`, `bootstrap`, `config`, `app`, the routes, and the resources it uses. Deploy your application code; do not replace its bootstrap with another template or copy a `.venv` from another machine.
 
 Create these locations in elevated PowerShell. Then copy your artifact to `C:\Apps\Orionis\current`:
 
@@ -40,7 +40,7 @@ New-Item -ItemType Directory -Force -Path `
     C:\Tools\uv
 
 Set-Location C:\Apps\Orionis\current
-Get-Item pyproject.toml, uv.lock, reactor, bootstrap\app.py
+Get-Item pyproject.toml, uv.lock, bootstrap\app.py
 ```
 
 The services use absolute paths and a fixed working directory. They do not depend on the deploying administrator's `PATH` or profile.
@@ -81,7 +81,7 @@ SESSION_DRIVER=file
 SESSION_SECURE=bool:true
 ```
 
-Add them to the existing file alongside `APP_KEY` and actual service credentials. Do not replace the entire file with this fragment. For a new application without a key, follow the [common preparation](/en/deployment). The [environment component](/en/environment) is used in configuration files.
+Add them to the existing file alongside `APP_KEY` and actual service credentials. Do not replace the entire file with this fragment. If this existing application has no key, follow the [common preparation](/en/deployment). The [environment component](/en/environment) is used in configuration files.
 
 `TRUSTED_PROXIES` contains the address of Caddy connecting to the backend, not the visitor's IP. Orionis accepts `X-Forwarded-For` and `X-Forwarded-Proto` from a trusted proxy. The host list validates the incoming domain. See the [proxy flow](/en/deployment/reverse-proxies).
 
@@ -106,7 +106,6 @@ The default configuration publishes `storage/app/public` at `/static`. If you ch
 From the root, temporarily start the same process the service will use:
 
 ```powershell
-$env:PYTHONUTF8 = "1"
 & .\.venv\Scripts\python.exe -B -m granian `
     --interface asgi `
     --host 127.0.0.1 `
@@ -114,6 +113,7 @@ $env:PYTHONUTF8 = "1"
     --workers 1 `
     --loop auto `
     --no-reload `
+    --workers-kill-timeout 20 `
     --log-level info `
     --static-path-mount C:\Apps\Orionis\current\storage\app\public `
     --static-path-route /static `
@@ -121,11 +121,9 @@ $env:PYTHONUTF8 = "1"
     bootstrap.app:app
 ```
 
-Granian workers inherit `PYTHONUTF8`. Setting it in this PowerShell session also allows a worker to write Orionis startup messages when logs are redirected. The WinSW service sets the same variable below.
-
 The target is the `app` instance exported by `bootstrap/app.py`. ASGI runs the startup and shutdown lifespan. You can select `--interface rsgi` with the same target; that uses RSGI hooks instead. Do not add `--factory`: the bootstrap exports an instance, not a factory. See [ASGI and RSGI](/en/application/server-entrypoints).
 
-Granian is invoked directly to fix all service arguments, including loopback, workers and reloading. `reactor serve --host 127.0.0.1` also selects loopback; omitting `--host` uses `app.host`, falling back to `0.0.0.0` in production. On Windows that command selects one worker and loop `auto`; this guide preserves those choices. `--no-reload` prevents code reloading while the service runs.
+Granian is invoked directly to fix all service arguments, including loopback, workers and reloading. `uv run orionis serve --host 127.0.0.1` also selects loopback; omitting `--host` checks optional `app.host` before applying the environment fallback. On Windows that command selects one worker and loop `auto`; this guide preserves those choices. `--no-reload` prevents code reloading while the service runs.
 
 In another console, check the health route configured by `app.withRouting(health="/up")`:
 
@@ -135,7 +133,7 @@ curl.exe --fail --silent --show-error `
     http://127.0.0.1:8000/up
 ```
 
-If the application changed or disabled that route, use its actual check. Stop the test process with `Ctrl+C` before starting the service to release the port.
+If the application changed that route, use its actual check. Stop the test process with `Ctrl+C` before starting the service to release the port.
 
 <a id="windows-services"></a>
 
@@ -160,7 +158,7 @@ Create `C:\Services\Orionis\orionis-service.xml` next to the executable with the
   <name>Orionis Application</name>
   <description>Orionis ASGI backend</description>
   <executable>C:\Apps\Orionis\current\.venv\Scripts\python.exe</executable>
-  <arguments>-B -m granian --interface asgi --host 127.0.0.1 --port 8000 --workers 1 --loop auto --no-reload --log-level info --static-path-mount C:\Apps\Orionis\current\storage\app\public --static-path-route /static --static-path-dir-to-file index.html bootstrap.app:app</arguments>
+  <arguments>-B -m granian --interface asgi --host 127.0.0.1 --port 8000 --workers 1 --loop auto --no-reload --workers-kill-timeout 20 --log-level info --static-path-mount C:\Apps\Orionis\current\storage\app\public --static-path-route /static --static-path-dir-to-file index.html bootstrap.app:app</arguments>
   <workingdirectory>C:\Apps\Orionis\current</workingdirectory>
   <env name="PYTHONUTF8" value="1"/>
   <env name="PYTHONUNBUFFERED" value="1"/>
@@ -171,6 +169,7 @@ Create `C:\Services\Orionis\orionis-service.xml` next to the executable with the
   </serviceaccount>
   <onfailure action="restart" delay="10 sec"/>
   <stoptimeout>30 sec</stoptimeout>
+  <stopparentprocessfirst>true</stopparentprocessfirst>
   <logpath>C:\Services\Orionis\logs</logpath>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>
@@ -181,7 +180,7 @@ Create `C:\Services\Orionis\orionis-service.xml` next to the executable with the
 
 The wrapper captures stdout/stderr and rotates their files at 10 MiB, retaining eight rotated files per stream. These differ from `Log` facade channels. See [WinSW logging](https://github.com/winsw/winsw/blob/v2/doc/loggingAndErrorReporting.md) and [Orionis Logs](/en/logging).
 
-When stopping the service, WinSW attempts to send `Ctrl+C` and waits up to the configured 30-second `stoptimeout`; it may then force termination. Forced termination does not guarantee completion of application hooks or `finally` blocks. Match the timeout to your application's shutdown operations.
+During service stop, `stopparentprocessfirst` lets the parent coordinate worker shutdown first. Granian has 20 seconds to stop its workers and WinSW waits up to its configured 30-second `stoptimeout`; it may then force termination. Forced termination does not guarantee completion of application hooks or `finally` blocks. Match the timeout to your application's shutdown operations.
 
 Grant code and runtime read access, and write access only where the process needs it. This [`icacls` ACL example](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls) targets the new, dedicated directories created above; administrators and SYSTEM retain full access. SIDs avoid relying on the Windows display language:
 
@@ -245,6 +244,7 @@ Create `C:\Services\Caddy\caddy-service.xml`. The [official Windows service guid
   </serviceaccount>
   <onfailure action="restart" delay="10 sec"/>
   <stoptimeout>30 sec</stoptimeout>
+  <stopparentprocessfirst>true</stopparentprocessfirst>
   <logpath>C:\Services\Caddy\logs</logpath>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>
@@ -316,11 +316,11 @@ Set-Location C:\Apps\Orionis\current
 Publish the artifact while preserving `.env`, the key, and persistent data. Repeat the locked sync with `UV_PYTHON_INSTALL_DIR` pointing to the same runtime; then run:
 
 ```powershell
-& .\.venv\Scripts\python.exe -B reactor optimize:clear
+& C:\Tools\uv\uv.exe run --no-sync orionis optimize:clear
 if ($LASTEXITCODE -ne 0) { throw 'Cache cleanup failed.' }
 
 # Only when the release includes pending migrations.
-& .\.venv\Scripts\python.exe -B reactor migrate
+& C:\Tools\uv\uv.exe run --no-sync orionis migrate
 if ($LASTEXITCODE -ne 0) { throw 'Migrations did not complete.' }
 
 & C:\Services\Orionis\orionis-service.exe start

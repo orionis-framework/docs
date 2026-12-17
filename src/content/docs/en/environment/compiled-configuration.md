@@ -5,22 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
-Use the environment component **only in configuration files**. During startup, Orionis evaluates those files and builds the configuration consumed by services. While the application runs, read that configuration through `IApplication.config()`; do not query `Env` or `env()` again from controllers, commands, jobs or services.
+Resolve service options in configuration files and consume them through `IApplication.config()`. This keeps a request, command or job on the settings selected for its process. `Env` and `env()` remain available for deliberate environment operations; a later environment read does not refresh application configuration.
 
-Compilation lets later application starts reuse the bootstrap result. It persists JSON under `storage/framework`, but **does not create a separate copy of every `.env` variable**.
+Compilation lets later starts reuse the bootstrap result. It persists JSON under `storage/framework`, but **does not create a separate copy of every `.env` variable**. This guide extends the existing application and the [validated `config/reports.py` example](/en/environment#reports-example).
 
 ## Enable persistence in the bootstrap
 
-The distributed application configures the following in `bootstrap/app.py`, after constructing `app` and before registering its components and calling `app.create()`:
+Open the existing `bootstrap/app.py`. Keep its application instance, registrations, lifespan callbacks and `app.create()`. Adapt its existing `app.compile(...)` call before registrations and creation, preserving the project's invalidation paths. For the Blank skeleton used here, the call is:
 
 ```python
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
 app.compile(
     path="storage/framework/bootstrap",
     invalidation_paths=[
         "app",
         "bootstrap",
         "config",
-        "database",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
         "resources",
         "routes",
         ".env",
@@ -28,7 +33,7 @@ app.compile(
 )
 ```
 
-The actual signature is:
+The signature is:
 
 ```text
 compile(
@@ -39,12 +44,12 @@ compile(
 
 | Parameter | Behavior |
 | --- | --- |
-| `path` | Persistence directory. Relative paths resolve against the application root. When omitted, it uses `storage/framework/cache`; the bootstrap above explicitly changes this to `storage/framework/bootstrap`. The directory is created when needed. |
-| `invalidation_paths` | Files and directories whose changes invalidate the snapshot. No project paths are added by default. The framework's internal directory definitions are additionally monitored for configuration. |
+| `path` | Persistence directory. Relative strings resolve against the application root. When omitted, it uses `storage/framework/cache`; this bootstrap selects `storage/framework/bootstrap`. The directory is created when needed. |
+| `invalidation_paths` | Existing files and directories whose metadata contributes to invalidation. No project inputs are added by default. The configuration artifact also monitors the framework's `core_paths.py`, `core_config.py` and `core_providers.py`. |
 
-There is no `env=True` argument or environment compilation method to call. Without `app.compile()`, startup builds configuration without this persistence.
+`compile()` is synchronous, returns `None` and runs as a standalone statement. There is no `env=True` argument or environment compilation method. Without `app.compile()`, startup still builds and validates configuration, without this persistence. `app.compiled` means caching is enabled, including on a miss; it does not prove a snapshot was reused. `app.compiledPath` exposes the effective directory.
 
-Include `.env` **explicitly** and ensure it exists before `compile()`. Paths are classified when compilation is configured: a path that does not exist at that point is not registered for monitoring. Monitored directories contribute their `*.py` files, so monitoring the project root alone does not replace explicitly monitoring `.env`.
+Include `.env` **explicitly** and ensure it exists when `compile()` runs. Paths are classified then: missing paths are not registered. Monitored directories contribute recursive `*.py` files, so watching the project root alone does not include `.env`. Add any other existing dotenv file or non-Python bootstrap input explicitly.
 
 ## What is stored
 
@@ -54,104 +59,197 @@ With the bootstrap above, the files are:
 | --- | --- |
 | `storage/framework/bootstrap/config` | Bootstrap snapshot: resolved configuration, directory paths, provider descriptors, route files, middleware, kernels, scheduler and exception handler. Read by `Application`. |
 | `storage/framework/bootstrap/commands` | Command registry metadata and argument definitions. Consumed by the Reactor loader when discovering commands. |
-| `storage/framework/bootstrap/routes` | Compiled HTTP route metadata. Consumed by the route loader when required. |
+| `storage/framework/bootstrap/routes` | Compiled route metadata. Consumed by the route loader when required. |
 
-All three contain **JSON and have no extension**. Their names are not `config.json`, `env.json` or `commands.json`. Command and route files are produced when their components load and persist their registries; enabling compilation does not immediately create every file.
+These contain **JSON and have no extension**. Their names are not `config.json`, `env.json` or `commands.json`. Command and route artifacts are produced when their loaders persist the registries; enabling compilation does not immediately create every file.
 
-Each file is wrapped with:
+| Envelope field | Meaning |
+| --- | --- |
+| `__meta__.version` | Cache format version. |
+| `__meta__.generatedAt` | Generation time as a Unix timestamp in seconds; not an expiry time. |
+| `__meta__.sourcesHash` | Fingerprint of monitored source metadata. |
+| `__data__` | Serialized component data. |
 
-- `__meta__.version`: cache format version.
-- `__meta__.generatedAt`: generation time as a Unix timestamp in seconds.
-- `__meta__.sourcesHash`: fingerprint of monitored sources.
-- `__data__`: serialized component data.
+The serializer tags supported types such as `Path`, bytes, tuples, sets and enums for reconstruction. Providers and other components are retained as module and class references, not live instances. Writes stage a unique sibling temporary file before replacing the destination. Decoding type references can import modules: accept artifacts only from trusted sources.
 
-The serializer represents types such as `Path`, bytes, tuples, sets and enumerations with JSON tags used to reconstruct them. Providers and other components are preserved as module and class references, not live instances. Writing stages a temporary file in the same directory before replacing the destination.
+The `config` artifact stores **values that became part of configuration**, including those read from `.env`. It does not export every entry from `Env.all()` or all of `os.environ`. A variable unused by configuration is not included merely because it exists in `.env`.
 
-The `config` file stores **values that became part of configuration**, including values read from `.env`. It does not automatically export every entry from `Env.all()` or the whole of `os.environ`. A variable that never participates in configuration is not included merely because it exists in `.env`.
-
-Sensitive configuration values may also be present in that snapshot, including credentials and the serialized application key. JSON and Base64 encoding do not encrypt them: protect this directory as you protect `.env` and keep it out of publicly served static content.
+Sensitive values that do participate can be present, including credentials and the application key. JSON and Base64 do not encrypt or authenticate them. Restrict read and write access, exclude artifacts from version control and public directories, and create them separately for each deployment environment. Diagnose with selected non-sensitive keys; do not print the full snapshot or environment.
 
 ## Loading lifecycle
 
 ```mermaid
 flowchart TD
     accTitle: From environment values to compiled configuration
-    A[Application and app.compile] --> B{Valid snapshot?}
-    B -->|No| C[Evaluate config files and environment values]
-    C --> D[Validate and collect configuration and metadata]
-    D --> E[Save JSON to the config file]
-    B -->|Yes| F[Restore bootstrap from config]
-    E --> G[Lock bootstrap snapshot]
+    A[Existing bootstrap calls app.compile] --> B{Valid snapshot?}
+    B -->|No| C[Discover config and instantiate frozen dataclasses]
+    C --> D[Merge fields and validate core sections]
+    D --> E[Persist bootstrap and freeze configuration]
+    B -->|Yes| F[Restore and freeze bootstrap configuration]
+    E --> G[Register providers for this process]
     F --> G
-    G --> H[Register providers and start application]
-    H --> I[Consume app.config while running]
+    G --> H[Read app.config in application consumers]
 ```
 
-Without a valid snapshot, `app.create()` discovers frozen dataclasses under `config/`, instantiates them, merges their values with base configuration and registers provider metadata before persisting. This is where environment reads declared in configuration are resolved.
+On a cold start, `app.create()`:
 
-With a valid snapshot, `compile()` restores and locks the bootstrap. Subsequent loading reuses that configuration and skips rediscovering and instantiating its dataclasses; application providers are still registered for the current process. Bootstrap configuration methods that recognize this state reuse the restored data.
+1. Discovers and imports Python modules under the configured `config` directory. It selects frozen dataclasses declared in each module; imported dataclasses are not local declarations.
+2. Instantiates each selected class without arguments. Every required field needs a default or default factory. Use one configuration dataclass per file and unique file stems: `config/reports.py` produces the `reports` section. The class name does not determine that key.
+3. Obtains fields with `toDict()` when available, otherwise `dataclasses.asdict()`. File fields override programmatic bootstrap fields within the same section. This is a shallow section merge: a later nested value replaces the earlier one.
+4. Constructs built-in configuration entities from the effective fields, validating core sections and filling omitted defaults. Application sections such as `reports` have no built-in schema. Annotations alone do not validate values; retain `Reports.__post_init__()` from the example. A dataclass construction or conversion error is wrapped in `RuntimeError` and prevents normal persistence of that result.
+5. Gathers provider metadata, persists the assembled bootstrap when enabled, freezes it and prepares the runtime configuration copy.
 
-The `bootstrap:*` repair commands use a recovery context that skips reading and writing the configuration snapshot, preventing a transient repair state from becoming normal persisted configuration.
+On a warm start, `compile()` checks the format, source fingerprint and decoded dictionary. `Application` additionally requires the built-in configuration sections and provider descriptors. A compatible snapshot is restored and committed before later bootstrap setters, which retain cached settings. `create()` skips configuration module discovery, dataclass construction and core-entity construction. Environment reads in those skipped factories do not run again.
+
+This **does not guarantee that no environment API runs anywhere during startup**. Other bootstrap code, imported component references, providers and lifespan callbacks can still access the environment. Providers register for the current process and lifespan callbacks must be registered per process. Keep application consumers on resolved configuration.
+
+The `bootstrap:*` repair commands use a recovery context that skips reading and writing the configuration snapshot, preventing transient repair settings from becoming persisted normal configuration.
 
 <a id="runtime-configuration"></a>
 
 ## Read configuration while the application runs
 
-For example, `APP_NAME` is read in `config/app.py` and becomes available as `app.name`. A controller receives the application through dependency injection and reads the resolved value:
+Use the complete `docs:environment-report` command from the [application example](/en/environment#reports-example). It receives `IApplication` through injection and prints only `reports.limit` and `reports.enabled`. From the existing application's root, use the native CLI:
 
-```python
-from orionis.foundation.contracts.application import IApplication
-from orionis.http import JSONResponse
-
-
-class AppInfoController:
-    async def __call__(self, app: IApplication) -> JSONResponse:
-        return JSONResponse({
-            "name": app.config("app.name"),
-        })
+```shell
+uv run --no-sync orionis docs:environment-report
 ```
 
-This works with or without persistence. `app.config("section.key")` reads process configuration and returns `None` for an absent path. Its second argument is not a default value: passing it **changes** configuration in memory.
+The command uses the existing bootstrap and normal CLI lifecycle. With neither report variable defined, the defaults are `100` and `False`. The optional example assignments `REPORTS_LIMIT=int:100` and `REPORTS_ENABLED=bool:on` resolve to `100` and `True`. This depends on the resolved settings, whether or not a snapshot is used.
 
-Restoring types from JSON is separate from preparing configuration for use. Orionis applies `FreezeThaw.freeze()` to the bootstrap and `FreezeThaw.thaw()` to create runtime configuration: mappings become dictionaries again and frozen sequences become lists. As a result, a tuple read through `Env` in `config/` is exposed as a `list` through `app.config()`, **even without compiled caching**. Sets (`set`) and bytes are not transformed at this step and retain their types; sets do not become `frozenset`.
+`app.config("section.key")` works with or without persistence and returns `None` for an absent path. Its second argument is not a lookup default: it **changes** configuration in memory. `app.config()` exposes the live mapping; avoid dumping it for diagnostics.
 
-Changing values through `app.config(...)` does not rewrite `.env` or the compiled snapshot. `app.resetRuntimeConfig()` restores a copy of the already loaded bootstrap configuration; it does not reevaluate `.env` either. Services that captured values earlier may require reconstruction or a new process.
+JSON type restoration is separate from runtime preparation. `FreezeThaw.freeze()` freezes bootstrap containers and `FreezeThaw.thaw()` creates the runtime copy: frozen sequences become lists. A tuple read through `Env` in configuration is exposed as a `list` through `app.config()`, **even without compiled caching**. Sets and bytes retain their types in this step; sets do not become `frozenset`.
 
-A compiled snapshot is reused only if it includes every built-in configuration section and provider required by the installed framework. When upgrading from 1.9.0, the missing `http_client` section or provider causes Orionis to rebuild the snapshot on startup.
+Changing values through `app.config(...)` does not rewrite `.env` or the compiled snapshot. `app.resetRuntimeConfig()` restores a copy of the already loaded bootstrap values; it does not reread the environment. Services that captured earlier settings may need reconstruction or a new process.
 
 <a id="refresh-compiled-configuration"></a>
 
 ## Environment changes and invalidation
 
-Validation compares the format version and a fingerprint computed from monitored paths, file sizes and modification times in nanoseconds. It does not hash each file's contents or apply a configuration TTL. A cache object reuses its computed fingerprint for half a second to reduce repeated work.
+The fingerprint is SHA-1 over sorted, deduplicated resolved file paths, modification times in nanoseconds and sizes. It hashes **metadata, not file contents**; edits preserving size and modification time can escape detection. Each cache object reuses its fingerprint for 0.5 seconds. This interval optimizes rescanning; it is not a configuration TTL. Fresh processes compute their own fingerprint.
 
-When `.env` is monitored, a detected change invalidates the snapshot **for the next startup that checks it**. A process that already built its application retains its configuration; editing `.env` does not automatically refresh controllers, connections or existing services. Changing operating-system variables alone does not change the file fingerprint either.
+| Change | Effect |
+| --- | --- |
+| A monitored `.env` or Python source changes detectably | The next startup that checks the artifact misses and rebuilds it. An already created application retains its settings. |
+| An unmonitored dotenv file or external input changes | That input does not invalidate the artifact. Monitor the file or invalidate explicitly during deployment. |
+| Only operating-system variables change | No file fingerprint change. Even a new process can reuse old resolved settings unless its artifact is invalidated. |
+| `Env.set(..., only_os=True)` or `Env.unset(..., only_os=True)` runs | After environment-service initialization, it changes only the process environment. It neither invalidates the fingerprint nor reconfigures the existing application. |
+| `Env.reload()` runs | It refreshes the selected dotenv snapshot and process environment according to loading rules. It does not rebuild application configuration, providers or services. |
 
-To apply changes in a controlled way:
+Deploy changed settings by updating their source, invalidating the compiled artifact when monitored metadata will not change, and restarting the application processes and workers that need them. For settings provided exclusively through operating-system variables, **invalidate the old artifact as well as restarting**.
 
-1. Update `.env` or configuration files.
-2. Clear optimization artifacts if you need to force reconstruction.
-3. Restart application processes and workers that should use the new values.
+For targeted maintenance, remove the known generated `config` artifact from the effective compiled directory with affected processes stopped; the next startup reconstructs it. Remove the corresponding `commands` or `routes` artifact when changing their inputs. Follow the existing project's path and deployment procedure.
 
-From the project root, clear artifacts using either alternative:
+For broader optimization cleanup, run the native CLI from the project root:
 
 ```shell
-orionis optimize:clear
+uv run --no-sync orionis optimize:clear
 ```
+
+`optimize:clear` removes `config`, `commands` and `routes` from the effective compiled directory and also cleans Python bytecode and build artifacts. Review its [complete scope](/en/console/built-in-application) before that broader operation. The next startup or loader access regenerates the relevant files. `optimize` validates Python sources; it is not a dedicated dotenv compilation command.
+
+## Verify configuration and invalidation
+
+After adding `config/reports.py` from the [application example](/en/environment#reports-example), save this complete test as `tests/environment/test_compiled_configuration.py`. It receives the existing application from the native runner. Its second case uses a separate `FileBasedCache` and owned temporary source; it never edits the application's `.env` or removes its artifacts.
+
+```python
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify resolved settings and source-derived cache invalidation."""
+
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from orionis.cache import FileBasedCache
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+class TestCompiledConfiguration(TestCase):
+    """Verify configuration through the existing application and an owned cache."""
+
+    def testResolvedReports(self, app: IApplication) -> None:
+        """
+        Keep resolved report settings independent of later process changes.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected by the native test runner.
+
+        Returns
+        -------
+        None
+            Assert setting types, bounds and stability in this process.
+        """
+        limit = app.config("reports.limit")
+        enabled = app.config("reports.enabled")
+        self.assertIs(type(limit), int)
+        self.assertGreaterEqual(limit, 1)
+        self.assertLessEqual(limit, 1000)
+        self.assertIs(type(enabled), bool)
+
+        with patch.dict(os.environ, {"REPORTS_LIMIT": "int:250"}):
+            self.assertEqual(app.config("reports.limit"), limit)
+            self.assertIs(app.config("reports.enabled"), enabled)
+
+    def testWatchedSourceInvalidatesArtifact(self) -> None:
+        """
+        Rebuild an owned artifact after a monitored file changes.
+
+        Returns
+        -------
+        None
+            Assert a warm hit, a process-only hit and a source-change miss.
+        """
+        with TemporaryDirectory(prefix="orionis-compiled-docs-") as directory:
+            root = Path(directory)
+            source = root / "reports.env"
+            source.write_text("REPORTS_LIMIT=int:100\n", encoding="utf-8")
+            before = {"reports": {"limit": 100, "enabled": False}}
+            cache = FileBasedCache(
+                root / "compiled", "config", monitored_files=[source],
+            )
+            cache.save(before)
+
+            warm = FileBasedCache(
+                root / "compiled", "config", monitored_files=[source],
+            )
+            self.assertEqual(warm.get(), before)
+            with patch.dict(os.environ, {"REPORTS_LIMIT": "int:250"}):
+                process_only = FileBasedCache(
+                    root / "compiled", "config", monitored_files=[source],
+                )
+                self.assertEqual(process_only.get(), before)
+
+            source.write_text(
+                "REPORTS_LIMIT=int:250\nREPORTS_ENABLED=bool:on\n",
+                encoding="utf-8",
+            )
+            changed = FileBasedCache(
+                root / "compiled", "config", monitored_files=[source],
+            )
+            self.assertIsNone(changed.get())
+            after = {"reports": {"limit": 250, "enabled": True}}
+            changed.save(after)
+            self.assertEqual(changed.get(), after)
+```
+
+Run it through the existing application:
 
 ```shell
-python -B reactor optimize:clear
+uv run --no-sync orionis tests --start-dir=tests/environment
 ```
 
-`optimize:clear` removes `config`, `commands` and `routes` from the effective compiled directory. It also clears Python bytecode and build artifacts; see its [complete scope](/en/console/built-in-application). The next startup or loader access regenerates the relevant files. The `optimize` command validates Python sources; it is not a dedicated `.env` compilation command.
-
-`Env.reload()` refreshes the file and environment component state, but **does not reconstruct resolved configuration or its services**. Do not use it to update application configuration during requests.
+The first case checks the real section's types, bounds and independence from a later process mutation. The second proves the file-cache fingerprint behavior used by compiled configuration: a warm hit, no miss from an operating-system variable alone, then a miss and replacement after a watched file changes. It supplies the sample dictionary explicitly; it does not test configuration discovery or dotenv parsing. Fresh cache instances avoid waiting for the fingerprint rescan interval.
 
 ## Errors and operation
 
-- The compiled directory needs creation and write permissions to generate its files; writing or serialization errors can interrupt startup.
-- An absent file, a different version or a mismatched fingerprint allow reconstruction from sources. Malformed JSON can propagate a decoding error; silent repair is not guaranteed.
-- Do not edit generated files to configure the application. Change `.env` or `config/`, invalidate and restart.
-- Do not reuse a snapshot across installations as a substitute for their bootstrap: it contains resolved paths and references to the application components that produced it.
+- The compiled directory needs creation and write permissions. Write errors or unsupported-value serialization can interrupt startup.
+- An absent, empty or unreadable artifact, invalid envelope, different format version, mismatched fingerprint or incomplete core registry permits reconstruction. Malformed JSON, unknown type tags or unresolvable class references can raise decoding or import errors instead. A corrupt artifact can need targeted removal first.
+- Do not edit generated files to configure the application. Change configuration sources, invalidate when necessary and restart.
+- Do not share a snapshot across installations as a substitute for their bootstrap. It contains resolved paths and references to the application components that produced it.
 
 Continue with [environment reads and types](/en/environment/typed-configuration) or the [component reference](/en/environment/operations-and-reference).

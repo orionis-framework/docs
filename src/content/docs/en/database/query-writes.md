@@ -5,21 +5,29 @@ editUrl: true
 lastUpdated: false
 ---
 
-Builder writes operate on row sets. They return `InsertResult` or counts and do not create or save each [model instance](/en/orm/model-api).
+Writes persist changes when executed. A builder is not an individual model: raw `insert`, `update` and `delete` do not run model assignment casts, mutators, mass-assignment protection, per-instance events or soft-delete behavior. Validate and authorize input before choosing the row set and values.
 
-`update()` and `delete()` construct plans containing the table and its `where` conditions. Joins, ordering, limits and offset are not transferred. `limit(1).delete()` **does not restrict deletion to one row**. The plan also omits the table alias: a WHERE qualified with that alias may fail during a write; use an unaliased target-table column. Select an explicit key or key set in `where` to delimit a write.
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
-```python
-from orionis.support.facades import DB
+## Understand each result and its scope
 
-async def change_product_price(product_id: int, price: int) -> int:
-    async with DB.transaction():
-        return await DB.table("products").where("id", product_id).update({"price": price})
-```
+`insert(dict_or_list)` returns an `InsertResult` with `.row_count` and `.last_insert_id` attributes. Read these attributes rather than treating the result as a row or tuple. A single generated ID can be unavailable; a batch does not return one ID per row. An empty list is invalid.
 
-Raw tables do not apply model casts, timestamps, soft deletion, scopes or events. Model builders serialize dict/list/UUID for storage according to column types, and `update()` adds the update timestamp when applicable. They do not run assignment casts from `Model.casts`, mutators, `fillable` or per-instance events. `insert()` does not apply model scopes or automatically add creation timestamps.
+Heterogeneous rows in a single batch may omit different columns. An omitted column receives its default; explicit `None` writes SQL NULL. On transactional tables a failed batch rolls back its batch work. Redshift renders missing cells using DEFAULT in a single statement. Declared tables reject unknown columns, including an unknown key in a later batch row. The example demonstrates these defaults on SQLite.
 
-Isolated writes commit according to the connection lifecycle. Use [transactions](/en/database/transactions) to group writes. A row lock requests an engine capability rather than a portable locking mechanism for every driver. SQL Server compiles UPDATE as WITH(UPDLOCK,ROWLOCK) and SHARE as WITH(HOLDLOCK,ROWLOCK).
+`update(values)` returns the driver count and rejects an empty mapping. Without `where`, it may update the whole table. The write plan retains WHERE, not JOIN, ORDER, LIMIT or OFFSET. `delete()` physically removes matching raw-table rows, and without WHERE can remove all rows. A prior SELECT page does not restrict either write. Inspect and authorize the row-set predicate explicitly.
+
+Model builders serialize storage values and can add an update timestamp where configured, but bulk writes do not run assignment casts, mutators, fillable or per-instance save events. Raw table operations have no model scopes, timestamp additions or soft-delete policy. See [ORM persistence](/en/orm/model-api) for individual model operations.
+
+## Coordinate races and locks
+
+For a concurrent stock reservation, use a database condition such as `where("stock", ">=", amount)` together with an appropriate atomic update, and check the affected-row result. Reading stock first does not reserve it. This API has no generic `upsert`, `increment`, `decrement` or returning-row helper; do not invent those fluent methods. Use an engine-supported raw statement with bindings or the documented persistence workflow when needed.
+
+`lockForUpdate()` and `sharedLock()` request SELECT locks but do not start transactions. SQLite omits row locking and Redshift rejects these requests. SQL Server maps them to table hints; other dialects have their own support. Execute compatible locks inside the same task/connection transaction and test the real backend. A lock request does not make an unbounded write safe.
+
+Use [transactions](/en/database/transactions) to group dependent writes. Driver row counts can reflect matched rows, and failures after COMMIT submission can leave persisted data; retries need an application idempotency policy.
+
+The following expressions use `db` inside the demonstrated command, after its fixture has been prepared. They are API reference expressions, not extra application files.
 
 ## Operation reference
 
@@ -37,11 +45,8 @@ Requests UPDATE locking for a SELECT. Does not begin a transaction.
 
 Redshift rejects these row locks with QueryException. SQLite omits FOR UPDATE and provides no row lock. On compatible engines, use inside a transaction owned by the same task.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("id", 1).lockForUpdate()`
 
-query = DB.table("products").where("id", 1).lockForUpdate()
-```
 
 <a id="api-sharedlock"></a>
 
@@ -57,11 +62,8 @@ Requests SHARE locking for a SELECT. Does not begin a transaction.
 
 Redshift rejects these row locks with QueryException. SQLite omits FOR UPDATE and provides no row lock. On compatible engines, use inside a transaction owned by the same task.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("id", 1).sharedLock()`
 
-query = DB.table("products").where("id", 1).sharedLock()
-```
 
 <a id="api-insert"></a>
 
@@ -73,22 +75,18 @@ async insert(values: dict[str, Any] | list[dict[str, Any]]) -> InsertResult
 
 Inserts a dictionary or list of dictionaries and returns InsertResult(last_insert_id, row_count). Does not apply where filters or build models.
 
+Rows in one `insert()` call may supply different columns. An omitted field uses its default, while an explicit `None` binds SQL `NULL`. The batch preserves input order and reports the affected row count. On transactional tables, a failure rolls back the batch. On Redshift the builder sends a single statement with `DEFAULT` for omitted cells.
+
 | Parameter | Use |
 | --- | --- |
-| `values` | A dictionary for a single row or a list of row dictionaries. |
+| `values` | Values to insert/update, or iterable/subquery in membership filters; see this operation’s behavior. |
 
 **Result:** `InsertResult`.
 
-In a multi-row insert, give every dictionary the same column names. With Orionis 1.10.3 on SQLite, a field introduced only in a later dictionary can be silently omitted, even when the model declares that column. A field supplied in the first dictionary and missing in a later one can raise `QueryException`. If rows need different database defaults, group them by their set of columns and issue a separate insert for each group. Wrap those calls in a [transaction](/en/database/transactions) when they must succeed together.
-
 An empty list raises InvalidQueryException. Generated keys depend on the driver; multi-row inserts do not return a list of IDs. Model.query().insert() serializes dict/list/UUID according to column types, without running Model.casts, save(), events, fillable or mutators.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `await db.table("products").insert({"name": "Orionis kit", "price": 20, "stock": 5, "reserved": 0, "active": True, "category_id": 1})`
 
-async def run_example():
-    return await DB.table("products").insert({"name": "Orionis kit", "price": 20, "stock": 5, "reserved": 0, "active": True, "category_id": 1})
-```
 
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
@@ -104,18 +102,14 @@ Updates the matching row set and returns its count. An empty dictionary raises I
 
 | Parameter | Use |
 | --- | --- |
-| `values` | A nonempty dictionary of column names and their new values. |
+| `values` | Values to insert/update, or iterable/subquery in membership filters; see this operation’s behavior. |
 
 **Result:** `int`.
 
 Without where it can update the whole table. The write plan retains WHERE, not JOIN/ORDER/LIMIT/OFFSET. For models it applies scopes, deleted visibility and storage serialization, without Model.casts, fillable, mutators or per-instance events. Adds updated_at where configured and absent from values; an explicit value, even None, is retained.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `await db.table("products").where("id", 1).update({"price": 25})`
 
-async def run_example():
-    return await DB.table("products").where("id", 1).update({"price": 25})
-```
 
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
@@ -133,13 +127,85 @@ Physically deletes matching raw-table rows and returns their count.
 
 Without where it can delete the whole table; limit/offset do not limit the DELETE plan. Model builders with SoftDeletes override this behavior; see soft deletes.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `await db.table("products").where("id", 1).delete()`
 
-async def run_example():
-    return await DB.table("products").where("id", 1).delete()
-```
 
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 [DB facade](/en/database/db-facade) · [ORM queries](/en/orm/querying) · [Testing scenario](/en/orm/testing)
+
+Insert plans targeting a declared schema reject unknown column names before writing, including unknown keys present only in later rows of a batch. They do not silently discard unrecognized values.
+
+## Insert, update and delete isolated rows
+
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
+
+Prepare the [temporary database helper](/en/database/db-facade#query-demo-data). This example modifies only its synthetic records. Save the complete command below; do not run demonstration deletes against application tables.
+Save `app/console/commands/query_writes_demo_command.py`:
+
+```python
+"""Check db:write-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+
+class DbWriteDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:write-demo"
+    description: str = "Run the isolated db:write-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            inserted = await db.table("products").insert(
+                [
+                    {"id": 10, "name": "Demo A", "description": None},
+                    {"id": 11, "name": "Demo B", "stock": 7},
+                ],
+            )
+            self.writeLine(f"inserted_rows={inserted.row_count}")
+            rows = (
+                await db.table("products")
+                .whereIn("id", [10, 11])
+                .select("id", "price", "stock", "description")
+                .orderBy("id")
+                .get()
+            )
+            self.writeLine(f"defaults_and_null={rows.all()}")
+            changed = await db.table("products").where("id", 10).update({"stock": 3})
+            missing = await db.table("products").where("id", 999).update({"stock": 3})
+            self.writeLine(f"updated={changed}:missing={missing}")
+            deleted = await db.table("products").whereIn("id", [10, 11]).delete()
+            self.writeLine(
+                f"deleted={deleted}:remaining={await db.table('products').count()}",
+            )
+        return 0
+```
+
+```shell
+uv run orionis db:write-demo
+```
+
+Expected output:
+
+```text
+inserted_rows=2
+defaults_and_null=[{'id': 10, 'price': 0, 'stock': 0, 'description': None}, {'id': 11, 'price': 0, 'stock': 7, 'description': 'fallback'}]
+updated=1:missing=0
+deleted=2:remaining=4
+```

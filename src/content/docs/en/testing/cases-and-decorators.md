@@ -9,66 +9,114 @@ lastUpdated: false
 
 ## Test cases with dependency injection
 
-Import the framework’s `TestCase` to enable method injection and asynchronous tests.
+Work from the root of your **existing Orionis application**, using its installed framework and registered bootstrap. The examples below add files under `tests/testing_docs/`; they do not replace application configuration or start another application. Choose unused filenames if your project already has these files.
 
-```python
+Import `TestCase` from `orionis.test`. This complete first module demonstrates both supported method forms:
+
+```python title="tests/testing_docs/test_case_totals.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify synchronous and asynchronous calculations in the application."""
+
 from orionis.test import TestCase
 
 
+async def calculate_total() -> int:
+    """
+    Return the total used by the asynchronous example.
+
+    Returns
+    -------
+    int
+        Total of the example values.
+    """
+    return 2 + 3
+
+
 class TestTotals(TestCase):
+    """Verify totals through the application's test runner."""
+
     def testAddition(self) -> None:
+        """
+        Verify a synchronous calculation.
+
+        Returns
+        -------
+        None
+            Assert the calculated total.
+        """
         self.assertEqual(2 + 3, 5)
 
     async def testAsyncCalculation(self) -> None:
-        async def calculate() -> int:
-            return 2 + 3
+        """
+        Await a calculation on the case's event loop.
 
-        self.assertEqual(await calculate(), 5)
+        Returns
+        -------
+        None
+            Assert the awaited total.
+        """
+        self.assertEqual(await calculate_total(), 5)
 ```
 
-Save this as `tests/unit/test_totals.py` and run it with [the test command](/en/testing/writing-and-running-tests). The runner starts the application; running these cases directly with `unittest.main()` does not provide that startup.
+Execute this file from the same application root:
 
-`TestCase` extends `unittest.IsolatedAsyncioTestCase`: it accepts `def` and `async def`, retains Python's assertions and creates an isolated event loop for each executed method. Do not call `asyncio.run()` inside a test; use `await`. Return `None` and communicate the outcome through assertions or exceptions.
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_case_totals.py --no-panel --verbosity 1
+```
 
-A case instance is constructed with `TestCase(method_name="runTest")`. The loader supplies the method name; this constructor is not a dependency injection point. Keep the inherited constructor and use lifecycle hooks to prepare each test.
+The expected result is **two passed methods**. The native command starts the application and its providers before running the suite. Running the file directly or adding `unittest.main()` does not provide that startup for Orionis injection. If your application registers its own `tests` command, use `uv run orionis test` with the same options to select the built-in runner explicitly.
+
+`TestCase` extends `unittest.IsolatedAsyncioTestCase`: it accepts `def` and `async def`, retains the inherited assertions and provides an isolated event loop for each executed method. Selected methods run through the application's `Application.invoke`, including synchronous methods. In an async method, await the operation directly. Return `None`; communicate the outcome through assertions or exceptions.
+
+The loader constructs each case with a selected method name. `TestCase(method_name="runTest")` is its constructor signature, not a dependency injection point. Keep the inherited constructor and use lifecycle hooks for preparation. The isolated loop does not create a fresh application, singleton services or database transaction; see [dependency injection and isolation](/en/testing/dependency-injection).
 
 ## Lifecycle
 
-When preparation and execution succeed, the order is:
+When setup and teardown succeed, execution follows this order:
 
 ```mermaid
 flowchart TD
-    A[setUpClass: once per class] --> B[setUp: before each method]
-    B --> C[asyncSetUp]
-    C --> D[Test through Application.invoke]
-    D --> E[asyncTearDown]
-    E --> F[tearDown]
-    F --> G[Registered cleanups: reverse order]
+    A["setUpClass: once per class"] --> B["setUp: before each method"]
+    B --> C["asyncSetUp"]
+    C --> D["Test through Application.invoke"]
+    D --> E["asyncTearDown"]
+    E --> F["tearDown"]
+    F --> G["Registered cleanups: reverse order"]
     G --> H{More methods?}
     H -->|Yes| B
-    H -->|No| I[tearDownClass and class cleanups]
+    H -->|No| I["tearDownClass and class cleanups"]
 ```
 
 | Hook | Signature to implement | Purpose |
 | --- | --- | --- |
 | `setUp` | `def setUp(self) -> None` | Prepare synchronous values and resources for one method. |
-| `asyncSetUp` | `async def asyncSetUp(self) -> None` | Open resources requiring `await`. Runs after `setUp`. |
-| `asyncTearDown` | `async def asyncTearDown(self) -> None` | Finalize asynchronous resources after the test. |
-| `tearDown` | `def tearDown(self) -> None` | Synchronous cleanup after `asyncTearDown`. |
-| `setUpClass` | `@classmethod def setUpClass(cls) -> None` | Synchronous preparation shared by the class. |
-| `tearDownClass` | `@classmethod def tearDownClass(cls) -> None` | Clean up that shared preparation synchronously. |
+| `asyncSetUp` | `async def asyncSetUp(self) -> None` | Prepare resources requiring `await`, after `setUp`. |
+| `asyncTearDown` | `async def asyncTearDown(self) -> None` | Finalize asynchronous state after the test. |
+| `tearDown` | `def tearDown(self) -> None` | Finalize synchronous state after `asyncTearDown`. |
+| `setUpClass` | `@classmethod def setUpClass(cls) -> None` | Prepare synchronous state shared by the class. |
+| `tearDownClass` | `@classmethod def tearDownClass(cls) -> None` | Finalize that shared state synchronously. |
 
-All six hooks retain their `unittest` signatures and **do not receive automatic injection**. If `setUp` or `asyncSetUp` fails, the test method and its teardown do not run; registered cleanups are still attempted. After successful preparation, a test failure does not prevent teardown from being attempted. Errors in per-case hooks are recorded as test errors. Class fixture failures and skips before the first case are also recorded; see [results](/en/testing/results-and-reference).
+All six hooks retain their `unittest` signatures and **do not receive automatic injection**. For example, adding `app: IApplication` to `asyncSetUp` is not supported. Resolve a dependency explicitly in a hook as shown in the [isolation guide](/en/testing/dependency-injection).
 
-The loop closes when the case finishes and cancels tasks still pending. This does not replace explicitly closing connections, streams or other resources.
+Failure paths matter when owning resources:
 
-These tools are inherited from [`unittest.IsolatedAsyncioTestCase`](https://docs.python.org/3.14/library/unittest.html#unittest.IsolatedAsyncioTestCase); Orionis adds method invocation through the container.
+- If `setUp` fails, `asyncSetUp`, the test and its teardown are not run. If `asyncSetUp` fails, the test and its teardown are not run. Registered per-test cleanups are still attempted in both cases.
+- After successful setup, an assertion failure or unexpected exception in the test does not prevent teardown from being attempted. If `asyncTearDown` raises, the subsequent `tearDown` call is not reached; registered cleanups are still attempted.
+- If `setUpClass` fails, that class's tests and `tearDownClass` are not run, but its registered class cleanups are attempted. A skipped class does not run its class fixtures.
+- Cleanups run in reverse registration order. A failing cleanup is reported, and the remaining registered cleanups are still attempted.
+
+The isolated loop closes after the case and cancels pending tasks. Explicitly finish resources and tasks you own while that loop is available; do not rely on final cancellation to confirm a background operation completed. Application singletons holding connections created on a different loop may need a test-owned replacement or a resource created within the test's loop.
 
 ### Preparing and cleaning up resources
 
-This complete module uses an asynchronous fixture and a temporary directory. `addAsyncCleanup` registers the function without running it or requiring `await` at registration time:
+This complete module uses a local asynchronous test resource and a temporary output directory. It leaves application files and external services untouched:
 
-```python
+```python title="tests/testing_docs/test_case_resources.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify resource ownership and cleanup within an application test."""
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -76,73 +124,157 @@ from orionis.test import TestCase
 
 
 class AsyncBuffer:
+    """Provide a small asynchronous resource for the test fixture."""
+
     def __init__(self) -> None:
+        """
+        Initialize the resource's local state.
+
+        Returns
+        -------
+        None
+            Create an open buffer with no values.
+        """
         self.closed = False
         self.values: list[str] = []
 
     async def write(self, value: str) -> None:
+        """
+        Append a value while the buffer is open.
+
+        Parameters
+        ----------
+        value : str
+            Value to append.
+
+        Returns
+        -------
+        None
+            Store the supplied value.
+
+        Raises
+        ------
+        RuntimeError
+            If the buffer has already closed.
+        """
         if self.closed:
-            raise RuntimeError("Buffer is closed")
+            message = "Buffer is closed"
+            raise RuntimeError(message)
         self.values.append(value)
 
     async def close(self) -> None:
+        """
+        Close the resource without affecting other tests.
+
+        Returns
+        -------
+        None
+            Mark the buffer closed.
+        """
         self.closed = True
 
 
 class TestExport(TestCase):
+    """Verify an export using resources owned by this case."""
+
     def setUp(self) -> None:
+        """
+        Create a temporary directory and register its cleanup.
+
+        Returns
+        -------
+        None
+            Store the case's isolated output directory.
+        """
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
 
     async def asyncSetUp(self) -> None:
+        """
+        Create the buffer and register its cleanup checks.
+
+        Returns
+        -------
+        None
+            Schedule closure before checking the buffer's final state.
+        """
         self.buffer = AsyncBuffer()
+        self.addCleanup(self.checkBufferClosed)
         self.addAsyncCleanup(self.buffer.close)
 
+    def checkBufferClosed(self) -> None:
+        """
+        Verify cleanup order before removing the output directory.
+
+        Returns
+        -------
+        None
+            Assert closure while the directory still exists.
+        """
+        self.assertTrue(self.buffer.closed)
+        self.assertTrue(self.directory.is_dir())
+
     async def testExport(self) -> None:
+        """
+        Write and read an export without touching application files.
+
+        Returns
+        -------
+        None
+            Assert the exported content.
+        """
         await self.buffer.write("ready")
         target = self.directory / "export.txt"
         target.write_text(self.buffer.values[0], encoding="utf-8")
         self.assertEqual(target.read_text(encoding="utf-8"), "ready")
 ```
 
-Cleanups run after teardown in reverse registration order: the buffer closes first and the directory is removed afterwards. Registering cleanup immediately after acquiring a resource also allows it to be released when later preparation fails.
+Run it with:
+
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_case_resources.py --no-panel --verbosity 1
+```
+
+The expected result is **one passed method**, including its cleanup assertions. Registration does not run a cleanup: call `self.addAsyncCleanup(self.buffer.close)`, without `await` or parentheses on `close`. Cleanups first close the buffer, then `checkBufferClosed` verifies closure while the directory still exists, and finally `directory.cleanup` removes the directory. Register cleanup immediately after acquiring a resource so later setup failures can still release it.
 
 ### Resource management methods
 
-The following signatures omit `self` and `cls`:
+The inherited methods below omit `self` and `cls` from their displayed signatures:
 
-| Inherited method | Result and behavior |
+| Method | Result and behavior |
 | --- | --- |
-| `addCleanup(function, /, *args, **kwargs)` | Register synchronous cleanup for the test; return `None`. |
-| `addAsyncCleanup(func, /, *args, **kwargs)` | Register asynchronous cleanup for the test; return `None`. |
-| `enterContext(cm)` | Enter a synchronous context, register its exit and return its `__enter__` value. |
-| `await enterAsyncContext(cm)` | Do the same for an asynchronous context and return its `__aenter__` value. |
-| `doCleanups()` | Run the test's pending cleanups early. The runner also calls it at the end. |
-| `addClassCleanup(function, /, *args, **kwargs)` | Register synchronous cleanup for the class. |
-| `enterClassContext(cm)` | Enter a synchronous class context and register its exit. |
-| `doClassCleanups()` | Run the class's pending cleanups early. |
+| `addCleanup(function, /, *args, **kwargs)` | Register a synchronous per-test cleanup; return `None`. |
+| `addAsyncCleanup(func, /, *args, **kwargs)` | Register an asynchronous per-test cleanup; return `None`. |
+| `enterContext(cm)` | Enter a synchronous context, register its exit and return its `__enter__` result. |
+| `await enterAsyncContext(cm)` | Enter an asynchronous context, register its exit and return its `__aenter__` result. |
+| `doCleanups()` | Run pending per-test cleanups early and return whether they succeeded. Normally the runner calls it. |
+| `addClassCleanup(function, /, *args, **kwargs)` | Register a synchronous class cleanup; return `None`. |
+| `enterClassContext(cm)` | Enter a synchronous class context, register its exit and return its `__enter__` result. |
+| `doClassCleanups()` | Run pending class cleanups early; normally the suite calls it. |
 
-For example, `self.directory = Path(self.enterContext(TemporaryDirectory()))` replaces the directory creation and registration lines in the previous example. For an asynchronous context, use `resource = await self.enterAsyncContext(context_manager)`.
+For a synchronous directory context, `self.directory = Path(self.enterContext(TemporaryDirectory()))` replaces the directory creation and cleanup registration above. For an asynchronous context manager, await `self.enterAsyncContext(...)` inside an async hook or method. There is no asynchronous `setUpClass` hook in this base.
 
-Preparation for an entire module can also use synchronous `setUpModule()` and `tearDownModule()` functions, without injected parameters. For data or connections tied to a test's loop, use `asyncSetUp` and `addAsyncCleanup` in the corresponding case.
-
-See [dependency injection and isolation](/en/testing/dependency-injection) for services in test methods, explicit resolution in hooks and container scopes.
+Module fixtures can use synchronous `setUpModule()` and `tearDownModule()` functions without injected parameters. Keep loop-bound resources in per-test async hooks. For shared class or module resources, register the corresponding class or module cleanup as soon as acquisition succeeds; per-test cleanup cannot release something acquired before any case runs.
 
 ## Supported decorators
 
-Orionis does not define or export its own testing decorators. Outcome control decorators come from `unittest`; import them explicitly. They work with `def` and `async def` methods:
+Orionis does not export its own outcome decorators. Import the following from `unittest`; they work with synchronous and asynchronous methods:
 
-| Decorator | When to use it |
+| Decorator | Purpose |
 | --- | --- |
-| `@skip(reason)` | Skip a test or class and explain why. |
-| `@skipIf(condition, reason)` | Skip it when the condition is true. |
-| `@skipUnless(condition, reason)` | Run it only when the condition is true. |
-| `@expectedFailure` | Mark a known failure expected to occur inside the test method. |
+| `@skip(reason)` | Skip a method or class and state why. |
+| `@skipIf(condition, reason)` | Skip when the condition is true. |
+| `@skipUnless(condition, reason)` | Run only when the condition is true. |
+| `@expectedFailure` | Expect a failure within the marked method. |
 
-This module demonstrates all four without environment variables or external services:
+This complete demonstration deliberately includes an assertion failure and omissions so you can see their reported outcomes; it is not a suite claiming that all four methods passed:
 
-```python
+```python title="tests/testing_docs/test_case_decorators.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Demonstrate deliberate skips and an expected assertion failure."""
+
 import sys
 from unittest import expectedFailure, skip, skipIf, skipUnless
 
@@ -150,74 +282,195 @@ from orionis.test import TestCase
 
 
 class TestCompatibility(TestCase):
-    @skip("Example requiring an external test fixture")
-    def testExternalFixture(self) -> None:
-        self.fail("This body is not executed")
+    """Demonstrate the outcome decorators inherited from unittest."""
 
-    @skipIf(sys.platform == "win32", "Unix-only path example")
-    async def testUnixPath(self) -> None:
+    @skip("Demonstrate an explicit omission")
+    def testExplicitSkip(self) -> None:
+        """
+        Demonstrate a body excluded by its skip marker.
+
+        Returns
+        -------
+        None
+            Leave this body unexecuted.
+        """
+        self.fail("The skip marker prevents this assertion")
+
+    @skipIf(sys.platform == "win32", "Demonstrate a Unix-only check")
+    async def testUnixPlatform(self) -> None:
+        """
+        Verify the platform when its conditional skip allows execution.
+
+        Returns
+        -------
+        None
+            Assert that the platform is not Windows.
+        """
         self.assertNotEqual(sys.platform, "win32")
 
-    @skipUnless(sys.platform == "win32", "Windows-only path example")
-    def testWindowsPath(self) -> None:
+    @skipUnless(sys.platform == "win32", "Demonstrate a Windows-only check")
+    def testWindowsPlatform(self) -> None:
+        """
+        Verify the platform when its requirement allows execution.
+
+        Returns
+        -------
+        None
+            Assert that the platform is Windows.
+        """
         self.assertEqual(sys.platform, "win32")
 
     @expectedFailure
-    async def testKnownDefect(self) -> None:
+    async def testExpectedFailure(self) -> None:
+        """
+        Produce a controlled failure to demonstrate outcome reporting.
+
+        Returns
+        -------
+        None
+            Let unittest classify the intentional assertion failure.
+        """
         self.assertEqual("actual", "expected")
 ```
 
-The three skip decorators can also apply to a whole class. A skipped method does not execute its per-test fixtures; a skipped class does not run its class fixtures either. `self.skipTest(reason)` lets you decide inside the test or its preparation.
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_case_decorators.py --no-panel --verbosity 1
+```
 
-`expectedFailure` does not turn a `setUp` or teardown error into an expected failure. Orionis exports expected failures as `SKIPPED`; if the method unexpectedly passes, it is exported as `FAILED` and the command exits with an error. Remove the marker once the defect is fixed.
+On Windows and Unix alike, expect **one `PASSED` and three `SKIPPED` records**, including the expected failure, and exit code `0`. Do not count skips as successful coverage. The three skip decorators also apply to whole classes. A decorated skipped method does not run its per-test fixtures. `self.skipTest(reason)` can decide during setup or a method; previously registered cleanups still run.
+
+For real tests, use `expectedFailure` only for a tracked defect whose assertion you expect to fail. It does not turn a setup, teardown or cleanup error into an expected failure. Orionis exports expected failures as `SKIPPED`; an **unexpected success** is exported as `FAILED` and makes the command exit with an error. Remove the marker when the defect is fixed. The deliberate failure above demonstrates the classification only.
 
 ## Assertions, exceptions and subtests
 
-Use inherited assertions to explain which condition must hold. For example, `assertEqual`, `assertTrue`, `assertIsNone`, `assertIsInstance`, `assertIn`, `assertCountEqual` and `assertAlmostEqual` cover values, identity, membership and numerical comparisons. You do not need separate `assert*` function imports.
+Use inherited assertions such as `assertEqual`, `assertTrue`, `assertIsNone`, `assertIsInstance`, `assertIn`, `assertCountEqual` and `assertAlmostEqual`. They check values, identity, membership and numerical comparisons without separate assertion imports. `assertRaises` and `assertRaisesRegex` can surround an awaited call. `subTest` labels individual inputs while allowing the remaining inputs to run when fail-fast is disabled:
 
-`assertRaises` also works around an awaited operation. `subTest` lets you iterate through inputs while retaining the value responsible for a failure:
+```python title="tests/testing_docs/test_case_quantities.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+"""Verify awaited parsing with subtests and exception assertions."""
 
-```python
 from orionis.test import TestCase
 
 
 async def parse_quantity(value: str) -> int:
+    """
+    Parse the integer quantity supplied by the example.
+
+    Parameters
+    ----------
+    value : str
+        Quantity to parse.
+
+    Returns
+    -------
+    int
+        Parsed quantity.
+
+    Raises
+    ------
+    ValueError
+        If the value is not an integer string.
+    """
     return int(value)
 
 
 class TestQuantities(TestCase):
+    """Verify valid and invalid quantities independently."""
+
     async def testValidQuantities(self) -> None:
+        """
+        Verify several inputs while retaining their subtest identifiers.
+
+        Returns
+        -------
+        None
+            Assert the parsed quantities.
+        """
         for text, expected in [("0", 0), ("12", 12)]:
             with self.subTest(text=text):
                 self.assertEqual(await parse_quantity(text), expected)
 
     async def testInvalidQuantity(self) -> None:
-        with self.assertRaises(ValueError) as captured:
+        """
+        Verify the exception from an invalid awaited parse.
+
+        Returns
+        -------
+        None
+            Assert the exception's type and message.
+        """
+        with self.assertRaisesRegex(ValueError, "invalid literal") as captured:
             await parse_quantity("invalid")
         self.assertIsInstance(captured.exception, ValueError)
 ```
 
-An `AssertionError` is recorded as a failure; another unexpected exception is an error. A failed subtest produces a result with its parameterized identifier. Successful subtests do not generate additional individual records. `assertWarns`, `assertLogs` and `assertNoLogs` are also inherited when you need to check warnings or records compatible with Python logging.
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_case_quantities.py --no-panel --verbosity 1
+```
+
+Expect **two passed methods**. The two successful inputs inside `testValidQuantities` do not produce additional result records. A failed subtest produces its own record with a parameterized identifier; an assertion yields `FAILED` and another unexpected exception yields `ERRORED`. Do not assume the number of exported records always equals the number of methods. `--fail-fast 1` stops after the first failing or errored subtest.
+
+Inherited `assertWarns`, `assertLogs` and `assertNoLogs` can check warnings and records emitted through Python's standard logging system. An application-specific logging handler may have its own transport and filtering, so choose the assertion appropriate to the collaborator under test.
 
 ## Test doubles
 
-`unittest.mock` can replace collaborators. A `patch.object(...)` context keeps the replacement explicit without adding parameters to the signature Orionis examines for dependency injection:
+`unittest.mock` replaces a collaborator without contacting a real transport. This complete module declares a concrete gateway and asks Orionis to inject it. Its constructor needs no arguments, so no provider registration is required for this example. An abstract application contract must instead have its normal binding or an explicit test binding:
 
-```python
+```python title="tests/testing_docs/test_case_notifications.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify an injected collaborator with an asynchronous test double."""
+
 from unittest.mock import AsyncMock, patch
 
 from orionis.test import TestCase
 
 
 class NotificationGateway:
+    """Declare the collaborator replaced during this test."""
+
     async def send(self, recipient: str) -> str:
-        raise RuntimeError("Real transport must be configured")
+        """
+        Reject a call that lacks the application's real transport.
+
+        Parameters
+        ----------
+        recipient : str
+            Intended notification recipient.
+
+        Returns
+        -------
+        str
+            Delivery reference when a transport is configured.
+
+        Raises
+        ------
+        RuntimeError
+            If this unconfigured demonstration gateway is called directly.
+        """
+        message = f"Cannot send to {recipient}: configure a real transport first."
+        raise RuntimeError(message)
 
 
 class TestNotifications(TestCase):
-    async def testSend(self, gateway: NotificationGateway) -> None:
-        fake = AsyncMock(return_value="accepted")
+    """Verify a notification without contacting a delivery service."""
 
+    async def testSend(self, gateway: NotificationGateway) -> None:
+        """
+        Replace the injected gateway for the duration of one operation.
+
+        Parameters
+        ----------
+        gateway : NotificationGateway
+            Concrete collaborator resolved by the application container.
+
+        Returns
+        -------
+        None
+            Assert the returned reference and awaited call.
+        """
+        fake = AsyncMock(return_value="accepted")
         with patch.object(gateway, "send", new=fake):
             result = await gateway.send("user@example.com")
 
@@ -225,20 +478,26 @@ class TestNotifications(TestCase):
         fake.assert_awaited_once_with("user@example.com")
 ```
 
-Do not assume that an arbitrary decorator changing a signature preserves injection: decorating with `patch` can add its own arguments. For methods with injected dependencies, the example's context avoids that interaction. The [`unittest.mock` reference](https://docs.python.org/3.14/library/unittest.mock.html) describes its other patching forms.
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_case_notifications.py --no-panel --verbosity 1
+```
+
+Expect **one passed method**. `AsyncMock` returns an awaitable delivery result; `assert_awaited_once_with` verifies both awaiting and arguments. The `patch.object` context restores `send` on exit, including when an assertion or operation raises. No real send occurs in this example.
+
+Patch the object used by the code under test. A `patch` decorator may add arguments to the signature Orionis inspects for injection; the context form above avoids that interaction. Keep injected annotations available at runtime rather than importing them only under `TYPE_CHECKING`. Patching a shared singleton affects its other users while the patch is active; use an isolated test dependency when concurrent work can access it.
 
 ## TestCase-specific utilities
 
 ### `setMethodPattern(pattern: str) -> None`
 
-A class method that sets the context-local glob deciding whether a selected method is wrapped with application invocation. The default is `test*`. The engine applies its own matcher only during discovery and restores the previous context afterward, including after errors.
+This class method sets the context-local glob that decides whether a selected method is wrapped with application invocation. The default is `test*`. The engine applies its discovery matcher while constructing the cases and restores the previous context afterwards, including after errors.
 
-The engine uses a custom loader that selects methods matching its glob, including custom prefixes such as `check*`. Calling `TestCase.setMethodPattern()` alone does not configure an external `unittest.TestLoader`. Lifecycle hooks and private methods are never wrapped for injection.
+Prefer the native command's `--method-pattern "check*"` when selecting a custom prefix: the engine then both discovers and wraps matching methods. Calling `TestCase.setMethodPattern()` alone does not configure an external `unittest.TestLoader`, nor does it rewrap existing case instances. Lifecycle hooks and private methods are never wrapped for injection.
 
 ### `await mcp(server, config=None, *, app=None) -> McpTestClient`
 
-Create an in-process MCP client for a server class or an already compiled server. It reuses the application started by the runner unless another container is supplied through `app=`. `config` accepts a `McpConfig` configuration; omitting it uses the client's defaults.
+Create an in-process MCP client for a server class or a compiled server. By default it uses the application booted by the native runner. `config` accepts a `McpConfig`; omission uses the client's defaults. The optional `app=` parameter accepts an explicit container whose lifecycle remains the caller's responsibility. Within this application's tests, normally omit it to reuse the existing application.
 
-Client calls open their own scopes; this isolation belongs to the MCP client. See the complete [MCP server testing examples](/en/mcp/testing).
+Client calls open their own request scopes; that isolation belongs to the MCP client rather than to every `TestCase`. They execute real server dispatch and can trigger application side effects. See the complete [MCP testing guide](/en/mcp/testing) for tool assertions and subscription cleanup.
 
-Continue with [execution and discovery](/en/testing/writing-and-running-tests) and [configuration and results](/en/testing/results-and-reference).
+Continue with [writing and running tests](/en/testing/writing-and-running-tests), [dependency injection and isolation](/en/testing/dependency-injection) and [results and configuration](/en/testing/results-and-reference).

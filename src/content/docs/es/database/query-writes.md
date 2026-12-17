@@ -5,21 +5,29 @@ editUrl: true
 lastUpdated: false
 ---
 
-Las escrituras de un builder son operaciones sobre conjuntos de filas. Devuelven `InsertResult` o recuentos, y no equivalen a crear o guardar cada instancia de un [modelo](/es/orm/model-api).
+Las escrituras persisten cambios al ejecutarse. Un builder no es un modelo individual: `insert`, `update` y `delete` sobre tablas no ejecutan casts de asignación, mutators, protección de asignación masiva, eventos individuales ni soft deletes de modelos. Valida y autoriza la entrada antes de elegir filas y valores.
 
-`update()` y `delete()` construyen planes que contienen la tabla y sus `where`. No trasladan joins, orden, límites ni offset a esos planes. Un `limit(1).delete()` **no limita el borrado a una fila**. El plan también omite el alias de tabla: un WHERE calificado con ese alias puede fallar al escribir; usa la columna de la tabla destino sin alias. Selecciona explícitamente una clave o conjunto de claves en `where` para delimitar la escritura.
+Usa estas operaciones en el [servicio o controlador de tu aplicación](/es/database#consultar-desde-el-servicio-y-controlador-actuales), con la conexión ya configurada. En los fragmentos de referencia, `db` representa ese gateway (`IQueryBuilder` o `DB.connection(nombre_existente)`), y `connection` una conexión resuelta por el `IConnectionManager` actual; elige el nivel cuyo contrato se describe. Adapta las tablas y columnas a tu dominio, conserva sus filtros y autorización. Los fixtures y comandos completos son comprobaciones opcionales para reproducir datos sintéticos exactos, no pasos previos para usar la API.
 
-```python
-from orionis.support.facades import DB
+## Comprender el resultado y alcance
 
-async def change_product_price(product_id: int, price: int) -> int:
-    async with DB.transaction():
-        return await DB.table("products").where("id", product_id).update({"price": price})
-```
+`insert(dict_o_lista)` devuelve `InsertResult` con atributos `.row_count` y `.last_insert_id`. Lee esos atributos; el resultado no es una fila ni una tupla. Un ID generado puede no estar disponible y un lote no devuelve un ID por fila. Una lista vacía es inválida.
 
-En tablas crudas no se aplican casts, timestamps, eliminación lógica, scopes ni eventos del modelo. El builder de modelos serializa dict/list/UUID para almacenamiento según el tipo de columna y `update()` añade su timestamp de actualización cuando corresponde. No ejecuta los casts de asignación de `Model.casts`, ni mutadores, `fillable` o eventos por instancia. `insert()` no aplica los scopes del modelo ni añade timestamps de creación automáticamente.
+Las filas de un lote pueden omitir columnas diferentes. Una columna omitida recibe su default; `None` explícito escribe NULL. En tablas transaccionales un lote fallido revierte su trabajo. Redshift utiliza DEFAULT para celdas omitidas en una sola sentencia. Las tablas declaradas rechazan columnas desconocidas, incluida una clave desconocida en una fila posterior. El ejemplo comprueba los defaults en SQLite.
 
-Cada escritura aislada se confirma según el ciclo de conexión. Para que varias formen una unidad usa [transacciones](/es/database/transactions). Un row lock expresa una petición al motor, no un mecanismo de bloqueo portátil para cualquier driver. SQL Server compila UPDATE como WITH(UPDLOCK,ROWLOCK) y SHARE como WITH(HOLDLOCK,ROWLOCK).
+`update(values)` devuelve el conteo del driver y rechaza un mapping vacío. Sin `where` puede actualizar toda la tabla. El plan de escritura conserva WHERE, no JOIN, ORDER, LIMIT ni OFFSET. `delete()` elimina físicamente filas de tablas raw; sin WHERE puede eliminarlas todas. Una página SELECT previa no limita ninguna escritura. Comprueba y autoriza expresamente el predicado de filas.
+
+Los builders de modelos serializan valores de almacenamiento y pueden añadir el timestamp de actualización configurado, pero las escrituras masivas no ejecutan casts de asignación, mutators, fillable ni eventos individuales de save. Las tablas raw no tienen scopes, timestamps automáticos ni soft deletes de modelo. Consulta [persistencia ORM](/es/orm/model-api) para operaciones individuales.
+
+## Coordinar carreras y bloqueos
+
+Para reservar stock concurrentemente, utiliza una condición SQL como `where("stock", ">=", amount)` junto con una actualización atómica adecuada y comprueba el conteo. Leer el stock primero no lo reserva. Esta API no ofrece métodos genéricos `upsert`, `increment`, `decrement` ni devolución de filas modificadas; no inventes esos métodos fluent. Utiliza una sentencia raw compatible y parametrizada o el flujo de persistencia documentado cuando corresponda.
+
+`lockForUpdate()` y `sharedLock()` solicitan bloqueos SELECT pero no inician transacciones. SQLite omite el bloqueo de filas y Redshift rechaza esas peticiones. SQL Server las convierte en hints; los demás dialectos tienen sus propias capacidades. Ejecuta bloqueos compatibles dentro de la transacción de la misma tarea y conexión y prueba el motor real. Solicitar un bloqueo no protege una escritura sin límites.
+
+Agrupa escrituras dependientes con [transacciones](/es/database/transactions). Los conteos pueden representar filas coincidentes y un fallo posterior al envío de COMMIT puede dejar datos persistidos; los reintentos necesitan una política de idempotencia de aplicación.
+
+Las expresiones siguientes utilizan `db` dentro del comando demostrado, después de preparar el fixture. Son expresiones de referencia de API, no archivos adicionales de aplicación.
 
 ## Referencia por operación
 
@@ -37,11 +45,8 @@ Solicita el modo de bloqueo UPDATE para un SELECT. No comienza una transacción.
 
 Redshift rechaza estos row locks con QueryException. SQLite omite FOR UPDATE y no aporta un bloqueo de fila. En motores compatibles, úsalo dentro de una transacción del mismo task.
 
-```python
-from orionis.support.facades import DB
+Expresión dentro del comando preparado: `db.table("products").where("id", 1).lockForUpdate()`
 
-query = DB.table("products").where("id", 1).lockForUpdate()
-```
 
 <a id="api-sharedlock"></a>
 
@@ -57,11 +62,8 @@ Solicita el modo de bloqueo SHARE para un SELECT. No comienza una transacción.
 
 Redshift rechaza estos row locks con QueryException. SQLite omite FOR UPDATE y no aporta un bloqueo de fila. En motores compatibles, úsalo dentro de una transacción del mismo task.
 
-```python
-from orionis.support.facades import DB
+Expresión dentro del comando preparado: `db.table("products").where("id", 1).sharedLock()`
 
-query = DB.table("products").where("id", 1).sharedLock()
-```
 
 <a id="api-insert"></a>
 
@@ -73,22 +75,18 @@ async insert(values: dict[str, Any] | list[dict[str, Any]]) -> InsertResult
 
 Inserta un dict o una lista de dicts y devuelve InsertResult(last_insert_id, row_count). No aplica el filtro where ni genera modelos.
 
+Las filas de una llamada a `insert()` pueden proporcionar columnas distintas. Cada campo omitido usa su valor por defecto y un `None` explícito enlaza `NULL` de SQL. El lote conserva el orden de entrada e informa del número de filas afectadas. En tablas transaccionales, un fallo revierte el lote. En Redshift el builder envía una sola sentencia con `DEFAULT` en las celdas omitidas.
+
 | Parámetro | Uso |
 | --- | --- |
-| `values` | Un diccionario para una fila o una lista de diccionarios para varias filas. |
+| `values` | Valores que se insertan/actualizan, o iterable/subconsulta en los filtros de pertenencia; consulta el comportamiento de esta operación. |
 
 **Resultado:** `InsertResult`.
 
-En una inserción de varias filas, usa las mismas claves en todos los diccionarios. Con Orionis 1.10.3 y SQLite, un campo que aparece solo en un diccionario posterior puede omitirse sin error, incluso si está declarado en el modelo. Si un campo aparece en el primer diccionario y falta en uno posterior, puede producirse `QueryException`. Si necesitas aplicar distintos valores predeterminados de la tabla, agrupa las filas según sus columnas y realiza una inserción por grupo. Si todos deben guardarse juntos, ejecuta las llamadas dentro de una [transacción](/es/database/transactions).
-
 Una lista vacía produce InvalidQueryException. La clave generada depende del driver; una inserción múltiple no devuelve una lista de IDs. Model.query().insert() serializa dict/list/UUID según el tipo de columna, sin ejecutar Model.casts, save(), eventos, fillable o mutadores.
 
-```python
-from orionis.support.facades import DB
+Expresión dentro del comando preparado: `await db.table("products").insert({"name": "Orionis kit", "price": 20, "stock": 5, "reserved": 0, "active": True, "category_id": 1})`
 
-async def run_example():
-    return await DB.table("products").insert({"name": "Orionis kit", "price": 20, "stock": 5, "reserved": 0, "active": True, "category_id": 1})
-```
 
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 
@@ -104,18 +102,14 @@ Actualiza el conjunto de filas coincidentes y devuelve su recuento. Un dict vac�
 
 | Parámetro | Uso |
 | --- | --- |
-| `values` | Diccionario no vacío con los nombres de las columnas y sus nuevos valores. |
+| `values` | Valores que se insertan/actualizan, o iterable/subconsulta en los filtros de pertenencia; consulta el comportamiento de esta operación. |
 
 **Resultado:** `int`.
 
 Sin where puede actualizar toda la tabla. El plan de escritura conserva los WHERE, no JOIN/ORDER/LIMIT/OFFSET. En modelos aplica scopes, visibilidad de eliminados y serialización de almacenamiento, sin Model.casts, fillable, mutadores ni eventos por instancia. Añade updated_at si corresponde y no está en values; un valor explícito, incluso None, se conserva.
 
-```python
-from orionis.support.facades import DB
+Expresión dentro del comando preparado: `await db.table("products").where("id", 1).update({"price": 25})`
 
-async def run_example():
-    return await DB.table("products").where("id", 1).update({"price": 25})
-```
 
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 
@@ -133,13 +127,85 @@ Elimina físicamente las filas coincidentes de una tabla cruda y devuelve el rec
 
 Sin where puede borrar toda la tabla; limit/offset no limitan el plan DELETE. El builder de modelos con SoftDeletes tiene su implementación específica; consulta eliminación lógica.
 
-```python
-from orionis.support.facades import DB
+Expresión dentro del comando preparado: `await db.table("products").where("id", 1).delete()`
 
-async def run_example():
-    return await DB.table("products").where("id", 1).delete()
-```
 
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 
 [Fachada DB](/es/database/db-facade) · [Consultas ORM](/es/orm/querying) · [Escenario de pruebas](/es/orm/testing)
+
+Los planes de inserción con esquema declarado rechazan nombres de columna desconocidos antes de escribir, incluso claves presentes solo en filas posteriores del lote. No descartan silenciosamente valores desconocidos.
+
+## Insertar, actualizar y eliminar filas aisladas
+
+**Comprobación aislada opcional.** Este comando y su helper solo reproducen los datos de referencia. Las operaciones anteriores se usan directamente desde tus servicios, con su conexión actual. No cambies la conexión predeterminada, ejecutes migraciones de negocio ni prepares otro proyecto para esta comprobación.
+
+Prepara el [helper de base temporal](/es/database/db-facade#query-demo-data). Este ejemplo modifica únicamente sus registros ficticios. Guarda el comando completo siguiente; no ejecutes sus eliminaciones sobre tablas de la aplicación.
+Guarda `app/console/commands/query_writes_demo_command.py`:
+
+```python
+"""Check db:write-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+
+class DbWriteDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:write-demo"
+    description: str = "Run the isolated db:write-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            inserted = await db.table("products").insert(
+                [
+                    {"id": 10, "name": "Demo A", "description": None},
+                    {"id": 11, "name": "Demo B", "stock": 7},
+                ],
+            )
+            self.writeLine(f"inserted_rows={inserted.row_count}")
+            rows = (
+                await db.table("products")
+                .whereIn("id", [10, 11])
+                .select("id", "price", "stock", "description")
+                .orderBy("id")
+                .get()
+            )
+            self.writeLine(f"defaults_and_null={rows.all()}")
+            changed = await db.table("products").where("id", 10).update({"stock": 3})
+            missing = await db.table("products").where("id", 999).update({"stock": 3})
+            self.writeLine(f"updated={changed}:missing={missing}")
+            deleted = await db.table("products").whereIn("id", [10, 11]).delete()
+            self.writeLine(
+                f"deleted={deleted}:remaining={await db.table('products').count()}",
+            )
+        return 0
+```
+
+```shell
+uv run orionis db:write-demo
+```
+
+Salida esperada:
+
+```text
+inserted_rows=2
+defaults_and_null=[{'id': 10, 'price': 0, 'stock': 0, 'description': None}, {'id': 11, 'price': 0, 'stock': 7, 'description': 'fallback'}]
+updated=1:missing=0
+deleted=2:remaining=4
+```

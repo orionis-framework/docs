@@ -1,94 +1,143 @@
 ---
 title: "Hashing de contraseñas"
-description: "Comprende el hashing de contraseñas de Orionis, sus drivers Argon2id y bcrypt y el recorrido de creación, comprobación y renovación de un hash."
+description: "Comprende hashes, salts, Argon2id, bcrypt y las responsabilidades de hashing y autenticación en Orionis."
 editUrl: true
 lastUpdated: false
 ---
 
-El hashing de contraseñas transforma una contraseña en un valor codificado que puedes guardar y comprobar posteriormente. La aplicación conserva ese hash y verifica cada candidato mediante `check()`. Este proceso permite comprobar la contraseña sin disponer de una operación para recuperarla.
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
-Orionis ofrece este servicio mediante la fachada `Hash` y el contrato `IHashManager`. El driver predeterminado es `argon2`, que genera hashes **Argon2id**; también se incluye `bcrypt`. Ambos delegan el cálculo en un hilo de trabajo para que `make()` y `check()` puedan utilizarse desde acciones asíncronas.
+
+El hashing transforma una contraseña en un valor que puedes guardar y comprobar sin disponer de una operación de descifrado. En **Orionis 1.16.0**, la fachada `Hash` y el servicio `IHashManager` utilizan **Argon2id** de forma predeterminada. También se incluye el driver `bcrypt` para credenciales existentes compatibles.
 
 ## Elegir hashing o cifrado
 
-| Necesidad | Servicio | Resultado |
+| Necesidad | Servicio | Qué se almacena |
 | --- | --- | --- |
-| Guardar una contraseña y comprobar futuros intentos | `Hash` | Hash codificado con algoritmo, parámetros y salt. |
-| Conservar un texto que tu aplicación debe recuperar | `Crypt` | Payload cifrado que requiere la clave de aplicación para descifrarse. |
+| Comprobar una contraseña recibida después | `Hash` | Hash codificado completo: algoritmo, parámetros de coste, salt y resultado. |
+| Recuperar un texto de la aplicación después | `Crypt` | Payload cifrado autenticado que requiere la clave de cifrado correspondiente. |
+| Representar datos binarios como texto | Base64 | Una codificación que por sí sola no proporciona confidencialidad. |
 
-La [guía de cifrado](/es/cryptography/encryption) explica el segundo caso. La codificación Base64 se utiliza para representar datos, pero por sí sola no los protege.
+Consulta [cifrado](/es/cryptography/encryption) para los valores recuperables. Hashing no utiliza `APP_KEY`: cambiar esa clave de cifrado no modifica el salt ni el hash de las contraseñas. No existe una API para descifrarlas.
 
-La clave `APP_KEY` pertenece al cifrado. Los drivers de hashing utilizan sus propios parámetros y el salt que genera el backend; no requieren que aportes un salt ni usan esa clave de aplicación para comprobar contraseñas.
+## Vocabulario antes de escribir código
+
+| Término | Significado en esta guía |
+| --- | --- |
+| Candidato | Contraseña recibida cuya validez quieres comprobar. |
+| Hash almacenado | Cadena completa que devolvió `make()`, recuperada del almacenamiento de credenciales de confianza. |
+| Salt | Datos aleatorios que el backend genera para cada hash nuevo e incorpora al resultado codificado. No necesitas otra columna para guardarlos. |
+| Coste | Parámetros de CPU, memoria o paralelismo que encarecen el cálculo de cada contraseña. |
+| Driver | Implementación configurada: `argon2` o `bcrypt`. `argon2` genera el algoritmo `argon2id`. |
+| Rehash | Generar un hash nuevo con la política actual a partir de una contraseña comprobada correctamente. |
+
+Dos llamadas a `make()` con la misma contraseña normalmente devuelven cadenas distintas por sus salts. Comprueba el candidato mediante `check()`, en lugar de generar otro hash y comparar cadenas con `==`. Conserva el resultado codificado completo sin truncarlo; no envíes hashes en respuestas de API ni en logs.
 
 ## Qué hace cada operación
 
-En un comando o controlador asíncrono de una aplicación arrancada, compara dos candidatos con el mismo hash:
+| Operación | Resultado | ¿Lleva await? |
+| --- | --- | --- |
+| `Hash.make(password)` | Cadena codificada que la aplicación debe almacenar. | Sí. |
+| `Hash.check(candidate, stored_hash)` | `True` si coincide; `False` si se rechaza el intento. | Sí. |
+| `Hash.needsRehash(stored_hash)` | Si el formato o los parámetros difieren de la política actual del driver. | No. |
+| `Hash.driver("bcrypt")` | Hasher bcrypt configurado; no cambia el predeterminado. | No. |
+| `Hash.getDefaultDriver()` / `Hash.getAlgorithm()` | Nombre configurado / algoritmo generado, por ejemplo `argon2` / `argon2id`. | No. |
+
+Importa `Hash` desde `orionis.support.facades`. El proveedor del core registra `IHashManager` como singleton y prepara la fachada durante el arranque. Puedes inyectar un parámetro tipado como `IHashManager` en un comando, en una acción de controlador o en el constructor de un servicio. Para una comparación aislada de políticas dentro de un comando actual, puedes crear un `Argon2Hasher` o `BcryptHasher` concreto.
+
+`make()` y `check()` ejecutan los cálculos nativos en un ejecutor dedicado y limitado. Permiten que el event loop atienda otras tareas, pero siguen consumiendo CPU, memoria y capacidad de trabajo. No son helpers síncronos que puedas invocar sin `await`.
+
+## Verificar credenciales desde un servicio existente
+
+Integra el hashing en el servicio de cuentas que ya usa tu aplicación. Para crear o cambiar una contraseña, valida tu política y persiste el resultado completo de `await Hash.make(password)` en su repositorio actual. Para comprobar una credencial, el siguiente servicio recibe el hash leído de ese repositorio; no crea otro modelo, login ni base de datos. Guarda `app/services/password_verifier.py` si no tienes un equivalente e inyéctalo en tu servicio o controlador actual.
 
 ```python
-from orionis.support.facades import Hash
+"""Separate password verification from credential persistence."""
+
+from orionis.hashing.contracts import IHashManager
 
 
-async def check_candidates(password: str, candidate: str) -> tuple[bool, bool]:
-    stored = await Hash.make(password)
-    return await Hash.check(password, stored), await Hash.check(candidate, stored)
+class PasswordVerifier:
+    """Verify a credential and propose an upgrade after a successful match."""
+
+    def __init__(self, hashing: IHashManager) -> None:
+        """Store the application's configured hashing manager.
+
+        Parameters
+        ----------
+        hashing : IHashManager
+            Service resolved by the application container.
+
+        Returns
+        -------
+        None
+            Store the dependency for subsequent checks.
+        """
+        self._hashing = hashing
+
+    async def verify(
+        self,
+        candidate: str,
+        stored_hash: str,
+    ) -> tuple[bool, str | None]:
+        """Verify a password and return any proposed replacement hash.
+
+        Parameters
+        ----------
+        candidate : str
+            Password submitted for the credential being checked.
+        stored_hash : str
+            Complete encoded hash retrieved from trusted credential storage.
+
+        Returns
+        -------
+        tuple[bool, str | None]
+            Match result and optional replacement for the caller to persist.
+        """
+        if not await self._hashing.check(candidate, stored_hash):
+            return False, None
+        if self._hashing.needsRehash(stored_hash):
+            return True, await self._hashing.make(candidate)
+        return True, None
 ```
 
-`await check_candidates("sample-password", "another-password")` devuelve `(True, False)`. En una aplicación real, genera y guarda el hash al registrar la contraseña. Al verificar, recupera el valor guardado.
-
-| Operación | Uso |
-| --- | --- |
-| `await Hash.make(password)` | Genera el hash que guardarás en el registro del usuario. |
-| `await Hash.check(candidate, stored_hash)` | Comprueba un candidato frente al hash guardado y devuelve `bool`. |
-| `Hash.needsRehash(stored_hash)` | Comprueba si el hash necesita renovarse según el driver y sus parámetros actuales. |
-| `Hash.driver("bcrypt")` | Selecciona explícitamente un hasher cuando conoces el algoritmo de un registro. |
-
-Importa la fachada con `from orionis.support.facades import Hash`. Las operaciones de cálculo llevan `await`; `needsRehash()` y `driver()` son síncronas una vez iniciada la aplicación. También puedes inyectar `IHashManager` desde `orionis.hashing.contracts` en un constructor o en una acción.
-
-El proveedor integrado registra el servicio durante el arranque de Orionis. Los ejemplos de la [guía práctica](/es/cryptography/hashing/password-storage) utilizan una aplicación real, schemas HTTP y controladores; no necesitas crear un gestor de hashes en cada petición.
+`await verifier.verify(candidate, stored_hash)` devuelve `(False, None)` si no coincide, `(True, None)` si la política sigue vigente o `(True, replacement)` si propone una actualización. El servicio no inicia una sesión ni escribe la cuenta. Antes de guardar un reemplazo, usa una actualización condicional sobre el hash o versión que verificaste para no sobrescribir un cambio de contraseña concurrente. La [guía de persistencia](/es/cryptography/hashing/password-storage#persistir-sin-perder-un-cambio-de-contraseña-concurrente) desarrolla esa escritura y la selección explícita de algoritmo para hashes heredados. Los comandos de esa guía son comprobaciones opcionales con credenciales sintéticas.
 
 ## Del registro a la comprobación
 
-1. Valida los datos recibidos y la política de contraseña.
-2. Genera el hash con `await Hash.make(...)`.
-3. Guarda el resultado completo en el campo de contraseña.
-4. En un intento posterior, recupera el hash almacenado.
-5. Comprueba el candidato con `await Hash.check(candidate, stored_hash)`.
-6. Si la comprobación es correcta y `needsRehash()` lo solicita, genera un reemplazo usando la contraseña comprobada y persístelo.
+1. Valida el valor recibido y la política de contraseñas antes de generar el hash. Conserva la contraseña recibida; no elimines espacios ni la trunques silenciosamente.
+2. Genera el hash con `await Hash.make(password)` y guarda el resultado completo en el registro de la cuenta.
+3. En un intento posterior, recupera el hash de esa cuenta desde un almacenamiento de confianza.
+4. Llama a `await Hash.check(candidate, stored_hash)`, en ese orden.
+5. Después de una coincidencia correcta, consulta `needsRehash()`, genera el reemplazo a partir de la contraseña comprobada y persístelo con una condición que compruebe que la credencial sigue coincidiendo con la versión leída.
+6. Completa la autenticación mediante el guard correspondiente, con la política de admisión y de intentos fallidos de la aplicación.
 
 ```mermaid
 flowchart TD
-    accTitle: Comprobación y renovación de una contraseña
-    A["Candidato y hash almacenado"] --> B["Seleccionar el hasher correspondiente"]
+    accTitle: Comprobar y actualizar una contraseña almacenada
+    accDescr: Rechaza los intentos incorrectos; genera y persiste reemplazos únicamente después de comprobar la credencial guardada.
+    A["Candidato y hash almacenado de confianza"] --> B["Seleccionar el algoritmo almacenado"]
     B --> C["await check"]
-    C --> D{"Coincide"}
-    D -- No --> E["Rechazar el intento sin cambiar el hash"]
-    D -- Sí --> F{"needsRehash"}
-    F -- No --> G["Continuar el flujo de autenticación"]
+    C --> D{"¿Coincide?"}
+    D -- No --> E["Rechazar sin modificar credenciales"]
+    D -- Sí --> F{"¿Difiere de la política actual?"}
+    F -- No --> G["Continuar la autenticación"]
     F -- Sí --> H["await make con la contraseña comprobada"]
-    H --> I["Persistir el hash de reemplazo"]
+    H --> I["Persistir el reemplazo condicionalmente"]
     I --> G
 ```
 
-Dos llamadas a `make()` para la misma contraseña pueden producir hashes distintos porque incorporan un salt aleatorio. Utiliza `check()` para verificarla; comparar directamente un hash recién generado con el almacenado no implementa ese proceso.
-
-`needsRehash()` inspecciona el formato y los costes; no verifica al usuario ni modifica la base de datos. El gestor de hashing tampoco registra cuentas, crea sesiones o limita intentos. Para implementar el acceso con los guards del framework, continúa con [autenticación](/es/authentication).
+Hashing no crea cuentas, escribe filas en la base de datos, inicia sesiones, concede roles ni limita intentos de acceso. `needsRehash()` no autentica al usuario ni recupera la contraseña original. El proveedor de identidad integrado comprueba contraseñas, pero no persiste automáticamente hashes actualizados. Consulta [autenticación](/es/authentication) para los flujos completos de acceso.
 
 ## Drivers y configuración
 
-| Driver | Algoritmo generado | Configuración principal |
+| Driver | Algoritmo generado | Costes predeterminados |
 | --- | --- | --- |
-| `argon2` | `argon2id` | Memoria en KiB, paralelismo e iteraciones. |
-| `bcrypt` | `bcrypt` | Factor de coste `rounds`. |
+| `argon2` | `argon2id` | 65536 KiB de memoria total por operación, 4 lanes y 3 pasadas. |
+| `bcrypt` | `bcrypt` | `rounds=12`, factor logarítmico en base dos; entrada limitada a 72 bytes UTF-8. |
 
-`config/hashing.py` selecciona el driver y sus costes. Cambiar `HASH_DRIVER` afecta las operaciones que utilizan el predeterminado; no convierte los hashes existentes ni hace que `check()` detecte otros algoritmos automáticamente.
+La plantilla `config/hashing.py` y la configuración del core leen `HASH_DRIVER`, `ARGON_MEMORY`, `ARGON_THREADS`, `ARGON_TIME` y `BCRYPT_ROUNDS`. Puedes omitir ese archivo si bastan los valores nativos. Cambiar el predeterminado afecta las operaciones nuevas; no convierte registros almacenados ni hace que el manager elija bcrypt automáticamente para un hash existente.
 
-La [guía de generación y verificación](/es/cryptography/hashing/password-storage) cubre:
+La [guía práctica](/es/cryptography/hashing/password-storage) incluye el comando completo `uv run orionis hash:demo`, las formas de acceso al servicio, un ejercicio ejecutable de rehash, la migración explícita entre algoritmos y todas las opciones, operaciones y errores. Su primera demostración no requiere modelo de usuario, migraciones ni endpoint de login.
 
-- Registro y comprobación desde controladores.
-- Fachada e inyección por constructor y método.
-- Todas las opciones de `config/hashing.py` y sus variables de entorno.
-- Costes por llamada, consulta de algoritmos y setters disponibles.
-- Rehash después de una comprobación correcta y migración explícita desde bcrypt.
-- Dependencias, excepciones y límites de los drivers.
-
-Para guardar valores recuperables y gestionar sus claves, consulta [cifrado de datos](/es/cryptography/encryption).
+Utiliza Argon2id para contraseñas nuevas y bcrypt por compatibilidad; mide los costes según la memoria y latencia disponibles. Los rangos numéricos aceptados son límites técnicos, no recomendaciones de ajuste para producción. [Guía de almacenamiento de contraseñas de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)

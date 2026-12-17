@@ -5,334 +5,726 @@ editUrl: true
 lastUpdated: false
 ---
 
-Una sesión conserva pequeñas preferencias o estado temporal del navegador entre peticiones. Un borrador, el idioma elegido o un paso de un asistente pueden vivir aquí; los datos que deban conservarse como parte de tu aplicación pertenecen a su almacenamiento permanente.
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
-Los ejemplos de esta página se registran en `routes/web.py`, donde el middleware inicia y guarda la sesión. En las rutas API esa integración no se activa automáticamente. El navegador debe conservar la cookie durante todo el recorrido.
+
+Una sesión conserva pequeñas preferencias o estado temporal entre peticiones del mismo navegador. Este tutorial construye un formulario de borrador, avisos y cuatro formas de acceder a su sesión. La cookie contiene un identificador opaco; el borrador lo guarda el driver del servidor, no esa cookie. Utiliza una base de datos u otro almacenamiento de dominio para registros que deban permanecer.
+
+Empieza con [la aplicación local de sesiones](/es/sessions#session-demo). Utiliza sus dependencias, clave, driver de sesiones, política de cookie y registro WEB existentes. Los ejemplos permiten visitantes anónimos: no necesitan modelo `User`, login, `auth:migrate` ni tablas de negocio. Conserva la cookie del navegador durante el ejercicio. El almacenamiento de sesiones en base de datos requiere su propia preparación, explicada en [almacenamiento](/es/sessions/stores-and-concurrency).
+
+Integra los archivos y añade las rutas al archivo WEB ya registrado, conservando sus demás rutas. Las operaciones requieren el perfil automático de sesión y CSRF: no las declares `.public()` ni las muevas a API. Usa el servidor, origen y política de cookies actuales; recarga ese proceso por su flujo habitual solo si los cambios lo requieren.
+
+Los formularios y avisos renderizados utilizan `Cache-Control: no-store, private` porque su HTML contiene campos, errores o CSRF de cada navegador. Esa política de caché de respuesta no cifra ni protege por sí sola los payloads guardados por el driver de sesión en el servidor.
 
 ## Acceder a la sesión actual
 
-### Inyección en el constructor
-
-Anota la dependencia con `ISession`. El contenedor entrega la instancia vinculada a la petición actual; no tienes que crear `Session()` ni guardar manualmente sus cambios:
-
-```python
-from orionis.http import JSONResponse, response
-from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
-
-
-class PreferencesController(BaseController):
-    def __init__(self, session: ISession) -> None:
-        self._session = session
-
-    async def show(self) -> JSONResponse:
-        return response.json({
-            "locale": self._session.get("locale", "es"),
-            "has_locale": self._session.has("locale"),
-        })
-```
-
-### Inyección en una acción
-
-Cuando solo una acción necesita la sesión, recíbela en el método. No es obligatorio mantenerla como atributo del controlador:
-
-```python
-from orionis.http import RedirectResponse, response
-from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
-
-
-class LocaleController(BaseController):
-    async def choose(self, session: ISession) -> RedirectResponse:
-        session.put("locale", "es")
-        return response.redirect("/settings", 303)
-```
-
-Los métodos de `ISession` que manipulan datos son **síncronos**, aunque la acción del controlador sea `async`. Escribe `session.put(...)` o `session.get(...)`; el middleware espera las operaciones asíncronas de lectura y persistencia del almacén.
-
-### Fachada Session
-
-Importa la fachada desde el módulo que la expone. Sus llamadas acceden a la misma sesión de la petición:
-
-```python
-from orionis.http import JSONResponse, response
-from orionis.http.base import BaseController
-from orionis.support.facades import Session
-
-
-class LocaleSummaryController(BaseController):
-    async def show(self) -> JSONResponse:
-        return response.json({
-            "locale": Session.get("locale", "es"),
-        })
-```
-
-Esta fachada necesita un scope activo con la sesión registrada. No resuelve una sesión global para comandos, tareas en segundo plano o rutas que no hayan ejecutado el middleware de sesión.
-
-### Desde Request
-
-Si tu acción ya recibe `Request`, la misma instancia se encuentra en `request.state.session`:
+Crea `app/http/controllers/session_access_controller.py`. El controlador compara la misma sesión de petición por constructor, inyección en método, fachada y estado del request:
 
 ```python
 from orionis.http import JSONResponse, Request, response
 from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
+from orionis.session.contracts import ISession
+from orionis.support.facades import Session
 
 
-class SessionSummaryController(BaseController):
-    async def show(self, request: Request) -> JSONResponse:
-        session: ISession = request.state.session
+class SessionAccessController(BaseController):
+    """Compare the public ways to read one request's session."""
+
+    def __init__(self, session: ISession) -> None:
+        """
+        Retain the session injected for this controller invocation.
+
+        Parameters
+        ----------
+        session : ISession
+            Session bound to the current WEB request.
+
+        Returns
+        -------
+        None
+            Store the request-scoped dependency.
+        """
+        self._session = session
+
+    async def readConstructor(self) -> JSONResponse:
+        """
+        Read a preference through the constructor dependency.
+
+        Returns
+        -------
+        JSONResponse
+            Selected locale or the application fallback.
+        """
+        return response.json({"locale": self._session.get("locale", "en")})
+
+    async def readAction(self, session: ISession) -> JSONResponse:
+        """
+        Compare method injection with the constructor dependency.
+
+        Parameters
+        ----------
+        session : ISession
+            Session bound to the current WEB request.
+
+        Returns
+        -------
+        JSONResponse
+            Locale and confirmation that both dependencies are the same object.
+        """
         return response.json({
-            "locale": session.get("locale", "es"),
+            "locale": session.get("locale", "en"),
+            "same_session": session is self._session,
+        })
+
+    async def readFacade(self) -> JSONResponse:
+        """
+        Read the request binding through the scoped facade.
+
+        Returns
+        -------
+        JSONResponse
+            Locale and confirmation of the facade binding.
+        """
+        return response.json({
+            "locale": Session.get("locale", "en"),
+            "same_session": Session.scopedInstance() is self._session,
+        })
+
+    async def readRequest(self, request: Request) -> JSONResponse:
+        """
+        Read the session attached by WEB middleware.
+
+        Parameters
+        ----------
+        request : Request
+            Current WEB request with session and CSRF state.
+
+        Returns
+        -------
+        JSONResponse
+            Locale and confirmation of the request-state binding.
+        """
+        current: ISession = request.state.session
+        return response.json({
+            "locale": current.get("locale", "en"),
+            "same_session": current is self._session,
         })
 ```
 
-Ese atributo lo añade el middleware; no está disponible por el hecho de construir un `Request`. Utiliza cualquiera de estas alternativas dentro de la petición actual y evita conservar su sesión en servicios singleton o trabajo que continúe después de la respuesta.
+### Inyección en el constructor
+
+El contenedor construye el controlador dentro de la petición WEB y entrega `ISession` a `__init__`. `readConstructor()` utiliza esa dependencia. No construyas la sesión manualmente, registres este controlador como singleton ni conserves su dependencia de petición en una tarea en segundo plano.
+
+### Inyección en una acción
+
+La anotación `session: ISession` de `readAction()` solicita inyección en método. Recibe el mismo objeto del constructor y por eso `same_session` vale `true`. La comparación ocurre dentro de una petición; otras peticiones tienen objetos de ejecución independientes aunque restauren los mismos datos guardados.
+
+### Fachada Session
+
+`Session` desde `orionis.support.facades` resuelve la sesión del scope. `get()`, `put()` y las demás operaciones de estado son síncronas; no escribas `await Session.get(...)`. `Session.scopedInstance()` también es síncrono. `await Session.resolve()` es otra forma de obtener ese objeto; importar la fachada o arrancar la aplicación no crea una sesión utilizable fuera del scope de petición.
+
+### Desde Request
+
+`StartSessionMiddleware` adjunta la sesión a `request.state.session` antes del controlador. En estas rutas WEB es el mismo `ISession`; esa propiedad no activa sesiones en una ruta API ordinaria.
+
+Añade a `routes/web.py`:
+
+```python
+from app.http.controllers.session_access_controller import SessionAccessController
+from orionis.support.facades import Route
+
+
+Route.group(prefix="/sessions/access", routes=[
+    Route.get("/constructor", [SessionAccessController, "readConstructor"]),
+    Route.get("/action", [SessionAccessController, "readAction"]),
+    Route.get("/facade", [SessionAccessController, "readFacade"]),
+    Route.get("/request", [SessionAccessController, "readRequest"]),
+])
+```
+
+Abre `/sessions/access/constructor`: responde `200` y `{"locale":"en"}` si esa preferencia no existe. `/sessions/access/action`, `/facade` y `/request` devuelven `200`, el mismo valor predeterminado y `"same_session":true`. Solo se devuelven valores públicos seleccionados, nunca la sesión completa ni su identificador.
 
 ## Leer, escribir y eliminar datos
 
-| Operación | Resultado |
+Todas estas operaciones son síncronas. Los métodos que modifican estado devuelven `None`; no los encadenes como constructores de respuestas.
+
+| Método | Significado |
 | --- | --- |
-| `session.started` | Propiedad booleana. Una sesión nueva sigue inactiva al leer una clave ausente. La primera escritura la activa. Una sesión recuperada del almacén ya está activa. |
-| `get(key, default=None)` | Lee la clave exacta; devuelve `default` si no existe. |
-| `put(key, value)` | Guarda un valor. Activa la sesión si aún no estaba iniciada. |
-| `has(key)` | Comprueba que la clave exista, incluso si su valor es `None`. |
-| `forget(key)` | Elimina una clave; no hace nada si no existe. |
-| `clear()` | Vacía los datos, incluidas las bolsas internas; conserva el identificador. |
-| `all()` | Devuelve una copia superficial del diccionario, incluidas las claves internas. |
+| `get(key, default=None)` | Leer la clave exacta o el valor predeterminado. |
+| `put(key, value)` | Guardar un valor cambiado y activar el estado perezoso cuando corresponda. |
+| `has(key)` | Comprobar presencia, incluso con un valor `None`. |
+| `forget(key)` | Eliminar esa clave si existe. |
+| `all()` | Copiar el mapping exterior, incluidos valores del framework. |
+| `clear()` | Eliminar todos los valores sin solicitar revocar el identificador. |
 
-Las claves se consultan literalmente: `get("draft.subject")` no navega dentro de un diccionario almacenado como `"draft"`. Accede primero al valor correspondiente.
-
-Para actualizar una colección, copia los datos, realiza los cambios y vuelve a escribirlos con `put`. Así el cambio queda explícito:
+Para comprobar solo el estado, ejecuta este fragmento dentro del `handle()` de un comando existente. Este objeto propio no sustituye la sesión de una petición ni usa cookies o persiste en un backend:
 
 ```python
-from orionis.http import RedirectResponse, response
-from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
+from orionis.session.session import Session as SessionState
 
-
-class WizardController(BaseController):
-    async def advance(self, session: ISession) -> RedirectResponse:
-        wizard = dict(session.get("wizard", {}))
-        wizard["step"] = 2
-        session.put("wizard", wizard)
-        return response.redirect("/wizard/step-two", 303)
-
-    async def restart(self, session: ISession) -> RedirectResponse:
-        session.forget("wizard")
-        return response.redirect("/wizard", 303)
+state = SessionState()
+assert state.id is None
+assert not state.started
+assert state.get("locale", "en") == "en"
+state.put("selection", None)
+assert state.has("selection")
+state.put("draft", {"subject": "Start"})
+assert state.get("draft.subject") is None
+snapshot = state.all()
+assert snapshot["draft"] is state.get("draft")
+selected = state.get("selection")
+state.forget("selection")
+assert selected is None
+assert not state.has("selection")
+state.setPreviousUrl("/sessions/draft")
+assert state.getPreviousUrl() == "/sessions/draft"
+state.clear()
+assert state.all() == {}
+assert state.id is not None
+assert not state.invalidated
 ```
 
-`put` con un valor igual al existente no marca cambios nuevos. `all()` no duplica las colecciones internas: modificar un diccionario anidado también modifica el objeto que mantiene la sesión. Para consultar o devolver datos, selecciona las claves de tu aplicación; no expongas todo `all()` porque puede contener identidad, tokens y bolsas internas.
+Las claves son literales: `get("draft.subject")` no recorre el diccionario guardado bajo `draft`. `all()` es superficial y su diccionario anidado sigue compartido. Para actualizar una colección, cópiala, cambia sus valores y entrega el reemplazo a `put()`. Escribir un valor igual no marca un cambio nuevo; los valores mutables pueden requerir persistencia conservadora. No devuelvas `all()` desde un endpoint: puede contener CSRF, autenticación, navegación y bolsas flash.
 
-`clear()` no equivale a cerrar una sesión: elimina también datos de autenticación y CSRF, pero no solicita borrar su cookie. Para finalizarla utiliza `invalidate()`; para cambiar su identificador conservando datos utiliza `regenerate()`. Consulta [Configuración y ciclo de vida](/es/sessions/configuration-and-security).
+Orionis 1.16.0 **no tiene `pull()` nativo**. Para una clave de aplicación, `get()` seguido de `forget()` expresa leer y eliminar dentro de la petición, como arriba. No es una operación atómica entre peticiones concurrentes ni sirve como prueba de seguridad de un solo uso. `clear()` elimina también datos CSRF y de autenticación, pero no expira la cookie. Utiliza `Auth.logout()` para un logout autenticado y consulta [rotación e invalidación](/es/sessions/configuration-and-security) antes de manipular el ciclo de sesión.
 
 ## Datos flash: esta petición y la siguiente
 
-`flash(key, value)` permite leer un dato durante la petición que lo escribe y durante **la siguiente petición que cargue esa sesión**. Después caduca. Leerlo no lo consume; el avance entre peticiones determina su duración.
+`flash(key, value)` deja leer un valor durante la petición actual y **la siguiente petición que inicie esa sesión**. Otra posterior lo elimina. Leer con `getFlash()` no lo consume y `get()` no busca en flash. Una llamada AJAX a una ruta WEB u otra página WEB puede ser esa siguiente petición; flash no pertenece a una URL de destino concreta.
 
-`getFlash(key, default=None)` lee esos valores; `get(key)` consulta el estado normal y no busca dentro de las bolsas flash:
+Crea `app/http/controllers/session_notice_controller.py`:
 
 ```python
-from orionis.http import JSONResponse, RedirectResponse, response
+from orionis.http import HTMLResponse, RedirectResponse, response
 from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
+from orionis.session.contracts import ISession
 
 
-class NoticeController(BaseController):
+class SessionNoticeController(BaseController):
+    """Demonstrate one-request notices and an explicit extra redirect."""
+
+    async def show(self) -> HTMLResponse:
+        """
+        Render the notice page and its CSRF-protected forms.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML showing the current flash value when present.
+        """
+        return await response.view(
+            "sessions.notice", current_notice=None,
+            headers={"Cache-Control": "no-store, private"},
+        )
+
     async def publish(self, session: ISession) -> RedirectResponse:
+        """
+        Flash a notice and redirect to its next-request display.
+
+        Parameters
+        ----------
+        session : ISession
+            Session bound to the current WEB request.
+
+        Returns
+        -------
+        RedirectResponse
+            Redirect to the notice page.
+        """
         session.flash("notice", "Changes saved.")
-        return response.redirect("/notices", 303)
+        return response.redirect("/sessions/notices", 303)
 
-    async def show(self, session: ISession) -> JSONResponse:
-        return response.json({
-            "notice": session.getFlash("notice"),
-        })
-```
+    async def viaReview(self, session: ISession) -> RedirectResponse:
+        """
+        Prepare a notice for a two-redirect workflow.
 
-Si `publish` genera la redirección, el primer GET a `/notices` recibe `"Changes saved."`; un segundo GET recibe `None`. Un valor nuevo con la misma clave tiene prioridad sobre el heredado de la petición anterior. Guarda con `put` los valores que deban durar más de ese recorrido.
+        Parameters
+        ----------
+        session : ISession
+            Session bound to the current WEB request.
 
-También puedes adjuntar el aviso a una respuesta con `withFlash("notice", "...")`. El middleware lo escribe en la sesión al procesar la respuesta; no es necesario llamar además a `session.flash`.
+        Returns
+        -------
+        RedirectResponse
+            Redirect to the intermediate review action.
+        """
+        session.flash("notice", "Changes saved through review.")
+        return response.redirect("/sessions/notices/continue", 303)
 
-## Formulario completo: borrador, errores y redirección
+    async def continueNotice(self, session: ISession) -> RedirectResponse:
+        """
+        Carry one known notice across an additional redirect.
 
-Este ejemplo guarda un borrador en la sesión del navegador. Al faltar el asunto vuelve al formulario con los campos y el error; al guardar o descartar muestra un aviso una sola vez.
+        Parameters
+        ----------
+        session : ISession
+            Session bound to the current WEB request.
 
-Crea `app/http/controllers/draft_controller.py`:
+        Returns
+        -------
+        RedirectResponse
+            Redirect after flashing the selected notice again.
+        """
+        notice = session.getFlash("notice")
+        if notice is not None:
+            session.flash("notice", notice)
+        return response.redirect("/sessions/notices", 303)
 
-```python
-from orionis.http import HTMLResponse, RedirectResponse, Request, response
-from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
+    async def current(self) -> HTMLResponse:
+        """
+        Render a message without storing it in the session.
 
-
-class DraftController(BaseController):
-    def __init__(self, session: ISession) -> None:
-        self._session = session
-
-    async def edit(self) -> HTMLResponse:
-        draft = self._session.get("draft", {"subject": "", "body": ""})
-        return await response.view("draft.edit", draft=draft)
-
-    async def save(self, request: Request) -> RedirectResponse:
-        payload = await request.formUrlEncoded()
-        values = {
-            "subject": str(payload.get("subject", "")).strip(),
-            "body": str(payload.get("body", "")),
-        }
-
-        if not values["subject"]:
-            return (
-                response.redirect("/draft", 303)
-                .withInput(values)
-                .withErrors({"subject": "Enter a subject."})
-            )
-
-        self._session.put("draft", values)
-        return response.redirect("/draft", 303).withFlash(
-            "notice", "Draft saved.",
-        )
-
-    async def discard(self) -> RedirectResponse:
-        self._session.forget("draft")
-        return response.redirect("/draft", 303).withFlash(
-            "notice", "Draft discarded.",
+        Returns
+        -------
+        HTMLResponse
+            HTML containing a message scoped to this rendering only.
+        """
+        return await response.view(
+            "sessions.notice", current_notice="Preview only.",
+            headers={"Cache-Control": "no-store, private"},
         )
 ```
 
-Registra las acciones en `routes/web.py`:
+Añade sus rutas:
 
 ```python
-from app.http.controllers.draft_controller import DraftController
+from app.http.controllers.session_notice_controller import SessionNoticeController
 from orionis.support.facades import Route
 
-Route.get("/draft", [DraftController, "edit"])
-Route.post("/draft", [DraftController, "save"])
-Route.post("/draft/discard", [DraftController, "discard"])
+
+Route.group(prefix="/sessions/notices", routes=[
+    Route.get("", [SessionNoticeController, "show"]),
+    Route.post("", [SessionNoticeController, "publish"]),
+    Route.post("/via-review", [SessionNoticeController, "viaReview"]),
+    Route.get("/continue", [SessionNoticeController, "continueNotice"]),
+    Route.get("/current", [SessionNoticeController, "current"]),
+])
 ```
 
-Crea `resources/views/draft/edit.html`:
+Crea `resources/views/sessions/notice.html`:
 
-```html
+```jinja
 <!doctype html>
 <html lang="en">
-<head>
-    <meta charset="utf-8">
-    <title>Session draft</title>
-</head>
+<head><meta charset="utf-8"><title>Session notices</title></head>
 <body>
-    <h1>Session draft</h1>
-
-    {% if flash("notice") %}
-        <p role="status">{{ flash("notice") }}</p>
-    {% endif %}
-
-    <form method="post" action="/draft">
-        {% csrf %}
-
-        <label for="subject">Subject</label>
-        <input
-            id="subject"
-            name="subject"
-            value="{{ old('subject', draft.subject) }}"
-        >
-        {% if errors.has("subject") %}
-            <p role="alert">{{ errors.first("subject") }}</p>
-        {% endif %}
-
-        <label for="body">Body</label>
-        <textarea id="body" name="body">{{ old("body", draft.body) }}</textarea>
-
-        <button type="submit">Save draft</button>
-    </form>
-
-    <form method="post" action="/draft/discard">
-        {% csrf %}
-        <button type="submit">Discard draft</button>
-    </form>
+  <h1>Session notices</h1>
+  {% if flash("notice") %}
+    <p role="status">{{ flash("notice") }}</p>
+  {% endif %}
+  {% if current_notice %}<p>{{ current_notice }}</p>{% endif %}
+  <form method="post" action="/sessions/notices">
+    {% csrf %}
+    <button type="submit">Publish notice</button>
+  </form>
+  <form method="post" action="/sessions/notices/via-review">
+    {% csrf %}
+    <button type="submit">Publish through review</button>
+  </form>
 </body>
 </html>
 ```
 
-Abre `/draft` antes de enviar el formulario: el GET prepara la sesión y el token CSRF que se enviará con el POST. La respuesta HTTP 303 solicita después un GET, por lo que actualizar la página no vuelve a enviar el formulario. El borrador sobrevive a nuevas peticiones mientras la sesión siga vigente; los errores, los campos anteriores y el aviso son flash.
+Abre primero `/sessions/notices` para obtener la cookie y el CSRF del formulario. Al pulsar **Publish notice**, el POST recibe `303` y la página `200` de destino muestra `Changes saved.`. Actualiza ese GET: el aviso desaparece. La plantilla consulta flash dos veces, en la condición y en la salida; leer no consume el valor.
 
-La validación del ejemplo comprueba únicamente que exista el asunto. Para validar tipos y reglas de un payload utiliza [schemas de validación](/es/validation/controllers-and-http).
+**Publish through review** añade un `303` intermedio mediante `/sessions/notices/continue`. Esa acción lee un aviso conocido y vuelve a llamar a `flash()` antes de redirigir. Sin esa escritura explícita, la página final llegaría demasiado tarde para mostrar el flash original. Actualizar la página final sigue eliminándolo.
+
+| Operación conocida | Comportamiento nativo de Orionis |
+| --- | --- |
+| `flash()` | Disponible ahora y en la siguiente petición de sesión. Un valor nuevo de la misma clave tiene prioridad sobre el heredado. |
+| `now()` | No está implementado. Pasa `current_notice` como contexto de vista para un mensaje de esa renderización, como hace `/sessions/notices/current`. |
+| `keep()` / `reflash()` | No están implementados. Vuelve a flashear valores conocidos seleccionados en la petición intermedia; no leas ni alteres bolsas flash privadas. |
+
+`withFlash("notice", message)` en una redirección es la comodidad equivalente de respuesta: el middleware lo escribe antes de persistir. No llames además a `session.flash()` para la misma respuesta. Flash es estado temporal de presentación, no una cola duradera ni almacenamiento permanente de dominio.
+
+## Formulario completo: borrador, errores y redirección
+
+Este flujo guarda deliberadamente dos campos de texto sin secretos. Admite **validación explícita** e **inyección automática del schema** con las mismas reglas y la misma lista acotada de campos permitidos para old input. No guarda un modelo en base de datos.
+
+### Declarar el formulario y su política de datos anteriores
+
+Crea `app/http/schemas/session_draft.py`:
+
+```python
+from orionis.schemas import Schema
+from orionis.schemas.constraints import MaxLength, MinLength, Pattern
+from orionis.schemas.fields import Field
+
+_SUBJECT_LIMIT = 120
+_BODY_LIMIT = 2000
+
+
+class SessionDraftInput(Schema):
+    """Validate the two text fields accepted by the session draft form."""
+
+    subject: Field[
+        str,
+        MinLength(1, message="Enter a subject."),
+        MaxLength(_SUBJECT_LIMIT),
+        Pattern(r"\S", message="Enter a nonblank subject."),
+    ]
+    body: Field[str, MaxLength(_BODY_LIMIT)] = ""
+
+
+def old_draft_input(values: dict[str, object]) -> dict[str, str]:
+    """
+    Select bounded text fields safe to repopulate in this form.
+
+    Parameters
+    ----------
+    values : dict[str, object]
+        Submitted fields considered for safe form repopulation.
+
+    Returns
+    -------
+    dict[str, str]
+        Allowlisted subject and body values without unrelated submitted fields.
+    """
+    limits = {"subject": _SUBJECT_LIMIT, "body": _BODY_LIMIT}
+    return {
+        field: value[:limit]
+        for field, limit in limits.items()
+        if isinstance(value := values.get(field), str)
+    }
+```
+
+El asunto necesita 1–120 caracteres y al menos uno que no sea espacio; el cuerpo es texto opcional de hasta 2000 caracteres. El comportamiento habitual del schema ignora campos adicionales, incluido `_csrf` del formulario; el controlador guarda solo valores declarados. `old_draft_input()` selecciona por separado `subject` y `body` de tipo texto y limita sus longitudes. Los nombres repetidos llegan como listas y no superan el requisito de cadena del schema; tampoco se copian a old input.
+
+Crea `app/http/controllers/session_draft_controller.py`:
+
+```python
+from app.http.schemas.session_draft import SessionDraftInput, old_draft_input
+from orionis.http import HTMLResponse, RedirectResponse, Request, response
+from orionis.http.base import BaseController
+from orionis.schemas.exceptions import ValidationException
+from orionis.schemas.validator import Schema as Validator
+from orionis.session.contracts import ISession
+
+
+class SessionDraftController(BaseController):
+    """Store a small draft and choose an explicit form error policy."""
+
+    def __init__(self, session: ISession) -> None:
+        """
+        Retain the current request session for draft actions.
+
+        Parameters
+        ----------
+        session : ISession
+            Session bound to the current WEB request.
+
+        Returns
+        -------
+        None
+            Store the injected session dependency.
+        """
+        self._session = session
+
+    async def edit(self) -> HTMLResponse:
+        """
+        Render the saved draft and any flashed form feedback.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML form populated from stored state and old input.
+        """
+        draft = self._session.get("draft", {"subject": "", "body": ""})
+        return await response.view(
+            "sessions.draft", draft=draft,
+            headers={"Cache-Control": "no-store, private"},
+        )
+
+    async def save(self, request: Request) -> RedirectResponse:
+        """
+        Validate selected fields explicitly and redirect with safe feedback.
+
+        Parameters
+        ----------
+        request : Request
+            Current WEB request with session and CSRF state.
+
+        Returns
+        -------
+        RedirectResponse
+            Redirect with field errors or a successful save notice.
+        """
+        submitted = await request.data()
+        selected = {
+            field: submitted[field]
+            for field in ("subject", "body")
+            if field in submitted
+        }
+        try:
+            payload = await Validator.validate(selected, SessionDraftInput)
+        except ValidationException as error:
+            return (
+                response.redirect("/sessions/draft", 303)
+                .withInput(old_draft_input(submitted))
+                .withErrors(error)
+            )
+        return self._store(payload)
+
+    async def saveValidated(self, payload: SessionDraftInput) -> RedirectResponse:
+        """
+        Store the schema validated automatically before this action.
+
+        Parameters
+        ----------
+        payload : SessionDraftInput
+            Validated draft fields supplied by the validator.
+
+        Returns
+        -------
+        RedirectResponse
+            Redirect after saving the validated draft.
+        """
+        return self._store(payload)
+
+    def _store(self, payload: SessionDraftInput) -> RedirectResponse:
+        """
+        Persist only the draft fields accepted by the schema.
+
+        Parameters
+        ----------
+        payload : SessionDraftInput
+            Validated draft fields supplied by the validator.
+
+        Returns
+        -------
+        RedirectResponse
+            Redirect carrying a one-request success notice.
+        """
+        self._session.put("draft", {
+            "subject": payload.subject,
+            "body": payload.body,
+        })
+        return response.redirect("/sessions/draft", 303).withFlash(
+            "notice", "Draft saved.",
+        )
+
+    async def discard(self) -> RedirectResponse:
+        """
+        Remove this draft without clearing unrelated session values.
+
+        Returns
+        -------
+        RedirectResponse
+            Redirect carrying a one-request discard notice.
+        """
+        self._session.forget("draft")
+        return response.redirect("/sessions/draft", 303).withFlash(
+            "notice", "Draft discarded.",
+        )
+```
+
+`save()` selecciona los dos campos e invoca explícitamente `await Validator.validate(...)`, capturando únicamente un rechazo de validación. `saveValidated()` recibe un `SessionDraftInput` validado previamente por el contenedor; una entrada inválida no llega a esa acción. Ambos caminos correctos utilizan `_store()`, que guarda el borrador persistente y encola un aviso. El middleware de sesión lo persiste; no necesitas guardar la sesión explícitamente.
+
+### Mantener la lista permitida en la validación automática
+
+La validación WEB nativa normalmente redirige con errores y datos anteriores enviados tras filtrar seis nombres sensibles habituales. Ese filtrado **no es una lista general de campos permitidos ni una redacción recursiva**. Este formulario utiliza un pequeño middleware de ruta para conservar únicamente sus campos seguros incluso cuando la validación automática falla antes del controlador. Crea `app/http/middleware/session_draft_errors.py`:
+
+```python
+from app.http.schemas.session_draft import old_draft_input
+from orionis.http import Request, Response, response
+from orionis.http.middleware import BaseMiddleware, NextCallable
+from orionis.schemas.exceptions import ValidationException
+
+
+class SessionDraftErrors(BaseMiddleware):
+    """Apply the draft allowlist when automatic validation rejects input."""
+
+    async def handle(self, request: Request, call_next: NextCallable) -> Response:
+        """
+        Return structured errors or safely repopulate the draft form.
+
+        Parameters
+        ----------
+        request : Request
+            Current WEB request with session and CSRF state.
+        call_next : NextCallable
+            Remaining route middleware and controller invocation.
+
+        Returns
+        -------
+        Response
+            Controller response, JSON validation errors, or an allowlisted redirect.
+        """
+        try:
+            return await call_next()
+        except ValidationException as error:
+            if request.wantsJson() or request.isAjax():
+                return response.json(error.error(), status_code=422)
+            return (
+                response.redirect("/sessions/draft", 303)
+                .withInput(old_draft_input(await request.data()))
+                .withErrors(error)
+            )
+```
+
+Captura solamente `ValidationException`. Los errores del navegador reciben el mismo `303` al formulario que la validación explícita; los errores JSON/AJAX reciben `422` sin flashear la entrada completa. Los fallos de lectura del body, rechazo CSRF, cancelación y almacenamiento mantienen su manejo propio. Es una política de aplicación para este formulario, no un cambio global de validación.
+
+Añade a `routes/web.py`:
+
+```python
+from app.http.controllers.session_draft_controller import SessionDraftController
+from app.http.middleware.session_draft_errors import SessionDraftErrors
+from orionis.support.facades import Route
+
+
+Route.get("/sessions/draft", [SessionDraftController, "edit"])
+Route.post("/sessions/draft", [SessionDraftController, "save"])
+Route.post(
+    "/sessions/draft/validated", [SessionDraftController, "saveValidated"],
+).middleware(SessionDraftErrors)
+Route.post("/sessions/draft/discard", [SessionDraftController, "discard"])
+```
+
+Crea `resources/views/sessions/draft.html`. El endpoint del botón de previsualización se añade en la sección siguiente; incorpora ese archivo y ruta antes de usarlo.
+
+```jinja
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Session draft</title></head>
+<body>
+  <h1>Session draft</h1>
+  {% if flash("notice") %}<p role="status">{{ flash("notice") }}</p>{% endif %}
+  {% if errors.any() %}
+    <p role="alert">{{ errors.first() }}</p>
+    <ul>
+      {% for field, messages in errors.all().items() %}
+        {% for message in messages %}<li>{{ field }}: {{ message }}</li>{% endfor %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <form method="post" action="/sessions/draft">
+    {% csrf %}
+    <label for="subject">Subject</label>
+    <input id="subject" name="subject" maxlength="120"
+           value="{{ old('subject', draft.subject) }}">
+    {% if errors.has("subject") %}<p>{{ errors.first("subject") }}</p>{% endif %}
+    <label for="body">Body</label>
+    <textarea id="body" name="body" maxlength="2000">{{ old("body", draft.body) }}</textarea>
+    {% for message in errors.get("body") %}<p>{{ message }}</p>{% endfor %}
+    <button type="submit">Save explicitly</button>
+    <button type="submit" formaction="/sessions/draft/validated">Save by injection</button>
+    <button type="submit" formaction="/sessions/draft/preview">Preview an error</button>
+  </form>
+  <form method="post" action="/sessions/draft/discard">
+    {% csrf %}
+    <button type="submit">Discard draft</button>
+  </form>
+  {% set current_session = session() %}
+  {% if current_session %}<p>Saved draft: {{ current_session.has("draft") }}</p>{% endif %}
+</body>
+</html>
+```
+
+### Ejecutar el formulario de principio a fin
+
+1. Abre `/sessions/draft`: responde `200`, inicialmente sin valores y con campos ocultos `_csrf`. El navegador conserva la cookie de sesión automáticamente.
+2. Escribe texto en el cuerpo y deja vacío el asunto. **Save explicitly** envía a `/sessions/draft`, recibe `303` y el siguiente GET muestra los errores y el cuerpo enviado. Actualiza otra vez: errores y valores anteriores desaparecen porque eran flash; el borrador guardado no cambió.
+3. Envía `Release notes` y un cuerpo corto. La página `200` de destino muestra `Draft saved.` y el texto guardado. Actualiza: desaparece el aviso, pero el borrador continúa.
+4. Prueba campos vacíos o repetidos con **Save by injection**. El schema los rechaza antes de ejecutar `saveValidated()`; el middleware de ruta repuebla el formulario de forma segura. Una entrada válida se guarda mediante el mismo `_store()`.
+5. Pulsa **Discard draft**. Su POST elimina solamente `draft`, recibe `303` y la página siguiente queda vacía con `Draft discarded.`. Las otras preferencias de sesión permanecen.
+
+Para validar como JSON/AJAX, envía POST a `/sessions/draft/validated` con `Accept: application/json`, la misma cookie y el `X-CSRF-Token` actual y un asunto inválido. Recibirás `422` con `message` y `errors` agrupados. Un CSRF ausente o de otra sesión recibe `419` antes de validar; corregir los campos no repara una cookie ausente. Estos POST siguen siendo peticiones WEB aunque su respuesta sea JSON.
 
 ### Qué conserva cada método
 
-| Escritura | Lectura en Python | Lectura en la plantilla |
+| Escritura | Lectura en Python | Lectura en plantilla |
 | --- | --- | --- |
-| `session.put("draft", values)` | `session.get("draft")` | `session().get("draft")` |
-| `session.flash("notice", message)` o `withFlash(...)` | `session.getFlash("notice")` | `flash("notice")` |
-| `session.flashInput(values)` o `withInput(values)` | `session.getOldInput("subject", "")` | `old("subject", "")` |
-| `session.flashErrors(errors)` o `withErrors(errors)` | `session.getErrors()` | `errors.first("subject")` |
+| `put("draft", values)` | `get("draft")` | `session().get("draft")` |
+| `flash("notice", message)` o `withFlash(...)` | `getFlash("notice")` | `flash("notice")` |
+| `flashInput(values)` o `withInput(values)` | `getOldInput("subject", "")` | `old("subject", "")` |
+| `flashErrors(errors)` o `withErrors(errors)` | `getErrors()` | `errors.first("subject")` |
 
-`withInput` recibe explícitamente un mapping de campos; no lee todo el request por su cuenta. La implementación excluye las claves de primer nivel `_csrf`, `csrf_token`, `current_password`, `new_password`, `password` y `password_confirmation`. Para secretos con otros nombres o estructuras anidadas, selecciona los campos permitidos antes de guardarlos, como hace el ejemplo con `subject` y `body`.
+También puedes comprobar estos métodos directos con estado aislado; cada campo flasheado se selecciona explícitamente:
 
-`withErrors` y `flashErrors` aceptan mappings o excepciones de validación compatibles. Una cadena se normaliza a una lista de mensajes; también puedes pasar listas. Las escrituras repetidas de input o errores en la misma petición combinan campos y reemplazan el valor de una clave repetida.
+```python
+from orionis.session.session import Session as SessionState
 
-Los helpers consultan la sesión de la petición. Jinja espera sus operaciones asíncronas automáticamente: no escribas `await` dentro de la plantilla. Si necesitas otras formas de mostrar los errores:
-
-```html
-{% if errors.any() %}
-    <p>{{ errors.first() }}</p>
-
-    <ul>
-        {% for field, messages in errors.all().items() %}
-            {% for message in messages %}
-                <li>{{ field }}: {{ message }}</li>
-            {% endfor %}
-        {% endfor %}
-    </ul>
-{% endif %}
-
-{% for message in errors.get("subject") %}
-    <p>{{ message }}</p>
-{% endfor %}
-
-{% set current_session = session() %}
-{% if current_session %}
-    <p>Current locale: {{ current_session.get("locale", "es") }}</p>
-{% endif %}
+state = SessionState()
+state.flashInput({"subject": "Release notes"})
+state.flashInput({"body": "Short public draft"})
+state.flashErrors({"subject": "Review this subject."})
+assert state.getOldInput("subject") == "Release notes"
+assert state.getOldInput("body") == "Short public draft"
+assert state.getOldInput("password") is None
+assert state.getErrors() == {"subject": ["Review this subject."]}
+state.flash("notice", "Ready for review.")
+assert state.getFlash("notice") == "Ready for review."
+assert state.get("notice") is None
 ```
 
-`old` devuelve `""` cuando el resultado y su valor predeterminado son `None`. `errors` expone `all()`, `any()`, `has(field)`, `get(field)` y `first(field=None)`. Sin sesión activa, `session()` devuelve `None`, `flash` y `old` usan sus valores predeterminados y la bolsa de errores está vacía. Eso permite consultar los helpers, pero no habilita persistencia en rutas API.
+`withInput()` utiliza el mapping que entregas; no recopila el request por sí solo. Su filtro integrado elimina exactamente estos nombres de primer nivel y distingue mayúsculas: `_csrf`, `csrf_token`, `current_password`, `new_password`, `password` y `password_confirmation`. No cubre un secreto llamado `api_key`, `Password` o anidado en otro objeto. La lista permitida del ejemplo excluye campos ajenos en lugar de confiar en ese filtro. Tampoco pongas secretos dentro del texto de borrador permitido.
+
+`flashErrors()` acepta un mapping o una excepción de validación compatible y normaliza mensajes a `dict[str, list[str]]`. Las escrituras repetidas de errores/input combinan campos de la petición actual y reemplazan el valor de una clave repetida. No los combinan con la bolsa de la petición anterior. Jinja espera automáticamente `errors.all()`, `any()`, `has()`, `get()` y `first()`; no escribas `await` de Python en expresiones de plantilla.
+
+`old()` devuelve `""` cuando el valor y su predeterminado son `None`. Sin sesión, el helper `session()` devuelve `None`, `old` y `flash` utilizan sus predeterminados y `errors` queda vacío; esas respuestas alternativas no activan persistencia en API. Consulta [validación](/es/validation/controllers-and-http) para las reglas y [globales de vistas](/es/views/globals) para los contratos de helpers.
 
 ## Volver a renderizar sin redirección
 
-Si decides responder con el formulario y HTTP 422 en la misma petición, añade input y errores al `PendingView` **antes de esperarlo**:
+A veces un formulario rechazado debe devolverse inmediatamente con HTTP `422`. Crea `app/http/controllers/session_draft_preview_controller.py`:
 
 ```python
+from app.http.schemas.session_draft import old_draft_input
 from orionis.http import HTMLResponse, Request, response
 from orionis.http.base import BaseController
 
 
-class DraftPreviewController(BaseController):
-    async def show(self, request: Request) -> HTMLResponse:
-        payload = await request.formUrlEncoded()
-        values = {
-            "subject": str(payload.get("subject", "")).strip(),
-            "body": str(payload.get("body", "")),
-        }
+class SessionDraftPreviewController(BaseController):
+    """Demonstrate feedback visible before a view has finished rendering."""
 
-        result = await (
-            response.view("draft.edit", draft={"subject": "", "body": ""})
+    async def show(self, request: Request) -> HTMLResponse:
+        """
+        Render current-request feedback without persisting the draft.
+
+        Parameters
+        ----------
+        request : Request
+            Current WEB request with session and CSRF state.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML validation preview with status 422 and immediately visible feedback.
+        """
+        values = old_draft_input(await request.data())
+        return await (
+            response.view(
+                "sessions.draft", draft={"subject": "", "body": ""},
+                headers={"Cache-Control": "no-store, private"},
+            )
             .withInput(values)
             .withErrors({"subject": "Review the subject before saving."})
             .withFlash("notice", "The draft has not been saved.")
+            .withStatusCode(422)
         )
-        result.status_code = 422
-        return result
 ```
 
-`response.view(...)` y `View.make(...)` preparan un `PendingView`. Sus métodos de flash escriben en la sesión **antes de renderizar**: `old`, `errors` y `flash` ya reciben esos valores en el HTML actual. También permanecerán disponibles durante la siguiente petición de esa sesión.
+Añade el endpoint a `routes/web.py`:
 
-En cambio, `response.redirect(...).withInput(...)` y las demás respuestas ya construidas encolan los datos para que el middleware los aplique después de la acción. Añadir `withErrors` a un `HTMLResponse` cuyo HTML ya se generó no vuelve a renderizarlo. Consulta [vistas y respuestas HTML](/es/views/rendering-templates).
+```python
+from app.http.controllers.session_draft_preview_controller import (
+    SessionDraftPreviewController,
+)
+from orionis.support.facades import Route
+
+
+Route.post("/sessions/draft/preview", [SessionDraftPreviewController, "show"])
+```
+
+Pulsa **Preview an error** en el formulario. Recibirás `422` con los valores seguros enviados, el error de revisión y `The draft has not been saved.` en **esa misma respuesta**. El borrador persistente no cambia.
+
+`response.view(...)` y `View.make(...)` devuelven un `PendingView`. Adjunta los datos **antes de esperarlo**: estos métodos escriben flash antes de renderizar y `old`, `errors` y `flash` pueden leerlo ya. Esos valores también permanecen durante la siguiente petición de sesión; no equivale a `now()`. Para un mensaje exclusivo de esa renderización, pasa contexto normal de vista como `current_notice` del ejemplo anterior.
+
+En cambio, los datos adjuntos a una redirección/respuesta ya construida quedan encolados para el middleware después de la acción. Añadir `withErrors()` a HTML ya renderizado no regenera ese HTML. Consulta [vistas y respuestas HTML](/es/views/rendering-templates).
 
 ## Página anterior
 
-Con `track_previous_url=True`, el middleware recuerda automáticamente la URL de las navegaciones GET o HEAD con respuesta 200–299, excluyendo AJAX y peticiones que solicitan JSON. Un POST o una redirección no reemplazan esa página.
+Con `track_previous_url=True`, el middleware recuerda navegaciones GET/HEAD 2xx, excluyendo AJAX y peticiones que soliciten JSON. Guarda `request.url`. POST, redirecciones y errores no la reemplazan; navegar a otra página WEB sí lo hace. Ese seguimiento escribe estado aunque el controlador únicamente lea datos.
 
-Desde una acción puedes consultarla con `session.getPreviousUrl("/settings")` y establecerla explícitamente con `session.setPreviousUrl(url)`. Es un dato de navegación, no un validador del destino: utiliza una ruta conocida para tus redirecciones o valida cualquier URL proporcionada por el cliente.
+`getPreviousUrl(default)` consulta ese valor y `setPreviousUrl(url)` lo escribe; el setter no valida el destino. La validación automática de navegador nativa utiliza el historial registrado, un referrer local/del mismo origen y después la URL actual. Este tutorial redirige deliberadamente a la ruta conocida `/sessions/draft`, de modo que otra página no cambie dónde aparecen sus errores. No confíes en URLs arbitrarias proporcionadas por el cliente como destino.
 
-Para elegir dónde persisten estos datos y cómo se comportan las peticiones simultáneas, continúa con [Almacenamiento](/es/sessions/stores-and-concurrency).
+Continúa con [configuración y ciclo de vida](/es/sessions/configuration-and-security) y [almacenamiento y concurrencia](/es/sessions/stores-and-concurrency). Otro navegador o conjunto de cookies tiene estado independiente. Ni flash ni una secuencia de `get`/`put` combina escrituras concurrentes o proporciona una transacción de aplicación.

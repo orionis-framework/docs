@@ -7,6 +7,8 @@ lastUpdated: false
 
 This reference complements the usage guides. Submit work through [the facade or `IQueueManager`](/en/queues/manager-and-injection); drivers provide the storage interface used by the worker.
 
+Only `BaseJob`, `JobContext`, `JobEnvelope` and `PendingDispatch` are exported from `orionis.queues`. Import `Queue` from `orionis.support.facades`, and `ReservedJob` / `FailedJob` from their defining entity modules. Signatures on this page are reference declarations, not runnable application functions. For complete commands using these helpers and injected services, see [configuration](/en/queues/configuration#validate-settings-in-the-application) and [injection](/en/queues/manager-and-injection#facade).
+
 <a id="contracts"></a>
 
 ## Contract map
@@ -21,6 +23,7 @@ This reference complements the usage guides. Submit work through [the facade or 
 | `IFailedJobRepository` | `DatabaseFailedJobRepository`: [recording, querying, and deletion](/en/queues/failures-and-retries#failed-repository). |
 
 Contracts live under `orionis.queues.contracts`, in the `manager`, `job`, `serializer`, `driver`, `worker`, and `failed_repository` modules, respectively. Guide signatures describe the implementations. The manager contract annotates `worker()` with `IWorker`; its concrete implementation returns `Worker`. The repository has naming and annotation differences detailed [in its reference](/en/queues/failures-and-retries#failed-repository).
+
 
 ## Driver construction
 
@@ -52,7 +55,7 @@ Durability and reservation behavior differ: see [`sync`](/en/queues/drivers-and-
 
 ## Store: push()
 
-```python
+```text
 async def push(self, envelope: JobEnvelope, delay: float = 0) -> str: ...
 ```
 
@@ -66,7 +69,7 @@ To construct valid envelopes, see [`JobEnvelope`](/en/queues/jobs-and-dispatch#j
 
 ## Reserve: reserve()
 
-```python
+```text
 async def reserve(
     self, queues: tuple[str, ...], retry_after: float,
 ) -> ReservedJob | None: ...
@@ -80,7 +83,7 @@ Database rejects reservation inside an active transaction on the connection in t
 
 ## Release: release()
 
-```python
+```text
 async def release(self, reserved: ReservedJob, delay: float = 0) -> bool: ...
 ```
 
@@ -92,7 +95,7 @@ Inside a job, use [`JobContext.release()`](/en/queues/failures-and-retries#job-c
 
 ## Acknowledge: delete()
 
-```python
+```text
 async def delete(self, reserved: ReservedJob) -> bool: ...
 ```
 
@@ -104,40 +107,21 @@ During normal execution, the worker automatically acknowledges a successful job.
 
 ## Count: size()
 
-```python
+```text
 async def size(self, queue: str) -> int: ...
 ```
 
 Counts every message in the channel, including delayed and reserved ones. Database creates its schema if needed and queries the table; Redis counts the payload hash. This is not a ready-message-only query, and its value is not guaranteed to remain stable while other processes work. Sync returns zero.
 
-```python
-from orionis.support.facades import Queue
-
-
-async def queue_size() -> int:
-    driver = await Queue.connection("database")
-    return await driver.size("records")
-```
-
 <a id="driver-clear"></a>
 
 ## Clear: clear()
 
-```python
+```text
 async def clear(self, queue: str) -> int: ...
 ```
 
 Removes every message in the channel and returns the count: ready, delayed, and **active reservations as well**. It does not stop code already executing; that consumer may complete an external effect and then fail to acknowledge it. Failure repository records are not deleted. Sync returns zero.
-
-```python
-from orionis.support.facades import Queue
-
-
-async def clear_stopped_queue() -> int:
-    # Run after consumers for this channel have stopped.
-    driver = await Queue.connection("database")
-    return await driver.clear("records")
-```
 
 Channel names must be valid. Redis modification operations use scripts and translate storage failures; Database may propagate SQL errors. The [`queue:clear` command](/en/queues/workers#command-clear) exposes this operation through the console.
 
@@ -145,7 +129,7 @@ Channel names must be valid. Redis modification operations use scripts and trans
 
 ## Close: close()
 
-```python
+```text
 async def close(self) -> None: ...
 ```
 
@@ -155,21 +139,11 @@ Sync requests a stop for its internal worker. Database resets its schema-ready f
 
 ## SQL eligibility predicates
 
-```python
+```text
 def eligible_clauses(queue: str, now: float) -> list[WhereClause]: ...
 ```
 
 This function from `orionis.queues.drivers.database` builds filters for the channel, `available_at <= now`, and an absent or expired reservation. Returns ORM planning objects; it does not execute SQL, acquire a reservation, or validate arguments itself. It is a helper for the plan used by Database, rather than a filter to add to business tables.
-
-```python
-from orionis.queues.drivers.database import eligible_clauses
-from orionis.queues.functions import current_time
-
-
-def inspect_eligibility() -> int:
-    clauses = eligible_clauses("records", current_time())
-    return len(clauses)
-```
 
 ## Schemas and entities
 
@@ -181,52 +155,31 @@ Data contracts are [`JobEnvelope`](/en/queues/jobs-and-dispatch#job-envelope), [
 
 ## Validate names
 
-```python
+```text
 def validate_name(value: str, label: str) -> str: ...
 ```
 
 From `orionis.queues.functions`. Accepts an ASCII name of 1–128 characters, starting with a letter or digit and continuing with letters, digits, `_`, `.`, or `-`. Preserves case and does not trim spaces. `label` identifies the field in an error; invalid input raises `QueueConfigurationError`.
 
-```python
-from orionis.queues.functions import validate_name
-
-channel = validate_name("reports.email", "queue")
-```
-
 <a id="helper-validate-seconds"></a>
 
 ## Validate seconds
 
-```python
+```text
 def validate_seconds(value: float, label: str, *, positive: bool = False) -> float: ...
 ```
 
 Accepts finite `int` or `float` values, excludes `bool`, and returns `float`. Zero is allowed by default; `positive=True` requires a value greater than zero. Numeric strings are not accepted. Invalid values raise `QueueConfigurationError`.
 
-```python
-from orionis.queues.functions import validate_seconds
-
-delay = validate_seconds(5, "delay")
-lease = validate_seconds(90.0, "retry_after", positive=True)
-```
-
 <a id="helper-current-time"></a>
 
 ## Get epoch time
 
-```python
+```text
 def current_time() -> float: ...
 ```
 
 Uses the application's `DateTime.now().timestamp()` and returns epoch seconds. Used for availability, expiration, and retry policies; it is neither a monotonic clock nor a duration. Run it with framework services initialized.
-
-```python
-from orionis.queues.functions import current_time
-
-
-def retry_deadline() -> float:
-    return current_time() + 300.0
-```
 
 <a id="queue-types"></a>
 
@@ -263,18 +216,21 @@ Not every external error becomes `QueueError`: SQL, validation, and job exceptio
 
 ## Native provider
 
-```python
+```text
 def register(self) -> None: ...
 async def boot(self) -> None: ...
 ```
 
 These methods on `orionis.queues.provider.QueueProvider` register `IQueueManager` and `IJobSerializer` as singletons. During `boot()`, it discovers jobs, registers manager closure with `Lifespan.SHUTDOWN`, and pins the facade. An invalid job module may prevent startup; it is not hidden to let the consumer import arbitrary code from a message.
 
+
 ## Facade accessor
 
-```python
+```text
 @classmethod
 def getFacadeAccessor(cls) -> type[IQueueManager]: ...
 ```
 
 `Queue.getFacadeAccessor()` returns `IQueueManager`. This links the facade to the container; use service methods to submit work. Import `Queue` from `orionis.support.facades`.
+
+Custom adapters must implement the entire `IQueueDriver` contract and preserve envelope encoding, fencing tokens, active-lease checks, expiry and attempt counts. The stock `QueueManager` recognizes only `sync`, `database` and `redis`; it has no `extend()` registry. To replace manager behavior, bind an application implementation of `IQueueManager` through the project provider and implement all its abstract methods, including `migrate()` and `close()`. Merely adding a driver string or extra config field cannot register it.

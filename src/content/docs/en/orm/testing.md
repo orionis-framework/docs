@@ -5,371 +5,332 @@ editUrl: true
 lastUpdated: false
 ---
 
-Persistence tests should demonstrate results against an isolated database as well as in-memory behavior. This guide uses native TestCase, temporary SQLite, and named connections. Every model declares connection="documentation_tests" when defined; the default connection is never changed and real application migrations are not run.
+Use `orionis.test.TestCase`, the application-aware subclass of `unittest.IsolatedAsyncioTestCase`. Each method has an isolated loop, but the application and singleton services remain shared. There is **no automatic database rollback**, transaction, fixture refresh or per-method DI scope. These tests explicitly own temporary SQLite databases; they do not run real application migrations or change its default connection.
+
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
 
 ## Creating and running tests
 
-```shell
-orionis make:test database/database_reference
-python -B reactor make:test database/database_reference
-
-orionis test --start-dir tests/database --file-pattern test_database_reference.py --no-panel
-python -B reactor test --start-dir tests/database --file-pattern test_database_reference.py --no-panel
-```
-
-Each pair provides alternatives. make:test requires name and prepends test_ to the filename when absent; the example creates tests/database/test_database_reference.py. The stub extends orionis.test.TestCase and contains a skipped placeholder to replace with real assertions. Directories are created and existing files are never overwritten. Extra initializers are not required for subdirectory discovery.
-
-TestCase inherits unittest.IsolatedAsyncioTestCase and supports assertEqual, assertRaises, assertIsNone, and related assertions. Test methods can receive typed services through Application.invoke. **setUp/asyncSetUp/tearDown/asyncTearDown hooks receive no injection**; explicitly resolve services through Application inside hooks. Await asynchronous operations without asyncio.run inside tests or controllers.
-
-<a id="database-test-fixture"></a>
-
-## Complete Database and ORM module
-
-Replace the generated file with this module. Each test creates a fresh SQLite file, enables foreign keys, builds tables, and registers cleanup before use. addAsyncCleanup closes only documentation_tests before deleting its temporary directory; registered cleanup also runs when preparation fails later.
+This optional verification runs inside the existing application using its native runner; no overview migration, seeder or command must run first. Copy the complete helper `app/services/orm_relationship_demo.py` from [relationships](/en/orm/relationships#complete-example-models), plus the model, factory and `app/services/orm_factory_demo.py` from [factories](/en/orm/factories#complete-model-and-factory). They define every model, table, FK and default used below. No `User` model is assumed. Create this test module:
+### `tests/orm/test_orm_reference.py`
 
 ```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Any
+"""Verify ORM persistence using native application-aware test cases."""
+
+from app.models.factory_product import CONNECTION as FACTORY_CONNECTION, FactoryProduct
+from app.services.orm_factory_demo import factory_fixture
+from app.services.orm_relationship_demo import (
+    CONNECTION,
+    Player,
+    Profile,
+    Tag,
+    Team,
+    relation_fixture,
+)
+from database.factories.factory_product_factory import FactoryProductFactory
 from orionis.database import QueryException
-from orionis.database.contracts.connection_manager import IConnectionManager
-from orionis.orm import DateTime, Integer, MassAssignmentException, Model, String
-from orionis.orm.factories import Factory, Sequence
-from orionis.support.facades import Application, DB, Schema
+from orionis.database.contracts import IConnectionManager
+from orionis.orm.factories import FactoryPersistenceException, Sequence
+from orionis.support.facades import DB
 from orionis.test import TestCase
 
 
-CONNECTION = "documentation_tests"
+class TestOrmReference(TestCase):
+    """Check owned SQLite fixtures through the actual ORM and database driver."""
 
+    async def testCrudAndRelationships(self, manager: IConnectionManager) -> None:
+        """Verify model writes, dirty state and the four relationship kinds.
 
-class ReferenceTeam(Model):
-    table = "reference_teams"
-    connection = CONNECTION
-    timestamps = False
-    fillable = ("name",)
-    id = Integer().primary().autoIncrement()
-    name = String(120)
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected into this selected test method.
 
-    def profile(self):
-        return self.hasOne(ReferenceProfile, foreign_key="team_id")
+        Returns
+        -------
+        None
+            Assert the persisted records and their relationships.
+        """
+        async with relation_fixture(manager):
+            team = await Team.create({"name": "Orion"})
+            team.name = "Updated"
+            # Use the native Orionis TestCase assertion API.
+            self.assertTrue(team.isDirty("name"))  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertTrue(await team.save())  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertFalse(team.isDirty())  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual((await Team.findOrFail(team.id)).name, "Updated")  # noqa: PT009
+            await team.profile().create({"motto": "Build together"})
+            player = await team.players().create({"name": "Ada"})
+            tag = await Tag.create({"name": "Python"})
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await team.tags().attach(tag), 1)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual((await player.team()).id, team.id)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual((await team.profile()).motto, "Build together")  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await team.players().count(), 1)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual([row.id for row in await team.tags()], [tag.id])  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertTrue(await player.delete())  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertIsNone(await Player.find(player.id))  # noqa: PT009
 
-    def players(self):
-        return self.hasMany(ReferencePlayer, foreign_key="team_id")
+    async def testEagerCacheAndAbsence(self, manager: IConnectionManager) -> None:
+        """Verify cached collections and a loaded missing singular result.
 
-    def tags(self):
-        return self.belongsToMany(
-            ReferenceTag,
-            table="reference_tag_team",
-            foreign_pivot_key="team_id",
-            related_pivot_key="tag_id",
-        )
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected into this selected test method.
 
+        Returns
+        -------
+        None
+            Assert the loaded results without implicit serialization.
+        """
+        async with relation_fixture(manager):
+            team = await Team.create({"name": "Empty"})
+            loaded = await Team.withRelations("players", "profile", "tags").findOrFail(
+                team.id,
+            )
+            # Use the native Orionis TestCase assertion API.
+            self.assertTrue(loaded.relationLoaded("profile"))  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertIsNone(loaded.getRelation("profile"))  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(len(loaded.getRelation("players")), 0)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertNotIn("players", loaded.toDict())  # noqa: PT009
 
-class ReferenceProfile(Model):
-    table = "reference_profiles"
-    connection = CONNECTION
-    timestamps = False
-    fillable = ("team_id", "motto")
-    id = Integer().primary().autoIncrement()
-    team_id = Integer().foreign("reference_teams.id").unique()
-    motto = String(120)
+    async def testConstraintsAndScopedPivot(self, manager: IConnectionManager) -> None:
+        """Verify real foreign keys, unique profiles and parent-scoped detachment.
 
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected into this selected test method.
 
-class ReferencePlayer(Model):
-    table = "reference_players"
-    connection = CONNECTION
-    timestamps = False
-    fillable = ("team_id", "name")
-    id = Integer().primary().autoIncrement()
-    team_id = Integer().foreign("reference_teams.id").nullable()
-    name = String(120)
+        Returns
+        -------
+        None
+            Assert database failures and unaffected related records.
+        """
+        async with relation_fixture(manager):
+            first = await Team.create({"name": "First"})
+            second = await Team.create({"name": "Second"})
+            await first.profile().create({"motto": "One"})
+            # Use the native Orionis TestCase exception assertion API.
+            with self.assertRaises(QueryException):  # noqa: PT027
+                await first.profile().create({"motto": "Duplicate"})
+            # Use the native Orionis TestCase exception assertion API.
+            with self.assertRaises(QueryException):  # noqa: PT027
+                await Profile.create({"team_id": 999, "motto": "Missing parent"})
+            tag = await Tag.create({"name": "Shared"})
+            await first.tags().attach(tag)
+            await second.tags().attach(tag)
+            # Use the native Orionis TestCase exception assertion API.
+            with self.assertRaises(QueryException):  # noqa: PT027
+                await first.tags().attach(tag)
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await first.tags().detach(), 1)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await second.tags().count(), 1)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await Tag.count(), 1)  # noqa: PT009
 
-    def team(self):
-        return self.belongsTo(ReferenceTeam, foreign_key="team_id")
+    async def testTransactionRollback(self, manager: IConnectionManager) -> None:
+        """Roll back a team and child in the transaction's owning task.
 
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected into this selected test method.
 
-class ReferenceTag(Model):
-    table = "reference_tags"
-    connection = CONNECTION
-    timestamps = False
-    fillable = ("name",)
-    id = Integer().primary().autoIncrement()
-    name = String(80)
+        Returns
+        -------
+        None
+            Assert that neither write survives the propagated error.
+        """
+        async with relation_fixture(manager):
+            # Use the native Orionis TestCase exception assertion API.
+            with self.assertRaisesRegex(RuntimeError, "abort batch"):  # noqa: PT027
+                async with DB.transaction(CONNECTION):
+                    team = await Team.create({"name": "Rollback"})
+                    await team.players().create({"name": "Ada"})
+                    message = "abort batch"
+                    raise RuntimeError(message)
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await Team.count(), 0)  # noqa: PT009
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await Player.count(), 0)  # noqa: PT009
 
+    async def testFactoryRollbackAndVeto(self, manager: IConnectionManager) -> None:
+        """Verify an atomic factory failure and an explicit save veto.
 
-class ReferenceDocument(Model):
-    table = "reference_documents"
-    connection = CONNECTION
-    timestamps = False
-    soft_deletes = True
-    fillable = ("title", "status", "tenant_id")
-    id = Integer().primary().autoIncrement()
-    title = String(120).unique()
-    status = String(30)
-    tenant_id = Integer()
-    deleted_at = DateTime().nullable()
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected into this selected test method.
 
-    @staticmethod
-    def scopePublished(query):
-        query.where("status", "published")
-
-    @classmethod
-    def scopeForTenant(cls, query, tenant_id: int):
-        query.where("tenant_id", tenant_id)
-
-
-class ReferenceDocumentFactory(Factory[ReferenceDocument]):
-    model = ReferenceDocument
-
-    def definition(self) -> dict[str, Any]:
-        return {"title": self.fake.word(), "status": "draft", "tenant_id": 1}
-
-
-class TestDatabaseReference(TestCase):
-    async def asyncSetUp(self) -> None:
-        self._temporary = TemporaryDirectory()
-        self.addCleanup(self._temporary.cleanup)
-        self._manager = await Application.make(IConnectionManager)
-        await self._manager.disconnect(CONNECTION)
-        self._manager.addConnection(
-            CONNECTION,
-            {
-                "driver": "sqlite",
-                "database": str(Path(self._temporary.name) / "reference.sqlite"),
-                "prefix": "",
-                "foreign_key_constraints": "ON",
-            },
-        )
-        self.addAsyncCleanup(self._manager.disconnect, CONNECTION)
-        self._connection = self._manager.connection(CONNECTION)
-        schema = await Schema.connection(CONNECTION)
-        for model in (
-            ReferenceTeam, ReferenceProfile, ReferencePlayer,
-            ReferenceTag, ReferenceDocument,
-        ):
-            await schema.createFromModel(model)
-        async with schema.create("reference_tag_team") as table:
-            table.integer("team_id").foreign("reference_teams.id")
-            table.integer("tag_id").foreign("reference_tags.id")
-            table.primaryKey("team_id", "tag_id")
-        ReferenceDocument.flushEvents()
-        ReferenceDocument.removeGlobalScope("tenant")
-
-    async def asyncTearDown(self) -> None:
-        ReferenceDocument.flushEvents()
-        ReferenceDocument.removeGlobalScope("tenant")
-
-    async def testDependencyInjection(self, manager: IConnectionManager) -> None:
-        self.assertIs(manager, self._manager)
-        self.assertTrue(manager.hasConnection(CONNECTION))
-
-    async def testRawQueries(self) -> None:
-        result = await DB.table("reference_teams", connection=CONNECTION).insert(
-            {"name": "Platform"},
-        )
-        self.assertEqual(result.row_count, 1)
-        row = await DB.table("reference_teams", connection=CONNECTION).where(
-            "id", result.last_insert_id,
-        ).first()
-        self.assertEqual(row["name"], "Platform")
-
-    async def testModelCrudAndState(self) -> None:
-        team = ReferenceTeam({"name": "Original"})
-        self.assertTrue(team.isDirty("name"))
-        self.assertTrue(await team.save())
-        self.assertIsNotNone(team.id)
-        self.assertTrue(team.isClean())
-        team.name = "Updated"
-        self.assertTrue(await team.save())
-        self.assertTrue(team.wasChanged("name"))
-        self.assertEqual((await ReferenceTeam.find(team.id)).name, "Updated")
-        self.assertTrue(await team.delete())
-        self.assertIsNone(await ReferenceTeam.find(team.id))
-
-    async def testFilteringAndPagination(self) -> None:
-        await ReferenceTeam.create({"name": "Alpha"})
-        await ReferenceTeam.create({"name": "Beta"})
-        page = await ReferenceTeam.where("name", "like", "%a%").orderBy(
-            "id",
-        ).paginate(page=1, per_page=1)
-        self.assertEqual(page.total, 2)
-        self.assertEqual(len(page.items), 1)
-        self.assertTrue(page.hasNext)
-
-    async def testTransactionRollback(self) -> None:
-        with self.assertRaisesRegex(RuntimeError, "abort"):
-            async with self._connection.transaction():
-                await ReferenceTeam.create({"name": "Temporary"})
-                raise RuntimeError("abort")
-        self.assertEqual(await ReferenceTeam.count(), 0)
-
-    async def testExplicitRollback(self) -> None:
-        await self._connection.begin()
-        try:
-            await ReferenceTeam.create({"name": "Temporary"})
-        finally:
-            await self._connection.rollback()
-        self.assertEqual(await ReferenceTeam.count(), 0)
-
-    async def testNestedSavepoint(self) -> None:
-        async with self._connection.transaction():
-            await ReferenceTeam.create({"name": "Outer"})
-            with self.assertRaises(ValueError):
-                async with self._connection.transaction():
-                    await ReferenceTeam.create({"name": "Inner"})
-                    raise ValueError("rollback savepoint")
-        teams = await ReferenceTeam.orderBy("id").get()
-        self.assertEqual(len(teams), 1)
-        self.assertEqual(teams[0].name, "Outer")
-
-    async def testRelationshipsAndEagerLoading(self) -> None:
-        team = await ReferenceTeam.create({"name": "Platform"})
-        await team.profile().create({"motto": "Build together"})
-        player = await team.players().create({"name": "Ada"})
-        tag = await ReferenceTag.create({"name": "Featured"})
-        self.assertEqual(await team.tags().attach(tag), 1)
-        self.assertEqual((await player.team()).id, team.id)
-        loaded = await ReferenceTeam.withRelations("profile", "players", "tags").findOrFail(team.id)
-        self.assertEqual(loaded.getRelation("profile").motto, "Build together")
-        self.assertEqual(len(loaded.getRelation("players")), 1)
-        self.assertEqual(loaded.getRelation("tags")[0].id, tag.id)
-        self.assertEqual(await team.tags().detach(tag), 1)
-
-    async def testSoftDeletes(self) -> None:
-        document = await ReferenceDocument.create(
-            {"title": "Draft", "status": "draft", "tenant_id": 1},
-        )
-        self.assertTrue(await document.delete())
-        self.assertTrue(document.trashed())
-        self.assertIsNone(await ReferenceDocument.find(document.id))
-        self.assertEqual(await ReferenceDocument.onlyTrashed().count(), 1)
-        self.assertIsNotNone(await ReferenceDocument.withTrashed().find(document.id))
-        self.assertTrue(await document.restore())
-        self.assertTrue(await document.forceDelete())
-        self.assertIsNone(await ReferenceDocument.withTrashed().find(document.id))
-
-    async def testLocalAndGlobalScopes(self) -> None:
-        await ReferenceDocument.create({"title": "A", "status": "published", "tenant_id": 1})
-        await ReferenceDocument.create({"title": "B", "status": "draft", "tenant_id": 2})
-        self.assertEqual(await ReferenceDocument.forTenant(1).published().count(), 1)
-        ReferenceDocument.addGlobalScope("tenant", lambda query: query.where("tenant_id", 1))
-        self.assertEqual(await ReferenceDocument.count(), 1)
-        self.assertEqual(await ReferenceDocument.withoutGlobalScope("tenant").count(), 2)
-
-    async def testEventsAndCancellation(self) -> None:
-        events = []
-        for event in ("saving", "creating", "created", "saved"):
-            ReferenceDocument.registerEvent(event, lambda model, event=event: events.append(event))
-        document = await ReferenceDocument.create(
-            {"title": "Events", "status": "draft", "tenant_id": 1},
-        )
-        self.assertEqual(events, ["saving", "creating", "created", "saved"])
-        ReferenceDocument.registerEvent("saving", lambda model: False)
-        document.title = "Blocked"
-        self.assertFalse(await document.save())
-        self.assertEqual((await ReferenceDocument.find(document.id)).title, "Events")
-
-    async def testEventExceptionInsideTransaction(self) -> None:
-        def reject_created(model) -> None:
-            raise RuntimeError("listener failed")
-
-        ReferenceDocument.registerEvent("created", reject_created)
-        with self.assertRaisesRegex(RuntimeError, "listener failed"):
-            async with self._connection.transaction():
-                await ReferenceDocument.create(
-                    {"title": "Rolled back", "status": "draft", "tenant_id": 1},
-                )
-        self.assertEqual(await ReferenceDocument.count(), 0)
-
-    async def testFactories(self) -> None:
-        factory = ReferenceDocumentFactory(seed=17)
-        transient = factory.make(title="Transient")
-        self.assertIsNone(transient.id)
-        self.assertEqual(await ReferenceDocument.count(), 0)
-        records = await factory.count(3).state({"status": "published"}).sequence(
-            Sequence(lambda index: {"title": f"Generated {index}"}),
-        ).create()
-        self.assertEqual(len(records), 3)
-        self.assertEqual(await ReferenceDocument.published().count(), 3)
-
-    async def testDatabaseAndAssignmentErrors(self) -> None:
-        with self.assertRaises(MassAssignmentException):
-            ReferenceDocument({"not_a_column": "value"})
-        values = {"title": "Unique", "status": "draft", "tenant_id": 1}
-        await ReferenceDocument.create(values)
-        with self.assertRaises(QueryException):
-            await ReferenceDocument.create(values)
+        Returns
+        -------
+        None
+            Assert that the batch and veto leave no products.
+        """
+        async with factory_fixture(manager):
+            preview = FactoryProductFactory(seed=7).make(name="Preview")
+            # Use the native Orionis TestCase assertion API.
+            self.assertIsNone(preview.id)  # noqa: PT009
+            # Use the native Orionis TestCase exception assertion API.
+            with self.assertRaises(QueryException):  # noqa: PT027
+                async with DB.transaction(FACTORY_CONNECTION):
+                    await (
+                        FactoryProductFactory()
+                        .count(2)
+                        .sequence(
+                            Sequence({"name": "Duplicate"}),
+                        )
+                        .create()
+                    )
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await FactoryProduct.count(), 0)  # noqa: PT009
+            # Retain the model parameter required by the native event callback contract.
+            FactoryProduct.registerEvent("saving", lambda model: False)  # noqa: ARG005
+            # Use the native Orionis TestCase exception assertion API.
+            with self.assertRaises(FactoryPersistenceException):  # noqa: PT027
+                await FactoryProductFactory().create(name="Blocked")
+            # Use the native Orionis TestCase assertion API.
+            self.assertEqual(await FactoryProduct.count(), 0)  # noqa: PT009
 ```
+
+```shell
+uv run orionis tests --start-dir tests/orm --file-pattern test_orm_reference.py --no-panel
+```
+The selected module runs **5 tests**; all assertions must pass. `make:test orm/orm_reference` can generate its initial stub, but replace the skipped placeholder rather than counting it as a passing persistence test. The generator creates directories and never overwrites an existing file. Discovery also works without extra package initializers.
+
+## What each test checks
+
+| Test | Verified behavior |
+| --- | --- |
+| `testCrudAndRelationships` | Dirty state, save/read/delete and the four relationship kinds. |
+| `testEagerCacheAndAbsence` | Empty collection, loaded `None` and explicit serialization. |
+| `testConstraintsAndScopedPivot` | Real FK, profile uniqueness, duplicate pivot rejection, parent-scoped detach and retained related model. |
+| `testTransactionRollback` | Parent and child writes roll back together after an error. |
+| `testFactoryRollbackAndVeto` | Unsaved make, factory UNIQUE failure rolled back as a batch and explicit veto exception. |
+
+## Fixture and transaction ownership
+
+Each method enters its fixture and transaction **inside the test task**. Do not enter a transaction in `asyncSetUp` and exit it in the test/teardown: native hooks and test execution may run in different tasks. Do not share a parent transaction with child tasks. SQLite uses real files here, with foreign keys enabled for relations. Disconnect happens before deleting the fixture-owned directory, including when an assertion fails.
+
+Test methods can receive typed injected services, as shown. Lifecycle hooks (`setUp`, `asyncSetUp`, `tearDown`, `asyncTearDown`) receive no DI arguments: explicitly resolve a service through `Application` if a hook needs one. Await operations normally; do not nest `asyncio.run`. The helper flushes only its owned product event listeners. Scopes and listeners on other classes also need explicit cleanup when a test changes them.
+
+The fixed connection names make this fixture suitable for the current sequential runner. For parallel workers, use independent names **and model metadata defined with those names**, separate databases and explicit cleanup. Replacing a configured connection does not replace an already cached connection, so the helper disconnects before registration. Do not assign a new `Model.connection` after class creation expecting metadata to change.
+
+SQLite verifies these APIs and constraints, not Oracle/SQL Server/PostgreSQL/MySQL locking, DDL, strict typing or timezone behavior. Run additional tests against the production engine for those properties. A rollback cannot undo external calls, in-memory changes or events already delivered; model events are not automatically after-commit.
+
+## Test selection and configuration
+
+`--start-dir`/`-s` selects a directory or an explicit Python file. `--file-pattern` filters files and `--method-pattern` filters short method names with shell globs. `--verbosity`/`-v` accepts 0/1/2; `--fail-fast`/`-f` takes 0/1, not a valueless flag. `--no-panel` hides Rich panels. Use both `--verbosity 0` and `--no-panel` for quiet runner output. An empty selection or failed/errored test exits 1; skipped tests are not passed tests.
+
+```shell
+uv run orionis tests --start-dir tests/orm/test_orm_reference.py --method-pattern "testFactory*" --verbosity 1 --fail-fast 1 --no-panel
+```
+
+Defaults come from `config/testing.py`: `TESTING_START_DIR`, `TESTING_FILE_PATTERN`, `TESTING_METHOD_PATTERN`, `TESTING_VERBOSITY`, `TESTING_FAIL_FAST`, `TESTING_CACHE_RESULTS`. In an application registering its own `tests` command, use `uv run orionis test` for the built-in runner.
+
+From the **framework core checkout**, this command instead runs public ORM tests in a temporary application and does not require local `app/`, `bootstrap/`, `database/`, `routes/`, `resources/` or `storage/` folders:
+
+```shell
+uv run orionis tests --start-dir=tests/orm
+```
+
+The [test component](/en/testing/writing-and-running-tests) explains discovery and injected lifecycle. The reference below covers the actual migration/seeder runners and optional custom engine command.
+
 
 ```text
 TestCase(method_name: str = "runTest")
 TestCase.setMethodPattern(pattern: str) -> None
 ```
 
-The loader constructs each TestCase with the method name to execute. setMethodPattern is a classmethod changing the contextual pattern used to wrap methods on newly constructed cases; TestingEngine.setMethodPattern configures it as well as discovery filtering. The default method pattern is test*. Preserve native hook names: hooks are not wrapped for injection.
-
-## What each test checks
-
-| Test | Actual behavior |
-|---|---|
-| DependencyInjection | Test method injection receives the same `IConnectionManager`; hooks resolve it explicitly. |
-| RawQueries | InsertResult.row_count/last_insert_id and a dictionary from a `DB` query. |
-| ModelCrudAndState | Insertion, retrieval, dirty/clean state, changes, and physical deletion. |
-| FilteringAndPagination | Filters and paginator metadata without assuming page.items contains dictionaries. |
-| TransactionRollback / ExplicitRollback | Context and explicit rollback on the same connection. |
-| NestedSavepoint | An inner failure rolls back only its savepoint and permits the SQLite outer transaction to commit. |
-| RelationshipsAndEagerLoading | All four relations, related creation, pivot attach/detach, and eager loading cache. |
-| SoftDeletes | Default exclusion, withTrashed/onlyTrashed, restoration, and permanent deletion. |
-| LocalAndGlobalScopes | Local composition and per-query global scope exclusion. |
-| EventsAndCancellation | saving→creating→created→saved order and an explicit False veto. |
-| EventExceptionInsideTransaction | A listener failure propagates and the outer transaction rolls back the write. |
-| Factories | Nonpersistent make, a reproducible seed, state, Sequence, and collection creation. |
-| DatabaseAndAssignmentErrors | MassAssignmentException and a real UNIQUE violation as `QueryException`. |
-
-The fixture uses one connection name because the current runner executes tests sequentially. A parallel runner would need independent model/connection names and databases per worker; do not share an active transaction between tasks. addConnection replaces configuration but leaves a cached connection intact until disconnected, which is why setup disconnects before registering another database. Do not change `Model.connection` after class creation to try to rewrite metadata.
-
-Global scopes and listeners live in class metadata: clean them to avoid leaking into other tests. Events are not automatically after-commit, and memory mutations or external services are not undone by rollback. SQLite verifies this fixture API and flow but does not test other engines DDL semantics, strict types, locking, timezone handling, or limits. Add target backend tests when relying on them; Redshift supports neither savepoints nor seeder claims.
+The loader constructs each case with its selected method name. `setMethodPattern` is a class method controlling which methods are wrapped for application invocation on new cases; engine method-pattern selection also configures it. Keep native hook names and signatures unchanged.
 
 <a id="migration-test-fixtures"></a>
 
 ## Testing real migrations and seeders
 
-This second test uses concrete fixture files, preserving runner discovery and imports. Create these three files; their paths remain under tests and do not replace application database/migrations.
+This additional module runs **2 tests** using concrete fixture files, preserving runner discovery and imports. Create these three files; their paths remain under tests and do not replace application database/migrations.
 
 ### tests/database/fixtures/migrations/m010_entries.py
 
 ```python
+"""Verify isolated migration and testing engine behavior."""
+
 from orionis.database import Migration
 from orionis.support.facades import Schema
 
 
 class CreateReferenceEntries(Migration):
+    """Create the versioned migration fixture table."""
+
     async def up(self) -> None:
+        """Create the reference entries table on the migration connection.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         async with Schema.create("reference_entries") as table:
             table.id()
             table.string("label", 80)
 
     async def down(self) -> None:
+        """Drop the reference entries table during rollback.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         await Schema.drop("reference_entries")
 ```
 
 ### tests/database/fixtures/seeders/s010_entries.py
 
 ```python
+"""Verify isolated migration and testing engine behavior."""
+
 from orionis.database import Seeder
 from orionis.support.facades import DB
 
 
 class ReferenceEntriesSeeder(Seeder):
+    """Seed one entry using the runner-selected connection."""
+
     async def run(self) -> None:
+        """Insert the reference entry through the contextual connection.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         await DB.table("reference_entries").insert({"label": "seeded"})
 ```
 
 ### tests/database/test_migration_reference.py
 
 ```python
+"""Verify isolated migration and testing engine behavior."""
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from orionis.database import Migrator, SeederRunner
 from orionis.database.contracts.connection_manager import IConnectionManager
 from orionis.foundation.contracts.application import IApplication
@@ -377,85 +338,180 @@ from orionis.support.facades import Application
 from orionis.test import TestCase
 
 
-CONNECTION = "documentation_tests"
+CONNECTION = "orm_migration_demo"
 
 
 class FixtureApplication:
+    """Adapt application paths without changing global bootstrap settings."""
+
     def __init__(self, app: IApplication) -> None:
+        """Store the booted application and its base path.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application supplying fixture paths and dependency injection.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         self._app = app
         self.basePath = app.basePath
 
     def path(self, key: str) -> Path:
+        """Resolve the migration or seeder fixture directory.
+
+        Parameters
+        ----------
+        key : str
+            Resolved application path key for migrations or seeders.
+
+        Returns
+        -------
+        Path
+            Absolute path of the selected fixture directory.
+        """
         paths = {
             "database_migrations": self.basePath / "tests/database/fixtures/migrations",
             "database_seeders": self.basePath / "tests/database/fixtures/seeders",
         }
         return paths[key]
 
-    async def build(self, target):
+    async def build[T](self, target: type[T]) -> T:
+        """Build a fixture class through the real application container.
+
+        Parameters
+        ----------
+        target : type[T]
+            Fixture class to construct through the application.
+
+        Returns
+        -------
+        T
+            Constructed fixture instance.
+        """
         return await self._app.build(target)
 
 
 class TestMigrationReference(TestCase):
+    """Verify real migration and seeder histories against temporary SQLite."""
+
     async def asyncSetUp(self) -> None:
+        """Register the isolated migration connection and its cleanup.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         self._temporary = TemporaryDirectory()
         self.addCleanup(self._temporary.cleanup)
         self._manager = await Application.make(IConnectionManager)
-        await self._manager.disconnect(CONNECTION)
+        self._connection = f"{CONNECTION}_{uuid4().hex}"
         self._manager.addConnection(
-            CONNECTION,
-            {"driver": "sqlite", "database": str(Path(self._temporary.name) / "migrations.sqlite")},
+            self._connection,
+            {
+                "driver": "sqlite",
+                "database": str(Path(self._temporary.name) / "migrations.sqlite"),
+            },
         )
-        self.addAsyncCleanup(self._manager.disconnect, CONNECTION)
+        self.addAsyncCleanup(self._manager.disconnect, self._connection)
 
     async def testMigrationAndSeederHistory(self, app: IApplication) -> None:
+        """Verify migration, once-only seeding, rollback and fresh histories.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application supplying fixture paths and dependency injection.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         fixture_app = FixtureApplication(app)
         migrator = Migrator(fixture_app, self._manager)
         seeders = SeederRunner(fixture_app, self._manager)
-        connection = self._manager.connection(CONNECTION)
-        self.assertEqual(await migrator.migrate(connection=CONNECTION), ["m010_entries"])
-        self.assertEqual(await seeders.seed(connection=CONNECTION), ["s010_entries"])
-        self.assertEqual(await seeders.seed(connection=CONNECTION), [])
+        connection = self._manager.connection(self._connection)
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await migrator.migrate(connection=self._connection),
+            ["m010_entries"],
+        )
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await seeders.seed(connection=self._connection),
+            ["s010_entries"],
+        )
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(await seeders.seed(connection=self._connection), [])  # noqa: PT009
         rows = await connection.select("SELECT label FROM reference_entries")
-        self.assertEqual(rows, [{"label": "seeded"}])
-        state = await migrator.status(connection=CONNECTION)
-        self.assertTrue(state[0]["ran"])
-        self.assertEqual(state[0]["batch"], 1)
-        self.assertEqual(await migrator.rollback(connection=CONNECTION), ["m010_entries"])
-        self.assertEqual(await migrator.migrate(connection=CONNECTION), ["m010_entries"])
-        self.assertEqual(await seeders.seed(connection=CONNECTION), ["s010_entries"])
-        self.assertEqual(await migrator.fresh(connection=CONNECTION), ["m010_entries"])
-        self.assertEqual(await seeders.seed(connection=CONNECTION), ["s010_entries"])
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(rows, [{"label": "seeded"}])  # noqa: PT009
+        state = await migrator.status(connection=self._connection)
+        # Use the native Orionis TestCase assertion API.
+        self.assertTrue(state[0]["ran"])  # noqa: PT009
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(state[0]["batch"], 1)  # noqa: PT009
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await migrator.rollback(connection=self._connection),
+            ["m010_entries"],
+        )
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await migrator.migrate(connection=self._connection),
+            ["m010_entries"],
+        )
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await seeders.seed(connection=self._connection),
+            ["s010_entries"],
+        )
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await migrator.fresh(connection=self._connection),
+            ["m010_entries"],
+        )
+        # Use the native Orionis TestCase assertion API.
+        self.assertEqual(  # noqa: PT009
+            await seeders.seed(connection=self._connection),
+            ["s010_entries"],
+        )
 
     async def testInvalidRollbackArgument(self, app: IApplication) -> None:
+        """Reject a nonpositive migration rollback count.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application supplying fixture paths and dependency injection.
+
+        Returns
+        -------
+        None
+            Apply the operation or assert the expected outcome.
+        """
         migrator = Migrator(FixtureApplication(app), self._manager)
-        with self.assertRaises(ValueError):
-            await migrator.rollback(0, connection=CONNECTION)
+        # Use the native Orionis TestCase exception assertion API.
+        with self.assertRaises(ValueError):  # noqa: PT027
+            await migrator.rollback(0, connection=self._connection)
 ```
 
 FixtureApplication is a test adapter defined by the example: it provides runner basePath/path/build without changing global application paths. Classes are constructed through the real container. migrate/seed explicitly select the temporary connection; their `Schema` and `DB` calls use migration context. Assertions demonstrate identity and ordering, once-only seeding, batch 1, complete rollback allowing reseeding, and fresh rebuilding history.
 
 ```shell
-orionis test --start-dir tests/database --file-pattern test_migration_reference.py --no-panel
-python -B reactor test --start-dir tests/database --file-pattern test_migration_reference.py --no-panel
+uv run orionis tests --start-dir tests/database --file-pattern test_migration_reference.py --no-panel
 ```
-
-## Test selection and configuration
-
---start-dir/-s selects a directory, --file-pattern filters files, and --method-pattern filters methods. --verbosity/-v accepts 0/1/2; --fail-fast/-f receives 0/1 rather than acting as a valueless flag. --no-panel disables panels. Missing values use config/testing.py; its variables are TESTING_START_DIR, TESTING_FILE_PATTERN, TESTING_METHOD_PATTERN, TESTING_VERBOSITY, TESTING_FAIL_FAST, and TESTING_CACHE_RESULTS. The command exits with code `1` for an empty selection or any failed or errored test. A nonempty run with none of those outcomes exits with `0`.
-
-```shell
-orionis test --start-dir tests/database --file-pattern "test_*reference.py" --method-pattern "test*" --verbosity 1 --fail-fast 1 --no-panel
-python -B reactor test --start-dir tests/database --file-pattern "test_*reference.py" --method-pattern "test*" --verbosity 1 --fail-fast 1 --no-panel
-```
-
-TestingEngine.discover returns a fresh suite; run is asynchronous and returns list[TestResult]. Do not call it as a replacement for Reactor from inside a test. Its service and CLI are covered in [testing](/en/testing/writing-and-running-tests). Complement these tests with [transactions](/en/database/transactions), [relationships](/en/orm/relationships), [scopes](/en/orm/scopes), [events](/en/orm/events), [factories](/en/orm/factories), and [migrations](/en/database/migrations).
 
 <a id="database-testing-engine"></a>
 
 ## Integrating a custom command
 
-The standard CLI is sufficient. A custom test selection can inject ITestingEngine into a command and reuse the same engine without nesting an event loop. Setters return Self and modify the instance; discover returns unittest.TestSuite without running tests, while run creates another fresh suite before execution and returns list[TestResult].
+Save the optional command as `app/console/commands/test_database_command.py` and run `uv run orionis database:test-reference` after creating the migration fixture files. The standard CLI is sufficient. A custom test selection can inject ITestingEngine into a command and reuse the same engine without nesting an event loop. Setters return Self and modify the instance; discover returns unittest.TestSuite without running tests, while run creates another fresh suite before execution and returns list[TestResult].
 
 ```text
 TestingEngine(app: IApplication)
@@ -470,16 +526,32 @@ async run() -> list[TestResult]
 ```
 
 ```python
+"""Verify isolated migration and testing engine behavior."""
+
 from orionis.console.base.command import BaseCommand
 from orionis.test.contracts.engine import ITestingEngine
 from orionis.test.enums.status import TestStatus
 
 
 class TestDatabase(BaseCommand):
+    """Run an explicit isolated database test selection."""
+
     signature = "database:test-reference"
     description = "Run the isolated database reference tests."
 
     async def handle(self, engine: ITestingEngine) -> int:
+        """Run the selected cases and map their outcomes to an exit code.
+
+        Parameters
+        ----------
+        engine : ITestingEngine
+            Testing engine injected by the application.
+
+        Returns
+        -------
+        int
+            Zero for a nonempty run with no failed or errored tests, otherwise one.
+        """
         engine.setStartDir("tests/database").setFilePattern("test_*reference.py")
         engine.setMethodPattern("test*").setVerbosity(1).setFailFast(fail_fast=True)
         engine.withoutPanel()
@@ -491,3 +563,6 @@ class TestDatabase(BaseCommand):
 ```
 
 The engine constructor reads config/testing.py defaults; these setters do not perform all CLI type/value validation. In particular, the CLI validates verbosity as 0/1/2. TestResult includes status, name, class_name, method, module, file_path, execution_time, and failure details. Test assertions remain the source of results; a command finishing without an exception is insufficient.
+
+<a id="complete-database-and-orm-module"></a>
+<a id="database-test-fixture"></a>

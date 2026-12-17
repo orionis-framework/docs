@@ -11,8 +11,6 @@ El proxy recibe HTTPS y reenvía HTTP a Granian por una conexión privada. Solo 
 
 Orionis ejecuta `ProxiesMiddleware` antes de resolver rutas. Solo acepta encabezados reenviados cuando la **IP del par que se conecta al backend** pertenece a `http.proxies.trusted_proxies`, configurado en `config/http.py`. El valor predeterminado contiene `127.0.0.1`.
 
-La plantilla Blank importa `HTTPProxies` de `orionis.foundation.config.http`. Su campo `trusted_proxies` recibe una `list[str]`. En `config/http.py`, `HTTPProxies(trusted_proxies=...)` recibe el valor de la variable de entorno `TRUSTED_PROXIES`. Tras el arranque, consúltalo con `app.config("http.proxies.trusted_proxies")`. La opción `ALLOWED_HOSTS` controla por separado los nombres de host HTTP admitidos por la aplicación.
-
 ```dotenv
 # Proxy en el mismo servidor, conectado por IPv4 loopback.
 TRUSTED_PROXIES=list:["127.0.0.1"]
@@ -52,26 +50,55 @@ Nginx necesita reenviar explícitamente `Upgrade` y `Connection` para WebSocket;
 
 Caddy gestiona el upgrade WebSocket y descarga inmediatamente respuestas `text/event-stream`. Los ejemplos conservan ese comportamiento; no fuerzan `flush_interval -1` globalmente, porque también cambia la cancelación del backend al desconectar el cliente. [Proxy de Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
 
+Una recarga de configuración de Caddy también puede cerrar conexiones WebSocket existentes. Si necesitas demorar ese cierre, revisa `stream_close_delay` en la referencia anterior y verifica la política elegida; los clientes deben poder reconectar incluso cuando el backend siga activo.
+
 No caches ni transformes respuestas SSE, tokens o sesiones en el proxy. Para [SSE](/es/realtime/streaming-and-sse) y [MCP por HTTP](/es/mcp/http-and-clients), comprueba recepción incremental y desconexión. Los timeouts entre lecturas no hacen infinita una conexión ni sustituyen los heartbeats de la aplicación. Reiniciar un proceso cierra sus conexiones; los clientes deben poder reconectar.
 
 ## Comprobar el proxy con una ruta temporal
 
 En `routes/api.py`, registra esta ruta sin middleware de autenticación propio, solo durante una comprobación controlada. El contexto API no añade automáticamente un prefijo `/api`:
 
-```python
+Añade este controlador completo en la aplicación existente:
+
+```python title="app/http/controllers/deployment_check_controller.py"
+"""Inspect forwarding through an existing application's HTTP pipeline."""
+
 from orionis.http import JSONResponse, Request
+
+
+class DeploymentCheckController:
+    """Expose request metadata during a controlled deployment check."""
+
+    async def __call__(self, request: Request) -> JSONResponse:
+        """
+        Return the client identity and URL normalized by the HTTP kernel.
+
+        Parameters
+        ----------
+        request : Request
+            Request supplied by the application's current HTTP scope.
+
+        Returns
+        -------
+        JSONResponse
+            Public diagnostic metadata without credentials or request headers.
+        """
+        return JSONResponse({
+            "client": request.ip,
+            "scheme": request.scheme,
+            "url": request.url,
+        })
+```
+
+En el archivo API que ya registra tu bootstrap, añade estos imports y la declaración sin descartar sus rutas actuales:
+
+```python title="routes/api.py"
+"""Register the temporary forwarding diagnostic route."""
+
 from orionis.support.facades import Route
+from app.http.controllers.deployment_check_controller import DeploymentCheckController
 
-
-async def deployment_check(request: Request) -> JSONResponse:
-    return JSONResponse({
-        "client": request.ip,
-        "scheme": request.scheme,
-        "url": request.url,
-    })
-
-
-Route.get("/_deployment/check", deployment_check)
+Route.get("/_deployment/check", DeploymentCheckController).public()
 ```
 
 Reinicia la aplicación tras añadirla. Desde otro equipo:

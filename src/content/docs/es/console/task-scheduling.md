@@ -27,40 +27,84 @@ flowchart TD
 
 ## 1. Crear el comando que se ejecutará
 
-Genera un comando con cualquiera de estas alternativas:
+Trabaja desde la raíz de tu aplicación existente, con su entorno actual y `bootstrap/app.py`. Conserva rutas, proveedores, comandos, configuración y tareas existentes. Los ejemplos añaden un informe que lee registros de muestra e imprime un resultado; no crean proyectos ni modifican datos de negocio.
+
+Genera el nuevo comando si el destino está libre:
 
 ```shell
-orionis make:console-command scheduled_report --signature reports:build
-python -B reactor make:console-command scheduled_report --signature reports:build
+uv run orionis make:console-command scheduled_report --signature docs:scheduled-report
 ```
 
-El archivo predeterminado es `app/console/commands/scheduled_report_command.py`. Sustituye su contenido por este ejemplo mínimo; en una aplicación real el servicio puede consultar la base de datos y almacenar el resultado mediante [Storage](/es/storage):
+El archivo predeterminado es `app/console/commands/scheduled_report_command.py`. Para este archivo nuevo, utiliza la implementación completa siguiente. Su pequeña colección de ventas en memoria permite reproducir el resultado: diciembre suma `150`. Al adaptarlo, reemplaza la colección por un servicio de tu aplicación:
 
 ```python
+"""Configure the application scheduler example."""
+
+from json import dumps
+from typing import ClassVar, cast
+
+from orionis.console import Argument
 from orionis.console.base import BaseCommand
 
 
 class ReportService:
-    async def build(self) -> int:
-        # Reemplaza esta operación por la generación real del informe.
-        return 1
+    """Render a report from the example sales records."""
+
+    def render(self, period: str, output_format: str) -> str:
+        """Render the selected period and its total.
+
+        Parameters
+        ----------
+        period : str
+            Month to include in the report.
+        output_format : str
+            Output format selected by the parser.
+
+        Returns
+        -------
+        str
+            Report containing only matching example records.
+        """
+        sales = (("2026-11", 40), ("2026-12", 60), ("2026-12", 90))
+        total = sum(amount for month, amount in sales if month == period)
+        if output_format == "json":
+            return dumps({"period": period, "total": total})
+        return f"period,total\n{period},{total}"
 
 
 class ScheduledReportCommand(BaseCommand):
-    signature = "reports:build"
-    description = "Build the daily report."
+    """Print the requested report without interactive prompts."""
+
+    signature: str = "docs:scheduled-report"
+    description: str = "Print the example sales report."
+    arguments: ClassVar[list[Argument]] = [
+        Argument(name_or_flags="period", type_=str),
+        Argument(name_or_flags="--format", choices=["csv", "json"], default="csv"),
+    ]
 
     async def handle(self, reports: ReportService) -> int:
-        generated = await reports.build()
-        self.success(f"Reports generated: {generated}")
+        """Render and print the requested report.
+
+        Parameters
+        ----------
+        reports : ReportService
+            Renderer resolved by the application container.
+
+        Returns
+        -------
+        int
+            Zero after printing the report.
+        """
+        period = cast("str", self.getArgument("period"))
+        output_format = cast("str", self.getArgument("format"))
+        self.writeLine(reports.render(period, output_format))
         return 0
 ```
 
 Comprueba primero el comando de forma independiente:
 
 ```shell
-orionis reports:build
-python -B reactor reports:build
+uv run orionis docs:scheduled-report 2026-12 --format json
 ```
 
 Reactor descubre la clase del comando y resuelve `ReportService` al ejecutar `handle()`. Consulta [creación de comandos](/es/console/creating-commands) para sus convenciones, argumentos y opciones.
@@ -75,17 +119,33 @@ La clase de la aplicación hereda `BaseScheduler`, implementación de `IBaseSche
 
 El registro se realiza con **`Schedule.command()`** desde la fachada, o con **`schedule.command()`** desde el servicio inyectado. [Consulta su firma, parámetros y ejemplo con argumentos CLI](/es/console/scheduler-execution#schedule-command).
 
-En `app/console/scheduler.py`:
+Añade esta declaración al método `tasks()` existente de `app/console/scheduler.py`, conservando sus otras tareas. Si la aplicación todavía no tiene scheduler, este es el módulo nuevo completo:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(self, schedule: ISchedule) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
-            schedule.command("reports:build", purpose="Build the daily report")
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"], purpose="Build the daily report")
             .coalesce()
             .misfireGraceTime(60)
             .maxInstances(1)
@@ -93,16 +153,18 @@ class Scheduler(BaseScheduler):
         )
 ```
 
-Esto ejecuta `reports:build` cada día a las 02:30 en la zona horaria de la aplicación (`app.timezone`, normalmente `APP_TIMEZONE`, predeterminada `UTC`). La firma debe existir en Reactor: no basta con nombrar un archivo o una clase.
+La lista `args` contiene el periodo obligatorio y la opción de salida, igual que en la CLI. `purpose` es una etiqueta informativa, no un argumento del comando. Esto ejecuta `docs:scheduled-report` cada día a las 02:30 en la zona horaria de la aplicación (`app.timezone`, normalmente `APP_TIMEZONE`, predeterminada `UTC`). La firma debe existir en Reactor: no basta con nombrar un archivo o una clase.
 
 Los métodos que seleccionan frecuencia, como `dailyAt()`, son terminales y devuelven `True`; los configuradores anteriores devuelven la misma tarea. Configura fechas, listeners y políticas **antes** de seleccionar la frecuencia. La [referencia de frecuencias](/es/console/scheduler-frequencies) incluye todos los métodos y ejemplos.
 
-En `bootstrap/app.py`, conserva el registro del esqueleto o importa tu clase y regístrala antes de `app.create()`:
+Revisa `bootstrap/app.py`: conserva su registro `withScheduler(...)` y añade la tarea a esa clase. Solo si no hay una agenda registrada, importa la nueva clase y añade esta línea antes del `app.create()` existente:
 
 ```python
+"""Configure the application scheduler example."""
+
 from app.console.scheduler import Scheduler
 
-# app es la instancia de Application que configura este archivo.
+# app is the Application instance configured by this bootstrap file.
 app.withScheduler(Scheduler)
 ```
 
@@ -111,8 +173,7 @@ app.withScheduler(Scheduler)
 ## 3. Revisar y ejecutar la agenda
 
 ```shell
-orionis schedule:list
-python -B reactor schedule:list
+uv run orionis schedule:list
 ```
 
 `schedule:list` construye el scheduler de la aplicación, llama a `tasks()` y muestra firma, argumentos, propósito, políticas, fechas y descripción del horario. Valida las firmas y los triggers sin iniciar el reloj ni procesar las tareas del store.
@@ -120,33 +181,70 @@ python -B reactor schedule:list
 Para mantener el proceso activo:
 
 ```shell
-orionis schedule:work
-python -B reactor schedule:work
+uv run orionis schedule:work
 ```
 
 `schedule:work` carga la agenda, conecta los listeners, inicia el servicio y espera la parada. Debe permanecer ejecutándose para que los horarios se cumplan. `Ctrl+C` solicita su apagado. Ambos comandos incluyen `-h`/`--help` y no declaran argumentos ni opciones específicas adicionales. Orionis no incluye un comando `schedule:run`.
 
+El informe diario espera hasta las próximas 02:30; es normal que no aparezca una salida inmediata. Para una ejecución breve con listener de resultado y parada automática, utiliza [el comando acotado](/es/console/scheduler-execution#bounded-command-integration). Prueba el comando antes de dejar activo un proceso recurrente.
+
+Al cambiar un registro o configuración del bootstrap compilado, reconstruye el artefacto mediante el procedimiento de tu aplicación. `uv run orionis optimize:clear` borra los metadatos compilados para que el bootstrap normal lea el código nuevo; `uv run orionis optimize` valida y vuelve a compilar. Ninguno inicia la programación.
+
 ## Inyección en la agenda y en cada ejecución
 
-Este módulo puede reemplazar `app/console/scheduler.py` manteniendo el comando anterior:
+Esta agenda mínima completa ilustra la inyección en constructor y método. En una agenda existente, integra estos colaboradores y la declaración sin reemplazar sus otras tareas:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class ReportSchedulePolicy:
+    """Choose the report's local scheduling hour."""
+
     def hour(self) -> int:
+        """Return the configured reporting hour.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         return 2
 
 
 class ReportScheduleLabel:
+    """Supply the report's inspection label."""
+
     def purpose(self) -> str:
+        """Return the report label.
+
+        Returns
+        -------
+        str
+            Configured value for this application process.
+        """
         return "Daily reports"
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def __init__(self, policy: ReportSchedulePolicy) -> None:
+        """Initialize the required collaborators.
+
+        Parameters
+        ----------
+        policy : ReportSchedulePolicy
+            Collaborator choosing the local reporting hour.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.policy = policy
 
     async def tasks(
@@ -154,8 +252,22 @@ class Scheduler(BaseScheduler):
         schedule: ISchedule,
         labels: ReportScheduleLabel,
     ) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+        labels : ReportScheduleLabel
+            Collaborator supplying the inspection label.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
-            schedule.command("reports:build", purpose=labels.purpose())
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"], purpose=labels.purpose())
             .maxInstances(1)
             .dailyAt(self.policy.hour(), 30)
         )

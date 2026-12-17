@@ -5,15 +5,15 @@ editUrl: true
 lastUpdated: false
 ---
 
-Localization lets your application display a message in different languages without repeating text in every controller or template. Orionis loads JSON files, resolves keys, applies replacements, and selects plural forms through a shared translator.
+Localization lets your application display a message in different languages without repeating text in every controller or template. Orionis **1.16.0** loads JSON files, resolves keys, applies replacements, and selects plural forms through a shared translator.
 
 The `orionis/localization` component is the translation engine. Views use it through Jinja globals, and the same service is available in controllers, commands, and other application services.
 
 ## Your first translation
 
-Before your first lookup on the Blank skeleton, initialize empty locale files as JSON objects. [Prepare the translation files](/en/localization/application-and-views#prepare-the-messages).
+Use the translator and catalogs already configured by your application. Add the following UTF-8 entries under its current `app.language_path`; the `resources/lang` paths illustrate the default only. Merge keys into existing files and choose another group name if `quickstart` is already used, updating the controller key consistently.
 
-Create `resources/lang/en/quickstart.json`:
+In `resources/lang/en/quickstart.json`:
 
 ```json
 {
@@ -21,7 +21,7 @@ Create `resources/lang/en/quickstart.json`:
 }
 ```
 
-Create `resources/lang/es/quickstart.json`:
+In `resources/lang/es/quickstart.json`:
 
 ```json
 {
@@ -39,7 +39,22 @@ from orionis.support.facades import Lang
 
 
 class QuickTranslationController:
+    """Serve greetings in the application's supported languages."""
+
     async def show(self, language: str) -> JSONResponse:
+        """
+        Translate a greeting using the explicitly selected locale.
+
+        Parameters
+        ----------
+        language : str
+            Language code supplied by the route.
+
+        Returns
+        -------
+        JSONResponse
+            Localized greeting, or a rejection for an unsupported code.
+        """
         if language not in {"en", "es"}:
             return response.json(
                 {"message": "Unsupported language."},
@@ -67,9 +82,15 @@ from orionis.support.facades import Route
 Route.get("/hello/{language:slug}", [QuickTranslationController, "show"])
 ```
 
-With the application running, `GET /hello/es` returns `{"message":"Hola Ada"}` and `GET /hello/en` returns `{"message":"Hello Ada"}`. A well-formed code outside the allowlist, such as `fr`, returns `422` because that is this controller's policy. The `slug` annotation controls the segment format; the `{"en", "es"}` allowlist determines the languages this example supports.
+Integrate the action into the API file your application already registers and preserve its other routes. If the required context is genuinely missing, review [HTTP registration](/en/http/routing) before adding that single registration. The current server loads the change through the project's normal reload; `route:list` below is only optional inventory verification.
 
-`Lang.get()` is **synchronous**: do not await it, even inside an asynchronous action. The first lookup for a locale may read its files; subsequent calls use its in-memory map.
+```shell
+uv run orionis route:list
+```
+
+On the application's current origin, `GET /hello/es` returns `{"message":"Hola Ada"}` and `GET /hello/en` returns `{"message":"Hello Ada"}` with these entries. The action's `en`/`es` allowlist is an example policy: align it with your application's supported languages. An excluded well-formed code such as `fr` returns `422` here. The `slug` converter checks the segment format; the API filename adds no URL prefix.
+
+`Lang.get()` is **synchronous**: do not await it, even inside an asynchronous action. The first lookup for a locale may read its files; subsequent calls use its in-memory map. A registered empty string is also a valid translation. Fallback resolves missing keys. Catalog loading errors propagate.
 
 ## Three ways to use the same translator
 
@@ -83,7 +104,7 @@ Import the facade with `from orionis.support.facades import Lang`. Import the co
 
 ## Application locale and request locale
 
-`config/app.py` defines `locale`, `fallback_locale`, and `language_path`. The active locale belongs to the process-wide translator; it is not automatically selected from `Accept-Language`, a URL, or a session.
+The `app` section defines `locale`, `fallback_locale`, and `language_path`, using core defaults and environment variables even when an editable `config/app.py` is absent. The active locale belongs to the translator shared by the application and process. It is not automatically selected from `Accept-Language`, a URL, or a session.
 
 When a request selects a language, validate it against your application's supported languages and pass it as `locale=` to each translation. Use a variable such as `page_language` in views. `setLocale()` changes shared state and can affect other concurrent requests.
 
@@ -93,6 +114,8 @@ The fallback is a configured locale used for missing keys. There is no inferred 
 
 ```mermaid
 flowchart TD
+    accTitle: Translation lookup in Orionis
+    accDescr: The translator checks the explicit or active locale, uses the fallback for a missing key, then applies plural selection and replacements to the resolved text.
     A["Lang, ITranslator, or view global"] --> B["Choose explicit or active locale"]
     B --> C["Locale map in memory; load JSON on a miss"]
     C --> D{"Does the key exist"}
@@ -109,10 +132,12 @@ flowchart TD
 
 Translations are text. The translator does not escape HTML, automatically format dates or currencies, or apply ICU/CLDR plural rules. For an HTML view, escaping is the view engine's responsibility.
 
+The default cache retains up to 256 locale maps per repository. Empty maps expire after 30 seconds. Maps containing messages remain until eviction or invalidation. `Lang.reload()` invalidates entries in the current process, and the next access reads them again. Loading is synchronous. Preparing known locales before serving traffic can avoid cold reads during a request. See the files and locales guide for limits, errors and deployments with multiple workers.
+
 ## Guide roadmap
 
 - [Files and locales](/en/localization/messages-and-locales): grouped or literal JSON, directories, precedence, and configuration.
 - [Messages and plurals](/en/localization/translating-content): `get`, `has`, replacements, fallback, and `choice` selectors.
-- [Facade, injection, and views](/en/localization/application-and-views): controllers, services, and templates.
+- [Facade, injection, and views](/en/localization/application-and-views): controllers, services, templates, and date formatting with an explicit locale and timezone.
 
 For HTML page composition, continue with [Views](/en/views).

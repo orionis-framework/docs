@@ -11,8 +11,6 @@ The proxy receives HTTPS and forwards HTTP to Granian over a private connection.
 
 Orionis runs `ProxiesMiddleware` before resolving routes. It only accepts forwarding headers when the **IP of the peer connecting to the backend** belongs to `http.proxies.trusted_proxies`, configured in `config/http.py`. The default contains `127.0.0.1`.
 
-The Blank template imports `HTTPProxies` from `orionis.foundation.config.http`. Its `trusted_proxies` field takes a `list[str]`. In `config/http.py`, `HTTPProxies(trusted_proxies=...)` receives the `TRUSTED_PROXIES` environment value. After bootstrap, read it with `app.config("http.proxies.trusted_proxies")`. The separate `ALLOWED_HOSTS` setting controls the HTTP host names accepted by the application.
-
 ```dotenv
 # Proxy on the same server, connecting over IPv4 loopback.
 TRUSTED_PROXIES=list:["127.0.0.1"]
@@ -52,26 +50,55 @@ Nginx needs to forward `Upgrade` and `Connection` explicitly for WebSocket; the 
 
 Caddy handles WebSocket upgrades and immediately flushes `text/event-stream` responses. Examples retain this behavior; they do not force `flush_interval -1` globally, because it also changes backend cancellation on client disconnect. [Caddy proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
 
+Reloading Caddy configuration can also close existing WebSocket connections. If closure must be delayed, review `stream_close_delay` in the reference above and verify the selected policy; clients must support reconnection even while the backend remains active.
+
 Do not cache or transform SSE, token or session responses in the proxy. For [SSE](/en/realtime/streaming-and-sse) and [MCP over HTTP](/en/mcp/http-and-clients), check incremental delivery and disconnects. Timeouts between reads do not make connections infinite or replace application heartbeats. Restarting a process closes its connections; clients must support reconnection.
 
 ## Check the proxy with a temporary route
 
 In `routes/api.py`, register this route without custom authentication middleware, only during a controlled check. The API context does not automatically add an `/api` prefix:
 
-```python
+Add this complete controller inside the existing application:
+
+```python title="app/http/controllers/deployment_check_controller.py"
+"""Inspect forwarding through an existing application's HTTP pipeline."""
+
 from orionis.http import JSONResponse, Request
+
+
+class DeploymentCheckController:
+    """Expose request metadata during a controlled deployment check."""
+
+    async def __call__(self, request: Request) -> JSONResponse:
+        """
+        Return the client identity and URL normalized by the HTTP kernel.
+
+        Parameters
+        ----------
+        request : Request
+            Request supplied by the application's current HTTP scope.
+
+        Returns
+        -------
+        JSONResponse
+            Public diagnostic metadata without credentials or request headers.
+        """
+        return JSONResponse({
+            "client": request.ip,
+            "scheme": request.scheme,
+            "url": request.url,
+        })
+```
+
+In the API file already registered by bootstrap, add these imports and declaration without discarding its existing routes:
+
+```python title="routes/api.py"
+"""Register the temporary forwarding diagnostic route."""
+
 from orionis.support.facades import Route
+from app.http.controllers.deployment_check_controller import DeploymentCheckController
 
-
-async def deployment_check(request: Request) -> JSONResponse:
-    return JSONResponse({
-        "client": request.ip,
-        "scheme": request.scheme,
-        "url": request.url,
-    })
-
-
-Route.get("/_deployment/check", deployment_check)
+Route.get("/_deployment/check", DeploymentCheckController).public()
 ```
 
 Restart the application after adding it. From another machine:

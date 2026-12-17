@@ -5,9 +5,12 @@ editUrl: true
 lastUpdated: false
 ---
 
+These guides run inside your **existing Orionis application**, using its current environment and bootstrap. Run commands from its root. They create no second application or event loop and do not change providers or dependencies.
+
+
 `ReflectionAbstract` inspects a class **without creating an instance**. Use it to build action catalogs, verify conventions and inspect signatures for development tools. It can also mutate data and remove methods on the original class.
 
-The following examples form an executable walkthrough: save the initial block and subsequent snippets, in order, to a `.py` file. Source retrieval requires this file; a class created in an interactive console may not have retrievable source.
+The complete native case at the end uses the importable shared module. Source retrieval needs a real file; an interactive class may have no retrievable source.
 
 ## Construction and example class
 
@@ -19,118 +22,6 @@ __init__(self, abstract: type) -> None
 
 Required `abstract` must satisfy `inspect.isabstract()`: inheriting from `ABC` with no remaining abstract methods is insufficient. A non-abstract class raises `TypeError`; an invalid input lacking `__name__` can also raise `AttributeError` while constructing the error message. The contract is never instantiated.
 
-```python
-from abc import ABC, abstractmethod
-from orionis.introspection import ReflectionAbstract
-
-class Parent:
-    inherited = "base"
-
-    def inheritedMethod(self) -> str:
-        return "base"
-
-class ReportContract(Parent, ABC):
-    """Report endpoint metadata."""
-
-    format: str = "json"
-    _label: str = "reports"
-    __token: str = "secret"
-    __feature__ = "reports"
-    declared_only: str
-
-    def __init__(self, limit: int = 10) -> None:
-        self.instance_only = limit
-
-    @abstractmethod
-    def render(self, item_id: int, mode: str = "brief") -> str:
-        return f"{item_id}:{mode}"
-
-    def summary(self) -> str:
-        return "summary"
-
-    async def fetch(self) -> str:
-        return "data"
-
-    def _check(self) -> bool:
-        return True
-
-    async def _fetch(self) -> str:
-        return "data"
-
-    def __sign(self) -> str:
-        return "signature"
-
-    async def __fetch(self) -> str:
-        return "data"
-
-    @staticmethod
-    def normalize() -> str:
-        return "json"
-
-    @staticmethod
-    async def normalizeAsync() -> str:
-        return "json"
-
-    @classmethod
-    def build(cls) -> str:
-        return cls.__name__
-
-    @classmethod
-    async def buildAsync(cls) -> str:
-        return cls.__name__
-
-    @staticmethod
-    def _normalize() -> str:
-        return "json"
-
-    @staticmethod
-    async def _normalizeAsync() -> str:
-        return "json"
-
-    @classmethod
-    def _build(cls) -> str:
-        return cls.__name__
-
-    @classmethod
-    async def _buildAsync(cls) -> str:
-        return cls.__name__
-
-    @staticmethod
-    def __normalize() -> str:
-        return "json"
-
-    @staticmethod
-    async def __normalizeAsync() -> str:
-        return "json"
-
-    @classmethod
-    def __build(cls) -> str:
-        return cls.__name__
-
-    @classmethod
-    async def __buildAsync(cls) -> str:
-        return cls.__name__
-
-    @property
-    def title(self) -> str:
-        """Report title."""
-        return self.format
-
-    @property
-    def _title(self) -> str:
-        """Report title."""
-        return self.format
-
-    @property
-    def __title(self) -> str:
-        """Report title."""
-        return self.format
-
-    def __repr__(self) -> str:
-        return "Report"
-
-r = ReflectionAbstract(ReportContract)
-```
 
 Import from `orionis.introspection`; the direct `orionis.introspection.abstract.reflection` path is also available. Query methods are synchronous even when inspected members are `async`.
 
@@ -156,9 +47,6 @@ getClass(self) -> type
 
 Returns the original class object (`type`) without constructing it.
 
-```python
-assert r.getClass() is ReportContract
-```
 
 <a id="reflectionabstract-method-getclassname"></a>
 
@@ -170,9 +58,6 @@ getClassName(self) -> str
 
 Returns the class `__name__` as `str`, without enclosing scopes. `clearCache()` refreshes it after a rename.
 
-```python
-assert r.getClassName() == "ReportContract"
-```
 
 <a id="reflectionabstract-method-getmodulename"></a>
 
@@ -184,9 +69,6 @@ getModuleName(self) -> str
 
 Returns the module name as `str`; `clearCache()` refreshes it after changing `__module__`.
 
-```python
-assert r.getModuleName() == ReportContract.__module__
-```
 
 <a id="reflectionabstract-method-getmodulewithclassname"></a>
 
@@ -198,9 +80,6 @@ getModuleWithClassName(self) -> str
 
 Returns `module.ClassName` as `str`, using names captured when constructing the wrapper. It does not add the enclosing scopes of a nested class.
 
-```python
-assert r.getModuleWithClassName() == f"{ReportContract.__module__}.ReportContract"
-```
 
 <a id="reflectionabstract-method-getdocstring"></a>
 
@@ -212,9 +91,6 @@ getDocstring(self) -> str | None
 
 Returns `__doc__` or `None`; it neither cleans the text nor inherits another class docstring.
 
-```python
-assert r.getDocstring() == "Report endpoint metadata."
-```
 
 <a id="reflectionabstract-method-getbaseclasses"></a>
 
@@ -226,9 +102,6 @@ getBaseClasses(self) -> list[type]
 
 Returns a list of direct base classes (`type`); it does not traverse the complete MRO.
 
-```python
-assert Parent in r.getBaseClasses()
-```
 
 <a id="reflectionabstract-method-getsourcecode"></a>
 
@@ -240,9 +113,6 @@ getSourceCode(self) -> str
 
 Accepts no arguments. Returns the complete class source as `str` using `inspect.getsource()`. Converts `OSError` and `TypeError` to `ValueError` when unavailable. It does not accept a method selector.
 
-```python
-assert "class ReportContract" in r.getSourceCode()
-```
 
 <a id="reflectionabstract-method-getfile"></a>
 
@@ -254,9 +124,6 @@ getFile(self) -> str
 
 Returns the class file path as `str`. It converts a `TypeError` from `inspect.getfile()` into `ValueError`; it does not guarantee the file still exists.
 
-```python
-assert r.getFile().endswith(".py")
-```
 
 <a id="reflectionabstract-method-getannotations"></a>
 
@@ -268,10 +135,6 @@ getAnnotations(self) -> dict[str, object]
 
 Returns a `dict` of class annotations, including fields annotated without a value. It removes the class prefix from private names and does not inspect method annotations.
 
-```python
-assert "declared_only" in r.getAnnotations()
-assert "__token" in r.getAnnotations()
-```
 
 ## Class data
 
@@ -285,12 +148,6 @@ hasAttribute(self, attribute: str) -> bool
 
 `attribute` is the required name of a class data attribute. Returns `bool`; methods, properties, inherited members and values only created by the constructor are excluded.
 
-```python
-assert r.hasAttribute("format")
-assert not r.hasAttribute("declared_only")
-assert not r.hasAttribute("inherited")
-assert not r.hasAttribute("instance_only")
-```
 
 <a id="reflectionabstract-method-getattribute"></a>
 
@@ -302,11 +159,6 @@ getAttribute(self, attribute: str) -> object | None
 
 Required `attribute` is looked up only in classified data. Returns its value or `None` if missing. No `default` argument is supported. Use `hasAttribute()` to distinguish a stored `None` from missing data.
 
-```python
-assert r.getAttribute("format") == "json"
-assert r.getAttribute("missing") is None
-assert r.getAttribute("inherited") is None
-```
 
 <a id="reflectionabstract-method-getattributes"></a>
 
@@ -318,11 +170,6 @@ getAttributes(self) -> dict
 
 Returns a `dict` combining public, protected, normalized private and non-excluded dunder data, in that order. Instance fields and annotations without a value are excluded.
 
-```python
-attributes = r.getAttributes()
-assert attributes["format"] == "json"
-assert attributes["__token"] == "secret"
-```
 
 <a id="reflectionabstract-method-getpublicattributes"></a>
 
@@ -334,9 +181,6 @@ getPublicAttributes(self) -> dict
 
 Returns a `dict` of data whose names do not begin with `_`.
 
-```python
-assert r.getPublicAttributes()["format"] == "json"
-```
 
 <a id="reflectionabstract-method-getprotectedattributes"></a>
 
@@ -348,9 +192,6 @@ getProtectedAttributes(self) -> dict
 
 Returns a `dict` of data starting with `_` that are neither private nor dunder.
 
-```python
-assert r.getProtectedAttributes()["_label"] == "reports"
-```
 
 <a id="reflectionabstract-method-getprivateattributes"></a>
 
@@ -362,9 +203,6 @@ getPrivateAttributes(self) -> dict
 
 Returns a `dict` of private data. Keys retain `__` while omitting the class prefix introduced by Python.
 
-```python
-assert r.getPrivateAttributes()["__token"] == "secret"
-```
 
 <a id="reflectionabstract-method-getdunderattributes"></a>
 
@@ -376,10 +214,6 @@ getDunderAttributes(self) -> dict
 
 Returns a `dict` of custom `__name__` data. The implementation excludes Python metadata such as `__dict__`, `__module__`, `__doc__` and `__annotations__`.
 
-```python
-assert r.getDunderAttributes()["__feature__"] == "reports"
-assert "__module__" not in r.getDunderAttributes()
-```
 
 <a id="reflectionabstract-method-getmagicattributes"></a>
 
@@ -391,9 +225,6 @@ getMagicAttributes(self) -> dict
 
 Alias of `getDunderAttributes()`; returns the same cached dictionary.
 
-```python
-assert r.getMagicAttributes() is r.getDunderAttributes()
-```
 
 <a id="reflectionabstract-method-setattribute"></a>
 
@@ -405,11 +236,6 @@ setAttribute(self, name: str, value: object) -> bool
 
 `name` must be a valid Python identifier that is not a keyword (otherwise `ValueError`). Required `value` must not be callable (`TypeError`). Mutates the original class and returns `True`; private `__names` are supported. It neither validates annotations nor updates `__abstractmethods__`.
 
-```python
-assert r.setAttribute("extra_label", "export") is True
-assert ReportContract.extra_label == "export"
-assert r.removeAttribute("extra_label") is True
-```
 
 <a id="reflectionabstract-method-removeattribute"></a>
 
@@ -421,11 +247,6 @@ removeAttribute(self, name: str) -> bool
 
 `name` identifies an own data attribute, using its original name when private. Removes the actual attribute and returns `True`. Raises `ValueError` when absent from the data classification; metaclass restrictions may propagate.
 
-```python
-r.setAttribute("__temporary", 20)
-assert r.removeAttribute("__temporary") is True
-assert not r.hasAttribute("__temporary")
-```
 
 Although the callable error from `setAttribute()` mentions `setMethod`, **`ReflectionAbstract` does not implement `setMethod()`**. This wrapper provides no method for adding functions.
 
@@ -441,11 +262,6 @@ getMethods(self) -> list[str]
 
 Returns `list[str]`: instance, class and static methods, each category ordered by public, protected and private visibility. Properties and dunder methods are excluded; names are not alphabetically sorted.
 
-```python
-methods = r.getMethods()
-assert "render" in methods and "build" in methods and "normalize" in methods
-assert "title" not in methods and "__repr__" not in methods
-```
 
 <a id="reflectionabstract-method-getpublicmethods"></a>
 
@@ -457,9 +273,6 @@ getPublicMethods(self) -> list[str]
 
 Returns `list[str]` of public instance methods, including synchronous and asynchronous functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "summary" in r.getPublicMethods()
-```
 
 <a id="reflectionabstract-method-getpublicsyncmethods"></a>
 
@@ -471,10 +284,6 @@ getPublicSyncMethods(self) -> list[str]
 
 Returns `list[str]` of public instance methods that are not coroutine functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "summary" in r.getPublicSyncMethods()
-assert "fetch" not in r.getPublicSyncMethods()
-```
 
 <a id="reflectionabstract-method-getpublicasyncmethods"></a>
 
@@ -486,10 +295,6 @@ getPublicAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of public instance methods recognized by `inspect.iscoroutinefunction()`. It does not execute methods. No arguments are accepted.
 
-```python
-assert "fetch" in r.getPublicAsyncMethods()
-assert "summary" not in r.getPublicAsyncMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedmethods"></a>
 
@@ -501,9 +306,6 @@ getProtectedMethods(self) -> list[str]
 
 Returns `list[str]` of protected instance methods, including synchronous and asynchronous functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_check" in r.getProtectedMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedsyncmethods"></a>
 
@@ -515,10 +317,6 @@ getProtectedSyncMethods(self) -> list[str]
 
 Returns `list[str]` of protected instance methods that are not coroutine functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_check" in r.getProtectedSyncMethods()
-assert "_fetch" not in r.getProtectedSyncMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedasyncmethods"></a>
 
@@ -530,10 +328,6 @@ getProtectedAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of protected instance methods recognized by `inspect.iscoroutinefunction()`. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_fetch" in r.getProtectedAsyncMethods()
-assert "_check" not in r.getProtectedAsyncMethods()
-```
 
 <a id="reflectionabstract-method-getprivatemethods"></a>
 
@@ -545,9 +339,6 @@ getPrivateMethods(self) -> list[str]
 
 Returns `list[str]` of private instance methods, including synchronous and asynchronous functions. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__sign" in r.getPrivateMethods()
-```
 
 <a id="reflectionabstract-method-getprivatesyncmethods"></a>
 
@@ -559,10 +350,6 @@ getPrivateSyncMethods(self) -> list[str]
 
 Returns `list[str]` of private instance methods that are not coroutine functions. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__sign" in r.getPrivateSyncMethods()
-assert "__fetch" not in r.getPrivateSyncMethods()
-```
 
 <a id="reflectionabstract-method-getprivateasyncmethods"></a>
 
@@ -574,10 +361,6 @@ getPrivateAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of private instance methods recognized by `inspect.iscoroutinefunction()`. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__fetch" in r.getPrivateAsyncMethods()
-assert "__sign" not in r.getPrivateAsyncMethods()
-```
 
 ## Class methods
 
@@ -591,9 +374,6 @@ getPublicClassMethods(self) -> list[str]
 
 Returns `list[str]` of public class (`@classmethod`) methods, including synchronous and asynchronous functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "build" in r.getPublicClassMethods()
-```
 
 <a id="reflectionabstract-method-getpublicclasssyncmethods"></a>
 
@@ -605,10 +385,6 @@ getPublicClassSyncMethods(self) -> list[str]
 
 Returns `list[str]` of public class (`@classmethod`) methods that are not coroutine functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "build" in r.getPublicClassSyncMethods()
-assert "buildAsync" not in r.getPublicClassSyncMethods()
-```
 
 <a id="reflectionabstract-method-getpublicclassasyncmethods"></a>
 
@@ -620,10 +396,6 @@ getPublicClassAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of public class (`@classmethod`) methods recognized by `inspect.iscoroutinefunction()`. It does not execute methods. No arguments are accepted.
 
-```python
-assert "buildAsync" in r.getPublicClassAsyncMethods()
-assert "build" not in r.getPublicClassAsyncMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedclassmethods"></a>
 
@@ -635,9 +407,6 @@ getProtectedClassMethods(self) -> list[str]
 
 Returns `list[str]` of protected class (`@classmethod`) methods, including synchronous and asynchronous functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_build" in r.getProtectedClassMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedclasssyncmethods"></a>
 
@@ -649,10 +418,6 @@ getProtectedClassSyncMethods(self) -> list[str]
 
 Returns `list[str]` of protected class (`@classmethod`) methods that are not coroutine functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_build" in r.getProtectedClassSyncMethods()
-assert "_buildAsync" not in r.getProtectedClassSyncMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedclassasyncmethods"></a>
 
@@ -664,10 +429,6 @@ getProtectedClassAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of protected class (`@classmethod`) methods recognized by `inspect.iscoroutinefunction()`. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_buildAsync" in r.getProtectedClassAsyncMethods()
-assert "_build" not in r.getProtectedClassAsyncMethods()
-```
 
 <a id="reflectionabstract-method-getprivateclassmethods"></a>
 
@@ -679,9 +440,6 @@ getPrivateClassMethods(self) -> list[str]
 
 Returns `list[str]` of private class (`@classmethod`) methods, including synchronous and asynchronous functions. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__build" in r.getPrivateClassMethods()
-```
 
 <a id="reflectionabstract-method-getprivateclasssyncmethods"></a>
 
@@ -693,10 +451,6 @@ getPrivateClassSyncMethods(self) -> list[str]
 
 Returns `list[str]` of private class (`@classmethod`) methods that are not coroutine functions. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__build" in r.getPrivateClassSyncMethods()
-assert "__buildAsync" not in r.getPrivateClassSyncMethods()
-```
 
 <a id="reflectionabstract-method-getprivateclassasyncmethods"></a>
 
@@ -708,10 +462,6 @@ getPrivateClassAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of private class (`@classmethod`) methods recognized by `inspect.iscoroutinefunction()`. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__buildAsync" in r.getPrivateClassAsyncMethods()
-assert "__build" not in r.getPrivateClassAsyncMethods()
-```
 
 ## Static methods
 
@@ -725,9 +475,6 @@ getPublicStaticMethods(self) -> list[str]
 
 Returns `list[str]` of public static (`@staticmethod`) methods, including synchronous and asynchronous functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "normalize" in r.getPublicStaticMethods()
-```
 
 <a id="reflectionabstract-method-getpublicstaticsyncmethods"></a>
 
@@ -739,10 +486,6 @@ getPublicStaticSyncMethods(self) -> list[str]
 
 Returns `list[str]` of public static (`@staticmethod`) methods that are not coroutine functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "normalize" in r.getPublicStaticSyncMethods()
-assert "normalizeAsync" not in r.getPublicStaticSyncMethods()
-```
 
 <a id="reflectionabstract-method-getpublicstaticasyncmethods"></a>
 
@@ -754,10 +497,6 @@ getPublicStaticAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of public static (`@staticmethod`) methods recognized by `inspect.iscoroutinefunction()`. It does not execute methods. No arguments are accepted.
 
-```python
-assert "normalizeAsync" in r.getPublicStaticAsyncMethods()
-assert "normalize" not in r.getPublicStaticAsyncMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedstaticmethods"></a>
 
@@ -769,9 +508,6 @@ getProtectedStaticMethods(self) -> list[str]
 
 Returns `list[str]` of protected static (`@staticmethod`) methods, including synchronous and asynchronous functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_normalize" in r.getProtectedStaticMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedstaticsyncmethods"></a>
 
@@ -783,10 +519,6 @@ getProtectedStaticSyncMethods(self) -> list[str]
 
 Returns `list[str]` of protected static (`@staticmethod`) methods that are not coroutine functions. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_normalize" in r.getProtectedStaticSyncMethods()
-assert "_normalizeAsync" not in r.getProtectedStaticSyncMethods()
-```
 
 <a id="reflectionabstract-method-getprotectedstaticasyncmethods"></a>
 
@@ -798,10 +530,6 @@ getProtectedStaticAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of protected static (`@staticmethod`) methods recognized by `inspect.iscoroutinefunction()`. It does not execute methods. No arguments are accepted.
 
-```python
-assert "_normalizeAsync" in r.getProtectedStaticAsyncMethods()
-assert "_normalize" not in r.getProtectedStaticAsyncMethods()
-```
 
 <a id="reflectionabstract-method-getprivatestaticmethods"></a>
 
@@ -813,9 +541,6 @@ getPrivateStaticMethods(self) -> list[str]
 
 Returns `list[str]` of private static (`@staticmethod`) methods, including synchronous and asynchronous functions. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__normalize" in r.getPrivateStaticMethods()
-```
 
 <a id="reflectionabstract-method-getprivatestaticsyncmethods"></a>
 
@@ -827,10 +552,6 @@ getPrivateStaticSyncMethods(self) -> list[str]
 
 Returns `list[str]` of private static (`@staticmethod`) methods that are not coroutine functions. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__normalize" in r.getPrivateStaticSyncMethods()
-assert "__normalizeAsync" not in r.getPrivateStaticSyncMethods()
-```
 
 <a id="reflectionabstract-method-getprivatestaticasyncmethods"></a>
 
@@ -842,10 +563,6 @@ getPrivateStaticAsyncMethods(self) -> list[str]
 
 Returns `list[str]` of private static (`@staticmethod`) methods recognized by `inspect.iscoroutinefunction()`. Results use `__name`, without the class prefix. It does not execute methods. No arguments are accepted.
 
-```python
-assert "__normalizeAsync" in r.getPrivateStaticAsyncMethods()
-assert "__normalize" not in r.getPrivateStaticAsyncMethods()
-```
 
 ## Existence, mutations and dunder methods
 
@@ -859,12 +576,6 @@ hasMethod(self, name: str) -> bool
 
 Required `name` is checked against own instance, class and static methods. Returns `bool`; private names use their unmangled spelling. Dunder methods are separate and return `False` here.
 
-```python
-assert r.hasMethod("render")
-assert r.hasMethod("__sign")
-assert not r.hasMethod("__repr__")
-assert not r.hasMethod("inheritedMethod")
-```
 
 <a id="reflectionabstract-method-removemethod"></a>
 
@@ -876,13 +587,6 @@ removeMethod(self, name: str) -> bool
 
 Removes own method `name` from the class and returns `True`; raises `ValueError` when `hasMethod()` is false. Private names and static/class descriptors are supported. It cannot remove dunder or inherited methods.
 
-```python
-original_summary = ReportContract.__dict__["summary"]
-assert r.removeMethod("summary") is True
-assert not r.hasMethod("summary")
-setattr(ReportContract, "summary", original_summary)
-r.clearCache()
-```
 
 <a id="reflectionabstract-method-getdundermethods"></a>
 
@@ -894,10 +598,6 @@ getDunderMethods(self) -> list[str]
 
 Returns `list[str]` of own `__name__` callables that are not properties, staticmethods or classmethods. Includes `__init__` when defined on the class.
 
-```python
-assert "__repr__" in r.getDunderMethods()
-assert "__init__" in r.getDunderMethods()
-```
 
 <a id="reflectionabstract-method-getmagicmethods"></a>
 
@@ -909,9 +609,6 @@ getMagicMethods(self) -> list[str]
 
 Alias of `getDunderMethods()`; returns the same cached list.
 
-```python
-assert r.getMagicMethods() is r.getDunderMethods()
-```
 
 ## Properties without constructing the class
 
@@ -925,9 +622,6 @@ getProperties(self) -> list[str]
 
 Returns `list[str]` of own `property` descriptors. It preserves declaration order, normalizes private names and does not execute getters.
 
-```python
-assert r.getProperties() == ["title", "_title", "__title"]
-```
 
 <a id="reflectionabstract-method-getpublicproperties"></a>
 
@@ -939,9 +633,6 @@ getPublicProperties(self) -> list[str]
 
 Returns `list[str]` of public properties.
 
-```python
-assert r.getPublicProperties() == ["title"]
-```
 
 <a id="reflectionabstract-method-getprotectedproperties"></a>
 
@@ -953,9 +644,6 @@ getProtectedProperties(self) -> list[str]
 
 Returns `list[str]` of protected properties.
 
-```python
-assert r.getProtectedProperties() == ["_title"]
-```
 
 <a id="reflectionabstract-method-getprivateproperties"></a>
 
@@ -967,9 +655,6 @@ getPrivateProperties(self) -> list[str]
 
 Returns `list[str]` of private properties using their original spelling.
 
-```python
-assert r.getPrivateProperties() == ["__title"]
-```
 
 <a id="reflectionabstract-method-getpropertysignature"></a>
 
@@ -981,10 +666,6 @@ getPropertySignature(self, name: str) -> inspect.Signature
 
 Required `name` returns `inspect.Signature` for the `fget` getter, including `self`, without executing it. Supports private and inherited properties accessible through `getattr()`. Raises `ValueError` when missing, and `TypeError` for non-properties or uninspectable getters.
 
-```python
-assert list(r.getPropertySignature("title").parameters) == ["self"]
-assert list(r.getPropertySignature("__title").parameters) == ["self"]
-```
 
 <a id="reflectionabstract-method-getpropertydocstring"></a>
 
@@ -996,10 +677,6 @@ getPropertyDocstring(self, name: str) -> str | None
 
 Required `name` returns `str | None` containing the `fget` docstring; a missing getter yields `None`. Supports private and inherited properties. Raises `ValueError` when absent and `TypeError` when the attribute is not a `property`.
 
-```python
-assert r.getPropertyDocstring("title") == "Report title."
-assert r.getPropertyDocstring("__title") == "Report title."
-```
 
 ## Signatures and dependency metadata
 
@@ -1013,12 +690,6 @@ getMethodSignature(self, name: str) -> inspect.Signature
 
 Required `name` returns `inspect.Signature` without invoking the method: instance signatures retain `self`, whereas bound classmethods omit `cls`. Raises `ValueError` if not classified and `TypeError` if no longer callable; inspection errors can also propagate.
 
-```python
-signature = r.getMethodSignature("render")
-assert list(signature.parameters) == ["self", "item_id", "mode"]
-assert "cls" not in r.getMethodSignature("build").parameters
-assert "self" not in r.getMethodSignature("normalize").parameters
-```
 
 <a id="reflectionabstract-method-constructorsignature"></a>
 
@@ -1030,11 +701,6 @@ constructorSignature(self) -> Signature
 
 Returns the Orionis `Signature` describing `__init__` dependencies without constructing the class. Its `resolved`, `unresolved` and `ordered` maps contain `Argument` objects. This is neither `inspect.Signature` nor service instance resolution.
 
-```python
-analysis = r.constructorSignature()
-assert list(analysis.ordered) == ["limit"]
-assert analysis.resolved["limit"].default == 10
-```
 
 <a id="reflectionabstract-method-methodsignature"></a>
 
@@ -1046,12 +712,6 @@ methodSignature(self, method_name: str) -> Signature
 
 Required `method_name` returns a dependency `Signature` for an own method, omitting `self`/`cls` and classifying arguments without execution. Raises `AttributeError` when `hasMethod()` is false; analyzer errors propagate. Private names are supported.
 
-```python
-analysis = r.methodSignature("render")
-assert list(analysis.ordered) == ["item_id", "mode"]
-assert "item_id" in analysis.unresolved
-assert analysis.resolved["mode"].default == "brief"
-```
 
 The last two methods delegate to [ReflectDependencies](/en/utilities/introspection/dependencies-and-discovery). `resolved` means sufficient type or default-value metadata exists; it does not mean a service has been created or registered. Required built-in `item_id: int` remains unresolved, whereas `mode="brief"` has a known default.
 
@@ -1075,10 +735,6 @@ __setitem__(self, key: str, value: object) -> None
 
 Stores required `value` under required `key`; returns `None`. It does not change the class.
 
-```python
-r["app:note"] = "reviewed"
-assert r["app:note"] == "reviewed"
-```
 
 <a id="reflectionabstract-method-getitem"></a>
 
@@ -1090,10 +746,6 @@ __getitem__(self, key: str) -> object | None
 
 Returns the value under required `key`, or `None` when absent; it does not raise `KeyError`. Use `in` to distinguish a key storing `None`.
 
-```python
-assert r["app:note"] == "reviewed"
-assert r["app:absent"] is None
-```
 
 <a id="reflectionabstract-method-contains"></a>
 
@@ -1105,11 +757,6 @@ __contains__(self, key: str) -> bool
 
 Returns `bool` indicating whether required `key` is stored, including when its value is `None`.
 
-```python
-r["app:empty"] = None
-assert "app:empty" in r
-assert "app:absent" not in r
-```
 
 <a id="reflectionabstract-method-delitem"></a>
 
@@ -1121,11 +768,6 @@ __delitem__(self, key: str) -> None
 
 Removes required `key`, returns `None` and ignores missing keys.
 
-```python
-del r["app:note"]
-del r["app:absent"]
-assert "app:note" not in r
-```
 
 <a id="reflectionabstract-method-clearcache"></a>
 
@@ -1137,47 +779,74 @@ clearCache(self) -> None
 
 Returns `None`, clears all local entries and refreshes identity metadata. It also invalidates shared dependency signatures and invocation plans. Other wrappers retain their own local caches. It does not undo mutations.
 
-```python
-r["app:note"] = "cached"
-assert r.clearCache() is None
-assert "app:note" not in r
-assert "render" in r.getPublicMethods()
-```
 
 ## Dependency injection integration
 
 The wrapper must know **which class to inspect**. Annotating a parameter as `ReflectionAbstract` does not automatically select your application contract or component. Construct the reflector when the target is known, or encapsulate it in your own resolvable service. No native binding chooses that target for you.
 
-```python
-from orionis.http import JSONResponse
-
-class ReportCatalog:
-    def __init__(self) -> None:
-        self.reflection = ReflectionAbstract(ReportContract)
-
-    def actions(self) -> list[str]:
-        return list(self.reflection.getPublicMethods())
-
-class ReportExporter:
-    def __init__(self, catalog: ReportCatalog) -> None:
-        self.catalog = catalog
-
-    def actions(self) -> list[str]:
-        return self.catalog.actions()
-
-class MetadataController:
-    async def __call__(self, catalog: ReportCatalog) -> JSONResponse:
-        return JSONResponse({"actions": catalog.actions()})
-```
 
 Here, `ReportCatalog` is an application service with a no-argument constructor. The catalog explicitly creates the reflector and returns a list copy. Constructor injection into another service uses the same `catalog: ReportCatalog` annotation. Direct access remains valid outside controllers. See [the container](/en/application/container) for registrations, lifetimes and custom contracts.
 
 ## Errors and practical limits
 
-Queries do not execute actions or turn annotations into data validation. Mutations are real and affect every consumer of the class in the process; no class copy is created, and deleting the reflector does not undo changes. Descriptor or metaclass restrictions can make an operation fail; those exceptions propagate.
+Reading a signature or classifying members does not invoke the inspected methods or validate data against annotations. Property reads, descriptor access and annotation evaluation can execute Python code; inspect trusted targets. Mutations are real and affect every consumer of the class in the process; no class copy is created, and deleting the reflector does not undo changes. Descriptor or metaclass restrictions can make an operation fail; those exceptions propagate.
 
 Method getters do not separate abstract declarations from concrete implementations: both appear according to visibility and descriptor type. The wrapper does not call `abc.update_abstractmethods()` after a mutation.
 
 A name returned by `getDunderMethods()` is not automatically valid for `hasMethod()`, `removeMethod()`, `getMethodSignature()` or `methodSignature()`: these operations use the non-dunder method list. Properties have their own APIs.
 
 Clear reflection caches after intentional changes to a function's signature, annotations or defaults. This invalidates shared analysis; existing wrappers must each clear their local snapshots before reuse. See [dependency reflection](/en/utilities/introspection/dependencies-and-discovery).
+
+## Complete example inside the existing application
+
+First save the shared `app/services/introspection_examples.py` module shown in [the introduction](/en/utilities/introspection#shared-application-module). It contains the importable classes and functions used by this case. If those names already exist in your project, choose different names and adjust imports; do not overwrite existing code.
+
+```python title="tests/introspection_docs/test_abstract_classes.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions and exception checks.
+"""Check abstract classes within the existing application."""
+
+from orionis.test import TestCase
+from orionis.introspection import ReflectionAbstract
+from app.services.introspection_examples import ReportContract, ReportService
+
+
+class TestIntrospectionAbstractClasses(TestCase):
+    """Verify the documented abstract classes workflow."""
+
+    def testBehavior(self) -> None:
+        """Check metadata and preserve the state owned by this example.
+
+        Returns
+        -------
+        None
+            Complete the reflection assertions and restore any local mutation.
+        """
+        reflected = ReflectionAbstract(ReportContract)
+        self.assertIs(reflected.getClass(), ReportContract)
+        self.assertEqual(reflected.getClassName(), "ReportContract")
+        self.assertIn("render", reflected.getMethods())
+        self.assertEqual(reflected.getAttribute("category"), "reports")
+        self.assertIsNone(reflected.getAttribute("missing"))
+        self.assertIn("label", reflected.getMethodSignature("render").parameters)
+        self.assertIn("class ReportContract", reflected.getSourceCode())
+        self.assertEqual(
+            reflected.methodSignature("render").ordered["label"].default, "daily",
+        )
+        try:
+            self.assertTrue(reflected.setAttribute("temporary", "owned"))
+            self.assertEqual(reflected.getAttribute("temporary"), "owned")
+        finally:
+            if reflected.hasAttribute("temporary"):
+                reflected.removeAttribute("temporary")
+        with self.assertRaises(TypeError):
+            ReflectionAbstract(ReportService)
+```
+
+Run the case using the same application’s CLI:
+
+```shell
+uv run orionis tests --start-dir tests/introspection_docs/test_abstract_classes.py --no-panel --verbosity 1
+```
+
+It should execute **one passing case**. The CLI provides the application and its services; `unittest.main()` does not perform that startup. The case inspects known code, keeps source in importable files and restores its mutations. Do not use reflection to accept or execute client-supplied code.

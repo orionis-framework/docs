@@ -7,9 +7,7 @@ lastUpdated: false
 
 Reactor es el servicio que localiza, analiza y ejecuta comandos. El CLI, los comandos programados y las llamadas desde otros componentes pasan por este mismo servicio. La fachada pública se importa así:
 
-```python
-from orionis.support.facades import Reactor
-```
+`from orionis.support.facades import Reactor`
 
 La escritura, las preguntas y las barras de progreso pertenecen a [Console y sus auxiliares](/es/console/console-output). Reactor no devuelve una captura de stdout ni un resultado estructurado del handler: devuelve un código de salida.
 
@@ -44,16 +42,39 @@ async call(signature: str, args: list[str] | None = None) -> int
 
 `signature` es el nombre registrado, sin incluir el ejecutable. `args` es la lista de tokens después de la firma; `None` equivale a no proporcionar argumentos.
 
+Guarda en `app/console/commands/dispatch_greeting_command.py` dentro de la aplicación existente:
+
 ```python
+"""Invoke the registered greeting command."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class GreetingRunner:
-    async def run(self) -> int:
-        return await Reactor.call("app:greet", ["Ada", "--times", "2"])
+class DispatchGreetingCommand(BaseCommand):
+    """Invoke the registered greeting command."""
+
+    timestamps: bool = False
+    signature: str = "docs:dispatch-greeting"
+    description: str = "Invoke the registered greeting command."
+
+    async def handle(self) -> int:
+        """
+        Invoke the registered greeting command.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await Reactor.call("docs:greet", ["Ada", "--times", "2"])
 ```
 
-Este ejemplo utiliza el comando de [creación de comandos](/es/console/creating-commands). Cada valor es un elemento de la lista: no pases una cadena de shell como `"Ada --times 2"` ni incluyas `python`, `reactor` u `orionis`. Para un valor con espacios utiliza un único elemento, por ejemplo `"Ada Lovelace"`; las comillas del shell no forman parte de él.
+```shell
+uv run orionis docs:dispatch-greeting
+```
+
+Primero añade `docs:greet` de [la introducción de consola](/es/console#create-first-command); acepta un nombre y `--times`. Cada valor es un elemento de la lista: no pases una cadena de shell como `"Ada --times 2"` ni incluyas `python`, `reactor` u `orionis`. Para un valor con espacios utiliza un único elemento, por ejemplo `"Ada Lovelace"`; las comillas del shell no forman parte de él.
 
 La llamada ocurre en el mismo proceso y espera el handler. No crea un proceso independiente, no pone un job en cola y no dispone de un timeout general de ejecución. El método realiza este flujo:
 
@@ -83,6 +104,8 @@ sequenceDiagram
 
 Un entero devuelto por el handler se conserva, incluso si es distinto de cero. Otros retornos correctos se normalizan a `0`. Un código distinto de cero selecciona feedback `FAIL` si los timestamps están activos y se entrega a `handleResult` como resultado fallido. Conserva el entero original sin fabricar una excepción. Un resultado cero selecciona `DONE`. Comprueba el valor retornado: el hook base de resultados fallidos no añade un log ERROR.
 
+Cada llamada Reactor abre su propio scope de consola y operación aislada de fallos, sin repetir el arranque ni cierre CLI. Las dependencias scoped pertenecen a esa llamada; no las retengas en un singleton del proceso. Usa `await app.invoke(...)` o `await app.call(...)` para resultados estructurados sin parsing CLI, o `await app.handleCommand([...])` cuando la aplicación existente deba ejecutar su ciclo de vida CLI.
+
 <a id="reactor-hascommand"></a>
 
 ## hasCommand: comprobar una firma
@@ -93,15 +116,38 @@ async hasCommand(signature: str) -> bool
 
 Devuelve si el loader encuentra la firma. Puede cargar metadatos y construir su parser; no ejecuta el handler ni verifica que su operación de negocio termine correctamente.
 
+Guarda en `app/console/commands/conditional_greeting_command.py` dentro de la aplicación existente:
+
 ```python
+"""Check registration before dispatch."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class ConditionalRunner:
-    async def run(self) -> int:
-        if not await Reactor.hasCommand("app:greet"):
+class ConditionalGreetingCommand(BaseCommand):
+    """Check registration before dispatch."""
+
+    timestamps: bool = False
+    signature: str = "docs:conditional-greeting"
+    description: str = "Check registration before dispatch."
+
+    async def handle(self) -> int:
+        """
+        Check registration before dispatch.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        if not await Reactor.hasCommand("docs:greet"):
             return 1
-        return await Reactor.call("app:greet", ["Ada"])
+        return await Reactor.call("docs:greet", ["Ada"])
+```
+
+```shell
+uv run orionis docs:conditional-greeting
 ```
 
 Los errores de importación o configuración durante esta consulta pueden propagarse. A diferencia de `call()`, `hasCommand()` no envuelve su operación en el mismo bloque de captura de excepciones.
@@ -127,14 +173,39 @@ Materializa el registro completo, omite firmas que comiencen **y** terminen con 
 | `object` | Referencia a la clase del handler. |
 | `method` | Nombre del método que se invocará. |
 
+Guarda en `app/console/commands/command_catalog_command.py` dentro de la aplicación existente:
+
 ```python
+"""List registered command signatures."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class CommandCatalog:
-    async def signatures(self) -> list[str]:
+class CommandCatalogCommand(BaseCommand):
+    """List registered command signatures."""
+
+    timestamps: bool = False
+    signature: str = "docs:command-catalog"
+    description: str = "List registered command signatures."
+
+    async def handle(self) -> int:
+        """
+        List registered command signatures.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         metadata = await Reactor.info()
-        return [item["signature"] for item in metadata]
+        for item in metadata:
+            self.writeLine(item["signature"])
+        return 0
+```
+
+```shell
+uv run orionis docs:command-catalog
 ```
 
 No serialices directamente toda la lista como JSON: contiene clases y parsers. El servicio conserva esa lista en memoria y la devuelve sin copiarla; úsala para lectura. No es un mecanismo para añadir o modificar comandos. Los errores de carga pueden propagarse.
@@ -153,20 +224,32 @@ command(
 Es un método **síncrono** que devuelve un builder. En el uso real pasa una clase importable, una lista `[Clase, "metodo"]` o `[Clase]` para utilizar `__call__`. Las anotaciones amplias del contrato no significan que se acepten cadenas de importación ni un `None` como método: la validación del loader exige una referencia callable y un nombre de método válido.
 
 ```python
+"""Demonstrate the console API."""
+
 from orionis.support.facades import Reactor
 
 
 class StatusHandler:
+    """Demonstrate the console API."""
+
     async def __call__(self) -> int:
+        """
+        Verify the documented console behavior.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         return 0
 
 
-Reactor.command("app:status", StatusHandler).description(
+Reactor.command("docs:status", StatusHandler).description(
     "Check command wiring."
 ).timestamp(enabled=False)
 ```
 
-Decláralo en un archivo configurado de rutas de consola antes de cargar el registro. El builder admite `.description()`, `.arguments()`, `.timestamp()` y `.get()`; consulta [su referencia y ejemplos con DI](/es/console/command-routing).
+Guarda esta definición completa en `routes/console.py` (o su equivalente configurado), antes de cargar el registro. Ejecuta `uv run orionis docs:status`; termina con `0`. El builder admite `.description()`, `.arguments()`, `.timestamp()` y `.get()`; consulta [su referencia y ejemplos con DI](/es/console/command-routing).
 
 <a id="reactor-injection"></a>
 
@@ -174,34 +257,114 @@ Decláralo en un archivo configurado de rutas de consola antes de cargar el regi
 
 Cuando un componente realiza varias operaciones CLI, puede conservar el contrato inyectado:
 
-```python
-from orionis.console.core.contracts.reactor import IReactor
-
-
-class ReportWorkflow:
-    def __init__(self, reactor: IReactor) -> None:
-        self.reactor = reactor
-
-    async def build(self, report_id: int) -> int:
-        return await self.reactor.call("reports:build-one", [str(report_id)])
-```
-
-Para una sola acción puedes recibirlo en el método que invoca el contenedor:
+Guarda en `app/console/commands/greeting_workflow_command.py` dentro de la aplicación existente:
 
 ```python
+"""Resolve a workflow with constructor injection."""
+
 from orionis.console.base import BaseCommand
 from orionis.console.core.contracts.reactor import IReactor
 
 
-class BuildDailyCommand(BaseCommand):
-    signature = "reports:daily"
-    description = "Run one report command."
+class ReportWorkflow:
+    """Resolve a workflow with constructor injection."""
 
-    async def handle(self, reactor: IReactor) -> int:
-        return await reactor.call("reports:build-one", ["42"])
+    def __init__(self, reactor: IReactor) -> None:
+        """
+        Verify the documented console behavior.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Value supplied for reactor.
+
+        Returns
+        -------
+        None
+            Complete the operation.
+        """
+        self.reactor = reactor
+
+    async def build(self) -> int:
+        """
+        Verify the documented console behavior.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await self.reactor.call("docs:greet", ["Ada"])
+
+
+class GreetingWorkflowCommand(BaseCommand):
+    """Resolve a workflow with constructor injection."""
+
+    timestamps: bool = False
+    signature: str = "docs:greeting-workflow"
+    description: str = "Resolve a workflow with constructor injection."
+
+    async def handle(self, workflow: ReportWorkflow) -> int:
+        """
+        Resolve a workflow with constructor injection.
+
+        Parameters
+        ----------
+        workflow : ReportWorkflow
+            Value supplied for workflow.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await workflow.build()
 ```
 
-El comando `reports:build-one` se define en [el ejemplo con Storage](/es/console/creating-commands#dependency-injection). La llamada interna abre otro scope y devuelve su código al comando exterior. No crees ciclos entre comandos que se llamen mutuamente. Recibir servicios anotados en una llamada Python directa no activa DI: debe invocar el método el contenedor o Reactor.
+```shell
+uv run orionis docs:greeting-workflow
+```
+
+Para una sola acción puedes recibirlo en el método que invoca el contenedor:
+
+Guarda en `app/console/commands/injected_greeting_command.py` dentro de la aplicación existente:
+
+```python
+"""Inject the command dispatcher into the handler."""
+
+from orionis.console.base import BaseCommand
+from orionis.console.core.contracts.reactor import IReactor
+
+
+class InjectedGreetingCommand(BaseCommand):
+    """Inject the command dispatcher into the handler."""
+
+    timestamps: bool = False
+    signature: str = "docs:injected-greeting"
+    description: str = "Inject the command dispatcher into the handler."
+
+    async def handle(self, reactor: IReactor) -> int:
+        """
+        Inject the command dispatcher into the handler.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Value supplied for reactor.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await reactor.call("docs:greet", ["Ada"])
+```
+
+```shell
+uv run orionis docs:injected-greeting
+```
+
+Estos ejemplos llaman a `docs:greet` del [primer comando](/es/console#create-first-command). La llamada interna abre otro scope y devuelve su código al comando exterior. No crees ciclos entre comandos que se llamen mutuamente. Recibir servicios anotados en una llamada Python directa no activa DI: debe invocar el método el contenedor o Reactor.
 
 <a id="reactor-exceptions"></a>
 
@@ -213,16 +376,39 @@ Un comando también puede capturar un error y devolver su propio código. Reacto
 
 El parser utiliza `SystemExit`: la ayuda devuelve normalmente `0` y una invocación inválida, `2`. `SystemExit` no es una `Exception` y no se convierte en el retorno `1`. Si llamas a ayuda programáticamente, debes manejar esa salida explícitamente:
 
+Guarda en `app/console/commands/greeting_help_command.py` dentro de la aplicación existente:
+
 ```python
+"""Display nested help and keep control of the caller."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class HelpRunner:
-    async def showGreetingHelp(self) -> int:
+class GreetingHelpCommand(BaseCommand):
+    """Display nested help and keep control of the caller."""
+
+    timestamps: bool = False
+    signature: str = "docs:greeting-help"
+    description: str = "Display nested help and keep control of the caller."
+
+    async def handle(self) -> int:
+        """
+        Display nested help and keep control of the caller.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         try:
-            return await Reactor.call("app:greet", ["--help"])
+            return await Reactor.call("docs:greet", ["--help"])
         except SystemExit as result:
             return result.code if isinstance(result.code, int) else 1
+```
+
+```shell
+uv run orionis docs:greeting-help
 ```
 
 La cancelación async, `KeyboardInterrupt` y otras salidas que no derivan de `Exception` tampoco pasan por ese bloque. Los errores al abrir/cerrar el scope, al inicializar la medición antes del bloque de captura, o dentro del propio logger/capturador pueden propagarse. El contrato de retorno `int` describe una ejecución que consigue completar ese flujo; no garantiza convertir todo error del proceso en un código.
@@ -232,3 +418,5 @@ La cancelación async, `KeyboardInterrupt` y otras salidas que no derivan de `Ex
 ## Comandos manuales frente a eventos de tareas
 
 Una llamada manual a `Reactor.call()` no emite por sí misma eventos del scheduler. Los eventos `EXECUTED`, `ERROR`, `MISSED` y los hooks de listeners pertenecen a comandos ejecutados como tareas del scheduler. Si Reactor devuelve `1` y no lanza una excepción al scheduler, este puede emitir `EXECUTED` con `retval=1`; no necesariamente `ERROR`. Consulta [listeners y eventos](/es/console/scheduler-listeners).
+
+Ejecuta `uv run orionis docs:greet Ada --times 4` para observar el estado `2` de su comprobación de rango. Una llamada anidada `await Reactor.call("docs:greet", ["Ada", "--times", "4"])` devuelve el mismo `2`; no lanza una excepción de negocio.

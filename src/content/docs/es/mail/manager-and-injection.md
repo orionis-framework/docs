@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-La fachada `Mail` y el contrato `IMailManager` acceden al mismo manager de la aplicación. Importa la fachada desde `orionis.support.facades`; para inyección utiliza `orionis.mail.contracts.manager.IMailManager`.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo). Ejecuta los ejemplos desde esa aplicación con Orionis **1.16.0**, su proveedor nativo y el mailer `file` configurado.
 
 <a id="facade"></a>
 
@@ -19,7 +19,16 @@ from orionis.support.facades import Mail
 
 
 class PreviewMailController:
+    """Publish a local preview from a booted HTTP application."""
+
     async def __call__(self) -> JSONResponse:
+        """Compose and store this synthetic message as local MIME.
+
+        Returns
+        -------
+        JSONResponse
+            JSON response reporting local storage status.
+        """
         result = await (
             Mail.mailer("file")
             .fromAddress("notifications@example.com", "Example App")
@@ -42,14 +51,40 @@ Recibe el contrato cuando varias operaciones del controlador necesitan correo. G
 
 ```python
 from orionis.http import JSONResponse
-from orionis.mail.contracts.manager import IMailManager
+from orionis.mail.contracts import IMailManager
 
 
 class ReceiptMailController:
+    """Compose synthetic receipt previews using constructor injection."""
+
     def __init__(self, mail: IMailManager) -> None:
+        """Retain the dependency supplied by the application container.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Native mail manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Store the dependency for subsequent message composition.
+        """
         self.mail = mail
 
     async def preview(self, order_id: int) -> JSONResponse:
+        """Publish a synthetic message through the file mailer.
+
+        Parameters
+        ----------
+        order_id : int
+            Synthetic order identifier included in the preview.
+
+        Returns
+        -------
+        JSONResponse
+            JSON response containing the stored message identifier and status.
+        """
         result = await (
             self.mail.mailer("file")
             .fromAddress("billing@example.com", "Billing")
@@ -80,11 +115,25 @@ Si solo una acción necesita correo, declara la dependencia en ella:
 
 ```python
 from orionis.http import JSONResponse
-from orionis.mail.contracts.manager import IMailManager
+from orionis.mail.contracts import IMailManager
 
 
 class AnnouncementController:
+    """Publish a local HTML announcement using method injection."""
+
     async def __call__(self, mail: IMailManager) -> JSONResponse:
+        """Compose and store this synthetic message as local MIME.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Native mail manager supplied by the application container.
+
+        Returns
+        -------
+        JSONResponse
+            JSON response reporting local storage status.
+        """
         result = await (
             mail.mailer("file")
             .fromAddress("news@example.com")
@@ -103,14 +152,42 @@ El mismo contrato funciona en constructores de servicios que construya el conten
 
 ```python
 from orionis.mail import Content, MailResult
-from orionis.mail.contracts.manager import IMailManager
+from orionis.mail.contracts import IMailManager
 
 
 class ReceiptMailer:
+    """Compose local receipt messages for consuming application services."""
+
     def __init__(self, mail: IMailManager) -> None:
+        """Retain the dependency supplied by the application container.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Native mail manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Store the dependency for subsequent message composition.
+        """
         self.mail = mail
 
     async def preview(self, order_id: int, recipient: str) -> MailResult:
+        """Publish a synthetic message through the file mailer.
+
+        Parameters
+        ----------
+        order_id : int
+            Synthetic order identifier included in the preview.
+        recipient : str
+            Explicit mailbox selected by the consuming component.
+
+        Returns
+        -------
+        MailResult
+            Local storage result including the published MIME file path.
+        """
         return await (
             self.mail.mailer("file")
             .fromAddress("billing@example.com")
@@ -128,30 +205,88 @@ Cuando envías **la clase**, el manager llama a `app.build()` para construir una
 
 ```python
 from orionis.mail import Content, Envelope, Mailable, MailResult
-from orionis.mail.contracts.manager import IMailManager
+from orionis.mail.contracts import IMailManager
 
 
 class PublicStatus:
+    """Provide dependency-free public status text."""
+
     def description(self) -> str:
+        """Return the synthetic public status text.
+
+        Returns
+        -------
+        str
+            Fixed text requiring no external service or asynchronous I/O.
+        """
         return "All services are operational."
 
 
 class StatusMail(Mailable):
+    """Declare status mail using a constructor-injected service."""
+
     def __init__(self, status: PublicStatus) -> None:
+        """Retain the dependency supplied by the application container.
+
+        Parameters
+        ----------
+        status : PublicStatus
+            Public status service used by the synchronous content hook.
+
+        Returns
+        -------
+        None
+            Store the dependency for subsequent message composition.
+        """
         self.status = status
 
     def envelope(self) -> Envelope:
+        """Declare the subject for the status message.
+
+        Returns
+        -------
+        Envelope
+            Subject declaration leaving sender and recipients to the chain.
+        """
         return Envelope(subject="Service status")
 
     def content(self) -> Content:
+        """Build literal content from the retained status service.
+
+        Returns
+        -------
+        Content
+            Literal text body containing the current service description.
+        """
         return Content(text=self.status.description())
 
 
 class StatusMailer:
+    """Publish a status Mailable through the native manager."""
+
     def __init__(self, mail: IMailManager) -> None:
+        """Retain the dependency supplied by the application container.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Native mail manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Store the dependency for subsequent message composition.
+        """
         self.mail = mail
 
     async def preview(self) -> MailResult:
+        """Publish a synthetic message through the file mailer.
+
+        Returns
+        -------
+        MailResult
+            Local storage result including the published MIME file path.
+        """
         return await (
             self.mail.mailer("file")
             .fromAddress("status@example.com")
@@ -181,3 +316,131 @@ El manager lee `app.config("mail")` en cada entrega, selecciona mailer y driver,
 El provider nativo registra `MailComposer → MailComposer` e `IMailManager → MailManager` como singletons; el composer requiere `IViewEngine` e `IStorageManager`. No necesitas repetir estos bindings.
 
 Si un provider propio necesita configurar un driver, utiliza `mail = await self.app.make(IMailManager)` dentro de su hook asíncrono y llama a `mail.extend(...)` con una factoría real. Los hooks `register()` y `boot()` no reciben automáticamente dependencias como las acciones HTTP. Registra extensiones antes de utilizarlas y consulta el [ejemplo completo de transporte](/es/mail/transports-and-extensions#custom-transports).
+
+<a id="comprobar-la-inyección-desde-un-comando"></a>
+
+## Comprobación opcional: Comprobar la inyección desde un comando
+
+Guarda el siguiente módulo completo como `app/console/commands/mail_dependencies_demo_command.py`. Ejecuta `uv run orionis mail:dependencies-demo` desde la raíz. El contenedor inyecta `IApplication` e `IMailManager`, construye la clase de correo con su dependencia y compara ese flujo con una instancia creada explícitamente.
+
+```python
+# ruff: noqa: S101
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Verify native mail injection and class construction with local file delivery."""
+
+from email import policy
+from email.parser import BytesParser
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.mail import Content, Envelope, Mailable, MailStatus
+from orionis.mail.contracts import IMailManager
+from orionis.support.facades import Mail
+
+
+class PublicMailStatus:
+    """Provide dependency-free status text for the container to construct."""
+
+    def description(self) -> str:
+        """Return the synthetic public status used by this demonstration.
+
+        Returns
+        -------
+        str
+            Fixed text requiring no database or external service.
+        """
+        return "All services are operational."
+
+
+class InjectedStatusMail(Mailable):
+    """Declare a message using a constructor dependency supplied by the container."""
+
+    def __init__(self, status: PublicMailStatus) -> None:
+        """Retain the status service used by the synchronous content hook.
+
+        Parameters
+        ----------
+        status : PublicMailStatus
+            Service built by the container or supplied explicitly to an instance.
+
+        Returns
+        -------
+        None
+            Store the dependency for message composition.
+        """
+        self.status = status
+
+    def envelope(self) -> Envelope:
+        """Declare the subject while leaving sender and recipients to the chain.
+
+        Returns
+        -------
+        Envelope
+            Subject declaration without performing I/O.
+        """
+        return Envelope(subject="Service status")
+
+    def content(self) -> Content:
+        """Build a literal text body from the retained status service.
+
+        Returns
+        -------
+        Content
+            Plain-text body containing the synthetic service status.
+        """
+        return Content(text=self.status.description())
+
+
+class MailDependenciesDemoCommand(BaseCommand):
+    """Compare native injection, facade identity and Mailable construction."""
+
+    signature: str = "mail:dependencies-demo"
+    description: str = "Verify mail dependencies using two local MIME files."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, mail: IMailManager) -> int:
+        """Store two independent messages through the shared application manager.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application supplying the native service container.
+        mail : IMailManager
+            Mail singleton injected into the command action.
+
+        Returns
+        -------
+        int
+            Zero after checking identities, recipients and parsed message bodies.
+        """
+        assert await Mail.resolve() is mail
+        assert await app.make(IMailManager) is mail
+        base = mail.mailer("file").fromAddress("status@example.com")
+        first = await base.to("ana@example.com").send(InjectedStatusMail)
+        second = await base.to("bob@example.com").send(
+            InjectedStatusMail(PublicMailStatus()),
+        )
+        assert first.recipients == ("ana@example.com",)
+        assert second.recipients == ("bob@example.com",)
+        for result in (first, second):
+            assert result.status is MailStatus.STORED
+            assert result.file_path is not None
+            parsed = BytesParser(policy=policy.default).parsebytes(
+                result.file_path.read_bytes(),
+            )
+            assert parsed["Subject"] == "Service status"
+            assert (
+                parsed.get_body(preferencelist=("plain",)).get_content().strip()
+                == "All services are operational."
+            )
+            self.writeLine(f"stored={result.file_path.name}")
+        self.writeLine(
+            "same_manager=True; class_and_instance=True; isolated_recipients=True",
+        )
+        return 0
+```
+
+
+El comando imprime dos nombres `.eml` y termina con `same_manager=True; class_and_instance=True; isolated_recipients=True`. Los archivos se guardan en `MAIL_FILE_PATH`; puedes inspeccionarlos y eliminarlos cuando termines. No se envían por SMTP. Los destinatarios de cada rama son independientes aunque ambas parten del mismo manager.
+
+La fachada `Mail` y el contrato `IMailManager` acceden al mismo manager de la aplicación. Importa la fachada desde `orionis.support.facades`; para inyección utiliza `orionis.mail.contracts.manager.IMailManager`.

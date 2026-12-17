@@ -9,6 +9,8 @@ Los adjuntos de Mail son declaraciones de archivos de Storage. Se validan al dec
 
 <a id="attachment"></a>
 
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.16.0**. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
+
 ## Attachment: declaración y campos
 
 `Attachment` se exporta desde `orionis.mail`. Es una dataclass inmutable con argumentos solo por nombre:
@@ -42,7 +44,9 @@ report = Attachment(
 )
 ```
 
-El nombre visible no renombra ni copia el archivo original. Una declaración válida puede apuntar a un archivo que aún no existe; el acceso y los permisos se comprueban al preparar el envío.
+El nombre visible no renombra ni copia el archivo original. Una declaración válida puede apuntar a un archivo que aún no existe; el acceso del backend se comprueba al preparar el envío.
+
+La normalización de rutas no autoriza el acceso a los documentos de un usuario. Resuelve el disco y la ruta desde datos de confianza, verifica que el destinatario pueda recibir ese archivo y valida los uploads antes de persistirlos. Mail no deduce esas reglas de un `path` recibido del cliente.
 
 <a id="attachment-fromstorage"></a>
 
@@ -84,7 +88,16 @@ from orionis.support.facades import Mail, Storage
 
 
 class ReportPreview:
+    """Create a CSV in Storage and store a message containing its bytes."""
+
     async def save(self) -> MailResult:
+        """Store a message carrying the generated report.
+
+        Returns
+        -------
+        MailResult
+            Local publication outcome after Storage bytes have been read.
+        """
         storage = await Storage.resolve()
         report = await storage.disk("local").put(
             "reports/monthly.csv",
@@ -133,16 +146,46 @@ from orionis.storage.contracts import IStorageManager
 
 
 async def report_chunks() -> AsyncIterator[bytes]:
+    """Yield the generated report as binary chunks.
+
+    Yields
+    ------
+    bytes
+        One CSV header or data row.
+    """
     yield b"id,total\n"
     yield b"1,120\n"
 
 
 class GeneratedReportPreview:
+    """Create a working CSV and release it after message preparation."""
+
     def __init__(self, mail: IMailManager, storage: IStorageManager) -> None:
+        """Store the data and dependencies needed by the notification.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Configured mail manager supplied by the container.
+        storage : IStorageManager
+            Storage manager selecting the report's disk.
+
+        Returns
+        -------
+        None
+            Retain inputs without sending a message.
+        """
         self.mail = mail
         self.storage = storage
 
     async def save(self) -> MailResult:
+        """Store a message carrying the generated report.
+
+        Returns
+        -------
+        MailResult
+            Local publication outcome after Storage bytes have been read.
+        """
         report = self.storage.disk("local").file(f"mail-work/{uuid4().hex}.csv")
         try:
             await report.writeStream(report_chunks())
@@ -174,16 +217,39 @@ from orionis.mail import Attachment, Content, Envelope, Mailable
 
 
 class MonthlyReportMail(Mailable):
+    """Declare a monthly report notification with one Storage attachment."""
+
     def envelope(self) -> Envelope:
+        """Declare the message subject and recipient options.
+
+        Returns
+        -------
+        Envelope
+            Headers augmented by explicit sending options.
+        """
         return Envelope(subject="Monthly report")
 
     def content(self) -> Content:
+        """Declare the notification's literal bodies or template context.
+
+        Returns
+        -------
+        Content
+            Content rendered only when the message is prepared.
+        """
         return Content(
             text="The report is attached.",
             html="<p>The report is attached.</p>",
         )
 
     def attachments(self) -> tuple[Attachment, ...]:
+        """Declare the Storage files to read during message preparation.
+
+        Returns
+        -------
+        tuple[Attachment, ...]
+            Deferred attachment declarations in their MIME order.
+        """
         return (
             Attachment.fromStorage(
                 "reports/monthly.csv",
@@ -212,7 +278,7 @@ El composer abre el archivo con `open("rb")`, lee todos sus bytes y cierra el st
 
 El stream lo crea y lo cierra Mail; no toma posesión de un handle que hayas abierto. Tras leer no elimina ni mueve el origen. Si el consumidor se cancela, Mail espera que el trabajo de lectura que posee termine y libere su stream antes de propagar la cancelación.
 
-Aunque el archivo se genere o almacene por bloques, la composición **materializa todos los adjuntos y el MIME final en memoria**. No es una transmisión SMTP por chunks desde Storage. Dimensiona los adjuntos considerando también la codificación MIME y los límites de tu servidor.
+Aunque el archivo se genere o almacene por bloques, la composición **materializa todos los adjuntos y el MIME final en memoria**. No es una transmisión SMTP por chunks desde Storage. Establece límites de cantidad y tamaño combinado en la aplicación antes de preparar el envío; considera también la codificación MIME y los límites del servidor. Para documentos grandes, considera un enlace de descarga autorizado con el control de acceso y la vigencia adecuados.
 
 ### Metadatos seguros
 
@@ -223,3 +289,126 @@ Las rutas se normalizan lógicamente, se rechazan escapes fuera de la raíz y ca
 La implementación genera todas las partes con `Content-Disposition: attachment` y nombre de archivo. No expone campos `disposition`/`cid`, no genera `Content-ID` ni ofrece un método `inline()`. Adjuntar una imagen no convierte una referencia HTML `cid:logo` en una imagen incrustada funcional.
 
 Para una imagen remota en HTML utiliza una URL HTTP accesible y publica el recurso por separado, por ejemplo mediante un disco público de Storage. El cliente de correo decide si carga imágenes remotas; Mail no genera esa URL ni concede permisos. Un transporte personalizado recibe MIME ya compuesto, por lo que registrar uno no agrega por sí solo capacidades inline al composer.
+
+<a id="ejecutar-un-adjunto-completo-desde-storage"></a>
+
+## Comprobación opcional: Ejecutar un adjunto completo desde Storage
+
+Desde la raíz de tu aplicación existente, añade este módulo completo como `app/console/commands/mail_attachments_demo_command.py` (o al directorio equivalente que ya descubre tu bootstrap). Ejecútalo con `uv run orionis mail:attachments-demo`. El comando recibe sus servicios del contenedor activo; no inicia ni cierra otra aplicación. Selecciona el mailer `file` ya configurado y conserva sus archivos para inspección. Utiliza el disco `local` que ya configuraste; si tu aplicación usa otro nombre, cambia ese selector y los `disk=` de las declaraciones de forma consistente. Solo se crean y eliminan los archivos fuente con UUID del ejemplo.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+from email import policy
+from email.parser import BytesParser
+from uuid import uuid4
+
+from orionis.console.base import BaseCommand
+from orionis.mail import Attachment, Content, MailStatus
+from orionis.mail.contracts import IMailManager
+from orionis.mail.exceptions import MailAttachmentException
+from orionis.storage.contracts import IStorageManager
+
+
+class MailAttachmentsDemoCommand(BaseCommand):
+    """Inspect attachments from the configured Storage disk."""
+
+    signature: str = "mail:attachments-demo"
+    description: str = "Inspect attachments from the configured Storage disk."
+    timestamps: bool = False
+
+    async def handle(self, storage: IStorageManager, mail: IMailManager) -> int:
+        """Inspect attachments from the configured Storage disk.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Configured Storage manager supplied by the existing application.
+        mail : IMailManager
+            Native mail manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        report = Attachment.fromStorage(
+            f"docs-mail/{uuid4().hex}.csv",
+            disk="local",
+            name="report.csv",
+            mime_type="text/csv",
+        )
+        disk = storage.disk("local")
+        payload = b"month,total\nJanuary,120\n"
+        source = None
+        empty = None
+        try:
+            source = await disk.put(report.path, payload)
+            empty = await disk.put(f"docs-mail/{uuid4().hex}.bin", b"")
+            branch = (
+                mail.mailer("file")
+                .fromAddress("reports@example.test")
+                .to("reader@example.test")
+            )
+            result = (
+                await branch.subject("Monthly report")
+                .attach(report)
+                .attach(Attachment.fromStorage(empty.path(), disk="local"))
+                .send(
+                    Content(
+                        text="The report is attached.",
+                        html="<p>The report is attached.</p>",
+                    ),
+                )
+            )
+            assert result.status is MailStatus.STORED
+            assert result.file_path is not None
+            mime = BytesParser(policy=policy.default).parsebytes(
+                result.file_path.read_bytes(),
+            )
+            assert mime.get_content_type() == "multipart/mixed"
+            parts = tuple(mime.iter_attachments())
+            assert len(parts) == 2
+            assert parts[0].get_filename() == "report.csv"
+            assert parts[0].get_content_type() == "text/csv"
+            assert parts[0].get_payload(decode=True) == payload
+            assert parts[1].get_payload(decode=True) == b""
+            assert await source.exists()
+            await source.delete()
+            await empty.delete()
+            assert result.file_path.is_file()
+            try:
+                await branch.attach(report).raw("Try reading the deleted source")
+            except MailAttachmentException as error:
+                assert error.__cause__ is not None  # noqa: PT017
+            else:
+                message = "A missing attachment must fail before transport"
+                raise AssertionError(message)
+            for options in (
+                {"path": "../secret.txt"},
+                {"path": "x", "name": "dir/x"},
+                {"path": "x", "mime_type": "text/plain; charset=utf-8"},
+            ):
+                try:
+                    Attachment(**options)
+                except MailAttachmentException:
+                    pass
+                else:
+                    message = "Unsafe attachment metadata must be rejected"
+                    raise AssertionError(message)
+            print("attachments: two parts, exact bytes, empty file and MIME verified")
+            print(
+                "source deletion: stored message retained; missing source: no "
+                "publication",
+            )
+        finally:
+            if source is not None and await source.exists():
+                await source.delete()
+            if empty is not None and await empty.exists():
+                await empty.delete()
+        return 0
+```
+
+Ejecuta `uv run orionis mail:attachments-demo`. Debe terminar con código cero y mostrar las comprobaciones descritas en el código. La aplicación conserva los `.eml` publicados según su política; el comando no altera el mailer predeterminado ni la configuración SMTP. Los errores de composición ocurren antes de llamar al transporte.

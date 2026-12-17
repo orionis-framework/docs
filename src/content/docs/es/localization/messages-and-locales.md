@@ -7,9 +7,11 @@ lastUpdated: false
 
 Orionis lee traducciones desde archivos JSON UTF-8 y reúne las líneas de cada idioma en un mapa de claves. Puedes combinar claves de texto literal con archivos agrupados por responsabilidad. El directorio predeterminado es `resources/lang/`, relativo a la raíz de la aplicación.
 
+Trabaja con los catálogos de tu aplicación existente y conserva sus entradas. Cada archivo JSON descubierto debe contener un objeto válido, incluidos los archivos raíz como `en.json` o `es.json`. Un catálogo vacío es `{}`; un archivo de cero bytes no es JSON válido y produce `TranslationSyntaxException` al cargar ese idioma.
+
 ## Configurar los idiomas de la aplicación
 
-Los ajustes pertenecen a `config/app.py`, no a la configuración de vistas. Estos son los tres campos de la clase `BootstrapApp` relacionados con traducciones; conserva los demás campos de tu archivo:
+Consulta los valores efectivos de `app.locale`, `app.fallback_locale` y `app.language_path` antes de añadir mensajes. No hace falta regenerar configuración. La clase siguiente es una referencia de esos campos; edita solo un ajuste que quieras cambiar en la fuente existente, conservando las demás opciones. `bootstrap:config app` es una ayuda opcional solo si realmente falta un archivo editable.
 
 ```python
 from dataclasses import dataclass, field
@@ -20,6 +22,8 @@ from orionis.foundation.config.app import App
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapApp(App):
+    """Configure the application's initial translation settings."""
+
     locale: str = field(
         default_factory=lambda: Env.get("APP_LOCALE", "en"),
     )
@@ -37,7 +41,7 @@ class BootstrapApp(App):
 | `fallback_locale` | `APP_FALLBACK_LOCALE` | `"en"` | Segundo idioma consultado cuando falta una clave. |
 | `language_path` | `APP_LANGUAGE_PATH` | `"resources/lang/"` | Directorio que contiene todos los idiomas. |
 
-Por ejemplo, en `.env`:
+Los valores siguientes ilustran el formato de los campos, no ajustes que debas copiar sobre el idioma o ruta de catálogos de la aplicación activa:
 
 ```dotenv
 APP_LOCALE=es
@@ -47,7 +51,7 @@ APP_LANGUAGE_PATH=resources/lang/
 
 `language_path` admite una ruta absoluta o una ruta relativa a `app.basePath`. La configuración valida que estos campos sean cadenas no vacías; el traductor valida también la sintaxis del código de idioma durante su construcción. No es necesario que cada código tenga archivos: un idioma sin fuentes produce un mapa vacío y permite continuar con el fallback.
 
-Si configuras la aplicación explícitamente desde `bootstrap/app.py`, incorpora los campos a su llamada existente a `withConfigApp(...)`, antes de `app.create()`:
+Si no utilizas una dataclass de configuración de aplicación que defina esos campos, puedes establecerlos desde la llamada existente a `withConfigApp(...)` en `bootstrap/app.py`, antes de `app.create()`:
 
 ```python
 app.withConfigApp(
@@ -57,7 +61,7 @@ app.withConfigApp(
 )
 ```
 
-Conserva en esa misma llamada las demás opciones que ya utilice tu aplicación. El manager construye el traductor con estos valores al arrancar; modificar la configuración después no reconstruye el traductor ya resuelto.
+Conserva en esa misma llamada las demás opciones que ya utilice tu aplicación. Los valores programáticos se combinan antes que las dataclasses descubiertas: una clase en `config/app.py`, incluidos sus campos heredados, puede sustituirlos. Si tu proyecto utiliza ese archivo, configura sus campos o variables de entorno en lugar de asumir que `withConfigApp(...)` tiene prioridad. El manager construye el traductor con la configuración efectiva al arrancar; modificarla después no reconstruye el traductor ya resuelto.
 
 ## Crear los archivos de traducción
 
@@ -164,11 +168,13 @@ Los objetos vacíos no generan líneas. Las claves que ya contienen puntos se co
 
 ## Elegir y descubrir códigos de idioma
 
-Utiliza códigos como `en`, `es`, `es-CO`, `pt_BR` o `zh-Hant`. El traductor admite grupos alfanuméricos separados por `-` o `_`; rechaza códigos vacíos, espacios habituales, barras y segmentos como `../es`. No verifica un registro de idiomas ni transforma el código a una forma canónica.
+Utiliza códigos como `en`, `es`, `es-CO`, `pt_BR` o `zh-Hant`. El traductor admite grupos de letras ASCII y dígitos separados por un único `-` o `_`; rechaza códigos vacíos, espacios, barras y segmentos como `../es`. No verifica un registro de idiomas ni transforma el código a una forma canónica.
 
 `es-CO`, `es_CO` y `es-co` son claves de idioma diferentes para el traductor. Crea archivos y consulta códigos con la misma escritura. En sistemas de archivos que no distinguen mayúsculas, el acceso al disco puede resultar menos estricto, pero el framework no normaliza los nombres.
 
-`Lang.availableLocales()` devuelve una tupla ordenada de códigos válidos descubiertos en archivos `.json` de la raíz y directorios con al menos un `.json` directo. Omite nombres de idioma mal formados y fuentes resueltas fuera de la raíz; no analiza el contenido JSON. No representa los idiomas instalados en Python ni los mapas ya cargados en caché.
+`APP_LOCALE` también inicializa el idioma de fechas de `DateTime` durante el arranque; elige un valor admitido por Pendulum para ese ajuste global. La validez de un código para catálogos no garantiza soporte para fechas. Si ambos códigos difieren, conserva un valor global compatible y selecciona el catálogo mediante `locale=` en cada llamada. Consulta [aplicación y vistas](/es/localization/application-and-views) para formatear fechas por usuario.
+
+`Lang.availableLocales()` devuelve una tupla ordenada de códigos válidos descubiertos en archivos `.json` de la raíz y directorios con al menos un archivo `.json` directo. Omite nombres de idioma mal formados y fuentes resueltas fuera de la raíz; no analiza el contenido JSON. Un archivo vacío o incorrecto puede hacer que un idioma aparezca en el descubrimiento y falle al cargarlo. Comprueba las claves obligatorias para saber si un catálogo está completo; el listado no representa los idiomas instalados en Python ni los mapas ya cargados en caché.
 
 ## Cómo se aplica el fallback
 
@@ -182,23 +188,19 @@ Seleccionar `locale=` en una consulta no cambia el idioma activo compartido. Uti
 
 ## Límites de caché de idiomas y archivos ausentes
 
-`TranslationRepository(loader, *, max_locales=256, negative_ttl=30)` conserva hasta **256 mapas de idiomas por repositorio**, contando mapas poblados y vacíos. Las lecturas actualizan su uso reciente; al alcanzar la capacidad se expulsa el menos utilizado recientemente. Los resultados vacíos se vuelven a consultar después de **30 segundos** de forma predeterminada, evitando retener indefinidamente un idioma ausente que luego se añade.
+`TranslationRepository(loader, *, max_locales=256, negative_ttl=30)` conserva hasta **256 mapas de idiomas por repositorio**, contando mapas poblados y vacíos. `get()` actualiza su uso reciente; al alcanzar la capacidad se expulsa el menos utilizado recientemente. `has()` consulta la caché sin cargar archivos ni cambiar ese orden. Los resultados vacíos se vuelven a consultar después de **30 segundos** de forma predeterminada: esto incluye idiomas ausentes y archivos válidos como `{}` que no generan ninguna clave.
 
 `max_locales` debe ser un entero positivo sin booleanos. `negative_ttl` debe ser finito y no negativo; cero reintenta los resultados vacíos en la siguiente lectura. Son opciones del constructor del repositorio, no variables `APP_*`. `LocalizationManager` construye directamente su loader y su repositorio: registrar por separado un binding de `ITranslationRepository` no configura ese manager. Construye un traductor explícito si necesitas otro presupuesto.
 
-Tras editar los archivos de traducción, llama a `Lang.reload("es")` para descartar el mapa en español o a `Lang.reload()` para descartar todos los idiomas cacheados por ese traductor. La firma es `reload(locale: str | None = None) -> None`. La siguiente consulta de un idioma invalidado lee sus archivos. Utiliza `Lang.forget(locale)` si necesitas un booleano que indique si se eliminó una entrada. Un código de idioma inválido lanza `InvalidLocaleException`.
-
-Estas llamadas son síncronas una vez iniciado el proveedor de localización. Carga los idiomas necesarios durante el arranque si quieres evitar la lectura de archivos en su primera petición. Las lecturas del repositorio comparten el mapa cacheado, así que trátalo como de solo lectura.
+Los mapas poblados no vigilan el filesystem y permanecen cacheados hasta su expulsión o invalidación. `Lang.reload("es")` descarta un idioma; `Lang.reload()` o `Lang.flush()` descartan todos. La siguiente consulta realiza la lectura: recargar no valida anticipadamente el JSON ni cambia el idioma activo. Si despliegas varios workers, invalida o reinicia cada proceso que pueda conservar datos anteriores. La carga es síncrona; precarga los idiomas necesarios al iniciar si quieres evitar I/O en la primera petición. Los mapas se comparten dentro del repositorio: no los mutes.
 
 ## Integrar el loader y el repositorio
 
 `TranslationLoader(path: Path)` implementa `ITranslationLoader`. Su `load(locale)` síncrono devuelve un mapa aplanado de traducciones y `availableLocales()` devuelve códigos descubiertos ordenados. Cargar un idioma ausente devuelve un mapa vacío. Un código inválido genera `InvalidLocaleException`; JSON incorrecto genera `TranslationSyntaxException`; un archivo que desaparece durante la carga genera `TranslationFileNotFoundException`. Una fuente resuelta fuera de la raíz de idiomas genera `TranslationException`, incluidos enlaces simbólicos que escapan de ella.
 
-`validate_locale(locale: str) -> str`, de `orionis.localization.validators`, acepta segmentos alfanuméricos separados por un único `-` o `_` y conserva sus mayúsculas. Genera `InvalidLocaleException` ante tipos inválidos, espacios, rutas o segmentos vacíos; la validez sintáctica no prueba que el idioma exista. Estas excepciones derivan de `TranslationException`.
+`validate_locale(locale: str) -> str`, de `orionis.localization.validators`, acepta segmentos de letras ASCII y dígitos separados por un único `-` o `_` y conserva sus mayúsculas. Genera `InvalidLocaleException` ante tipos inválidos, espacios, rutas o segmentos vacíos; la validez sintáctica no prueba que el idioma exista. Estas excepciones derivan de `TranslationException`.
 
-Para anotar extensiones, importa `TranslationMap`, `LocaleCache` y `MissingKeyHandler` de `orionis.localization.types`. `TranslationMap` representa el `dict[str, str]` plano de un idioma. `LocaleCache` asocia cada idioma con su mapa. Un `MissingKeyHandler` recibe la clave ausente y el idioma, y devuelve un texto de reemplazo o `None`.
-
-Para un traductor independiente o un servicio propio, proporciona explícitamente el directorio de idiomas existente:
+Para un servicio especializado dentro de tu aplicación, proporciona explícitamente la ruta de los idiomas. Puede no existir todavía; construir el loader no crea el directorio:
 
 ```python
 from pathlib import Path
@@ -206,6 +208,19 @@ from orionis.localization import TranslationLoader, TranslationRepository, Trans
 
 
 def build_translator(language_directory: Path) -> Translator:
+    """
+    Build a translator with an independent bounded catalog cache.
+
+    Parameters
+    ----------
+    language_directory : Path
+        Directory containing root and grouped translation files.
+
+    Returns
+    -------
+    Translator
+        Translator whose catalogs load on the first lookup.
+    """
     loader = TranslationLoader(language_directory)
     repository = TranslationRepository(loader, max_locales=32, negative_ttl=10)
     return Translator(
@@ -217,7 +232,7 @@ def build_translator(language_directory: Path) -> Translator:
 ```
 
 
-El traductor devuelto expone las mismas APIs `get()`, `has()`, `choice()` e invalidación que `Lang`. Construirlo no carga los archivos ni reemplaza el traductor compartido. `LocalizationProvider` registra `ILocalizationManager` como singleton, después enlaza el resultado de `LocalizationManager.translator()` como `ITranslator` y fija `Lang` durante boot. Una implementación global propia debe registrarse antes de ese paso de boot.
+El traductor devuelto expone las mismas APIs `get()`, `has()`, `choice()` e invalidación que `Lang`. Construirlo no carga los archivos ni reemplaza el traductor compartido. `LocalizationProvider` registra `ILocalizationManager` como singleton; durante boot obtiene su traductor, lo enlaza como `ITranslator` y fija `Lang`. Este ejemplo crea una instancia independiente y no modifica esos registros de la aplicación.
 
 `TranslationRepository` implementa `ITranslationRepository`; todos sus métodos son síncronos:
 
@@ -227,6 +242,63 @@ El traductor devuelto expone las mismas APIs `get()`, `has()`, `choice()` e inva
 | `has(locale: str) -> bool` | Comprueba el idioma cacheado sin cargarlo; elimina una entrada vacía expirada. |
 | `forget(locale: str) -> bool` | Elimina la entrada y su expiración, indicando si existía. |
 | `flush() -> None` | Limpia todos los mapas y expiraciones. |
-| `loadedLocales() -> tuple[str, ...]` | Informa los códigos cacheados, excluyendo entradas vacías expiradas; no recorre el disco. |
+| `loadedLocales() -> tuple[str, ...]` | Informa los códigos cacheados de menos a más recientemente utilizados, excluyendo entradas vacías expiradas; no recorre el disco. |
 
-El repositorio serializa el acceso con un `RLock`; el manager publica un único traductor ante primeras resoluciones concurrentes. El idioma activo del traductor aún es estado compartido: utiliza `locale=` por llamada en peticiones concurrentes.
+El repositorio serializa el acceso con un `RLock`, incluida la lectura síncrona del loader: las cargas frías de idiomas distintos en el mismo repositorio también se serializan. El manager publica un único traductor ante primeras resoluciones concurrentes. El idioma activo del traductor aún es estado compartido: utiliza `locale=` por llamada en peticiones concurrentes.
+
+### Comprobar la actualización de un catálogo
+
+Guarda esta prueba nativa como `tests/localization/test_catalog_reload.py`. Utiliza fixtures JSON temporales dentro del runner de la aplicación, conserva tus catálogos reales y comprueba que `reload()` invalida sin leer inmediatamente:
+
+```python
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Verify catalog reload using temporary JSON resources in the native runner."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.localization import TranslationLoader, TranslationRepository, Translator
+from orionis.test import TestCase
+
+
+class TestCatalogReload(TestCase):
+    """Check catalog precedence without changing application translations."""
+
+    def testFilePrecedenceAndReload(self) -> None:
+        """Invalidate one catalog and observe its updated resource on lookup.
+
+        Returns
+        -------
+        None
+            Assert root precedence, fallback and reload on owned JSON fixtures.
+        """
+        with TemporaryDirectory(prefix="orionis-catalog-test-") as directory:
+            root = Path(directory)
+            (root / "en").mkdir()
+            (root / "en/shop.json").write_text(
+                '{"title": "Grouped title", "help": "Contact support"}',
+                encoding="utf-8",
+            )
+            (root / "en.json").write_text('{"shop.title": "Shop"}', encoding="utf-8")
+            spanish = root / "es.json"
+            spanish.write_text('{"shop.title": "Tienda"}', encoding="utf-8")
+            loader = TranslationLoader(root)
+            repository = TranslationRepository(loader, max_locales=32, negative_ttl=10)
+            translator = Translator(
+                locale="es", fallback="en", loader=loader, repository=repository,
+            )
+            self.assertEqual(translator.get("shop.title", locale="en"), "Shop")
+            self.assertEqual(translator.get("shop.help"), "Contact support")
+            self.assertEqual(translator.get("shop.title"), "Tienda")
+            spanish.write_text('{"shop.title": "Mi tienda"}', encoding="utf-8")
+            self.assertEqual(translator.get("shop.title"), "Tienda")
+            translator.reload("es")
+            self.assertFalse(repository.has("es"))
+            self.assertEqual(translator.get("shop.title"), "Mi tienda")
+            self.assertEqual(translator.getLocale(), "es")
+```
+
+```shell
+uv run orionis tests --start-dir tests/localization --file-pattern test_catalog_reload.py --no-panel
+```

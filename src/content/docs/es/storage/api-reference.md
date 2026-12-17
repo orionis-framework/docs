@@ -19,6 +19,13 @@ La API de Storage incluye contratos, implementaciones de drivers, configuración
 | `Filesystems; Disks; Local; Public; S3; Azure; GCS; DiskName` | [Configuración](/es/storage/configuration) |
 | `LocalStorageDriver; MemoryStorageDriver; S3StorageDriver; AzureStorageDriver; GoogleStorageDriver` | [Drivers](/es/storage/disks-and-drivers) |
 
+| Importar desde | Entradas públicas |
+| --- | --- |
+| `orionis.support.facades` | `Storage` |
+| `orionis.storage` | `StorageManager`, `Disk`, `File`, `Directory`, `FileInfo`, `Visibility`, `AsyncStream`, `UploadedFile`, `LocalStorageDriver`, `MemoryStorageDriver`, `S3StorageDriver`, `AzureStorageDriver`, `GoogleStorageDriver` |
+| `orionis.storage.contracts` | `IStorageManager`, `IStorageDriver`, `IDisk`, `IFile`, `IDirectory`, `IStorageStream`, `IUploadedFile` |
+| `orionis.storage.exceptions` | `StorageException` y las excepciones específicas listadas más adelante. |
+
 <a id="driver-contract"></a>
 
 ## IStorageDriver
@@ -155,7 +162,7 @@ Equivalente de aplicación: `await Storage.disk().file("reports/42.txt").mimeTyp
 async lastModified(path: str) -> datetime
 ```
 
-Los discos local y de memoria devuelven UTC. S3, Azure y GCS devuelven la fecha de modificación que suministra el SDK. Si falta ese dato, usan la hora UTC actual.
+Los cinco drivers nativos devuelven un `datetime` en la zona de `config/app.py`. El disco local usa la fecha del sistema de archivos, el de memoria usa la registrada al escribir y los drivers de S3, Azure y GCS convierten la fecha de modificación que informa el SDK. Si falta ese metadato en la nube, devuelven la hora actual de la aplicación.
 
 Equivalente de aplicación: `await Storage.disk().file("reports/42.txt").lastModified()`.
 
@@ -287,7 +294,7 @@ Equivalente de aplicación: `await file.download(destination)`.
 async hash(path: str, algorithm: str='sha256') -> str
 ```
 
-Calcula un digest hexadecimal con hashlib. Los algoritmos desconocidos y los de longitud variable, como SHAKE, generan `UnsupportedStorageOperationException` antes de leer el contenido. Usa un digest de longitud fija como `sha256` o `sha512`. No equivale a `FileInfo.checksum` o `etag`.
+Calcula un digest hexadecimal con hashlib. Los algoritmos desconocidos y los de longitud variable, como SHAKE, generan `UnsupportedStorageOperationException`. El driver local comprueba primero el archivo de origen; el orden de fallos no es necesariamente idéntico entre adapters. Usa un digest de longitud fija como `sha256` o `sha512`. No equivale a `FileInfo.checksum` o `etag`.
 
 Equivalente de aplicación: `await Storage.disk().file("reports/42.txt").hash("sha256")`.
 
@@ -318,6 +325,12 @@ Equivalente de aplicación: `Storage.disk().file("reports/42.txt").open("rb")`.
 ### Rutas del sistema de archivos
 
 `absolutePath(path: str) -> str` y `relativePath(path: str) -> str` son métodos concretos síncronos de `IStorageDriver`. Su implementación predeterminada genera `UnsupportedStorageOperationException`; `LocalStorageDriver` los implementa. El argumento opcional `base_path` habilita rutas relativas a la aplicación; el manager lo suministra automáticamente. [IFile](/es/storage/files-and-directories#file-filesystem-paths).
+
+### Construcción de FileInfo y normalización del reloj
+
+`FileInfo` es una dataclass inmutable, con slots y argumentos por nombre. Exige `path`, `size`, `lastModified` y `visibility`; `mimeType`, `createdAt`, `etag`, `checksum` y `url` tienen `None` como valor predeterminado. Construirla normaliza los instantes de modificación/creación a la zona de la aplicación, pero no consulta el archivo ni calcula checksums ausentes. Normalmente se obtiene con `await file.info()`; la guía de archivos describe todos los campos y sus diferencias por driver.
+
+Un driver personalizado puede usar `modification_time(value: datetime | None) -> datetime`, de `orionis.storage.entities.file_info`, para normalizar metadatos del SDK. `None` utiliza el reloj actual de la aplicación: ese fallback no acredita un instante de modificación informado por el proveedor.
 
 ## Constructores de drivers
 
@@ -366,7 +379,22 @@ from orionis.support.facades import Storage
 
 
 class ReadReportController:
+    """Return a text report or an explicit missing-file response."""
+
     async def __call__(self, report_id: int) -> JSONResponse:
+        """Read the report and return a JSON response or status 404.
+
+        Parameters
+        ----------
+        report_id : int
+        Identifier of the report already authorized by the application.
+
+        Returns
+        -------
+        JSONResponse
+        Result of the operation on the application-owned report.
+        """
+        await Storage.pin()
         file = Storage.disk("local").file(f"reports/{report_id}.txt")
         try:
             content = await file.read()
@@ -431,7 +459,9 @@ Deriva prefijos de directorio, elimina duplicados, filtra hijos directos si corr
 
 ```python
 from orionis.storage.drivers.functions import (
-    assert_binary_mode, derive_directories, filter_files,
+    assert_binary_mode,
+    derive_directories,
+    filter_files,
 )
 
 assert_binary_mode("rb+")
@@ -477,3 +507,148 @@ Los helpers asíncronos de `orionis.storage.buffering` permiten construir driver
 | `await spool_stream(stream, *, max_size)` | Consume bloques asíncronos en un `SpooledTemporaryFile`, rebobina y devuelve su handle binario. `max_size` debe ser entero positivo sin booleanos. El consumidor debe cerrar el resultado exitoso; los fallos cierran el spool. |
 
 Estos helpers esperan las operaciones nativas activas antes de propagar la cancelación. Una escritura cloud aún requiere timeouts del SDK y una política de recuperación de aplicación.
+
+<a id="verificar-el-contrato-de-bajo-nivel-aisladamente"></a>
+
+## Comprobación opcional: Verificar el contrato de bajo nivel aisladamente
+
+El código de aplicación normalmente utiliza las interfaces de archivo y directorio. Los métodos de un driver sirven para extensiones y pruebas aisladas: a diferencia de `File.write`, `driver.write` devuelve `None`; los listados del driver devuelven cadenas en lugar de referencias. Guarda este módulo completo como `app/console/commands/storage_driver_demo_command.py` en tu [aplicación existente](/es/storage#storage-demo) solo para esa comprobación opcional.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Verify the low-level driver contract on owned local and memory disks."""
+
+import asyncio
+
+from orionis.console.base import BaseCommand
+
+import hashlib
+from collections.abc import AsyncIterator
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.storage import LocalStorageDriver, MemoryStorageDriver
+from orionis.storage.contracts import IStorageDriver
+from orionis.storage.exceptions import UnsupportedStorageOperationException
+
+
+async def byte_chunks() -> AsyncIterator[bytes]:
+    """Yield the deterministic payload used by streamed writes.
+
+    Yields
+    ------
+    bytes
+        Consecutive pieces of the sample payload.
+    """
+    yield b"ab"
+    yield b"cd"
+
+
+async def verify_driver(driver: IStorageDriver, export: Path) -> None:
+    """Exercise the common content, directory and metadata operations.
+
+    Parameters
+    ----------
+    driver : IStorageDriver
+        Driver whose root or in-memory state belongs to this exercise.
+    export : Path
+        Owned existing server directory receiving the downloaded file.
+
+    Returns
+    -------
+    None
+        Assert the contract without contacting a cloud service.
+    """
+    assert await driver.createDirectory("data/nested") is None
+    assert await driver.directoryExists("data/nested")
+    assert await driver.write("data/item.txt", "Hello", "private") is None
+    assert await driver.read("data/item.txt") == b"Hello"
+    assert await driver.writeStream("data/stream.txt", byte_chunks(), "private") is None
+    assert (
+        b"".join([chunk async for chunk in driver.readStream("data/stream.txt", 2)])
+        == b"abcd"
+    )
+    assert await driver.exists("data/item.txt")
+    assert await driver.size("data/item.txt") == 5
+    assert isinstance(await driver.mimeType("data/item.txt"), str)
+    assert isinstance(await driver.lastModified("data/item.txt"), datetime)
+    assert await driver.setVisibility("data/item.txt", "private") is None
+    assert await driver.visibility("data/item.txt") in ("public", "private")
+    metadata = await driver.info("data/item.txt")
+    assert metadata.path == "data/item.txt"
+    assert metadata.size == 5
+    assert metadata.checksum == hashlib.sha256(b"Hello").hexdigest()
+    assert await driver.hash("data/item.txt") == metadata.checksum
+    assert (
+        await driver.url("missing name.txt")
+        == "https://files.example.test/missing%20name.txt"
+    )
+    try:
+        await driver.temporaryUrl("data/item.txt", 60)
+    except UnsupportedStorageOperationException:
+        pass
+    else:
+        message = "Local and memory cannot sign URLs"
+        raise AssertionError(message)
+    async with driver.open("data/item.txt", "rb+") as stream:
+        assert await stream.read(2) == b"He"
+        assert await stream.seek(0) == 0
+        assert await stream.write(b"Y") == 1
+    assert await driver.read("data/item.txt") == b"Yello"
+    assert await driver.copy("data/item.txt", "data/nested/copy.txt") is None
+    assert await driver.move("data/nested/copy.txt", "data/nested/moved.txt") is None
+    assert await driver.files("data", recursive=False) == [
+        "data/item.txt",
+        "data/stream.txt",
+    ]
+    assert await driver.files("data", recursive=True) == [
+        "data/item.txt",
+        "data/nested/moved.txt",
+        "data/stream.txt",
+    ]
+    assert await driver.directories("data", recursive=True) == ["data/nested"]
+    downloaded = await driver.download("data/item.txt", export)
+    assert downloaded.is_absolute()
+    assert downloaded.read_bytes() == b"Yello"
+    assert await driver.delete("data/stream.txt")
+    assert not await driver.delete("data/stream.txt")
+    assert await driver.deleteDirectory("data")
+    assert not await driver.deleteDirectory("data")
+
+
+class StorageDriverDemoCommand(BaseCommand):
+    """Run the isolated resource exercise inside the current application."""
+
+    signature: str = "storage:driver-demo"
+    description: str = "Verify owned demonstration resources."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Create two independent drivers and release their owned resources.
+
+        Returns
+        -------
+        int
+            Print successful checks for both native noncloud backends.
+        """
+        with TemporaryDirectory(prefix="orionis-driver-contract-") as directory:
+            workspace = await asyncio.to_thread(Path(directory).resolve)
+            export = workspace / "export"
+            export.mkdir()
+            local = LocalStorageDriver(workspace / "disk", "https://files.example.test")
+            memory = MemoryStorageDriver("https://files.example.test")
+            await verify_driver(local, export)
+            await verify_driver(memory, export)
+        print("driver contract: local and memory: OK")
+        return 0
+```
+
+```shell
+uv run orionis storage:driver-demo
+```
+
+Salida esperada: `driver contract: local and memory: OK`. Todos los archivos, directorios y destinos de descarga pertenecen a este comando. Verifica contenido, metadatos, listados, handles y rechazo de firmas sin contactar servicios cloud. La comprobación de visibilidad admite diferencias de plataforma: los bits POSIX no constituyen una política portable de control de acceso en Windows.
+
+Las firmas siguientes describen la interfaz de bajo nivel del driver. Las expresiones como `Storage.disk()` suponen una aplicación iniciada y un `await Storage.pin()` previo; `chunks` y `destination` son variables de referencia, no datos de preparación faltantes del módulo completo anterior. Las capacidades específicas se explican en [drivers](/es/storage/disks-and-drivers).

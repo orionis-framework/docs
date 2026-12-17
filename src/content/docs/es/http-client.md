@@ -5,20 +5,32 @@ editUrl: true
 lastUpdated: false
 ---
 
-Usa `Http` cuando tu aplicación necesite leer datos de otro sistema, crear un recurso, actualizarlo o eliminarlo. Elige el destino, espera la respuesta con `await` y lee el resultado. Los ejemplos usan un catálogo de productos.
+Usa el cliente HTTP saliente desde un controlador o servicio de tu aplicación Orionis **1.16.0** existente. `Http` utiliza el cliente que ya administra su runtime. Los ejemplos consultan y actualizan un catálogo remoto; adapta el perfil y el contrato del proveedor a tu integración. No necesitas otro proyecto, otra instancia de aplicación ni otro bucle de eventos.
 
 ## Hacer la primera petición
 
-Guarda esta función en `app/services/catalog_lookup.py` dentro de tu proyecto. Si estás creando el paquete `services`, añade un `app/services/__init__.py` vacío. Desde un controlador o comando podrás llamar a `await fetch_product(42)` una vez configurado el perfil `catalog` que encontrarás más abajo.
+Añade esta función a un servicio de la aplicación o guárdala en `app/services/catalog_lookup.py` si la ruta está disponible. Una acción asíncrona de tu controlador puede importarla y ejecutar `await fetch_product(42)`. Utiliza el perfil `catalog` existente; añade el destino y perfil de más abajo solo si la integración es nueva. Si realmente falta el paquete de servicios, hazlo importable con `app/services/__init__.py`.
 
 ```python
 from orionis.support.facades import Http
 
 
-async def fetch_product(product_id: int):
+async def fetch_product(product_id: int) -> object:
+    """Read a product from the configured catalog integration.
+
+    Parameters
+    ----------
+    product_id : int
+        Identifier understood by the remote catalog.
+
+    Returns
+    -------
+    object
+        Decoded JSON document returned by the catalog.
+    """
     catalog = Http.client("catalog").acceptJson()
-    response = await catalog.get(f"/products/{product_id}")
-    return response.throw().json()
+    reply = await catalog.get(f"/products/{product_id}")
+    return reply.throw().json()
 ```
 
 `client("catalog")` selecciona el proveedor y `acceptJson()` prepara la cabecera `Accept`. `get()` envía `GET /products/42`. Si la API devuelve `200` con `{"data":{"id":42,"name":"Desk lamp"}}`, la función devuelve ese documento como diccionario de Python. `throw()` lanza una excepción si el estado es 4xx o 5xx. [Leer la respuesta y tratar los errores](/es/http-client/responses)
@@ -54,33 +66,24 @@ Usa `params=` para los valores de la URL, como filtros o números de página. Pa
 
 ## Configurar el destino
 
-Abre una terminal en la raíz de una aplicación Orionis 1.10.3 con Python 3.14 o superior. Si te falta `config/http_client.py`, créalo con el siguiente comando. Si ya existe, edita los campos correspondientes. [Instalar Orionis](/es/getting-started/installation)
+Conserva los destinos, perfiles y límites actuales. Si la integración ya está configurada, continúa con el servicio. En caso contrario, añade su origen y perfil mediante la configuración `http_client` que utiliza el proyecto. El core lee las variables de entorno aunque no exista un archivo local. Esta referencia dotenv mínima muestra los dos valores relevantes: incorpora las entradas del catálogo a las colecciones existentes sin reemplazarlas.
+
+```dotenv
+HTTP_CLIENT_ALLOWED_ORIGINS="list:['https://catalog.example.com']"
+HTTP_CLIENT_CLIENTS="dict:{'catalog': {'base_url': 'https://catalog.example.com'}}"
+```
+
+Solo si falta un `config/http_client.py` editable y el proyecto necesita uno, puedes usar el generador opcional:
 
 ```shell
-uv run python -B reactor bootstrap:config http_client
+uv run orionis bootstrap:config http_client
 ```
 
-```python
-from dataclasses import dataclass, field
-
-from orionis.foundation.config.http_client import HttpClientConfig, HttpClientProfile
-
-
-@dataclass(frozen=True, kw_only=True)
-class BootstrapHttpClient(HttpClientConfig):
-    allowed_origins: tuple[str, ...] = ("https://catalog.example.com",)
-    clients: dict[str, HttpClientProfile | dict[str, object]] = field(
-        default_factory=lambda: {
-            "catalog": HttpClientProfile(base_url="https://catalog.example.com"),
-        },
-    )
-```
-
-`allowed_origins` contiene los orígenes HTTPS que la aplicación puede contactar. `clients` asigna el nombre `catalog` a uno de ellos. La lista de orígenes empieza vacía. Usa el dominio del ejemplo para la prueba siguiente. Para una llamada real, pon en ambos campos el origen de tu proveedor, elige una ruta de su API y reinicia el proceso de la aplicación. [Perfiles, puertos y límites](/es/http-client/configuration)
+La lista de orígenes empieza vacía. `allowed_origins` autoriza un origen HTTP o HTTPS normalizado; `clients` asigna el nombre `catalog` a una URL base en ese origen. Los ejemplos utilizan HTTPS. El perfil puede incluir un prefijo como `/v2`; mantén las fixtures y rutas del proveedor coherentes con ese prefijo. La configuración no convierte el dominio de ejemplo en un proveedor real. Aplica los cambios deliberados mediante el flujo actual de recarga y [configuración compilada](/es/application/paths-and-caching) de la aplicación. [Perfiles, puertos y límites](/es/http-client/configuration)
 
 ## Ejecutar la primera petición sin una cuenta del proveedor
 
-Guarda esta prueba en `tests/test_http_client.py`. La prueba ejecuta la misma función que escribiste arriba y le entrega la respuesta que daría el catálogo. Si te equivocas en el método o en la URL, la prueba falla.
+Esta comprobación opcional utiliza el runner de la aplicación existente y el perfil de ejemplo `catalog` ya configurado. Guárdala en `tests/test_http_client.py` solo si ese nombre está libre y adapta la importación si añadiste la función a otro servicio. Entrega la respuesta del catálogo sin acceder a la red; se siguen aplicando la autorización del destino y los límites. Un método o una URL preparada distintos no coinciden con la fixture.
 
 ```python
 from app.services.catalog_lookup import fetch_product
@@ -89,26 +92,38 @@ from orionis.test import TestCase
 
 
 class TestCatalog(TestCase):
-    async def test_fetch_product(self) -> None:
-        url = "https://catalog.example.com/products/42"
-        fixtures = {("GET", url): Http.response({"data": {"id": 42, "name": "Desk lamp"}})}
+    """Verify the catalog service without making a network call."""
 
+    async def testFetchProduct(self) -> None:
+        """Read the configured product through a strict fixture.
+
+        Returns
+        -------
+        None
+            Confirm the response document and the recorded request count.
+        """
+        url = "https://catalog.example.com/products/42"
+        document = {"data": {"id": 42, "name": "Desk lamp"}}
+        fixtures = {("GET", url): Http.response(document)}
         async with Http.fake(fixtures) as fake:
             product = await fetch_product(42)
-            self.assertEqual(product["data"]["name"], "Desk lamp")
+            # Use the assertion API provided by Orionis TestCase.
+            self.assertEqual(product, document)  # noqa: PT009
             fake.assertSentCount(1)
 ```
 
 ```shell
-uv run python -B reactor test --start-dir tests --file-pattern test_http_client.py --no-panel
+uv run orionis tests --start-dir tests --file-pattern test_http_client.py --no-panel
 ```
 
-El resultado esperado es **una prueba aprobada**. Si Reactor descubre cero pruebas, comprueba los nombres del archivo y del método. Ante `HttpConfigurationException`, revisa que el perfil exista. Ante `HttpDestinationException`, comprueba el origen HTTPS y que la ruta del cliente comience con `/`. [Probar otros escenarios](/es/http-client/testing)
+El resultado esperado es **una prueba aprobada**. Si el runner descubre cero pruebas, comprueba los nombres del archivo y del método. Ante `HttpConfigurationException`, revisa que el perfil exista. Ante `HttpDestinationException`, comprueba el origen configurado y que la ruta del cliente comience con `/`. [Probar otros escenarios](/es/http-client/testing)
 
 ## Usar el cliente en la aplicación
 
-- [Integración en la aplicación](/es/http-client/integrations) — utiliza el mismo servicio desde un controlador, un comando, un trabajo en cola o un script.
+- [Integración en la aplicación](/es/http-client/integrations) — utiliza el mismo servicio desde un controlador, con integraciones opcionales de consola y colas.
 - [Concurrencia y ciclo de vida](/es/http-client/runtime) — limita las llamadas simultáneas y su duración, gestiona cancelaciones y cierra los recursos.
 - [Recetas de integración](/es/http-client/recipes) — recorre páginas, usa ETags, sube archivos pequeños o gestiona límites de frecuencia.
 
 La referencia de la API reúne las firmas exactas, los tipos aceptados y los valores de retorno. [IHttpManager](https://api.orionis-framework.com/orionis.http.client.contracts.IHttpManager.html) · [PendingRequest](https://api.orionis-framework.com/orionis.http.client.PendingRequest.html) · [ClientResponse](https://api.orionis-framework.com/orionis.http.client.ClientResponse.html)
+
+Consulta la [referencia consolidada del cliente](/es/http-client/reference) para conocer la configuración, las respuestas y las excepciones actuales.

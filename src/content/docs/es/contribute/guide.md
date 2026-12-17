@@ -18,7 +18,6 @@ El código fuente de Orionis Framework se gestiona en GitHub. Cada componente de
 |---|---|
 | [Orionis Framework](https://github.com/orionis-framework/framework) | Núcleo del framework |
 | [Orionis Skeleton](https://github.com/orionis-framework/skeleton) | Plantilla base para nuevos proyectos |
-| [Orionis Docs](https://github.com/orionis-framework/docs) | Manuales en español e inglés publicados en GitHub Pages |
 
 ---
 
@@ -30,7 +29,7 @@ A continuación se describe el proceso general para aportar al proyecto:
 2. **Crea una rama** desde la rama base apropiada (consulta la sección [Estrategia de ramas](#estrategia-de-ramas)).
 3. **Implementa los cambios** siguiendo las convenciones de estilo y calidad del proyecto.
 4. **Incluye pruebas** que validen el comportamiento nuevo o modificado.
-5. **Ejecuta las comprobaciones del repositorio que cambiaste.** La integración continua del framework ejecuta los comandos de Ruff y Reactor que aparecen más abajo. Para la documentación, construye el sitio y revisa los dos idiomas.
+5. **Ejecuta el análisis estático** con Ruff y SonarQube antes de abrir tu PR.
 6. **Abre un Pull Request** y márcalo como *Ready for review* cuando esté listo.
 7. **Responde al feedback** de los revisores y realiza los ajustes necesarios.
 
@@ -74,11 +73,10 @@ Elige la rama destino de tu PR según el tipo de cambio:
 |---|---|---|
 | Corrección de errores | Última versión estable | `1.x` |
 | Mejoras menores y compatibles | Última versión estable | `1.x` |
-| Cambios para otra versión principal | Confirma el destino con los mantenedores | Consulta las [ramas publicadas del framework](https://github.com/orionis-framework/framework/branches) |
-| Documentación de este sitio | Repositorio de documentación | `master` |
+| Nuevas características o cambios incompatibles | `master` | — |
 
 :::note[Nota]
-Para modificar una guía, edita ambos idiomas. Desde la raíz del repositorio de documentación, ejecuta `npm ci` y después `npm run build`. Inicia la vista previa con `npm run preview` y abre las páginas modificadas en ambos idiomas. GitHub Pages despliega el sitio compilado cuando se acepta un push a `master`. [Instrucciones del repositorio](https://github.com/orionis-framework/docs#contributing)
+No envíes correcciones a `master` salvo que el error afecte exclusivamente a funcionalidades de la próxima versión principal.
 :::
 
 ---
@@ -91,19 +89,22 @@ Toda contribución **debe incluir pruebas** que validen los cambios realizados. 
 - Las **nuevas funcionalidades** incluyan tests unitarios y, cuando corresponda, tests de integración.
 - Las pruebas sigan las convenciones existentes del proyecto en cuanto a estructura y nomenclatura.
 
-Desde la raíz del framework, prepara el entorno con el lockfile y ejecuta el mismo lanzador de pruebas que utiliza CI para esta edición. Invoca Reactor en los directorios de pruebas públicos e informa del resultado de cada suite. Revisa los fallos y las omisiones antes de enviar el cambio.
+Desde el checkout del framework, ejecuta la suite pública con el entorno instalado, sin depender de directorios de aplicación:
 
 ```shell
-uv sync --locked --python 3.14
-uv run python -B .github/scripts/run_tests.py --continue-on-error --windows-temp
+uv run --no-sync python -B .github/scripts/run_tests.py --continue-on-error --windows-temp
+uv run --no-sync ruff check ./orionis/ --statistics
+uv run --no-sync ruff check tests --select D --ignore-noqa --statistics
 ```
+
+CI prepara ese entorno con `uv sync --locked --extra jwt`, que incluye las pruebas opcionales JWT. Para una selección usa `uv run --no-sync orionis tests --start-dir tests/<component> --no-panel`. Una prueba omitida no es una prueba aprobada. Ejecuta los ejemplos de aplicación desde la raíz de la aplicación existente.
 
 ---
 
 ## Archivos compilados
 
 :::danger[Importante]
-No incluyas archivos compilados ni artefactos generados en tus PR. Estos se producen automáticamente a partir del código fuente y **serán rechazados** si se detectan. Esto garantiza la integridad y trazabilidad del proyecto.
+No incluyas cachés locales, dependencias instaladas ni datos de aplicación en un PR. El sitio de API generado bajo `docs/` del framework tiene su propio flujo de publicación: regénéralo desde `orionis/` con `uv run --no-sync python -m tools.pydoctor.build` y valídalo con `uv run --no-sync python -m tools.pydoctor.validate --published docs`. Sigue la guía del core y prepara su grupo de dependencias de documentación antes de compilar. No edites su HTML generado a mano.
 :::
 
 ---
@@ -117,6 +118,8 @@ Si descubres una vulnerabilidad de seguridad, **no la publiques como un issue p�
 ## Estilo de código
 
 Orionis sigue convenciones propias de estilo, alineadas con frameworks web modernos. Estos son los requisitos obligatorios para todo código:
+
+Guarda cada módulo completo en la ruta indicada dentro de tu aplicación existente. El formateador produce texto; no envía correo. El lector JSON es un helper ordinario, no sustituye el descubrimiento de configuración de Orionis. El constructor guarda un nombre sin abrir una conexión a base de datos.
 
 - **Documentación**: Toda función, clase o método debe incluir docstrings en formato **NumPyDoc**.
 - **Anotaciones de tipos**: Todos los parámetros y valores de retorno deben estar tipados con *type hints*.
@@ -141,7 +144,7 @@ Las funciones definidas dentro de otra función o método también usan `snake_c
 
 Conserva los nombres de los protocolos de Python, como `__init__`, `__call__` y `__aenter__`. Cuando una integración exige un nombre específico para un callback, implementa el método en camelCase y expón el nombre requerido mediante un alias. No renombres métodos de bibliotecas externas.
 
-Al desarrollar una extensión para 1.10.3, contrasta los nombres con el [código de esta versión](https://github.com/orionis-framework/framework/tree/v1.10.3/orionis). La [referencia de API publicada](https://api.orionis-framework.com/) puede describir una versión posterior. Actualiza conjuntamente definiciones, llamadas, búsquedas por nombre y dobles de prueba. Ejecuta la comprobación de nombres desde la raíz del repositorio del framework:
+Al desarrollar una extensión, consulta la [referencia de API](https://api.orionis-framework.com/) actual y actualiza conjuntamente definiciones, llamadas, búsquedas por nombre y dobles de prueba. Ejecuta la comprobación de nombres desde la raíz del repositorio del framework:
 
 ```bash
 uv run --group dev python -m unittest tests.test_naming_conventions
@@ -149,49 +152,71 @@ uv run --group dev python -m unittest tests.test_naming_conventions
 
 ### Ejemplo: clase con método
 
-```python
-class EmailService:
-    """Envía notificaciones por correo electrónico."""
+```python title="app/services/contribution_notifications.py"
+"""Format notification subjects in the existing application."""
 
-    def sendNotification(self, recipient: str, subject: str) -> bool:
+
+class NotificationFormatter:
+    """Format the subject and recipient without sending a message."""
+
+    def formatSubject(self, recipient: str, subject: str) -> str:
         """
-        Envía una notificación por correo electrónico.
+        Format a subject for the selected recipient.
 
         Parameters
         ----------
         recipient : str
-            Dirección de correo del destinatario.
+            Recipient displayed in the subject.
         subject : str
-            Asunto del correo electrónico.
+            Subject supplied by the caller.
 
         Returns
         -------
-        bool
-            True si el envío fue exitoso, False en caso contrario.
+        str
+            Subject and recipient with surrounding whitespace removed.
         """
-        return True
+        return f"{subject.strip()} / {recipient.strip()}"
 ```
 
 ### Ejemplo: función independiente
 
-```python
-def parse_config_file(file_path: str, encoding: str = "utf-8") -> dict:
+```python title="app/services/contribution_config.py"
+"""Read an explicitly selected JSON file in the existing application."""
+
+import json
+from pathlib import Path
+
+
+def parse_config_file(file_path: str, encoding: str = "utf-8") -> dict[str, object]:
     """
-    Lee y parsea un archivo de configuración.
+    Read a JSON object from the selected file.
 
     Parameters
     ----------
     file_path : str
-        Ruta absoluta al archivo de configuración.
+        Path to the JSON file selected by the caller.
     encoding : str, optional
-        Codificación del archivo. Por defecto es 'utf-8'.
+        Text encoding, defaulting to UTF-8.
 
     Returns
     -------
-    dict
-        Diccionario con los pares clave-valor de la configuración.
+    dict[str, object]
+        Parsed object without application configuration side effects.
+
+    Raises
+    ------
+    ValueError
+        If the JSON text is invalid.
+    TypeError
+        If the parsed JSON root is not an object.
+    OSError
+        If the selected file cannot be read.
     """
-    return {}
+    value = json.loads(Path(file_path).read_text(encoding=encoding))
+    if not isinstance(value, dict):
+        message = "The configuration file must contain a JSON object."
+        raise TypeError(message)
+    return value
 ```
 
 ---
@@ -212,23 +237,26 @@ Inicia cada docstring con un resumen breve e imperativo. Conserva los encabezado
 
 Por ejemplo, un constructor puede documentar su efecto explícitamente:
 
-```python
+```python title="app/services/contribution_client.py"
+"""Store a database name without opening a connection."""
+
+
 class DatabaseClient:
-    """Guarda la base de datos seleccionada por la aplicación."""
+    """Store the database selected by the application."""
 
     def __init__(self, database: str) -> None:
         """
-        Inicializa el cliente de base de datos.
+        Initialize the database client.
 
         Parameters
         ----------
         database : str
-            Nombre de la base de datos que se utilizará.
+            Database name supplied by the caller.
 
         Returns
         -------
         None
-            Guarda el nombre de la base de datos para operaciones posteriores.
+            Store the database name for subsequent operations.
         """
         self.database = database
 ```
@@ -246,14 +274,14 @@ Orionis Framework utiliza dos herramientas complementarias para asegurar la cali
 | [Ruff](https://github.com/astral-sh/ruff) | Linting y formateo de código |
 | [SonarQube](https://www.sonarqube.org/) | Análisis estático de calidad y seguridad |
 
-En 1.10.3, el flujo de CI del repositorio ejecuta Ruff y el lanzador de pruebas. Los ajustes de SonarLint de esta página se pueden utilizar para revisión local. [CI del framework en 1.10.3](https://github.com/orionis-framework/framework/blob/v1.10.3/.github/workflows/test.yml).
+**Todo el código debe pasar ambos análisis** sin advertencias ni errores antes de enviar un PR.
 
 ### Ruff
 
 Configura tu entorno para ejecutar Ruff y corrige cualquier advertencia antes de enviar tu contribución:
 
 ```bash
-uv run ruff check ./orionis/ --statistics
+ruff check .
 ```
 
 ### Configuración de SonarLint para VSCode
@@ -304,15 +332,89 @@ Algunos métodos pueden superar el límite de complejidad cognitiva por defecto 
 - **No desactives la regla globalmente.**
 - Usa `# NOSONAR` con moderación y solo cuando la complejidad sea justificada y revisada.
 
-```python
-def metodo_complejo(valor: str) -> None:  # NOSONAR
-    # Lógica compleja que requiere excepción documentada
-    ...
-```
+Coloca un `# NOSONAR` justificado en la línea afectada solo después de revisar la implementación real. No sustituyas la implementación por puntos suspensivos ni suprimas la regla para todo el módulo.
 
 :::caution[Precaución]
 Considera aumentar el umbral de complejidad solo si es estrictamente necesario y justificado por la naturaleza del problema. Documenta la razón en un comentario o en la descripción del PR.
 :::
+
+### Verifica los ejemplos en la aplicación existente
+
+Guarda este caso en la aplicación existente y ejecútalo con su comando nativo de pruebas. Todos los archivos que escribe el caso pertenecen a un directorio temporal.
+
+```python title="tests/contribution_docs/test_style.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+"""Verify the contribution examples through the existing application runner."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from app.services.contribution_client import DatabaseClient
+from app.services.contribution_config import parse_config_file
+from app.services.contribution_notifications import NotificationFormatter
+from orionis.test import TestCase
+
+
+class TestContributionStyle(TestCase):
+    """Exercise the complete style examples with owned input data."""
+
+    def testFormatSubject(self) -> None:
+        """
+        Format a subject without sending mail.
+
+        Returns
+        -------
+        None
+            Verify that both supplied values participate in the result.
+        """
+        result = NotificationFormatter().formatSubject(" user@example.com ", " Report ")
+        self.assertEqual(result, "Report / user@example.com")
+
+    def testReadConfig(self) -> None:
+        """
+        Read a test-owned JSON object.
+
+        Returns
+        -------
+        None
+            Verify the parsed object without modifying application settings.
+        """
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "settings.json"
+            source.write_text('{"enabled": true}', encoding="utf-8")
+            self.assertEqual(parse_config_file(str(source)), {"enabled": True})
+
+    def testRejectArray(self) -> None:
+        """
+        Reject a JSON root that is not an object.
+
+        Returns
+        -------
+        None
+            Verify the documented validation error.
+        """
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "settings.json"
+            source.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(TypeError, "must contain a JSON object"):
+                parse_config_file(str(source))
+
+    def testStoreDatabase(self) -> None:
+        """
+        Store a database name without a connection.
+
+        Returns
+        -------
+        None
+            Verify the constructor's documented effect.
+        """
+        self.assertEqual(DatabaseClient("reports").database, "reports")
+```
+
+```shell
+uv run --no-sync orionis tests --start-dir tests/contribution_docs --no-panel
+```
 
 ---
 

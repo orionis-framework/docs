@@ -5,26 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
-Values are bound as parameters; columns and SQL fragments are chosen by the application. An allowlist prevents client-supplied column names from becoming arbitrary SQL. These methods append clauses without executing queries.
+Filters describe a row set. The two-argument form `where("stock", 5)` means equality; `where("stock", ">", 0)` supplies an operator. Values become bindings. Identifiers and raw SQL remain application-controlled SQL structure.
 
-The [builder reference](/en/database/query-builder) explains the `products` scenario. Use synchronous methods inside callbacks: their return is not awaited. Conditions combine left to right: A OR B AND C produces `(A OR B) AND C`. Group alternatives to control association; `A AND (B OR C)` differs from `A AND B OR C`.
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
-```python
-from orionis.support.facades import DB
+## Group alternatives deliberately
 
-async def available_products():
-    return await (
-        DB.table("products")
-        .where("active", True)
-        .where(lambda group: group.where("stock", ">", 0).orWhere("reserved", 0))
-        .orderBy("id")
-        .get()
-    )
-```
+The callback in the example produces `active = true AND (stock > 0 OR price < 20)`. Without grouping, `AND`/`OR` precedence can admit inactive products. Conditions combine in the declared order: `A OR B AND C` becomes `(A OR B) AND C`. The callback must be synchronous; it configures conditions and its return value is ignored. It cannot await another service.
 
-An empty grouped callback becomes true: `orWhere(lambda group: None)` can widen the query to all rows. Do not generate an empty OR group from optional filters; `where({})` adds no conditions.
+`whereColumn` compares two identifiers, not an identifier and a literal. `whereIn` accepts an iterable or compatible subquery; an empty IN set matches nothing and an empty NOT IN excludes nothing. `whereBetween` uses exactly two inclusive endpoints. NULL needs `whereNull`/`whereNotNull`; SQL's three-valued logic means negation is not always the complement of a positive predicate.
 
-`orWhere...` variants change that clause’s connector; they do not automatically form a group. `having` filters after grouping and shares basic-condition calling forms. Not every specialized method has an OR variant: where none is documented, combine `orWhere()` with a grouped callback.
+An empty grouped callback is a true condition: `orWhere(lambda group: None)` can widen the result to every row. Do not generate empty OR groups from optional filters; an empty `where({})` adds no conditions.
+
+## Text, raw SQL and HAVING
+
+`whereLike` takes an SQL pattern where `%` and `_` are wildcards; `whereStartsWith`, `whereEndsWith` and `whereContains` add their own pattern boundaries without escaping `%` or `_` in the supplied value. These characters still act as SQL wildcards; use an engine-appropriate explicit escape strategy when literal matching is required. Case behavior depends on the operator, dialect and collation; `whereILike` requests case-insensitive matching. Regex syntax and availability are backend-dependent; do not assume one portable regex engine.
+
+`whereRaw(sql, bindings)` and `havingRaw(...)` bind values only. Their SQL text and identifiers remain trusted application code. For aggregate filters, `WHERE` selects rows before grouping; `HAVING` filters the groups. Grouped projections should select grouped columns or aggregates, as in the runnable example.
+
+Use fresh builders for separate alternatives. Before an update/delete, inspect that the condition actually identifies the intended row set; a `limit()` on a SELECT is not a safety cap for these writes. See [writes](/en/database/query-writes).
+
+The following expressions use `db` inside the demonstrated command, after its fixture has been prepared. They are API reference expressions, not extra application files.
 
 ## Operation reference
 
@@ -47,11 +48,8 @@ Adds AND conditions. Supports equality, explicit operator, equality dictionary a
 
 Supported operators: =, ==, !=, <>, <, <=, >, >=, like, not like, ilike and not ilike. An unsupported operator or wrong arity raises InvalidQueryException. With None, only =/== become IS NULL and !=/<> become IS NOT NULL. Other operators are not converted and may fail compilation.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).where("stock", ">", 0)`
 
-query = DB.table("products").where("active", True).where("stock", ">", 0)
-```
 
 <a id="api-orwhere"></a>
 
@@ -72,11 +70,8 @@ Adds OR conditions. Supports equality, explicit operator, equality dictionary an
 
 Supported operators: =, ==, !=, <>, <, <=, >, >=, like, not like, ilike and not ilike. An unsupported operator or wrong arity raises InvalidQueryException. With None, only =/== become IS NULL and !=/<> become IS NOT NULL. Other operators are not converted and may fail compilation.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).orWhere("stock", ">", 0)`
 
-query = DB.table("products").where("active", True).orWhere("stock", ">", 0)
-```
 
 <a id="api-wherein"></a>
 
@@ -97,11 +92,8 @@ Filters by membership in an iterable or subquery, combined with AND.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).whereIn("id", [1, 2, 3])`
 
-query = DB.table("products").where("active", True).whereIn("id", [1, 2, 3])
-```
 
 <a id="api-orwherein"></a>
 
@@ -122,11 +114,8 @@ Filters by membership in an iterable or subquery, combined with OR.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).orWhereIn("id", [1, 2, 3])`
 
-query = DB.table("products").where("active", True).orWhereIn("id", [1, 2, 3])
-```
 
 <a id="api-wherenotin"></a>
 
@@ -147,11 +136,8 @@ Filters by exclusion from an iterable or subquery, combined with AND.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).whereNotIn("id", [1, 2, 3])`
 
-query = DB.table("products").where("active", True).whereNotIn("id", [1, 2, 3])
-```
 
 <a id="api-orwherenotin"></a>
 
@@ -172,11 +158,8 @@ Filters by exclusion from an iterable or subquery, combined with OR.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).orWhereNotIn("id", [1, 2, 3])`
 
-query = DB.table("products").where("active", True).orWhereNotIn("id", [1, 2, 3])
-```
 
 <a id="api-wherenull"></a>
 
@@ -194,11 +177,8 @@ Adds IS NULL with AND; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).whereNull("description")`
 
-query = DB.table("products").where("active", True).whereNull("description")
-```
 
 <a id="api-orwherenull"></a>
 
@@ -216,11 +196,8 @@ Adds IS NULL with OR; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).orWhereNull("description")`
 
-query = DB.table("products").where("active", True).orWhereNull("description")
-```
 
 <a id="api-wherenotnull"></a>
 
@@ -238,11 +215,8 @@ Adds IS NOT NULL with AND; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).whereNotNull("description")`
 
-query = DB.table("products").where("active", True).whereNotNull("description")
-```
 
 <a id="api-orwherenotnull"></a>
 
@@ -260,11 +234,8 @@ Adds IS NOT NULL with OR; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).orWhereNotNull("description")`
 
-query = DB.table("products").where("active", True).orWhereNotNull("description")
-```
 
 <a id="api-wherebetween"></a>
 
@@ -285,11 +256,8 @@ Adds BETWEEN with two inclusive bounds.
 
 Any number of bounds other than two raises InvalidQueryException while constructing the clause.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereBetween("price", [10, 100])`
 
-query = DB.table("products").whereBetween("price", [10, 100])
-```
 
 <a id="api-wherenotbetween"></a>
 
@@ -310,11 +278,8 @@ Adds NOT BETWEEN with two inclusive bounds.
 
 Any number of bounds other than two raises InvalidQueryException while constructing the clause.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereNotBetween("price", [10, 100])`
 
-query = DB.table("products").whereNotBetween("price", [10, 100])
-```
 
 <a id="api-wherelike"></a>
 
@@ -335,11 +300,8 @@ Adds the LIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereLike("name", "%orionis%")`
 
-query = DB.table("products").whereLike("name", "%orionis%")
-```
 
 <a id="api-wherenotlike"></a>
 
@@ -360,11 +322,8 @@ Adds the NOT LIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereNotLike("name", "%orionis%")`
 
-query = DB.table("products").whereNotLike("name", "%orionis%")
-```
 
 <a id="api-whereilike"></a>
 
@@ -385,11 +344,8 @@ Adds the ILIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereILike("name", "%orionis%")`
 
-query = DB.table("products").whereILike("name", "%orionis%")
-```
 
 <a id="api-wherenotilike"></a>
 
@@ -410,11 +366,8 @@ Adds the NOT ILIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereNotILike("name", "%orionis%")`
 
-query = DB.table("products").whereNotILike("name", "%orionis%")
-```
 
 <a id="api-wherestartswith"></a>
 
@@ -435,11 +388,8 @@ Finds text that starts with the literal value; the compiler uses LIKE with the c
 
 Autoescape is not enabled: % and _ within the value retain wildcard semantics.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereStartsWith("name", "Orionis")`
 
-query = DB.table("products").whereStartsWith("name", "Orionis")
-```
 
 <a id="api-whereendswith"></a>
 
@@ -460,11 +410,8 @@ Finds text that ends with the literal value; the compiler uses LIKE with the cor
 
 Autoescape is not enabled: % and _ within the value retain wildcard semantics.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereEndsWith("name", "kit")`
 
-query = DB.table("products").whereEndsWith("name", "kit")
-```
 
 <a id="api-wherecontains"></a>
 
@@ -485,11 +432,8 @@ Finds text that contains the literal value; the compiler uses LIKE with the corr
 
 Autoescape is not enabled: % and _ within the value retain wildcard semantics.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereContains("name", "pro")`
 
-query = DB.table("products").whereContains("name", "pro")
-```
 
 <a id="api-whereregexpmatch"></a>
 
@@ -510,11 +454,8 @@ Matches a regular expression using the dialect’s regexp_match operation.
 
 Regex language and availability depend on the engine. Compilable syntax does not guarantee server support.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereRegexpMatch("name", "^Orionis")`
 
-query = DB.table("products").whereRegexpMatch("name", "^Orionis")
-```
 
 <a id="api-wherecolumn"></a>
 
@@ -528,7 +469,7 @@ Compares two column references with AND; the second operand is not a bound value
 
 | Parameter | Use |
 | --- | --- |
-| `first` | Left-hand column name, optionally qualified with its table or alias. |
+| `first` | Left ON column, or synchronous callback receiving JoinClause. |
 | `operator` | Comparison operator. Basic conditions validate it against SUPPORTED_OPERATORS. |
 | `second` | Right-hand column reference, not a user value. |
 
@@ -536,11 +477,8 @@ Compares two column references with AND; the second operand is not a bound value
 
 The operator is validated against SUPPORTED_OPERATORS; column names must come from the application.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereColumn("stock", ">=", "reserved")`
 
-query = DB.table("products").whereColumn("stock", ">=", "reserved")
-```
 
 <a id="api-orwherecolumn"></a>
 
@@ -554,7 +492,7 @@ Compares two column references with OR; the second operand is not a bound value.
 
 | Parameter | Use |
 | --- | --- |
-| `first` | Left-hand column name, optionally qualified with its table or alias. |
+| `first` | Left ON column, or synchronous callback receiving JoinClause. |
 | `operator` | Comparison operator. Basic conditions validate it against SUPPORTED_OPERATORS. |
 | `second` | Right-hand column reference, not a user value. |
 
@@ -562,11 +500,8 @@ Compares two column references with OR; the second operand is not a bound value.
 
 The operator is validated against SUPPORTED_OPERATORS; column names must come from the application.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orWhereColumn("stock", ">=", "reserved")`
 
-query = DB.table("products").orWhereColumn("stock", ">=", "reserved")
-```
 
 <a id="api-whereraw"></a>
 
@@ -587,11 +522,8 @@ Adds a trusted SQL expression with AND, keeping named parameters separate.
 
 The builder copies the bindings dictionary. SQL fragment syntax remains the developer’s responsibility.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").whereRaw("price >= :minimum", {"minimum": 10})`
 
-query = DB.table("products").whereRaw("price >= :minimum", {"minimum": 10})
-```
 
 <a id="api-orwhereraw"></a>
 
@@ -612,11 +544,8 @@ Adds a trusted SQL expression with OR, keeping named parameters separate.
 
 The builder copies the bindings dictionary. SQL fragment syntax remains the developer’s responsibility.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orWhereRaw("price >= :minimum", {"minimum": 10})`
 
-query = DB.table("products").orWhereRaw("price >= :minimum", {"minimum": 10})
-```
 
 <a id="api-having"></a>
 
@@ -637,11 +566,8 @@ Adds a post-grouping AND filter. Shares where() calling forms.
 
 A callback collects its where conditions into a HAVING group; it does not add a subquery.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("category_id").groupBy("category_id").having("category_id", ">", 0)`
 
-query = DB.table("products").select("category_id").groupBy("category_id").having("category_id", ">", 0)
-```
 
 <a id="api-orhaving"></a>
 
@@ -662,11 +588,8 @@ Adds a post-grouping OR filter. Shares where() calling forms.
 
 A callback collects its where conditions into a HAVING group; it does not add a subquery.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("category_id").groupBy("category_id").orHaving("category_id", ">", 0)`
 
-query = DB.table("products").select("category_id").groupBy("category_id").orHaving("category_id", ">", 0)
-```
 
 <a id="api-havingraw"></a>
 
@@ -685,10 +608,107 @@ Adds a HAVING condition with trusted SQL and named bindings; combined with AND.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("category_id").groupBy("category_id").havingRaw("COUNT(*) > :minimum", {"minimum": 1})`
 
-query = DB.table("products").select("category_id").groupBy("category_id").havingRaw("COUNT(*) > :minimum", {"minimum": 1})
-```
 
 [DB facade](/en/database/db-facade) · [ORM queries](/en/orm/querying) · [Testing scenario](/en/orm/testing)
+
+## Execute grouped and typed filters
+
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
+
+Prepare the [isolated example data](/en/database/db-facade#query-demo-data) first. This command uses only that temporary database. Save the complete module below.
+Save `app/console/commands/query_filters_demo_command.py`:
+
+```python
+"""Check db:filter-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+ACTIVE_FILTER = True
+
+
+class DbFilterDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:filter-demo"
+    description: str = "Run the isolated db:filter-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            query = (
+                db.table("products")
+                .where("active", ACTIVE_FILTER)
+                .where(
+                    lambda group: group.where("stock", ">", 0).orWhere(
+                        "price",
+                        "<",
+                        20,
+                    ),
+                )
+            )
+            self.writeLine(
+                f"grouped={[row['id'] for row in await query.orderBy('id').get()]}",
+            )
+            queries = {
+                "null": db.table("products").whereNull("description"),
+                "range": db.table("products").whereBetween("price", [15, 20]),
+                "contains": db.table("products").whereContains("name", "pro"),
+                "empty_in": db.table("products").whereIn("id", []),
+                "column": db.table("products").whereColumn("stock", ">", "reserved"),
+                "bound_raw": db.table("products").whereRaw(
+                    "price >= :minimum",
+                    {"minimum": 20},
+                ),
+            }
+            for label, selected in queries.items():
+                self.writeLine(
+                    (
+                        f"{label}"
+                        "="
+                        f"{[row['id'] for row in await selected.orderBy('id').get()]}"
+                    ),
+                )
+            grouped = (
+                await db.table("products")
+                .select("category_id")
+                .selectRaw("COUNT(*)", alias="total")
+                .groupBy("category_id")
+                .havingRaw("COUNT(*) > :minimum", {"minimum": 1})
+                .get()
+            )
+            self.writeLine(f"having={grouped.all()}")
+        return 0
+```
+
+```shell
+uv run orionis db:filter-demo
+```
+
+Expected output:
+
+```text
+grouped=[1, 2]
+null=[1, 4]
+range=[1, 2]
+contains=[3]
+empty_in=[]
+column=[1, 3]
+bound_raw=[1, 3]
+having=[{'category_id': 1, 'total': 2}]
+```

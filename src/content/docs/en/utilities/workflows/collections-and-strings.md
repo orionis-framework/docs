@@ -1,53 +1,176 @@
 ---
 title: "Transforming collections and strings"
-description: "Collection works in memory. Use Database/ORM queries to filter large datasets before materializing them; chaining where() on a collection does not send SQL. filter, map, pluck,…"
+description: "Combine collections and text in an executable inventory service without modifying original data."
 editUrl: true
 lastUpdated: false
 ---
 
-The complete references are [Collection](/en/utilities/helpers/collection) and [Stringable](/en/utilities/helpers/stringable). This page combines them in a workflow.
+Work from your **existing Orionis application** root, using its current environment and bootstrap. Add the named files only when those names are unused. Use these modules from a controller or service in the running application. The HTTP or CLI dispatcher owns the lifecycle; diagnostic commands and native tests below are optional verification.
 
 ## Quick start
 
-```python
+This workflow combines [Collection](/en/utilities/helpers/collection) and [Stringable](/en/utilities/helpers/stringable). Add the following service without replacing existing business files. The [inventory controller](/en/utilities#utilities-controller) shows its full HTTP integration with the current application; the command below is only optional verification.
+
+```python title="app/services/utilities_inventory.py"
+# ruff: noqa: FBT003
+# Preserve the boolean comparison accepted by Collection.where.
+"""Build an inventory summary from trusted in-memory application data."""
+
 from orionis.support.types import Collection, Stringable
 
-names = Collection(["Ada", "Grace", "Linus"])
-long_names = names.filter(lambda name: len(name) > 3).map(str.upper)
 
-assert long_names.all() == ["GRACE", "LINUS"]
-assert Stringable("  Orionis framework  ").squish().slug() == "orionis-framework"
+def sample_products() -> list[dict[str, object]]:
+    """
+    Return a fresh product fixture for the documented workflow.
+
+    Returns
+    -------
+    list[dict[str, object]]
+        Product rows owned by the caller.
+    """
+    return [
+        {"id": 1, "name": "Desk lamp", "stock": 3,
+         "active": True, "category": "lighting"},
+        {"id": 2, "name": "Notebook", "stock": 0,
+         "active": True, "category": "stationery"},
+        {"id": 3, "name": "USB cable", "stock": 2,
+         "active": False, "category": "cables"},
+    ]
+
+
+class InventoryReport:
+    """Combine collection selection, grouping and immutable text operations."""
+
+    def build(self, products: list[dict[str, object]]) -> dict[str, object]:
+        """
+        Build labels and counts without changing the supplied product rows.
+
+        Parameters
+        ----------
+        products : list[dict[str, object]]
+            Trusted rows already loaded and validated by the application.
+
+        Returns
+        -------
+        dict[str, object]
+            Available-product slugs, one page, grouped counts and source size.
+        """
+        rows = Collection(products)
+        available = rows.where("active", True).where("stock", ">", 0)
+        slugs = available.pluck("name").map(
+            lambda name: str(Stringable(name).slug()),
+        )
+        grouped = rows.groupBy("category").all()
+        return {
+            "slugs": slugs.all(),
+            "page": slugs.forPage(1, 2).all(),
+            "groups": {key: len(value) for key, value in grouped.items()},
+            "source_count": rows.count(),
+        }
 ```
+
+### Optional: verify the service with a command
+
+```python title="app/console/commands/utilities_inventory_command.py"
+"""Run an in-memory inventory workflow within the current application."""
+
+import json
+from orionis.console.base import BaseCommand
+from app.services.utilities_inventory import InventoryReport, sample_products
+
+
+class UtilitiesInventoryCommand(BaseCommand):
+    """Print available inventory labels and category counts."""
+
+    signature: str = "docs:utilities-inventory"
+    description: str = "Build the documented inventory summary."
+    timestamps: bool = False
+
+    async def handle(self, report: InventoryReport) -> int:
+        """
+        Print the summary produced by the injected service.
+
+        Parameters
+        ----------
+        report : InventoryReport
+            Concrete report service constructed by the application container.
+
+        Returns
+        -------
+        int
+            Zero after printing the summary.
+        """
+        self.writeLine(json.dumps(report.build(sample_products())))
+        return 0
+```
+
+```shell
+uv run orionis docs:utilities-inventory
+```
+
+The result has `slugs: ["desk-lamp"]`, the same first page, one product per category and `source_count: 3`. It creates no tables, updates no inventory and performs no external queries. Replace the fixture factory with **validated, loaded** data when integrating the service with your application.
 
 ## Build a summary without changing the original data
 
-`Collection` works in memory. Use Database/ORM queries to filter large datasets before materializing them; chaining `where()` on a collection does not send SQL. `filter`, `map`, `pluck`, `where`, `chunk`, `forPage`, and query operations return another collection. `push`, `put`, `forget`, `merge`, and `transform` mutate the current one. Nested elements may still be the same objects: a new collection is not a deep copy.
+`Collection(products)` retains the supplied list; `all()` exposes that same container. `where`, `filter`, `map` and `pluck` create new collections without deeply copying elements. The service only reads and transforms; it does not call `transform`, `push`, `put`, `forget`, `merge` or other mutable operations.
 
-This program produces labels for available products. `where("stock", ">", 0)` accepts an explicit operator; `where("active", True)` uses equality. Incomparable values may be omitted by the filter. `groupBy(key)` sorts grouping keys: use mutually comparable values. With hashable elements, `unique()` uses a set and does not promise stable order; choose a transformation with controlled stability when order matters.
+`where("active", True)` uses equality; `where("stock", ">", 0)` adds a comparison. Both work in memory: filter in Database/ORM first for large sources. `groupBy` sorts keys; keep categories comparable. `groupBy(...).all()` returns a mapping of keys to groups, which the service explicitly converts into counts.
 
-`Stringable` is an immutable `str`: transformations return another value. `slug` produces identifier-friendly text but does not check database uniqueness. `toHtmlString()` applies `html.escape` and returns an ordinary `Stringable`. A template engine with autoescaping may escape its entities again; account for that when choosing where escaping occurs. Generic text hashing (`md5`, `sha1`, `sha256`) does not replace the Hashing module's password algorithms.
+`Stringable` is immutable. A slug does not enforce database uniqueness. `stripTags` does not sanitize HTML, and a text digest does not replace password hashing. `toHtmlString()` applies HTML escaping to an ordinary string and can be double-escaped by a template.
 
 ## Pagination and serialization
 
-`forPage(page, number)` selects a window of an already loaded collection and does not know a database's persisted total. `chunk(size)` groups elements in memory. `chunk` requires a positive size and `forPage` a positive `number`; page values below 1 are normalized to 1. Use `serialize()` for serializable structures and `toJson(**kwargs)` for JSON; `all()` may expose the current structure. Avoid sharing and mutating the same instance across tasks.
+`forPage(1, 2)` selects a window of loaded data; it does not know a database's persisted total. `chunk` requires a positive size; `forPage` requires a positive number of elements and normalizes pages below one.
 
-```python
-from orionis.support.types import Collection, Stringable
+`serialize()` returns a list and uses each item's `serialize()` or `to_dict()` when available; it does not export grouped data as a dictionary. `toJson()` encodes that list as JSON; arbitrary objects require a suitable encoder. This example builds a dictionary of simple values before `json.dumps()`. Coordinate tasks before sharing a mutable collection.
 
-products = Collection([
-    {"name": "Desk lamp", "stock": 3, "active": True},
-    {"name": "Notebook", "stock": 0, "active": True},
-    {"name": "USB cable", "stock": 2, "active": False},
-])
-labels = products.where("active", True).where("stock", ">", 0).pluck("name")
-slugs = labels.map(lambda name: str(Stringable(name).slug()))
-assert slugs.all() == ["desk-lamp"]
-assert products.count() == 3
-assert Stringable("  Ada   Lovelace  ").squish().value() == "Ada Lovelace"
+The test checks the result and preservation of the original data:
+
+```python title="tests/utilities_docs/test_utilities_inventory.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify the inventory utility workflow through the existing application."""
+
+from orionis.test import TestCase
+from copy import deepcopy
+from app.services.utilities_inventory import InventoryReport, sample_products
+
+
+class TestUtilitiesInventory(TestCase):
+    """Verify the documented inventory integration."""
+
+    def testInventory(self, report: InventoryReport) -> None:
+        """
+        Build a summary without modifying the original product data.
+
+        Parameters
+        ----------
+        report : InventoryReport
+            Concrete report service resolved by the test runner.
+
+        Returns
+        -------
+        None
+            Complete grouping, pagination and input-preservation assertions.
+        """
+        products = sample_products()
+        original = deepcopy(products)
+        result = report.build(products)
+        self.assertEqual(result["slugs"], ["desk-lamp"])
+        self.assertEqual(result["page"], ["desk-lamp"])
+        self.assertEqual(result["groups"], {
+            "cables": 1, "lighting": 1, "stationery": 1,
+        })
+        self.assertEqual(result["source_count"], 3)
+        self.assertEqual(products, original)
 ```
+
+```shell
+uv run orionis tests --start-dir tests/utilities_docs/test_utilities_inventory.py --no-panel --verbosity 1
+```
+
+Cases extend `orionis.test.TestCase`; run the command from the same root. Selected methods receive injection; setup and cleanup hooks do not. If your application registers a command of its own named `tests`, use `uv run orionis test` with the same arguments.
 
 ## Reference and next steps
 
-[collection.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/types/stringable.py)
-
-[Return to the module index](/en/utilities).
+[Collection](/en/utilities/helpers/collection) · [Stringable](/en/utilities/helpers/stringable) · [collection.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/types/stringable.py)

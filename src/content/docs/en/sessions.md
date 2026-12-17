@@ -5,68 +5,130 @@ editUrl: true
 lastUpdated: false
 ---
 
-A session preserves data across requests from the same browser. Orionis stores its contents on the server and sends the client a cookie containing a random identifier: session values are not included in that cookie. Use it for preferences, form steps and notices after redirects.
+This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
-Sessions also support web authentication and CSRF protection, but storing data does not authenticate a user. For login, logout and identities, use [session authentication](/en/authentication/session-authentication).
+
+A session remembers small values across requests from the same browser. For example, one page stores a selected theme and another retrieves it. In Orionis **1.16.0**, data stays on the server; the browser keeps a cookie containing a random identifier used to locate that record.
+
+Storing `theme="dark"` neither authenticates a user nor grants permissions. Sessions also support login and CSRF protection, but those tasks have their own controls. Use [session authentication](/en/authentication/session-authentication) for identities, passwords, and logout.
+
+## Vocabulary for the walkthrough
+
+| Concept | Meaning here |
+| --- | --- |
+| Request | One HTTP call, such as the GET opening the form or POST submitting it. |
+| Session cookie | Identifier the browser returns to the server. It does not contain `theme`, a complete account, or a password. |
+| Store or driver | Where the server retains the record: memory, files, cache, or a database. |
+| Request session | The `ISession` object supplied to the controller to read and change state. |
+| Persistent session value | A value read with `get()` and written with `put()`; retained while the session and store retain it. |
+| Flash value | A notice or form input available during the current request and the next request loading that session. |
+
+The example needs no user account. You will build an anonymous preferences form, submit it with CSRF, and verify which values remain and which disappear.
+
+<a id="session-demo"></a>
+
+<a id="prepare-the-example-project"></a>
+
+## Use the current project
+
+Use the current application's WEB runtime and existing session configuration. Keep its driver, store, cookie name, lifetime, renewal policy and HTTPS settings. Do not change a live application's cookie or switch its storage to follow this form example. Memory retains state within its own process; file/cache/database stores have the scope described in the driver guide.
+
+Add the controller, template and routes below only where they are missing. Retain the existing `web` registration in `app.withRouting(...)`; use the application's configured view paths. The example needs no account or new database tables when its current store is already operational. Use the running server's origin in browser/client requests; do not start another server on an occupied port.
 
 ## How sessions integrate with HTTP
 
-Define stateful endpoints in the web file configured by `app.withRouting(web=...)`, normally `routes/web.py`. The web pipeline starts the session before running route middleware and the controller, and saves it when they return their response.
+Define stateful endpoints in `routes/web.py`. The WEB pipeline restores the session before route middleware and the controller, and saves it while preparing the response. The browser returns its cookie on later calls to the same host within the configured scope.
 
 ```mermaid
 flowchart TD
     accTitle: Session during a web request
-    A["Request and session cookie"] --> B["Restore a valid record or create an empty session"]
-    B --> C["Age flash data and bind ISession to scope and request.state"]
-    C --> D["CSRF and web identity resolution"]
-    D --> E["Route middleware and controller"]
-    E --> F["Response: apply flash and record eligible navigation"]
-    F --> G["Persist or invalidate session and update cookie if needed"]
-    G --> H["Send response to browser"]
+    accDescr: A cookie locates server-side state; the controller uses its request session and middleware persists changes before sending the response.
+    A["Request and session cookie"] --> B["Restore a live record or create an empty session"]
+    B --> C["Age flash and bind ISession to the request"]
+    C --> D["CSRF, WEB identity and controller"]
+    D --> E["Apply response flash and eligible navigation"]
+    E --> F["Save or invalidate the record and update its cookie"]
+    F --> G["Send the response to the browser"]
 ```
 
-`StartSessionMiddleware` coordinates storage and cookies through `SessionManager`. Your controller does not need to call `start()` or `save()`, create another session instance, or manually register this middleware for a normal web route.
+`StartSessionMiddleware` and `SessionManager` coordinate this work. Do not construct another `Session()`, call `save()`, or register the middleware again on an ordinary WEB route. State belongs to this request; the store lets a later request reconstruct it.
 
-API routes use their own pipeline and do not automatically restore or save a session. Receiving a cookie on an API route does not activate this lifecycle. See [web and API routes](/en/http/routing) to choose the appropriate context.
+An isolated read from a new session does not generate an identifier. However, CSRF and navigation tracking can write state even when your controller only reads. The form's first GET can therefore create a session and send a cookie.
 
-An empty session is lazy: an isolated read does not generate an identifier. However, web middleware can write the CSRF token and previous URL even when your controller only reads data. A web visit can therefore create a session and send a cookie.
+API routes do not automatically restore or save sessions. Also, `.public()` skips automatic session, CSRF, and identity setup; a route allowing guests can retain the WEB profile, as this form does. Do not mark these routes `.public()` or move them to API to remove a CSRF error. See [HTTP routes and profiles](/en/http/routing).
 
 ## First example: remember a preference
 
-This example lets visitors select a theme and retain it when reloading the page. Use the same browser cookie throughout the flow.
+### 1. Create the controller
 
 Create `app/http/controllers/theme_controller.py`:
 
 ```python
-from orionis.http import HttpResponse, Request, response
+from orionis.http import HTMLResponse, RedirectResponse, Request, response
 from orionis.http.base import BaseController
-from orionis.session.contracts.session import ISession
+from orionis.session.contracts import ISession
 from orionis.support.facades import View
 
 
 class ThemeController(BaseController):
-    async def show(self, session: ISession) -> HttpResponse:
+    """Remember a browser's theme and report the result of form submissions."""
+
+    async def show(self, session: ISession) -> HTMLResponse:
+        """Render the saved theme and the current flash notice.
+
+        Parameters
+        ----------
+        session : ISession
+            Current WEB session supplied by the container.
+
+        Returns
+        -------
+        HTMLResponse
+            Theme form with a CSRF field and private response headers.
+        """
         return await View.make(
             "preferences.theme",
+            headers={"Cache-Control": "no-store, private"},
             theme=session.get("theme", "system"),
             notice=session.getFlash("notice"),
         )
 
-    async def store(self, request: Request, session: ISession) -> HttpResponse:
+    async def store(self, request: Request, session: ISession) -> RedirectResponse:
+        """Validate the submitted theme and queue one flash notice.
+
+        Parameters
+        ----------
+        request : Request
+            Current WEB request containing the URL-encoded HTML form.
+        session : ISession
+            Current WEB session receiving the submitted preference.
+
+        Returns
+        -------
+        RedirectResponse
+            A 303 response whose notice is shown on the next session request.
+        """
         values = await request.formUrlEncoded()
         theme = values.get("theme")
         if theme not in ("system", "light", "dark"):
-            return response.redirect("/preferences/theme", 303).withFlash(
-                "notice", "Choose a supported theme."
-            )
-
-        session.put("theme", theme)
-        return response.redirect("/preferences/theme", 303).withFlash(
-            "notice", "Theme saved."
+            notice = "Choose a supported theme."
+        else:
+            session.put("theme", theme)
+            notice = "Theme saved."
+        result = response.redirect("/preferences/theme", 303).withFlash(
+            "notice", notice,
         )
+        result.setHeader("Cache-Control", "no-store, private")
+        return result
 ```
 
-Register both actions in `routes/web.py`:
+`ISession` uses dependency injection: Orionis supplies the request session to the annotated parameter. Its data methods are **synchronous**: `session.put()` and `get()` do not use `await`, even inside an `async` action. Reading the body and rendering the view are awaited.
+
+`show` reads the theme or uses `system` when no value exists. `store` accepts only `system`, `light`, or `dark`; invalid values retain the previous theme and prepare a different notice. `withFlash()` attaches the notice to the response for middleware to write once. Do not repeat `session.flash()` for the same notice.
+
+### 2. Register WEB routes
+
+Append to `routes/web.py`, without duplicating existing declarations:
 
 ```python
 from app.http.controllers.theme_controller import ThemeController
@@ -77,6 +139,10 @@ Route.get("/preferences/theme", [ThemeController, "show"])
 Route.post("/preferences/theme", [ThemeController, "store"])
 ```
 
+The GET route displays the form. POST changes state and returns 303 so the browser performs a GET afterward. Neither requires authentication: each visitor can choose a theme in their own session.
+
+### 3. Create the template and form
+
 Create `resources/views/preferences/theme.html`:
 
 ```jinja
@@ -84,6 +150,7 @@ Create `resources/views/preferences/theme.html`:
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Theme preference</title>
 </head>
 <body>
@@ -106,34 +173,62 @@ Create `resources/views/preferences/theme.html`:
 </html>
 ```
 
-With the server running, open `/preferences/theme` and submit the form. The POST stores `theme`, returns an HTTP 303 redirect and adds a flash notice. The next GET shows the selection and notice; reloading again retains the selection and removes the notice.
+`View.make("preferences.theme", ...)` finds `preferences/theme.html` under the views directory. `show` supplies `theme` and `notice`. `{% csrf %}` adds the field validated by the WEB pipeline on POST; it is not an authentication cookie. The HTML form sends `application/x-www-form-urlencoded`, read by `request.formUrlEncoded()`.
 
-`{% csrf %}` generates the field required by default web protection. `formUrlEncoded()` reads the HTML form; see [Request and payloads](/en/http/requests) for other bodies. The view renders through `await View.make(...)`, as explained in [views](/en/views).
+### 4. Run and verify each step
+
+**Optional verification.** Use the existing server and origin. Trying the form requires no restart, store change or additional port. Only when the server is stopped, the following invocation illustrates normal startup; retain the project’s command and TLS.
+
+```bash
+uv run orionis serve
+```
+
+Visit `/preferences/theme` on the current application’s origin. `http://127.0.0.1:8000` is only a sample origin, not a required listener or port.
+
+| Step | Expected result |
+| --- | --- |
+| Open the page in a new browser | HTTP 200, `system` selected, no notice. The browser can receive its configured session cookie. |
+| Select `dark` and press **Save** | POST 303 and GET 200; `dark` remains selected and `Theme saved.` appears. |
+| Reload the page | `dark` remains selected; the notice is gone. |
+| Open another tab in that browser | It shares the selection because it shares the cookie. A tab is not an independent session. |
+| Open a private window without that cookie | Starts with `system`; the two browsers do not share preferences. |
+| Optional controlled restart, only when appropriate for your environment | With `file`, the same cookie, and a still-live record, `dark` returns. A new `memory` process does not retain its record. |
+
+Keep the same host during the exercise: `localhost` and `127.0.0.1` have different cookies. Inspect 303/200 statuses and `Set-Cookie` in the browser developer tools Network panel without sharing or copying the cookie value. An HttpOnly cookie not being readable through `document.cookie` is expected.
+
+Reading `getFlash()` does not consume a notice: advancing requests expires it. An additional request to another WEB route loading the session can also advance that lifecycle. A session is neither a notification queue nor permanent business storage.
 
 ## Access the current session
 
-If a helper needs the underlying service instance, `Session.scopedInstance()` returns the bound `ISession` synchronously. `await Session.resolve()` returns the same instance. Both raise `RuntimeError` when the active scope has no session. Inside a controller, declaring an `ISession` parameter lets the container resolve it for you.
+The `ISession` annotation, the `Session` facade from `orionis.support.facades`, and `request.state.session` access the same request session. The [state and flash guide](/en/sessions/state-and-flash) provides complete files and routes for each alternative, plus forms with old input and errors.
 
-The `ISession` annotation lets you receive the active session through dependency injection. You can also use `from orionis.support.facades import Session` or `request.state.session`: they access the same session for that request.
-
-Data methods such as `get()`, `put()` and `flash()` are synchronous, including calls through the facade: do not `await` them. Storage access is asynchronous and handled by middleware. See [data and form flash](/en/sessions/state-and-flash) for constructor, method, facade and view examples.
-
-The session is bound to the request scope when the web pipeline starts. Do not resolve it while a provider boots or retain it in a singleton or tasks that outlive the request. A console command, MCP server or WebSocket connection does not automatically receive an HTTP session through this mechanism.
+Do not resolve `ISession` at provider boot or keep it in a singleton. Commands, jobs, MCP servers, and WebSocket connections do not automatically receive this HTTP session lifecycle. A unit test can construct `orionis.session.session.Session`, but that alone neither loads a cookie nor persists data.
 
 ## Choose where each value belongs
 
 | Need | Mechanism |
 | --- | --- |
-| Share information during a single request | `request.state`. |
-| Remember a preference across browser requests | `ISession.put()` and `ISession.get()`. |
-| Show a notice or repopulate a form after a redirect | Flash data and form helpers. |
+| Share information during one request | `request.state`. |
+| Remember a browser preference across requests | `ISession.put()` and `ISession.get()`. |
+| Display a notice or repopulate a form after a redirect | Flash values and form helpers. |
 | Keep business information permanently | Your database or domain service. |
 | Identify the authenticated user | Authentication guards and services. |
 
-The default configuration uses `memory`: records belong to the process handling the request and are lost when it restarts. Review storage before running multiple workers or instances.
+Store small values supported by the driver: strings, numbers, booleans, lists, and simple dictionaries. Avoid passwords, secrets, and complete ORM models. Session payloads are not automatically encrypted, and `all()` includes internal state: do not return its complete contents to clients.
+
+## Diagnose the first example
+
+| Problem | What to check |
+| --- | --- |
+| `/preferences/theme` returns 404 | The declarations are in `routes/web.py`, the file is registered, and the process loaded the changes. |
+| `preferences.theme` cannot be found | `resources/views/preferences/theme.html` exists and its directory is configured for views. |
+| POST 419 | The cookie and CSRF belong to the same browser, the generated field was submitted, and the host did not change. A Secure cookie needs the HTTPS context required by its client. |
+| Always returns to `system` | The client retains and resends its cookie, and the process uses the same store and path. Check directory permissions, expiration, and driver selection. |
+| Notice disappears before being displayed | Another WEB request could have loaded the session; flash lasts until the next lifecycle advance, not a particular read. |
+| `ISession` is unavailable | The call runs within an ordinary WEB route and scope, not API, `.public()`, boot, or later background work. |
 
 Continue with these guides:
 
-- [Data and form flash](/en/sessions/state-and-flash): reading, writing, removing data, notices, errors and views.
-- [Storage](/en/sessions/stores-and-concurrency): the `memory`, `file`, `database` and `cache` drivers, and concurrent requests.
-- [Configuration and lifecycle](/en/sessions/configuration-and-security): `config/session.py`, cookies, expiration, renewal, rotation and invalidation.
+- [Data and form flash](/en/sessions/state-and-flash): public state operations, DI/facade/Request access, and complete forms.
+- [Storage](/en/sessions/stores-and-concurrency): driver configuration, SQL preparation, and behavior across processes and concurrent requests.
+- [Configuration and lifecycle](/en/sessions/configuration-and-security): all sixteen settings, cookies, expiration, renewal, rotation, and invalidation.

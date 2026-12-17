@@ -5,13 +5,15 @@ editUrl: true
 lastUpdated: false
 ---
 
-Las vistas generan HTML en el servidor a partir de una plantilla y los datos que proporciona tu aplicación. Orionis integra Jinja2 con su contenedor, las respuestas HTTP, la sesión y los helpers del framework. El motor usa renderizado asíncrono y permite esperar servicios asíncronos desde las plantillas sin escribir `await` en ellas.
+Las vistas generan HTML en el servidor a partir de una plantilla y los datos que proporciona tu aplicación. Orionis **1.16.0** integra Jinja2 con su contenedor, las respuestas HTTP, la sesión y los helpers del framework. El motor usa renderizado asíncrono y permite esperar callables asíncronos desde las plantillas sin escribir `await` en ellas.
 
-El código del motor se encuentra en `orionis/view`. Las plantillas de tu aplicación se crean por defecto en `resources/views`; la configuración de `config/view.py` permite añadir o cambiar directorios. Las vistas no contienen la lógica que consulta datos o autoriza una operación: prepara esa información en el controlador o sus servicios y pasa el contexto necesario.
+Las plantillas de tu aplicación se crean por defecto en `resources/views`. El core aporta la configuración aunque no exista `config/view.py`; puedes crear ese archivo para personalizarla, como explica la [guía de configuración](/es/views/configuration-and-cache). Prepara las consultas y la autorización en el controlador o sus servicios y pasa a la plantilla los datos de presentación.
 
 ## Tu primera página
 
-Crea manualmente `resources/views/pages/welcome.html`:
+Utiliza el archivo de rutas web y el servicio de vistas ya registrados por tu aplicación. Añade la acción de página a un controlador adecuado, conservando las rutas y middleware existentes. Solo si esta funcionalidad carece realmente de contexto web revisa su [registro puntual de rutas](/es/http/routing); un ejemplo de renderizado no exige regenerar el bootstrap.
+
+Añade esta plantilla nueva bajo el directorio ya configurado en `view.paths`; `resources/views/pages/welcome.html` ilustra la ruta predeterminada. Conserva un archivo existente en esa ubicación o elige otro nombre de plantilla y actualiza la acción:
 
 ```jinja
 <!doctype html>
@@ -41,7 +43,17 @@ from orionis.support.facades import View
 
 
 class WelcomePageController(BaseController):
+    """Serve the introductory welcome page."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Render the welcome page with prepared presentation data.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML containing the page title and framework features.
+        """
         return await View.make(
             "pages.welcome",
             page_title="Welcome to Orionis",
@@ -58,7 +70,13 @@ from orionis.support.facades import Route
 Route.get("/welcome-page", WelcomePageController)
 ```
 
-Con la aplicación iniciada, abre `http://localhost:8000/welcome-page` o la dirección que indique la consola. Orionis busca `pages/welcome.html`, incorpora `page_title` y `features` al contexto y devuelve una respuesta HTML. Los valores ordinarios se escapan con la configuración predeterminada.
+El proceso HTTP existente atiende la acción nueva tras su recarga habitual. Opcionalmente comprueba el inventario de rutas desde la raíz del proyecto:
+
+```shell
+uv run orionis route:list
+```
+
+Abre `/welcome-page` en el origen actual de tu aplicación, conservando el prefijo de despliegue. Orionis localiza la plantilla elegida `pages/welcome.html`, añade `page_title` y `features`, y devuelve HTML. Los valores ordinarios se escapan con la configuración predeterminada; la aplicación conserva sus ajustes de vistas.
 
 `pages.welcome` es un identificador de Orionis; `pages/welcome.html` es la ruta de la plantilla. Los puntos se convierten en directorios cuando el identificador no contiene `/`. Dentro de `extends`, `include` e `import` se usan los nombres de archivo de las plantillas. La [guía de plantillas](/es/views/template-language) explica esas diferencias.
 
@@ -70,7 +88,7 @@ Con la aplicación iniciada, abre `http://localhost:8000/welcome-page` o la dire
 | Utilizar el builder HTTP | `return await response.view("pages.welcome", **data)` | El mismo flujo de vistas. |
 | Obtener el contenido para otro uso | `await engine.render("pages.welcome", data)` con `IViewEngine` inyectado | `str` con el HTML, sin crear una respuesta HTTP. |
 
-`View.make()` prepara un `PendingView`: el trabajo ocurre al esperarlo. Su método `render()` también devuelve `HTMLResponse`; para obtener un string utiliza el motor, no un supuesto método `View.render()`. Los ejemplos completos de variables, controladores, cabeceras y HTML para guardar están en [Controladores y HTML](/es/views/rendering-templates).
+`View.make()` y `response.view()` son síncronos y preparan un `PendingView`: el trabajo de renderizado ocurre al esperarlo. Su método `render()` también devuelve `HTMLResponse`; para obtener un string utiliza `IViewEngine`, importado desde `orionis.view.contracts.engine`. Cada espera vuelve a renderizar: prepara una vista pendiente por operación y conserva los datos de cada petición en su contexto. Los ejemplos completos de variables, controladores, cabeceras y HTML para guardar están en [Controladores y HTML](/es/views/rendering-templates).
 
 ## Organizar y extender las plantillas
 
@@ -86,7 +104,7 @@ resources/views/
 
 Son directorios elegidos para organizar tus archivos, sin registros automáticos de componentes. Un layout define bloques; las páginas lo extienden, los parciales se incluyen y las macros encapsulan fragmentos reutilizables. Consulta [Plantillas y herencia](/es/views/template-language).
 
-El entorno incluye **56 filtros** —54 estándar y 2 de Orionis—, **36 nombres globales** —30 de Orionis y 6 estándar— y la extensión `{% csrf %}`. Los catálogos incluyen un ejemplo de cada filtro y global; no necesitas abrir el código fuente para conocer su uso.
+Con Jinja2 **3.1.6**, el entorno predeterminado incluye **56 filtros** —54 estándar y 2 de Orionis—, **36 nombres globales** —30 de Orionis y 6 estándar— y la extensión `{% csrf %}`. Los catálogos incluyen un ejemplo de cada filtro y global y señalan los servicios y contextos necesarios.
 
 - [Filtros](/es/views/filters): transformaciones, formato, colecciones, JSON, Markdown y escape.
 - [Globals y contexto](/es/views/globals): rutas, assets, sesión, formularios, traducciones y otros helpers.
@@ -94,14 +112,16 @@ El entorno incluye **56 filtros** —54 estándar y 2 de Orionis—, **36 nombre
 
 ## Configuración y caché
 
-`config/view.py` configura dónde buscar plantillas, cuántas conservar en memoria, dónde guardar bytecode, cuándo recargar archivos y cómo escapar HTML. La caché de bytecode se crea por defecto en `storage/framework/views` y conserva plantillas compiladas, no el HTML final ni los datos de cada usuario.
+La sección `view` configura dónde buscar plantillas, cuántas conservar en memoria, dónde guardar bytecode, cuándo recargar archivos y cómo escapar HTML. La caché de bytecode se crea por defecto en `storage/framework/views` y conserva plantillas compiladas, no el HTML final ni los datos de cada usuario.
 
-La caché en memoria y la de disco son independientes. Usarlas reduce trabajo repetido de carga o compilación según la capa; no sustituye la generación de HTML con los datos de cada petición. La guía de [Configuración y caché](/es/views/configuration-and-cache) explica las opciones, sus valores reales y `orionis clear:views`.
+La caché en memoria y la de disco son independientes. Usarlas reduce trabajo repetido de carga o compilación según la capa; no sustituye la generación de HTML con los datos de cada petición. La guía de [Configuración y caché](/es/views/configuration-and-cache) explica las opciones, sus valores reales y `uv run orionis clear:views`.
 
 ## Flujo de renderizado
 
 ```mermaid
 flowchart TD
+    accTitle: Renderizado de vistas en Orionis
+    accDescr: El motor compartido transforma plantillas y contexto en HTML; la vista pendiente añade las opciones de respuesta HTTP.
     A["Petición HTTP"] --> B["Ruta y controlador"]
     B --> C["Preparar variables"]
     C --> D["View.make o response.view"]
@@ -118,5 +138,7 @@ flowchart TD
 ```
 
 El renderizado async permite esperar callables asíncronos, pero no convierte automáticamente una función bloqueante en una operación no bloqueante. Ejecuta consultas y trabajo de negocio en servicios antes de renderizar, y mantén el entorno compartido estable durante las peticiones.
+
+Utiliza plantillas de confianza y conserva el escape de los datos externos. `safe`, Markdown, JSON y los helpers de URL tienen contratos distintos; consulta sus límites en las guías de filtros y globals. El tag `{% csrf %}` lee el token de una sesión disponible: la emisión y verificación del token corresponden al middleware HTTP.
 
 Las traducciones siguen disponibles desde los globals, con su documentación en [Traducciones](/es/localization). Para formatos HTTP, cookies o descargas, consulta [Respuestas](/es/http/responses).

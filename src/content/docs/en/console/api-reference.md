@@ -45,7 +45,7 @@ Command(
 
 This is a mutable dataclass. `obj` references the class the container will construct, `method` selects the action, `signature` identifies it and `description` supplies help text. `timestamps` configures executor messages. `args` is a declarative list while the builder prepares the command, and a constructed parser after loader materialization.
 
-To read a fluent command before registration, unpack `signature, metadata = builder.get()`. The second item is the command entity. `Loader.get()` and `Loader.all()` expose materialized entities. Do not edit their fields to update a persistent registry: the cache stores a different metadata representation.
+The builder returns this entity through `get()`; `Loader.get()` and `Loader.all()` expose materialized entities. Do not edit their fields to update a persistent registry: the cache stores a different metadata representation.
 
 <a id="kernel-cli"></a>
 
@@ -58,24 +58,19 @@ async boot(application: IApplication) -> None
 async handle(args: list[str] | None = None) -> int
 ```
 
-`boot()` resolves `IReactor`. `handle()` requires that initialization, checks explicit arguments are a list and normalizes the executable prefix. With no remaining signature, or global help, it calls `list`. Otherwise, the first token becomes the signature and the remainder is passed to `Reactor.call()`.
+`boot()` resolves `IReactor`. `handle()` requires that initialization, checks explicit arguments are a list and normalizes a leading compatibility launcher and interpreter flags. With no remaining signature, or global help, it calls `list`. Otherwise, the first token becomes the signature and the remainder is passed to `Reactor.call()`.
 
-The method may mutate the supplied list when removing prefixes; pass a fresh list to preserve the original. `None` does not read `sys.argv` automatically: it represents an argument-free invocation for this kernel. The application and entry points supply arguments.
+The method may mutate the supplied list when removing a leading launcher and interpreter flags; pass a fresh list to preserve the original. `None` does not read `sys.argv` automatically: it represents an argument-free invocation for this kernel. The application and entry points supply arguments.
 
 The public `IGNORE_FLAGS` constant contains `reactor`, `-c`, `-m`, `-`, `-i`, `-q`, `-B`, `-O`, `-OO`, `-v`, `-vv`, `-d`, `-x`, `-E`, `-s`, `-S`, `-u`, `-I` and `-W`. It removes initial tokens; these do not become global options for every command, and this is not a complete Python invocation parser.
 
-Normally, integrate execution through the application:
+For a host that already owns application lifecycle integration, the application entry point is:
 
-```python
-from orionis.foundation.contracts.application import IApplication
-
-
-class ConsoleEntrypoint:
-    async def run(self, app: IApplication) -> int:
-        return await app.handleCommand(["reactor", "list"])
+```text
+await app.handleCommand(["list"])
 ```
 
-`Application.handleCommand()` coordinates the application lifecycle. To call a command from an already booted component, `IReactor.call()` is usually sufficient; a second kernel is unnecessary.
+`Application.handleCommand()` coordinates CLI startup and shutdown. Ordinary terminal usage is `uv run orionis list` from the existing application's root; do not build another Application or manually boot a second kernel. To call a command from an already booted component, `IReactor.call()` is usually sufficient; a second kernel is unnecessary.
 
 <a id="reactor-provider"></a>
 
@@ -100,7 +95,7 @@ get_core_commands_mapping() -> tuple[type, ...]
 CORE_COMMANDS: tuple
 ```
 
-In `orionis.console.core.commands`, the function returns the framework's 72 registered classes and `CORE_COMMANDS` retains the result for the loader. These are not command instances executed during catalog import. The [complete catalog](/en/console/built-in-commands) documents every signature, argument and option; finding another class in a source file does not make it a registered CLI command.
+In `orionis.console.core.commands`, the function returns the framework's registered command classes and `CORE_COMMANDS` retains the result for the loader. These are not command instances executed during catalog import. The [complete catalog](/en/console/built-in-commands) documents every signature, argument and option; finding another class in a source file does not make it a registered CLI command.
 
 <a id="stub-construction"></a>
 
@@ -115,6 +110,8 @@ Stub(
     prefix: str | None = None,
     postfix: str | None = None,
     replacements: dict[str, str] | None = None,
+    *,
+    filename_prefix: str = "",
 ) -> None
 render() -> str
 create(
@@ -124,18 +121,29 @@ create(
 ) -> str
 ```
 
-The constructor stores the template name without `.stub`, base name and replacements. `render()` derives filename/class names, loads the template and returns source as a string without writing. Invalid names or replacements with non-string keys/values are rejected; an absent template raises `FileNotFoundError`.
+The constructor stores the template name without `.stub`, base name and replacements. The keyword-only `filename_prefix` adds a prefix to the module filename, for example a migration timestamp, without changing the generated class name. `render()` derives filename/class names, loads the template and returns source as a string without writing. Invalid names or replacements with non-string keys/values are rejected; an absent template raises `FileNotFoundError`.
 
 `create()` renders, creates subdirectories and opens the destination exclusively. An existing file raises `FileExistsError`. A leading extension dot is removed and the extension is lowercased, but it must match a valid extension identifier. Return an absolute path string, or a path relative to `relative_to` when supplied. This relationship is calculated after file creation; choose a destination inside the expected root.
 
 This example previews a command without writing it:
 
 ```python
+"""Preview the framework console command template."""
+
 from orionis.console.templates.stub import Stub
 
 
 class CommandTemplatePreview:
+    """Render a command template without creating a file."""
+
     def render(self) -> str:
+        """Render the sample command module.
+
+        Returns
+        -------
+        str
+            Source text for the sample command.
+        """
         return Stub(
             template_name="console_command",
             class_name="sample",
@@ -150,12 +158,33 @@ class CommandTemplatePreview:
 To create it from a component explicitly responsible for that file:
 
 ```python
+"""Create one command file with a distributed template."""
+
 from orionis.console.templates.stub import Stub
 from orionis.foundation.contracts.application import IApplication
 
 
 class CommandFileGenerator:
+    """Generate the sample command in the application's command directory."""
+
     async def create(self, app: IApplication) -> str:
+        """Create the sample command file.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application providing the configured command path.
+
+        Returns
+        -------
+        str
+            Generated file path relative to the application root.
+
+        Raises
+        ------
+        FileExistsError
+            If the sample command file already exists.
+        """
         template = Stub(
             "console_command", "sample", postfix="Command",
             replacements={
@@ -188,3 +217,15 @@ These infrastructure functions coordinate startup and restore their context on e
 | `stdio.protocol_stdout() -> BinaryIO \| None` | Return the original binary writer within that context, or `None`. |
 
 Feedback is omitted for redirection/pipes, CI, unsuitable terminals and MCP. Protocol contexts do not turn other commands into MCP servers. See [transport commands](/en/console/built-in-workers) and [MCP servers](/en/mcp) for that integration.
+
+## Choose an application integration
+
+| Need | Supported entry point |
+| --- | --- |
+| Add an application command | Follow the [complete command tutorial](/en/console/creating-commands#complete-command); discovery reads its configured command directory. |
+| Expose a regular class method | Append a registration in the existing [console routes](/en/console/command-routing). |
+| Invoke a command inside a booted component | `await Reactor.call(signature, tokens)` or inject `IReactor`; receive an integer exit status and handle `SystemExit` when needed. |
+| Receive structured inventory data | Inject `InventoryCatalog` and call its service method directly. |
+| Inspect available metadata | `await Reactor.hasCommand(signature)` and `await Reactor.info()`; preserve returned cached objects. |
+
+The `tests` spelling falls back to native `test` during dispatch only when no exact `tests` registration exists. `hasCommand("tests")` checks that exact registry key; the fallback is not a second catalog entry. Use [built-in commands](/en/console/built-in-commands) for the current catalog and [testing](/en/testing) for test execution.

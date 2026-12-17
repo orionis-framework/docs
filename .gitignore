@@ -18,3 +18,8 @@ pnpm-debug.log*
 
 # macOS-specific files
 .DS_Store
+
+# Local verification output
+/audit/
+/audits/
+/.ruff_cache/

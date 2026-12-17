@@ -5,108 +5,37 @@ editUrl: true
 lastUpdated: false
 ---
 
-`DB.table("products")` creates a fresh `RawQueryBuilder`. `Model.query()` creates a `ModelQueryBuilder` sharing its clauses; hydration, serialization and model policies differ. Clauses are synchronous and return the same builder: await only asynchronous terminals.
+A builder composes a query before executing it. `db.table(...)` returns a fresh mutable builder; methods such as `where`, `select` and `orderBy` are synchronous. Await terminals such as `get`, `first` and `count`. A table query returns dictionaries; a model query returns model instances.
 
-Execution examples require a booted application and existing tables; [`toSql()`](/en/database/query-builder#api-tosql) only compiles the query and does not require the table to exist. Use the [Product model](/en/orm/factories#complete-model-and-factory) columns for `products`; joins also require `categories` with `id` and `name`. The [testing guide](/en/orm/testing) shows how to prepare an isolated database with its own sample models. Blocks are service/controller functions or queries you can run inside an `async` action. Write examples modify those sample tables.
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
-Do not share a mutable builder across requests or tasks. The `DB` gateway itself is shared: create a builder for every query and use `clone()` to branch.
+## Mutation, results and pagination
 
-## Building and executing a query
+Every clause mutates the same builder and returns `Self`. Clone before branching; do not share a builder between concurrent tasks. `toPlan()` exposes its live plan, not a detached snapshot; `clone()` copies it, while `adoptPlan(plan)` adopts the supplied plan object, so clone it first when isolation is required. `toSql(literal_binds=False)` is a synchronous preview; `literal_binds=True` can expose input data and belongs only in controlled diagnostics.
 
-Build the query by chaining the table, selection, filters, ordering and a final operation. In Orionis, chain methods with dots and use `await` to execute asynchronous terminals:
+`get()` returns a `Collection[dict]`, `first()` a dictionary or `None`, `value(column)` a scalar or `None`, and `pluck(column)` a `Collection` of values. `count()` returns an integer; empty `sum()` returns `0`, whereas empty `min`, `max` and `avg` return `None`. A collection is already materialized; iterating it does not run another query. It has no automatic model behavior.
 
-```python
-from orionis.support.facades import DB
+`paginate(page=1, per_page=15)` requires positive integer page/size values and returns `Paginator` with `items`, `total`, `page`, `perPage`, `lastPage`, `hasNext` and `hasPrevious`. Counting and reading are separate SQL operations, not one guaranteed snapshot outside an explicit transaction. The raw paginator applies page limit/offset to its mutable builder. `chunks(size=1000)` is an async iterator using offset-based batches; use deterministic ordering, and account for concurrent writes or avoid changing the rows being traversed.
 
+`DB.table()` accepts a name or `TableDefinition`. A named table reflects its temporal column types when executing; an explicit definition supplies types. The executed projection can differ from `toSql()` after catalog reflection. See [typed columns and reflection](/en/database/db-facade).
 
-async def available_products():
-    products = await (
-        DB.table("products")
-        .select("id", "name", "price")
-        .where("active", True)
-        .where("stock", ">", 0)
-        .orderBy("price", "desc")
-        .orderBy("id")
-        .limit(20)
-        .get()
-    )
-    return products.all()
+## Schema-qualified tables and model differences
+
+Use `"sales.products"` as the logical table name and a separate alias such as `p`; reference `p.id` consistently. The schema must exist and be supported by the selected engine. SQLite does not create PostgreSQL schemas by accepting dotted text; its attached-database model is different. The [joins guide](/en/database/joins-and-subqueries#schema-joins) describes cross-schema references.
+
+`Model.query()` returns models and applies its own model scopes/hydration rules; `DB.table()` returns dictionaries. Neither an arbitrary table name nor `TableDefinition` turns a raw query into a model query. Binary columns read by name retain their native representation; only explicitly typed trusted pickle storage should be deserialized with `PickleType`.
+
+The following expressions use `db` inside the demonstrated command, after its fixture has been prepared. They are API reference expressions, not extra application files.
+
+<a id="api-chunks"></a>
+
+### `chunks()`
+
+```text
+async chunks(size: int = 1000) -> AsyncIterator[Collection]
 ```
 
-`where("active", True)` expresses equality; the three-argument form `where("stock", ">", 0)` specifies the operator. Both filters are combined with AND. Parentheses allow the chain to span multiple lines. `get()` executes the query; `all()` converts the resulting collection into a list of dictionaries.
-
-| Need | Expression inside an `async` function |
-| --- | --- |
-| First row or `None` | `await DB.table("products").where("id", product_id).first()` |
-| One value or `None` | `await DB.table("products").where("id", product_id).value("name")` |
-| Collection of values | `await DB.table("products").orderBy("id").pluck("name")` |
-| Count matches | `await DB.table("products").where("active", True).count()` |
-| Page with metadata | `await DB.table("products").orderBy("id").paginate(page=1, per_page=20)` |
-
-`product_id` represents an argument to your function. Write pagination argument names explicitly: the first argument in Orionis is `page`. Select columns with `select("id", "name").get()`; `get()` does not accept a column list. Keep API camelCase names such as `orderBy` and `whereIn`, and Python values `True`, `False` and `None`.
-
-## Querying a table inside a schema
-
-Pass the qualified name as one string: `DB.table("sales.products")` queries the `products` table in the `sales` schema. The schema and table must exist and be accessible to the connection. This additional example assumes an engine with that schema, such as PostgreSQL; the unqualified tables in the testing scenario do not create it.
-
-```python
-from orionis.support.facades import DB
-
-
-async def schema_products():
-    return await (
-        DB.table("sales.products")
-        .select("id", "name")
-        .where("active", True)
-        .orderBy("id")
-        .get()
-    )
-
-
-async def reporting_products():
-    return await (
-        DB.connection("reporting")
-        .table("sales.products", alias="p")
-        .select("p.id", "p.name")
-        .where("p.active", True)
-        .orderBy("p.id")
-        .get()
-    )
-```
-
-`reporting` is the connection name registered in `config/database.py`; `sales` is the schema within that database; `p` is this query's alias. You can also write `DB.table("sales.products", connection="reporting", alias="p")`. Choosing a schema neither selects another connection nor creates the schema.
-
-Reference columns as `id`, `products.id` without an alias, or `p.id` when declaring `alias="p"`. The compiler resolves columns by table name or alias, so do not use `sales.products.id`. Declare aliases through the `alias` argument, not inside the string `"sales.products as p"`. With a connection prefix of `app_`, the physical table is `sales.app_products`; keep passing the logical name `sales.products`.
-
-The qualifier's meaning depends on the engine: a schema in PostgreSQL, a database in MySQL, and a database such as `main` or an attached database available on the physical connection in SQLite. To combine tables, see [joins across schemas](/en/database/joins-and-subqueries#schema-joins); for models, configure a [TableDefinition with schema](/en/orm/models-and-attributes#schema-table).
-
-## Table and model results
-
-`get()` returns `Collection`, not a Python list. Raw tables contain dictionaries; model queries contain models. `first()` returns a row/model or `None`. `value()` may return `None` for either a missing row or SQL NULL. `pluck()` returns a value collection. See [collections and pagination](/en/orm/collections-and-pagination) for their structures.
-
-Continue with [conditions](/en/database/query-filters), [joins](/en/database/joins-and-subqueries) and [writes](/en/database/query-writes).
-
-`exists()` retains explicit projections, grouping, `HAVING` and unions. Aggregates over unions operate on the union's projected rows; select the target column in every branch.
-
-## Counting and checking results
-
-`count()`, `sum()`, `avg()`, `min()` and `max()` ignore the builder’s order, limit and offset. They keep filters, grouping, `HAVING` and unions. For grouped, distinct and union queries, `count("*")` counts rows in the derived result. For a separate aggregate for each group, use a projection and retrieve the rows:
-
-```python
-from orionis.support.facades import DB
-
-
-async def count_by_category():
-    return await (
-        DB.table("products")
-        .select("category_id")
-        .selectRaw("COUNT(*)", alias="product_count")
-        .groupBy("category_id")
-        .get()
-    )
-```
-
-`exists()` checks a clone with the offset removed and a limit of one. When you need the presence of rows on a particular page, use `forPage(...).get()` and check the returned collection. SQL compilation and execution can raise [QueryException](/en/database/raw-queries#handling-errors).
+Iterate bounded, offset-based result batches with `async for`; `size` must be a positive integer. Ordering must be deterministic. The complete command above demonstrates the invocation and its two batches.
 
 ## Operation reference
 
@@ -120,21 +49,8 @@ toSql(*, literal_binds: bool = False) -> str
 
 Compiles the current SELECT into a string for debugging. This method is synchronous: call it **without `await`** on a `DB.table()` or model builder. It does not execute SQL, create an engine or open a database connection. Builders require a booted application or a configured `ConnectionResolver` to resolve their connection settings; the table does not need to exist.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `( db.table("products") .select("id", "name", "price") .where("active", True) .whereIn("id", [1, 2]) .orderBy("id") .limit(10) ) sql = query.toSql() debug_sql = query.toSql(literal_binds=True)`
 
-query = (
-    DB.table("products")
-    .select("id", "name", "price")
-    .where("active", True)
-    .whereIn("id", [1, 2])
-    .orderBy("id")
-    .limit(10)
-)
-
-sql = query.toSql()
-debug_sql = query.toSql(literal_binds=True)
-```
 
 | Option | Output |
 | --- | --- |
@@ -165,11 +81,8 @@ Returns the live SelectPlan without compiling or executing SQL. Inspect filters,
 
 Mutating the returned object changes the query; it is not a snapshot.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).toPlan()`
 
-query = DB.table("products").where("active", True).toPlan()
-```
 
 <a id="api-clone"></a>
 
@@ -183,11 +96,8 @@ Copies plan lists to branch a query. Existing clauses, the table and nested plan
 
 **Result:** a new builder (`Self`) with copied plan lists; does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").where("active", True).clone().where("stock", ">", 0)`
 
-query = DB.table("products").where("active", True).clone().where("stock", ">", 0)
-```
 
 <a id="api-adoptplan"></a>
 
@@ -207,11 +117,8 @@ Replaces the complete builder plan and returns the same instance. Does not execu
 
 Shares that plan: use plan.clone() to detach it.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").adoptPlan(db.table("products").where("stock", ">", 0).toPlan())`
 
-query = DB.table("products").adoptPlan(DB.table("products").where("stock", ">", 0).toPlan())
-```
 
 <a id="api-adoptconnection"></a>
 
@@ -225,15 +132,12 @@ Selects this builder’s connection. None returns to the default; does not chang
 
 | Parameter | Use |
 | --- | --- |
-| `name` | Name of a connection registered in `config/database.py`. |
+| `name` | Name of a registered application connection. |
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").adoptConnection("docs_queries")`
 
-query = DB.table("products").adoptConnection("sqlite")
-```
 
 <a id="api-select"></a>
 
@@ -251,11 +155,8 @@ Replaces the projection with the given columns. select() selects all; missing co
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("id", "name")`
 
-query = DB.table("products").select("id", "name")
-```
 
 <a id="api-addselect"></a>
 
@@ -273,11 +174,8 @@ Appends columns to the current projection without removing earlier entries. Does
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("id").addSelect("name")`
 
-query = DB.table("products").select("id").addSelect("name")
-```
 
 <a id="api-selectraw"></a>
 
@@ -297,11 +195,8 @@ Appends a trusted SQL expression and its bindings. alias makes the result addres
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("id").selectRaw("price * :factor", {"factor": 2}, alias="double_price")`
 
-query = DB.table("products").select("id").selectRaw("price * :factor", {"factor": 2}, alias="double_price")
-```
 
 <a id="api-distinct"></a>
 
@@ -315,11 +210,8 @@ Requests SELECT DISTINCT over the complete projection. Accepts no column names a
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("category_id").distinct()`
 
-query = DB.table("products").select("category_id").distinct()
-```
 
 <a id="api-orderby"></a>
 
@@ -338,11 +230,8 @@ Appends ascending or descending ordering. Retains earlier ordering rules; an inv
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orderBy("price", "desc").orderBy("id")`
 
-query = DB.table("products").orderBy("price", "desc").orderBy("id")
-```
 
 <a id="api-latest"></a>
 
@@ -362,11 +251,8 @@ Orders newest first. Without a column uses created_at for raw tables and the con
 
 Does not create the column; specify an appropriate column when it is absent.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").latest("id")`
 
-query = DB.table("products").latest("id")
-```
 
 <a id="api-oldest"></a>
 
@@ -386,11 +272,8 @@ Orders oldest first. Without a column uses created_at for raw tables and the con
 
 Does not create the column; specify an appropriate column when it is absent.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").oldest("id")`
 
-query = DB.table("products").oldest("id")
-```
 
 <a id="api-groupby"></a>
 
@@ -408,11 +291,8 @@ Appends grouping columns. Projections and aggregates must satisfy GROUP BY rules
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("category_id").selectRaw("COUNT(*)", alias="total").groupBy("category_id")`
 
-query = DB.table("products").select("category_id").selectRaw("COUNT(*)", alias="total").groupBy("category_id")
-```
 
 <a id="api-limit"></a>
 
@@ -432,11 +312,8 @@ Sets maximum number of rows; accepts zero. Replaces the previous value of this o
 
 Rejects negative values, bool and non-int types with InvalidQueryException.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orderBy("id").limit(10)`
 
-query = DB.table("products").orderBy("id").limit(10)
-```
 
 <a id="api-take"></a>
 
@@ -456,11 +333,8 @@ Sets maximum number of rows (limit alias); accepts zero. Replaces the previous v
 
 Rejects negative values, bool and non-int types with InvalidQueryException.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orderBy("id").take(10)`
 
-query = DB.table("products").orderBy("id").take(10)
-```
 
 <a id="api-offset"></a>
 
@@ -480,11 +354,8 @@ Sets rows to skip; accepts zero. Replaces the previous value of this option.
 
 Rejects negative values, bool and non-int types with InvalidQueryException.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orderBy("id").offset(10)`
 
-query = DB.table("products").orderBy("id").offset(10)
-```
 
 <a id="api-skip"></a>
 
@@ -504,11 +375,8 @@ Sets rows to skip (offset alias); accepts zero. Replaces the previous value of t
 
 Rejects negative values, bool and non-int types with InvalidQueryException.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orderBy("id").skip(10)`
 
-query = DB.table("products").orderBy("id").skip(10)
-```
 
 <a id="api-forpage"></a>
 
@@ -529,11 +397,8 @@ Sets limit=per_page and offset=(page-1)*per_page without executing a query.
 
 Page and size must be positive integers; does not return a Paginator.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").orderBy("id").forPage(2, 20)`
 
-query = DB.table("products").orderBy("id").forPage(2, 20)
-```
 
 <a id="api-count"></a>
 
@@ -551,14 +416,12 @@ Counts matching rows; column="*" counts all and a column counts non-NULL values.
 
 **Result:** `int`.
 
-With grouped input, scalar aggregates other than `count("*")` return only the first calculated value.
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `await db.table("products").where("active", True).count()`
 
-async def run_example():
-    return await DB.table("products").where("active", True).count()
-```
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-exists"></a>
 
@@ -572,12 +435,12 @@ Checks existence with a SELECT limited to one row.
 
 **Result:** `bool`.
 
-```python
-from orionis.support.facades import DB
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-async def run_example():
-    return await DB.table("products").where("active", True).exists()
-```
+Expression inside the prepared command: `await db.table("products").where("active", True).exists()`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-doesntexist"></a>
 
@@ -591,12 +454,12 @@ Negates exists().
 
 **Result:** `bool`.
 
-```python
-from orionis.support.facades import DB
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-async def run_example():
-    return await DB.table("products").where("active", True).doesntExist()
-```
+Expression inside the prepared command: `await db.table("products").where("active", True).doesntExist()`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-max"></a>
 
@@ -614,12 +477,12 @@ Returns the maximum; returns None without values.
 
 **Result:** `Any`.
 
-```python
-from orionis.support.facades import DB
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-async def run_example():
-    return await DB.table("products").where("active", True).max("price")
-```
+Expression inside the prepared command: `await db.table("products").where("active", True).max("price")`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-min"></a>
 
@@ -637,12 +500,12 @@ Returns the minimum; returns None without values.
 
 **Result:** `Any`.
 
-```python
-from orionis.support.facades import DB
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-async def run_example():
-    return await DB.table("products").where("active", True).min("price")
-```
+Expression inside the prepared command: `await db.table("products").where("active", True).min("price")`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-avg"></a>
 
@@ -660,12 +523,12 @@ Returns the average converted to float, or None without values.
 
 **Result:** `float | None`.
 
-```python
-from orionis.support.facades import DB
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-async def run_example():
-    return await DB.table("products").where("active", True).avg("price")
-```
+Expression inside the prepared command: `await db.table("products").where("active", True).avg("price")`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-sum"></a>
 
@@ -683,12 +546,12 @@ Returns the sum; returns 0 without values.
 
 **Result:** `Any`.
 
-```python
-from orionis.support.facades import DB
+Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
 
-async def run_example():
-    return await DB.table("products").where("active", True).sum("price")
-```
+Expression inside the prepared command: `await db.table("products").where("active", True).sum("price")`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-raw-connection"></a>
 
@@ -702,57 +565,55 @@ Selects a registered connection for this builder without altering the shared DB 
 
 | Parameter | Use |
 | --- | --- |
-| `name` | Name of a connection registered in `config/database.py`. |
+| `name` | Name of a registered application connection. |
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-query = DB.table("products").connection("sqlite")
-```
+Expression inside the prepared command: `db.table("products").connection("docs_queries")`
+
 
 <a id="api-raw-table"></a>
 
 ### `table()`
 
 ```text
-table(name: str, *, alias: str | None=None) -> Self
+table(name: str | TableDefinition, *, alias: str | None=None) -> Self
 ```
 
 Replaces the table and alias while retaining existing clauses.
 
 | Parameter | Use |
 | --- | --- |
-| `name` | Logical table name, such as `products` or `sales.products`; this is not a connection name. |
+| `name` | Table name (`products` or `sales.products`) or a `TableDefinition` with column types. |
 | `alias` | SQL alias for the projection or derived table, used to address its result. |
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-query = DB.table("products").where("active", True).table("products", alias="p")
-```
+Expression inside the prepared command: `db.table("products").where("active", True).table("products", alias="p")`
+
 
 <a id="api-raw-get"></a>
 
 ### `get()`
 
 ```text
-async get() -> Collection[dict[str, Any]]
+async get() -> Collection
 ```
 
 Executes SELECT and returns a Collection of dictionaries. Does not hydrate models or apply their events, scopes or casts.
 
 **Result:** `Collection`.
 
-```python
-from orionis.support.facades import DB
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-async def run_example():
-    return await DB.table("products").orderBy("id").get()
-```
+Expression inside the prepared command: `await db.table("products").orderBy("id").get()`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-raw-first"></a>
 
@@ -766,12 +627,12 @@ Queries a clone with limit=1 and returns a dictionary or None, leaving the origi
 
 **Result:** `dict[str, Any] | None`.
 
-```python
-from orionis.support.facades import DB
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-async def run_example():
-    return await DB.table("products").orderBy("id").first()
-```
+Expression inside the prepared command: `await db.table("products").orderBy("id").first()`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-raw-value"></a>
 
@@ -789,19 +650,19 @@ Selects one column on a clone and returns its first value or None. None may also
 
 **Result:** `Any`.
 
-```python
-from orionis.support.facades import DB
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-async def run_example():
-    return await DB.table("products").where("id", 1).value("name")
-```
+Expression inside the prepared command: `await db.table("products").where("id", 1).value("name")`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-raw-pluck"></a>
 
 ### `pluck()`
 
 ```text
-async pluck(column: str) -> Collection[Any]
+async pluck(column: str) -> Collection
 ```
 
 Selects one column and returns a Collection of its values in query order.
@@ -812,19 +673,19 @@ Selects one column and returns a Collection of its values in query order.
 
 **Result:** `Collection`.
 
-```python
-from orionis.support.facades import DB
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-async def run_example():
-    return await DB.table("products").orderBy("id").pluck("name")
-```
+Expression inside the prepared command: `await db.table("products").orderBy("id").pluck("name")`
+
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 <a id="api-raw-paginate"></a>
 
 ### `paginate()`
 
 ```text
-async paginate(page: int = 1, per_page: int = 15) -> Paginator[dict[str, Any]]
+async paginate(page: int=1, per_page: int=15) -> Paginator
 ```
 
 Configures the page and executes count followed by get to build a dictionary Paginator.
@@ -836,13 +697,106 @@ Configures the page and executes count followed by get to build a dictionary Pag
 
 **Result:** `Paginator`.
 
-The raw builder counts and then reads the page in two successive queries. Concurrent writes can change the result between those queries. Invalid page numbers or sizes raise `InvalidQueryException`.
+Terminals require a selected table and a booted application. Query errors propagate; paginate needs positive integers and uses two queries, not an atomic snapshot.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `await db.table("products").orderBy("id").paginate(page=1, per_page=15)`
 
-async def run_example():
-    return await DB.table("products").orderBy("id").paginate(page=1, per_page=15)
-```
+
+**Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
 [DB facade](/en/database/db-facade) · [ORM queries](/en/orm/querying) · [Testing scenario](/en/orm/testing)
+
+<!-- Preserve established links to this chapter. -->
+<a id="building-and-executing-a-query"></a>
+<a id="querying-a-table-inside-a-schema"></a>
+<a id="table-and-model-results"></a>
+
+## Build and execute a complete query
+
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
+
+Prepare `app/services/query_demo.py` from the [DB facade example](/en/database/db-facade#query-demo-data). Its four products, categories and isolated named connection are the context for this chapter. Save the following complete command module.
+Save `app/console/commands/query_builder_demo_command.py`:
+
+```python
+"""Check db:read-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+ACTIVE_FILTER = True
+
+
+class DbReadDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:read-demo"
+    description: str = "Run the isolated db:read-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            base = db.table("products").where("active", ACTIVE_FILTER)
+            stocked = base.clone().where("stock", ">", 0).orderBy("id")
+            self.writeLine(f"base_count={await base.count()}")
+            self.writeLine(f"stocked_ids={[row['id'] for row in await stocked.get()]}")
+            self.writeLine(
+                f"name={await db.table('products').where('id', 1).value('name')}",
+            )
+            self.writeLine(
+                f"missing={await db.table('products').where('id', 999).first()}",
+            )
+            self.writeLine(
+                f"names={list(await db.table('products').orderBy('id').pluck('name'))}",
+            )
+            page = await db.table("products").orderBy("id").paginate(page=2, per_page=2)
+            self.writeLine(
+                (
+                    "page="
+                    f"{page.page}"
+                    "/"
+                    f"{page.lastPage}"
+                    ":total="
+                    f"{page.total}"
+                    ":ids="
+                    f"{[row['id'] for row in page.items]}"
+                ),
+            )
+            self.writeLine(f"sum={await db.table('products').sum('price')}")
+            chunks = [
+                [row["id"] for row in group]
+                async for group in db.table("products").orderBy("id").chunks(size=3)
+            ]
+            self.writeLine(f"chunks={chunks}")
+        return 0
+```
+
+```shell
+uv run orionis db:read-demo
+```
+
+Expected output:
+
+```text
+base_count=2
+stocked_ids=[1]
+name=Orionis kit
+missing=None
+names=['Orionis kit', 'Python guide', 'Orionis pro', 'Plain pack']
+page=2/2:total=4:ids=[3, 4]
+sum=140
+chunks=[[1, 2, 3], [4]]
+```

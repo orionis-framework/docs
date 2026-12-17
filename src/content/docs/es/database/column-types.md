@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Trabaja desde la raíz de tu aplicación existente y conserva su entorno, conexión y esquema actuales. La [introducción](/es/database) muestra cómo consultar desde un servicio. Los módulos completos de comprobación usan datos sintéticos propios y son opcionales; no se requiere preparar la conexión SQLite del ejemplo para leer esta referencia. Las declaraciones de esquema no ejecutan SQL hasta llamar a una operación de migración o Schema.
+
 <a id="column-api"></a>
 
 El catálogo contiene **40 factorías de `Column` para 39 tipos lógicos**, incluido el atajo id. Cada factoría también está disponible en `Blueprint` y devuelve una `ColumnDefinition` concreta; construirla no ejecuta SQL. Las clases del ORM se importan desde orionis.orm. Los 35 tipos con builder pueden traducirse a SQL, mientras que cuatro marcadores carecen de compilación; se identifican expresamente al final.
@@ -369,7 +371,7 @@ model_column = Time()
 
 La factoría devuelve `Time`; el constructor devuelve una nueva instancia del mismo tipo. Ambos heredan `ColumnDefinition`.
 
-DDL de la declaración de prueba: `sqlite`: `TIME NOT NULL`; `mysql`: `TIME NOT NULL`; `pgsql`: `TIME WITHOUT TIME ZONE NOT NULL`; `sqlserver`: `DATETIME NOT NULL`; `oracle`: `TIME NOT NULL`.
+DDL de la declaración de prueba: `sqlite`: `TIME NOT NULL`; `mysql`: `TIME(6) NOT NULL`; `pgsql`: `TIME WITHOUT TIME ZONE NOT NULL`; `sqlserver`: `DATETIME NOT NULL`; `oracle`: `TIME NOT NULL`.
 
 <a id="column-datetime"></a>
 
@@ -379,7 +381,7 @@ DDL de la declaración de prueba: `sqlite`: `TIME NOT NULL`; `mysql`: `TIME NOT 
 Column.dateTime(name: str, *, timezone: bool=False) -> DateTime
 DateTime(*, timezone: bool=False)
 ```
-Instantes o fechas con hora. timezone=False por defecto; True solicita soporte al tipo del motor, pero no convierte fechas ni conserva una zona en todos los drivers. Para PostgreSQL se genera TIMESTAMP WITH/WITHOUT TIME ZONE.
+Instantes o fechas con hora. `timezone=False` es el valor predeterminado. `timezone=True` solicita al motor un tipo con soporte de zona. En PostgreSQL genera `TIMESTAMP WITH TIME ZONE`. El modelo convierte los valores a la zona configurada en `config/app.py` al escribir y leer la columna. [Cómo se almacena un instante](/es/orm/models-and-attributes#datetime-storage).
 
 ```python
 from orionis.database.schema.blueprint import Blueprint
@@ -451,7 +453,7 @@ DDL de la declaración de prueba: `sqlite`: `BLOB NOT NULL`; `mysql`: `BLOB NOT 
 Column.uuid(name: str, *, as_uuid: bool=True, native_uuid: bool=True) -> Uuid
 Uuid(*, as_uuid: bool=True, native_uuid: bool=True)
 ```
-Identificadores proporcionados por la aplicación. as_uuid=True trabaja con uuid.UUID; native_uuid=True solicita UUID/UNIQUEIDENTIFIER cuando existe y usa CHAR(32) en otros motores. No genera uuid4 automáticamente; usa default(uuid4) o asigna el valor.
+Identificadores proporcionados por la aplicación. as_uuid=True trabaja con uuid.UUID; native_uuid=True solicita UUID/UNIQUEIDENTIFIER cuando existe y usa CHAR(32) en otros motores. No genera uuid4 automáticamente. Proporciona el valor o utiliza un default callable en inserciones tipadas que conserven esa definición. Un callable Python no crea un generador UUID del servidor para SQL en texto ni otras inserciones sin esa metadata; una expresión de servidor de confianza requiere `defaultRaw()` con SQL específico del motor.
 
 ```python
 from orionis.database.schema.blueprint import Blueprint
@@ -1007,7 +1009,16 @@ from orionis.support.facades import Schema
 
 
 class CreateProducts(Migration):
+    """Create the table used by the product and factory exercises."""
+
     async def up(self) -> None:
+        """Apply the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         async with Schema.create("products") as table:
             table.id()
             table.string("name", 120)
@@ -1016,5 +1027,14 @@ class CreateProducts(Migration):
             table.timestamps()
 
     async def down(self) -> None:
+        """Reverse the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await Schema.drop("products")
 ```
+
+Las declaraciones son alternativas, no una sola tabla con todos los tipos. Sigue la [migración completa](/es/database/migrations#demo-products-migration) para la primera tabla ejecutable, o guarda la clase `CreateProducts` de esta página en una migración independiente generada como `create_products` y ejecuta `uv run orionis migrate --database docs_database`. Su tabla opcional `products` incluye precio y timestamps y es distinta de `demo_products`. Comprobar constructores o compilar SQL no equivale a probar servidores distintos de SQLite.

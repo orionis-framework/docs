@@ -9,67 +9,153 @@ El contenedor construye los objetos de la aplicación y conecta sus dependencias
 
 `Application` extiende `Container`, e `IApplication` extiende `IContainer`. Cuando recibes `app: IApplication`, utilizas tanto las funciones de la aplicación como los mismos bindings que registraron sus proveedores. El código habitual de la aplicación utiliza esa instancia existente.
 
+La aplicación nativa registra `IApplication`. Si una función auxiliar recibe `IContainer`, entrégale esa aplicación o utiliza `container: IContainer = app` como anotación local más específica. Heredar la interfaz no crea un registro automático para `IContainer`.
+
 ## Del contrato al consumidor
 
-Este ejemplo puede guardarse en `app/services/greetings.py`:
+Este ejemplo puede guardarse en `app/services/container_greetings.py`:
 
 ```python
+"""Define the greeting contract and its consumer."""
+
 from abc import ABC, abstractmethod
 
 
 class IGreeter(ABC):
+    """Define the greeting contract."""
 
     @abstractmethod
     def greet(self, name: str) -> str:
+        """Return a greeting for the supplied name.
+
+        Parameters
+        ----------
+        name : str
+            Name to include in the greeting.
+
+        Returns
+        -------
+        str
+            Greeting containing the supplied name.
+
+        Raises
+        ------
+        NotImplementedError
+            Require a concrete implementation of this contract.
+        """
         raise NotImplementedError
 
 
 class Greeter(IGreeter):
+    """Produce greetings for the example consumer."""
 
     def greet(self, name: str) -> str:
+        """Return a greeting for the supplied name.
+
+        Parameters
+        ----------
+        name : str
+            Name to include in the greeting.
+
+        Returns
+        -------
+        str
+            Greeting containing the supplied name.
+        """
         return f"Hello, {name}!"
 
 
 class WelcomeService:
+    """Compose a message using the injected greeting contract."""
 
     def __init__(self, greeter: IGreeter) -> None:
+        """Initialize the service with its dependencies.
+
+        Parameters
+        ----------
+        greeter : IGreeter
+            Greeting implementation resolved from its contract.
+
+        Returns
+        -------
+        None
+            Complete the operation without returning a value.
+        """
         self._greeter = greeter
 
     def message(self, name: str) -> str:
+        """Return the greeting produced by the registered service.
+
+        Parameters
+        ----------
+        name : str
+            Name to include in the greeting.
+
+        Returns
+        -------
+        str
+            Message returned by the greeting service.
+        """
         return self._greeter.greet(name)
 ```
 
-Registra la implementación en `app/providers/greeting_provider.py`:
+Registra la implementación en `app/providers/container_greeting_provider.py`:
 
 ```python
-from app.services.greetings import Greeter, IGreeter
+"""Register the greeting service in the existing application."""
+
+from app.services.container_greetings import Greeter, IGreeter
 from orionis.container.providers import ServiceProvider
 
 
 class GreetingProvider(ServiceProvider):
+    """Register the greeting contract as a singleton."""
 
     def register(self) -> None:
+        """Register the example service bindings.
+
+        Returns
+        -------
+        None
+            Complete the operation without returning a value.
+        """
         self.app.singleton(IGreeter, Greeter)
 ```
 
-Configura o descubre este proveedor según la [guía de proveedores](/es/application/container/providers). La siguiente acción recibe el servicio a través del contenedor:
+Configura o descubre este proveedor según la [guía de proveedores](/es/application/container/providers). Guarda el consumidor siguiente como `app/console/commands/container_greet_command.py`. Recibe el servicio mediante la aplicación existente:
 
 ```python
-from app.services.greetings import WelcomeService
-from orionis.http import JSONResponse
+"""Print a greeting through the native application console."""
+
+from app.services.container_greetings import WelcomeService
+from orionis.console.base import BaseCommand
 
 
-class GreetingController:
+class ContainerGreetCommand(BaseCommand):
+    """Print a greeting using an automatically constructed consumer."""
 
-    async def show(
-        self,
-        name: str,
-        welcome: WelcomeService,
-    ) -> JSONResponse:
-        return JSONResponse({"message": welcome.message(name)})
+    signature = "docs:container-greet"
+    description = "Check constructor injection."
+    timestamps = False
+
+    async def handle(self, welcome: WelcomeService) -> int:
+        """Print the greeting returned by the injected service.
+
+        Parameters
+        ----------
+        welcome : WelcomeService
+            Consumer constructed by the existing application container.
+
+        Returns
+        -------
+        int
+            Zero after printing the greeting.
+        """
+        self.writeLine(welcome.message("Orionis"))
+        return 0
 ```
 
-Una [ruta](/es/http/routing) entrega `name` y selecciona `GreetingController.show`. El framework construye `WelcomeService`, resuelve su contrato `IGreeter` y reutiliza el `Greeter` singleton. La clase concreta `WelcomeService` no necesita un binding para autoconstruirse.
+Ejecuta `uv run orionis docs:container-greet` desde la raíz de la aplicación; imprime `Hello, Orionis!`. Reactor selecciona el comando e inyecta sus dependencias. El framework construye `WelcomeService`, resuelve su contrato `IGreeter` y reutiliza el `Greeter` singleton. La clase concreta `WelcomeService` no necesita un binding para autoconstruirse.
 
 ```mermaid
 flowchart TD
@@ -82,7 +168,7 @@ flowchart TD
     G --> H[Construye WelcomeService y ejecuta la acción]
 ```
 
-La inyección se produce cuando el contenedor construye o invoca el componente. Una llamada Python directa a `GreetingController().show(...)` requiere que proporciones sus argumentos.
+La inyección se produce cuando el contenedor construye o invoca el componente. Una llamada Python directa a `ContainerGreetCommand().handle(...)` requiere que proporciones sus argumentos. El runtime nativo administra el arranque, el event loop y el cierre. Con las rutas predeterminadas, los proveedores y comandos definidos en estos archivos se descubren automáticamente; conserva el bootstrap existente del proyecto.
 
 ## Elegir el ciclo de vida
 

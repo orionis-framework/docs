@@ -7,7 +7,7 @@ lastUpdated: false
 
 Storage provides two ways to process content progressively: chunk iterators with `readStream()`/`writeStream()` and a binary handle with `open()`. For files received over HTTP, `Storage.uploaded()` adapts the multipart payload and saves it through the same file API.
 
-These examples run inside a booted application with the `local` disk configured. Import the facade with `from orionis.support.facades import Storage`. For another disk or manager injection, see [configuration](/en/storage/configuration) and [manager and injection](/en/storage/manager-and-injection).
+Use the [existing application context](/en/storage#storage-demo). These actions select its configured `local` disk; confirm that its root and permissions suit private reports and uploads before adding the routes. The modules require no database or cloud credentials. Import the facade with `from orionis.support.facades import Storage`. For another disk or manager injection, see [configuration](/en/storage/configuration) and [manager and injection](/en/storage/manager-and-injection).
 
 <a id="stream-file-operations"></a>
 ## Choose how to process content
@@ -24,30 +24,67 @@ These examples run inside a booted application with the `local` disk configured.
 
 ### Generate and download a file from a controller
 
-Save this controller in `app/http/controllers/report_controller.py`. Its producer yields one row at a time; `writeStream()` awaits each write before requesting the next. The download passes the iterator to `StreamingResponse` without gathering all chunks into a list.
+Save this controller in `app/http/controllers/storage_stream_controller.py`. Its producer yields one row at a time; `writeStream()` awaits each write before requesting the next. The download passes the iterator to `StreamingResponse` without gathering all chunks into a list. The injected manager is ready for synchronous disk selectors; facade-based helpers below explicitly pin the deferred service first.
 
 ```python
+"""Create and stream a synthetic CSV using the configured local disk."""
+
 from collections.abc import AsyncIterator
+
 from orionis.http import JSONResponse, Response, StreamingResponse
-from orionis.support.facades import Storage
+from orionis.http.base import BaseController
+from orionis.storage.contracts import IStorageManager
 
 
-class ReportController:
-    async def create(self) -> JSONResponse:
+class StorageStreamController(BaseController):
+    """Create and download only the synthetic report owned by this example."""
+
+    async def create(self, storage: IStorageManager) -> JSONResponse:
+        """Write the complete CSV before returning its logical path.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Manager injected by the application's container.
+
+        Returns
+        -------
+        JSONResponse
+            Logical path and size of the persisted synthetic report.
+        """
         async def rows() -> AsyncIterator[bytes]:
+            """Yield the CSV header and two synthetic inventory rows.
+
+            Yields
+            ------
+            bytes
+                One UTF-8 encoded CSV row.
+            """
             yield b"product,quantity\n"
             for product, quantity in (("keyboard", 4), ("monitor", 2)):
                 yield f"{product},{quantity}\n".encode("utf-8")
 
-        file = Storage.disk("local").file("reports/stock.csv")
-        stored = await file.writeStream(rows(), visibility="private")
+        stored = await storage.disk("local").file(
+            "docs-stream-demo/reports/stock.csv",
+        ).writeStream(rows(), visibility="private")
         return JSONResponse({"path": stored.path(), "bytes": await stored.size()})
 
-    async def download(self) -> Response:
-        file = Storage.disk("local").file("reports/stock.csv")
+    async def download(self, storage: IStorageManager) -> Response:
+        """Stream the synthetic report or return its absence before headers.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Manager injected by the application's container.
+
+        Returns
+        -------
+        Response
+            CSV stream, or a JSON response with status 404.
+        """
+        file = storage.disk("local").file("docs-stream-demo/reports/stock.csv")
         if not await file.exists():
             return JSONResponse({"error": "Report not found"}, status_code=404)
-
         return StreamingResponse(
             file.readStream(chunk_size=65536),
             media_type="text/csv",
@@ -58,14 +95,17 @@ class ReportController:
 Register the actions in a route file loaded by your application, such as `routes/api.py`:
 
 ```python
-from app.http.controllers.report_controller import ReportController
+"""Register the two synthetic CSV demonstration actions."""
+
+from app.http.controllers.storage_stream_controller import StorageStreamController
 from orionis.support.facades import Route
 
-Route.post("/reports/stock", [ReportController, "create"])
-Route.get("/reports/stock", [ReportController, "download"])
+
+Route.post("/api/demo/storage/stream-report", [StorageStreamController, "create"])
+Route.get("/api/demo/storage/stream-report", [StorageStreamController, "download"])
 ```
 
-First send `POST /reports/stock`, then download with `GET /reports/stock`. Checking `exists()` allows a 404 response before transmission starts, although another process could still remove the file between those operations. An error after headers have been sent cannot become a new JSON response.
+First send `POST /api/demo/storage/stream-report`, then download with `GET /api/demo/storage/stream-report`. Checking `exists()` allows a 404 response before transmission starts, although another process could still remove the file between those operations. An error after headers have been sent cannot become a new JSON response.
 
 ### Read only part of a file and release the iterator
 
@@ -77,7 +117,15 @@ from orionis.support.facades import Storage
 
 
 async def first_report_block() -> bytes:
-    file = Storage.disk("local").file("reports/stock.csv")
+    """Read the first report block and release its iterator.
+
+    Returns
+    -------
+    bytes
+        First bytes, or an empty byte string for an empty file.
+    """
+    await Storage.pin()
+    file = Storage.disk("local").file("docs-stream-demo/reports/stock.csv")
     async with aclosing(file.readStream(chunk_size=128)) as chunks:
         async for chunk in chunks:
             return chunk
@@ -85,6 +133,56 @@ async def first_report_block() -> bytes:
 ```
 
 Native local, S3, and GCS iterators release their handle in `finally`. Azure consumes the SDK chunk iterator and closes that iterator when it exposes `close()`; this does not add a seekable Storage handle or guarantee a separate downloader close. Memory traverses content already held by the process.
+
+### Transfer content between two disks
+
+Save this complete native command as `app/console/commands/storage_transfer_demo_command.py` and run `uv run orionis storage:transfer-demo`. It creates its own source and destination; no application configuration or existing file is assumed:
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Transfer content between owned disks without collecting reader chunks."""
+
+from orionis.console.base import BaseCommand
+
+from contextlib import aclosing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.storage import Disk, LocalStorageDriver, MemoryStorageDriver
+
+
+class StorageTransferDemoCommand(BaseCommand):
+    """Run the isolated resource exercise inside the current application."""
+
+    signature: str = "storage:transfer-demo"
+    description: str = "Verify owned demonstration resources."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Copy memory content to a local disk and retain the source.
+
+        Returns
+        -------
+        int
+            Verify the transfer and release its reader and owned directory.
+        """
+        with TemporaryDirectory(prefix="orionis-transfer-demo-") as directory:
+            origin = Disk("origin", MemoryStorageDriver())
+            destination = Disk("destination", LocalStorageDriver(Path(directory)))
+            source = await origin.put("incoming.bin", b"alpha-beta")
+            async with aclosing(source.readStream(chunk_size=3)) as chunks:
+                copied = await destination.file("archive/copied.bin").writeStream(
+                    chunks,
+                    visibility="private",
+                )
+            assert await copied.read() == b"alpha-beta"
+            assert await source.exists()
+            print("transfer=True; source_retained=True")
+        return 0
+```
+
+This copies content only. It does not transfer timestamps, ACLs or metadata, remove the source, or open a transaction between disks. `aclosing` closes the built-in reader even if the destination fails. The memory source already holds all its content; this example makes no general constant-memory claim.
 
 ## AsyncStream reference
 
@@ -113,8 +211,16 @@ from orionis.support.facades import Storage
 
 
 async def count_report_bytes() -> int:
+    """Count report bytes from the handle's current position.
+
+    Returns
+    -------
+    int
+        Total number of bytes consumed.
+    """
+    await Storage.pin()
     total = 0
-    file = Storage.disk("local").file("reports/stock.csv")
+    file = Storage.disk("local").file("docs-stream-demo/reports/stock.csv")
     async with file.open("rb") as stream:
         async for chunk in stream.chunks(65536, buffer_size=1048576):
             total += len(chunk)
@@ -161,7 +267,15 @@ from orionis.support.facades import Storage
 
 
 async def build_binary_report() -> dict[str, int | str]:
-    file = Storage.disk("local").file("reports/sample.bin")
+    """Build a binary report and verify its seek positions.
+
+    Returns
+    -------
+    dict[str, int | str]
+        Logical path, byte count and final position.
+    """
+    await Storage.pin()
+    file = Storage.disk("local").file("docs-stream-demo/reports/sample.bin")
     async with file.open("wb+") as stream:
         written = await stream.write(b"HEADER:data")
         await stream.seek(7)
@@ -204,36 +318,92 @@ The manager signature is `uploaded(source: IHttpUploadedFile) -> IUploadedFile`.
 This controller accepts a multipart field named `document`. It rejects empty files or files larger than 2 MiB before persistence and returns a logical path:
 
 ```python
+"""Validate and persist one bounded UTF-8 text upload."""
+
 from orionis.http import JSONResponse, Request
+from orionis.http.base import BaseController
 from orionis.http.payload.uploaded_file import UploadedFile as HttpUploadedFile
-from orionis.support.facades import Storage
+from orionis.storage.contracts import IStorageManager
 
 
-class DocumentController:
-    async def store(self, request: Request) -> JSONResponse:
+class StorageUploadController(BaseController):
+    """Accept exactly one text document and generate its storage name."""
+
+    async def store(self, request: Request, storage: IStorageManager) -> JSONResponse:
+        """Validate the original multipart payload before publishing its bytes.
+
+        Parameters
+        ----------
+        request : Request
+            Current request containing multipart form data.
+        storage : IStorageManager
+            Application manager used to adapt and persist the payload.
+
+        Returns
+        -------
+        JSONResponse
+            Stored metadata with status 201, or a validation error with status 422.
+        """
         form = await request.form()
-        source = form.get("document")
-        if not isinstance(source, HttpUploadedFile):
-            return JSONResponse({"error": "document must be a file"}, status_code=422)
+        values = form.getAll("document")
+        if len(values) != 1 or not isinstance(values[0], HttpUploadedFile):
+            return JSONResponse({"error": "Submit exactly one document file"}, status_code=422)
+        source = values[0]
+        if source.size == 0 or source.size > 2 * 1024 * 1024:
+            return JSONResponse({"error": "Document must contain 1 to 2097152 bytes"}, status_code=422)
+        if source.extension != ".txt":
+            return JSONResponse({"error": "Document must use a .txt extension"}, status_code=422)
 
-        upload = Storage.uploaded(source)
-        if upload.size() == 0 or upload.size() > 2 * 1024 * 1024:
-            return JSONResponse({"error": "Invalid file size"}, status_code=422)
+        upload = storage.uploaded(source)
+        try:
+            text = (await upload.read()).decode("utf-8")
+        except UnicodeDecodeError:
+            return JSONResponse({"error": "Document must contain UTF-8 text"}, status_code=422)
+        if "\x00" in text:
+            return JSONResponse({"error": "Document must not contain NUL bytes"}, status_code=422)
 
-        stored = await upload.store("documents", disk="local", visibility="private")
-        return JSONResponse(
-            {
-                "path": stored.path(),
-                "original_name": upload.originalName(),
-                "bytes": upload.size(),
-            },
-            status_code=201,
+        stored = await upload.store(
+            "docs-stream-demo/uploads", disk="local", visibility="private",
         )
+        return JSONResponse({
+            "disk": "local", "path": stored.path(),
+            "original_name": upload.originalName(), "bytes": upload.size(),
+        }, status_code=201)
 ```
 
-Save it in `app/http/controllers/document_controller.py` and register `Route.post("/documents", [DocumentController, "store"])` after importing the controller and the `Route` facade. A client can send `curl -F "document=@report.pdf" http://localhost:8000/documents` if that is the address printed by your server.
+Save the controller as `app/http/controllers/storage_upload_controller.py`. It accepts exactly one multipart value named `document`, requires **1 byte to 2 MiB**, checks `.txt`, decodes UTF-8, and rejects NUL bytes. Its checks deliberately allow any declared MIME type: client MIME metadata is not a content validator. The example reads at most 2 MiB for validation; saving afterwards uses the upload's chunk producer, which rewinds the source.
 
-The controller check happens after multipart parsing; parser limits protect reception before this action runs. For file, MIME, image, and other content rules, use the original HTTP payload with [schemas](/en/validation), alongside appropriate route authorization. The client-supplied extension and declared MIME type do not prove the actual format.
+Add the route to `routes/api.py`:
+
+```python
+"""Register the multipart text-upload demonstration endpoint."""
+
+from app.http.controllers.storage_upload_controller import StorageUploadController
+from orionis.support.facades import Route
+
+
+Route.post("/api/demo/storage/uploads", [StorageUploadController, "store"])
+```
+
+For an optional upload check, create an owned local fixture exclusively; if that name is already in use, select another filename and adapt the request. Use the application server and origin that are already running:
+
+```shell
+uv run python -c "from pathlib import Path; stream = Path('demo-upload.txt').open('xb'); stream.write(b'Orionis\n'); stream.close()"
+```
+
+From another terminal in that project, run:
+
+```shell
+curl -X POST http://127.0.0.1:8000/api/demo/storage/stream-report
+curl http://127.0.0.1:8000/api/demo/storage/stream-report
+curl -F "document=@demo-upload.txt;type=text/plain" http://127.0.0.1:8000/api/demo/storage/uploads
+```
+
+The first response reports a 38-byte CSV at `docs-stream-demo/reports/stock.csv`; GET returns `product,quantity`, `keyboard,4` and `monitor,2` on separate lines. Upload returns **201** with `disk="local"`, a path such as `docs-stream-demo/uploads/<40 hex characters>.txt`, the display name and `bytes=8`. Each upload gets a new generated name; report creation intentionally replaces only this demonstration report. The API route-file category does not add `/api`; the registered paths include it explicitly.
+
+Missing files, text instead of a file, repeated `document` values, empty/oversized files, a different extension, invalid UTF-8 or NUL bytes return **422** without persisting that upload. The handler runs after multipart parsing: invalid multipart can fail earlier, and request/part limits can return **413** before this validation. In the stock `config/http.py`, `HTTP_MAX_BODY_SIZE` is 16 MiB including framing, `HTTP_MAX_PART_SIZE` is 10 MiB and `HTTP_UPLOAD_MEMORY_THRESHOLD` is 256 KiB per file. The threshold controls spooling, not acceptance; choose limits for concurrent requests as well as individual files. See [HTTP request limits](/en/http/requests) and [configuration](/en/storage/configuration).
+
+`source` is the original HTTP payload, suitable for the file/image rules in [schemas](/en/validation). Do not pass the storage adapter to rules expecting synchronous `read()`, `filename` and integer `size`. The UTF-8 check here defines this example's text format; it is not a general validator for PDF, image or executable content. A real document action must also authorize its caller and validate the format it accepts.
 
 ### Metadata and storage name
 
@@ -258,6 +428,19 @@ from orionis.support.facades import Storage
 
 
 async def describe_upload(source: HttpUploadedFile) -> dict[str, str | int | None]:
+    """Describe a borrowed HTTP upload without saving it.
+
+    Parameters
+    ----------
+    source : HttpUploadedFile
+        Original HTTP payload already owned by the caller.
+
+    Returns
+    -------
+    dict[str, str | int | None]
+        Client metadata and the adapter's stable generated name.
+    """
+    await Storage.pin()
     upload = Storage.uploaded(source)
     return {
         "original": upload.originalName(),
@@ -279,6 +462,19 @@ from orionis.support.facades import Storage
 
 
 async def read_small_text_upload(source: HttpUploadedFile) -> str:
+    """Decode a bounded borrowed upload as UTF-8.
+
+    Parameters
+    ----------
+    source : HttpUploadedFile
+        Original HTTP payload already owned by the caller.
+
+    Returns
+    -------
+    str
+        Decoded text from the complete payload.
+    """
+    await Storage.pin()
     upload = Storage.uploaded(source)
     if upload.size() > 64 * 1024:
         raise ValueError("Text upload exceeds 64 KiB")
@@ -293,7 +489,7 @@ async def read_small_text_upload(source: HttpUploadedFile) -> str:
 <a id="upload-storeas"></a>
 ### storeAs(directory: str, name: str, disk: str | None = None, visibility: str | None = None) -> IFile
 
-Use an application-selected name, for example when replacing an identified document. `directory` and `name` are required, although the directory may be `""`. An empty name or one containing `/` or `\\` raises `StoragePathException`; the resulting path also passes Storage validation. Directories belong in `directory`, not `name`.
+Use an application-selected name, for example when replacing an identified document. `directory` and `name` are required, although the directory may be `""`. An empty name, a dot segment (`.`/`..`), or one containing `/` or `\\` raises `StoragePathException`; the resulting path also passes Storage validation. Directories belong in `directory`, not `name`.
 
 ```python
 from orionis.http.payload.uploaded_file import UploadedFile as HttpUploadedFile
@@ -301,6 +497,21 @@ from orionis.support.facades import Storage
 
 
 async def replace_approved_document(source: HttpUploadedFile, document_id: int) -> str:
+    """Replace a document already validated and authorized by the caller.
+
+    Parameters
+    ----------
+    source : HttpUploadedFile
+        Original HTTP payload already owned by the caller.
+    document_id : int
+        Authorized document identifier.
+
+    Returns
+    -------
+    str
+        Logical path of the saved document.
+    """
+    await Storage.pin()
     stored = await Storage.uploaded(source).storeAs(
         "approved", f"document-{document_id}.pdf", disk="local", visibility="private",
     )
@@ -327,6 +538,21 @@ from orionis.support.facades import Storage
 
 
 async def archive_then_release(source: HttpUploadedFile, document_id: int) -> dict[str, str]:
+    """Persist two copies and close the borrowed payload after the second.
+
+    Parameters
+    ----------
+    source : HttpUploadedFile
+        Original HTTP payload already owned by the caller.
+    document_id : int
+        Authorized document identifier.
+
+    Returns
+    -------
+    dict[str, str]
+        Logical paths of the two independent copies.
+    """
+    await Storage.pin()
     upload = Storage.uploaded(source)
     received = await upload.copy("received", f"document-{document_id}.pdf", disk="local")
     archived = await upload.move("archived", f"document-{document_id}.pdf", disk="local")
@@ -345,10 +571,36 @@ from orionis.storage.contracts.manager import IStorageManager
 
 
 class DocumentStorage:
+    """Store uploads through an injected application manager."""
+
     def __init__(self, storage: IStorageManager) -> None:
+        """Retain the application's injected storage manager.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Manager injected by the application.
+
+        Returns
+        -------
+        None
+            Store the manager used by this service.
+        """
         self.storage = storage
 
     async def save(self, source: HttpUploadedFile) -> str:
+        """Store an upload whose validation and authorization the caller owns.
+
+        Parameters
+        ----------
+        source : HttpUploadedFile
+            Original HTTP payload already owned by the caller.
+
+        Returns
+        -------
+        str
+            Logical path of the saved upload.
+        """
         stored = await self.storage.uploaded(source).store(
             "documents", disk="local", visibility="private",
         )
@@ -367,7 +619,7 @@ The upload adapter's `writeStream()` consumes `source.chunks()` in 64 KiB chunks
 | Local | Chunked file reads; closure in `finally`. | `writeStream()` stages a `.tmp` and replaces on completion. `open()` accesses the destination directly. |
 | Memory | Slices a stored `bytes` value. | Accumulates all chunks; `open()` uses `BytesIO` and persists on close. |
 | S3 | Reads the remote `Body` in chunks. | Complete spool before `upload_fileobj`; `open()` downloads for reading/appending and uploads again when writable modes close. |
-| Azure | SDK-selected chunks; `chunk_size` is ignored. | Complete spool before `upload_blob(overwrite=True)`; `open()` also uses a complete spool. |
+| Azure | Validates `chunk_size`, but yields SDK-selected chunk sizes. | Complete spool before `upload_blob(overwrite=True)`; `open()` also uses a complete spool. |
 | GCS | Reads through the `blob.open("rb")` handle. | Complete spool before `upload_from_file`; `open()` also uses a complete spool. |
 
 Cloud buffers spill to disk above 8 MiB; this is not a maximum file size or a constant-memory guarantee for the entire process/SDK. Continue with [temporary files and contexts](/en/storage/temporary-files-and-contexts) for lifetime, cancellation, and cleanup.

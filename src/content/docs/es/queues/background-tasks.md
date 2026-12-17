@@ -1,39 +1,87 @@
 ---
 title: "Tareas después de la respuesta"
-description: "Adjunta una tarea breve a una respuesta HTTP y decide cuándo enviarla a una cola persistente."
+description: "Asocia callbacks breves del mismo proceso a respuestas HTTP de una aplicación Orionis existente; usa colas persistentes para trabajo durable."
 editUrl: true
 lastUpdated: false
 ---
 
-Una tarea de background pertenece al mismo proceso y se ejecuta después de entregar la respuesta. Úsala para efectos secundarios cortos cuya pérdida sea aceptable; el módulo queues cubre los flujos que necesitan persistencia y reintentos.
+`BackgroundTask` difiere un callable dentro del proceso que atiende la solicitud. El adaptador HTTP lo espera después de completar su paso de envío. Esto no confirma que el cliente haya recibido la respuesta. El trabajo puede perderse al terminar el proceso, ante una cancelación o un fallo de envío. Usa [queues con un backend persistente](/es/queues) cuando necesites persistencia y reintentos.
 
 ## Devolver una respuesta con una acción breve posterior
 
-Usa esta función que construye respuestas desde un controlador de la aplicación iniciada. El registro se escribe después de entregar la respuesta:
+Usa tu **aplicación existente**, con Python 3.14 o posterior y su versión instalada de Orionis. Sigue los [prerrequisitos de aplicación y CLI](/es/queues#queues-demo); este ejemplo no necesita conexión de queues, worker ni configuración nueva.
+
+Guarda este controlador completo en `app/http/controllers/background_ack_demo_controller.py`:
 
 ```python
+"""Accept a synthetic receipt and log its deferred follow-up."""
+
 from orionis.background import BackgroundTask
-from orionis.http.responses import Response
+from orionis.http import JSONResponse
+from orionis.http.base import BaseController
 from orionis.support.facades import Log
 
 
-def record_delivery(message_id: int) -> None:
-    Log.info(f"event=response-delivered message={message_id}")
+def record_background_ack(*, receipt_id: int) -> None:
+    """Record the synthetic receipt in the application log.
+
+    Parameters
+    ----------
+    receipt_id : int
+        Identifier accepted by the demonstration endpoint.
+
+    Returns
+    -------
+    None
+        Write the follow-up log entry.
+    """
+    Log.info(f"background-ack-demo receipt={receipt_id}")
 
 
-async def acknowledge(message_id: int) -> Response:
-    return Response(
-        {"message_id": message_id},
-        background=BackgroundTask(record_delivery, message_id),
-    )
+class BackgroundAckDemoController(BaseController):
+    """Accept the fixed receipt through the existing HTTP application."""
+
+    async def store(self) -> JSONResponse:
+        """Attach a short follow-up to the accepted response.
+
+        Returns
+        -------
+        JSONResponse
+            Return status 202 with a pending background callback.
+        """
+        return JSONResponse(
+            {"receipt_id": 42, "accepted": True},
+            status_code=202,
+            background=BackgroundTask(record_background_ack, receipt_id=42),
+        )
 ```
 
-Invoca y devuelve `await acknowledge(message_id)` desde el flujo del controlador. Construir la respuesta no ejecuta por sí solo la tarea: lo hace el adaptador HTTP activo. La tarea sigue ocupando el proceso que sirve la solicitud, y un reinicio o fallo de entrega puede impedir su ejecución. Usa una [cola persistente](/es/queues) para notificaciones o procesamiento que deban sobrevivir a esos eventos.
+Añade este registro al archivo de rutas API **que tu bootstrap ya carga**, normalmente `routes/api.py`, conservando sus rutas actuales:
+
+```python
+from app.http.controllers.background_ack_demo_controller import BackgroundAckDemoController
+from orionis.support.facades import Route
+
+
+Route.post("/api/docs/background-ack", [BackgroundAckDemoController, "store"])
+```
+
+Usa el servidor de la aplicación que ya está en ejecución y el archivo de rutas que carga. Si tu despliegue cachea metadatos de rutas, sigue su procedimiento habitual de actualización al añadir esta acción. Las peticiones opcionales siguientes ilustran un origen local: usa el origen y la autenticación de tu aplicación actual.
+
+En otra terminal:
+
+```shell
+curl -i -X POST http://127.0.0.1:8000/api/docs/background-ack
+```
+
+Espera estado `202`, JSON `{"receipt_id":42,"accepted":true}` y una entrada `background-ack-demo receipt=42` en la salida de logging configurada por la aplicación. Construir el callback no escribe esa entrada; lo invoca el adaptador. La tarea recibe el callable y su argumento nombrado explícito, sin inyección del contenedor en el callback.
+
+El adaptador sigue atendiendo la solicitud mientras espera el callback. Un fallo no puede modificar un estado ya enviado. La [guía de ejecución completa](/es/queues/background-tasks/response-tasks) añade marcadores locales observables, servicios inyectados, colecciones ordenadas, un comando nativo y comprobaciones de errores.
 
 ## Recorrido
 
-1. [Ejecutar acciones después de responder](/es/queues/background-tasks/response-tasks): requisitos, uso progresivo, configuración, integración, errores y referencia pública.
+1. [Ejecutar acciones después de responder](/es/queues/background-tasks/response-tasks): preparación de la aplicación existente, ejemplos completos HTTP y CLI, tiempos del transporte, cancelación y API pública.
 
-`BackgroundTask` no tiene proveedor ni configuración propios. Ejecuta la tarea con `await` en un bucle de eventos activo. Una aplicación iniciada proporciona el registro de ejecuciones y fallos.
+`BackgroundTask` no tiene claves de configuración, proveedor, broker, persistencia ni política de reintentos propios. La ejecución manual corresponde a un punto de entrada de una aplicación iniciada, como `BaseCommand.handle()` async con el logger habitual disponible.
 
 Relacionados: [http](/es/http) · [queues](/es/queues) · [logging](/es/logging)

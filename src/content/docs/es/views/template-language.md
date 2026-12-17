@@ -9,7 +9,7 @@ Orionis utiliza la sintaxis de Jinja2 dentro de archivos de texto, normalmente `
 
 ## Componer una página completa
 
-El siguiente ejemplo muestra una página de informes con navegación, un layout compartido, una tarjeta reutilizable y una macro. Todos los archivos de plantilla se crean dentro de `resources/views`:
+Integra estos bloques, includes y macros en la página de informes y layout que tu aplicación ya renderiza. Los archivos completos siguientes ilustran una página nueva cuando los nombres están libres; conserva layouts y parciales existentes, o elige nombres distintos y actualiza `extends`/`include`. `resources/views` representa el directorio de búsqueda configurado, no un motivo para cambiarlo.
 
 ```text
 resources/views/
@@ -125,7 +125,17 @@ from orionis.support.facades import View
 
 
 class ReportPageController(BaseController):
+    """Render reports with a shared layout and macros."""
+
     async def index(self) -> HTMLResponse:
+        """
+        Render recent reports with their layout and reusable fragments.
+
+        Returns
+        -------
+        HTMLResponse
+            Rendered report dashboard.
+        """
         reports = [
             {
                 "title": "Monthly summary",
@@ -186,6 +196,8 @@ Prefiere argumentos explícitos cuando el fragmento debe ser reutilizable. Un `i
 {% include "partials/announcement.html" ignore missing %}
 ```
 
+`ignore missing` solo omite un archivo ausente; no silencia errores de sintaxis o de ejecución de un archivo que sí existe. Las plantillas incluidas y los padres se cargan durante el renderizado de la página; su carga puede ser síncrona aunque el punto de entrada use el motor asíncrono.
+
 ## Variables, condiciones y colecciones
 
 Utiliza expresiones de presentación sobre datos ya preparados. Este fragmento puede colocarse dentro de una página que reciba `reports`:
@@ -222,11 +234,15 @@ El entorno siempre tiene `enable_async=True` y el motor utiliza `render_async()`
 
 No escribas `await` ni uses `asyncio.run()` en las expresiones. El primer enlace utiliza la ruta registrada y agrega `page=2` como query string. Una función async propia también puede registrarse en un [provider](/es/views/providers-and-extensions). Los helpers que acceden a request o sesión necesitan que exista su contexto de ejecución.
 
+Una función síncrona bloqueante sigue ejecutándose en el hilo que renderiza la plantilla. Prepara sus resultados antes de renderizar o utiliza un servicio que gestione ese trabajo de forma apropiada.
+
 ## Escape de HTML y texto literal
 
 El autoescape de la aplicación está activado por defecto: si un título contiene `<script>`, `{{ report.title }}` lo representa como texto escapado. Se aplica también dentro de layouts, includes y macros. La configuración se explica en [configuración y caché](/es/views/configuration-and-cache).
 
 `|safe` declara que una cadena ya es HTML confiable; no la limpia ni la valida. Úsalo solo con contenido controlado o sanitizado por tu aplicación. El filtro `markdown` tampoco sanitiza HTML externo; consulta sus [ejemplos y límites](/es/views/filters).
+
+Mantén entre comillas los valores de atributos HTML. El escape no valida esquemas URL ni convierte datos en código JavaScript o CSS seguro; decide por separado qué enlaces y contenido activo acepta la aplicación.
 
 Para mostrar la sintaxis de otra herramienta sin que Jinja la evalúe, utiliza un bloque `raw`:
 

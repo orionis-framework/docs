@@ -17,62 +17,148 @@ El `MsgspecSerializer` de la caché de valores es otra clase: codifica JSON com�
 
 ## Un índice de archivos desde un servicio async
 
-Guarda el siguiente servicio en `app/services/service_index.py`. Recibe la aplicación mediante DI, utiliza sus rutas configuradas y desplaza el trabajo síncrono de lectura, fingerprint y escritura a un hilo:
+Guarda el siguiente servicio en `app/services/service_index.py`. Recibe la aplicación mediante DI, conserva sus rutas configuradas y mueve construcción, lectura, huellas y escritura del artefacto a un hilo:
 
 ```python
+"""Build a regenerable service index on a worker thread."""
+
 import asyncio
 from pathlib import Path
+
 from orionis.cache import FileBasedCache
 from orionis.foundation.contracts.application import IApplication
 
 
 class ServiceIndex:
+    """Index configured Python services without blocking the request loop."""
+
     def __init__(self, app: IApplication) -> None:
-        bootstrap = app.path("bootstrap")
+        """Retain validated application paths without creating an artifact yet.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplying its storage and services paths.
+
+        Returns
+        -------
+        None
+            Retain the paths for worker-owned I/O.
+        """
+        storage = app.path("storage")
         services = app.path("app_services")
-        if not isinstance(bootstrap, Path) or not isinstance(services, Path):
+        if not isinstance(storage, Path) or not isinstance(services, Path):
             raise RuntimeError("Application paths are not configured")
-
         self.services = services
-        self.artifact = FileBasedCache(
-            path=bootstrap / "cache" / "artifacts",
-            filename="service-index.cache",
-            monitored_dirs=[services],
-        )
+        self.directory = storage / "framework" / "cache" / "artifacts"
 
-    async def get(self) -> dict:
+    async def get(self) -> dict[str, object]:
+        """Load or rebuild the complete index outside the event loop.
+
+        Returns
+        -------
+        dict of str to object
+            Cached or freshly compiled service module names.
+        """
         return await asyncio.to_thread(self._loadOrBuild)
 
-    def _loadOrBuild(self) -> dict:
-        cached = self.artifact.get()
+    async def clear(self) -> bool:
+        """Remove this service's artifact outside the event loop.
+
+        Returns
+        -------
+        bool
+            Whether the existing artifact was removed.
+        """
+        return await asyncio.to_thread(self._clearArtifact)
+
+    def _newArtifact(self) -> FileBasedCache:
+        """Construct an artifact with a fresh source-fingerprint interval.
+
+        Returns
+        -------
+        FileBasedCache
+            Reader and writer for this service's single dictionary.
+        """
+        return FileBasedCache(
+            path=self.directory, filename="service-index.cache",
+            monitored_dirs=[self.services],
+        )
+
+    def _loadOrBuild(self) -> dict[str, object]:
+        """Reuse a valid artifact or publish current module names.
+
+        Returns
+        -------
+        dict of str to object
+            Sorted service paths relative to the configured services directory.
+        """
+        artifact = self._newArtifact()
+        cached = artifact.get()
         if cached is not None:
             return cached
-
-        data = {
-            "modules": sorted(
-                file.relative_to(self.services).as_posix()
-                for file in self.services.rglob("*.py")
-            ),
-        }
-        self.artifact.save(data)
+        data = {"modules": sorted(
+            file.relative_to(self.services).as_posix()
+            for file in self.services.rglob("*.py")
+        )}
+        artifact.save(data)
         return data
+
+    def _clearArtifact(self) -> bool:
+        """Remove only the service-index artifact.
+
+        Returns
+        -------
+        bool
+            Whether that file existed before removal.
+        """
+        return self._newArtifact().clear()
 ```
 
-`bootstrap` y `app_services` son claves reales del registro de rutas; `app.path()` devuelve un `Path` configurado o `None` si no existe la clave. El constructor de `FileBasedCache` crea su directorio base. Todas las rutas del ejemplo proceden del registro de la aplicación.
+`storage` y `app_services` son claves reales del registro de rutas; `app.path()` devuelve un `Path` configurado o `None` si no existe la clave. El constructor de `FileBasedCache` crea su directorio base cuando lo ejecuta el worker. Todas las rutas proceden del registro de la aplicación. Los artefactos generados se guardan en `storage/framework/cache/artifacts`, fuera de las fuentes bootstrap monitorizadas. Cada consulta construye una instancia nueva para no conservar la huella memoizada durante 0.5 segundos entre peticiones.
 
 Puedes consultar el índice desde un controlador con inyección en la acción:
 
 ```python
+"""Expose the synthetic service-index demonstration through application DI."""
+
 from app.services.service_index import ServiceIndex
 from orionis.http import JSONResponse
+from orionis.http.base import BaseController
 
 
-class ServiceIndexController:
+class ServiceIndexController(BaseController):
+    """Read a trusted artifact through an injected indexing service."""
+
     async def show(self, index: ServiceIndex) -> JSONResponse:
+        """Read or rebuild the index and return its module names.
+
+        Parameters
+        ----------
+        index : ServiceIndex
+            Service constructed with the current application's paths.
+
+        Returns
+        -------
+        JSONResponse
+            Relative Python module names from this demonstration application.
+        """
         return JSONResponse(await index.get())
 ```
 
-Asocia una ruta a `show` como se explica en [controladores](/es/http/controllers). El servicio anterior reconstruye un artefacto ausente o invalidado; los archivos corruptos se tratan según los errores descritos más abajo. Su creación también realiza I/O síncrono breve para preparar el directorio: si tu aplicación requiere construirlo fuera del event loop, hazlo durante su configuración o dentro de tu propio proceso de compilación.
+Guarda el controlador en `app/http/controllers/service_index_controller.py` y agrega esta ruta al `routes/api.py` preparado, conservando las existentes:
+
+```python
+"""Register the development service-index demonstration route."""
+
+from app.http.controllers.service_index_controller import ServiceIndexController
+from orionis.support.facades import Route
+
+
+Route.get("/api/demo/cache/service-index", [ServiceIndexController, "show"])
+```
+
+Como comprobación opcional, consulta la acción mediante el servidor actual de tu aplicación: `curl http://127.0.0.1:8000/api/demo/cache/service-index`. Sustituye el origen ilustrativo por tu dirección actual y conserva su autenticación y middleware. La respuesta contiene `modules`, una lista de rutas `.py` relativas, incluido `service_index.py`. El prefijo `/api` es explícito; la categoría del archivo no lo agrega. Este endpoint de desarrollo muestra módulos de tu aplicación: no expongas metadatos internos a usuarios no autorizados. El contenedor construye `ServiceIndex` e inyecta `IApplication` sin registro personalizado. La reconstrucción no incluye bloqueo entre peticiones ni una instantánea atómica de las fuentes.
 
 ## API completa de FileBasedCache
 
@@ -103,29 +189,39 @@ Para añadir un archivo de configuración concreto además de los servicios, pue
 
 ```python
 from pathlib import Path
+
 from orionis.cache import FileBasedCache
 from orionis.foundation.contracts.application import IApplication
 
 
 def configured_artifact(app: IApplication) -> FileBasedCache:
-    bootstrap = app.path("bootstrap")
+    """Monitor service modules and one explicit application configuration file.
+
+    Parameters
+    ----------
+    app : IApplication
+        Booted application supplying configured paths.
+
+    Returns
+    -------
+    FileBasedCache
+        Synchronous artifact with Python and explicit non-Python inputs.
+    """
+    storage = app.path("storage")
     services = app.path("app_services")
     config = app.path("config")
-    if not all(isinstance(path, Path) for path in (bootstrap, services, config)):
+    if not isinstance(storage, Path) or not isinstance(services, Path) or not isinstance(config, Path):
         raise RuntimeError("Application paths are not configured")
-
     return FileBasedCache(
-        path=bootstrap / "cache" / "artifacts",
-        filename="configured-index.cache",
-        monitored_dirs=[services],
-        monitored_files=[config / "app.py"],
+        path=storage / "framework" / "cache" / "artifacts", filename="configured-index.cache",
+        monitored_dirs=[services], monitored_files=[config / "app.py"],
     )
 ```
 
 <a id="artifact-get"></a>
 ### get() -> dict | None
 
-Lee y deserializa el archivo en cada llamada. Devuelve el diccionario de `__data__` cuando su versión y hash coinciden; devuelve `None` si no hay contenido utilizable, falta metadata, la versión es diferente o las fuentes cambiaron. Un diccionario vacío `{}` guardado es válido: comprueba `is not None`, como hace `ServiceIndex`, en lugar de usar su valor booleano.
+Lee y deserializa el archivo en cada llamada. Devuelve el diccionario de `__data__` cuando su versión y hash coinciden. Retorna `None` ante un archivo ausente, ilegible o vacío, un sobre decodificado inutilizable, metadatos ausentes, versión diferente o fuentes modificadas. El JSON inválido y los errores de reconstrucción se propagan, como se explica más adelante. Un diccionario vacío `{}` guardado es válido: comprueba `is not None`, como hace `ServiceIndex`, en lugar de usar su valor booleano.
 
 Solo la huella de fuentes se memoiza; el diccionario no se mantiene como una caché viva en memoria. Modificar el resultado no actualiza el archivo: llama a `save()`. `get()` comprueba que el valor exterior, los metadatos y los datos devueltos sean diccionarios; no valida el contenido específico de la aplicación.
 
@@ -155,16 +251,26 @@ Elimina únicamente el archivo de este artefacto. Devuelve `True` si lo eliminó
 Este servicio async reutiliza el ejemplo anterior para forzar una reconstrucción de sus datos:
 
 ```python
-import asyncio
 from app.services.service_index import ServiceIndex
 from orionis.foundation.contracts.application import IApplication
 
 
-async def rebuild_service_index(app: IApplication) -> dict:
+async def rebuild_service_index(app: IApplication) -> dict[str, object]:
+    """Clear and rebuild the service's artifact through its async methods.
+
+    Parameters
+    ----------
+    app : IApplication
+        Current application supplying the service paths.
+
+    Returns
+    -------
+    dict of str to object
+        Removal status and the rebuilt index.
+    """
     index = ServiceIndex(app)
-    removed = await asyncio.to_thread(index.artifact.clear)
-    data = await index.get()
-    return {"removed_previous_artifact": removed, "index": data}
+    removed = await index.clear()
+    return {"removed_previous_artifact": removed, "index": await index.get()}
 ```
 
 <a id="artifact-version"></a>
@@ -174,6 +280,8 @@ La constante pública vale actualmente `1` y representa el **formato interno del
 
 <a id="artifact-sources"></a>
 ## Cómo se invalidan las fuentes
+
+`IFileBasedCache` describe la interfaz síncrona de forma estructural; la clase nativa no hereda esa ABC. No uses `isinstance(artifact, IFileBasedCache)` para reconocerla.
 
 El hash es SHA-1 utilizado como identificador de cambios, no como comprobación de seguridad. Combina, para cada archivo ordenado, su ruta absoluta POSIX, `st_mtime_ns` y tamaño. **No lee ni hashea su contenido**. Renombrar, añadir, eliminar o cambiar los metadatos de una fuente monitorizada puede invalidarlo; un cambio de contenido que conserve tamaño y mtime puede pasar inadvertido.
 
@@ -242,28 +350,38 @@ assert Serializer.loads(Serializer.dumps(second)).fold == 1
 | `type` | Referencia importable al tipo. |
 | `MISSING` | Se restaura el sentinel del framework. |
 
-Guarda el siguiente código en un módulo importable, como `app/services/artifact_values.py`. La enumeración está en el nivel superior del módulo para poder reconstruir su referencia:
+Guarda este módulo completo como `app/services/artifact_values.py` en la raíz del proyecto. El enum queda en un módulo importable para reconstruir su referencia:
 
 ```python
+# ruff: noqa: S101
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Define importable rich values for the trusted artifact serializer."""
+
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
 from uuid import UUID
+from zoneinfo import ZoneInfo
+
 from orionis.cache.serializer import Serializer
-from orionis.foundation.contracts.application import IApplication
 from orionis.support.types.sentinel import MISSING
 
 
 class ArtifactKind(Enum):
+    """Identify the importable kind stored in the synthetic artifact."""
+
     INDEX = "index"
 
 
-def serializer_roundtrip(app: IApplication) -> dict:
-    services = app.path("app_services")
-    if not isinstance(services, Path):
-        raise RuntimeError("Services path is not configured")
+def serializer_roundtrip() -> dict[str, object]:
+    """Encode and restore all supported value families using trusted input.
 
+    Returns
+    -------
+    dict of str to object
+        Restored values after verifying their types and named timezone.
+    """
     original = {
         "text": "service index",
         "count": 3,
@@ -272,7 +390,7 @@ def serializer_roundtrip(app: IApplication) -> dict:
         "optional": None,
         "list": [1, {"enabled": True}],
         "bytes": b"\x00\xff",
-        "path": services,
+        "path": Path("synthetic") / "services",
         "datetime": datetime(2026, 1, 2, 12, 30, tzinfo=UTC),
         "date": date(2026, 1, 2),
         "time": time(12, 30),
@@ -286,12 +404,46 @@ def serializer_roundtrip(app: IApplication) -> dict:
         "kind": ArtifactKind.INDEX,
         "type": Path,
         "missing": MISSING,
+        "fold": datetime(
+            2024, 11, 3, 1, 30, tzinfo=ZoneInfo("America/New_York"), fold=1,
+        ),
     }
-    encoded = Serializer.dumps(original, indent=2)
-    restored = Serializer.loads(encoded.encode("utf-8"))
+    restored = Serializer.loads(Serializer.dumps(original, indent=2).encode("utf-8"))
     assert restored == original
     assert restored["missing"] is MISSING
+    assert restored["kind"] is ArtifactKind.INDEX
+    assert restored["type"] is Path
+    assert restored["fold"].fold == 1
+    assert restored["fold"].tzinfo.key == "America/New_York"
     return restored
+```
+
+Añade `app/console/commands/cache_serializer_demo_command.py` y ejecuta `uv run orionis cache:serializer-demo`; debe imprimir `rich_types=22`:
+
+```python
+"""Inspect enriched serialization through the existing application CLI."""
+
+from app.services.artifact_values import serializer_roundtrip
+from orionis.console.base import BaseCommand
+
+
+class CacheSerializerDemoCommand(BaseCommand):
+    """Verify rich values without creating another application."""
+
+    signature: str = "cache:serializer-demo"
+    description: str = "Verify supported artifact values."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Round-trip the importable helper values in the current runtime.
+
+        Returns
+        -------
+        int
+            Zero after the helper verifies its supported families.
+        """
+        self.writeLine(f"rich_types={len(serializer_roundtrip())}")
+        return 0
 ```
 
 No es un serializador general de instancias arbitrarias, modelos o dataclasses. Algunos subtipos admitidos —como dict/list y tuple— se reconstruyen como el contenedor base, no como tu clase personalizada. No presupongas soporte para cualquier subtipo de un primitivo solo porque el tipo base esté en la tabla.
@@ -306,27 +458,50 @@ Escribe JSON enriquecido compacto mediante un temporal hermano `<nombre>.<16 hex
 <a id="serializer-loadfromfile"></a>
 ### loadFromFile(file_path: Path) -> Any
 
-Lee y restaura el archivo. Devuelve `None` ante cualquier `OSError` al leer —incluye archivo ausente, directorio o permisos insuficientes— o si está vacío. Ese `None` también puede ser el valor `null` legítimamente guardado: la API no distingue esos casos. JSON inválido y errores de reconstrucción no se absorben.
+Lee y restaura el archivo. Devuelve `None` ante cualquier `OSError` al leer —incluye archivo ausente, directorio o permisos insuficientes— o si está vacío. Ese `None` también puede ser el valor `null` legítimamente guardado: la API no distingue esos casos. Otros errores de lectura también se reportan al runtime de fallos activo, si existe. JSON inválido y errores de reconstrucción no se absorben.
 
 Este servicio prepara los padres con una ruta de aplicación y ejecuta el I/O síncrono en un hilo:
 
 ```python
 import asyncio
 from pathlib import Path
+
 from orionis.cache.serializer import Serializer
 from orionis.foundation.contracts.application import IApplication
 
 
-async def save_artifact_metadata(app: IApplication) -> dict:
-    bootstrap = app.path("bootstrap")
-    if not isinstance(bootstrap, Path):
-        raise RuntimeError("Bootstrap path is not configured")
-    target = bootstrap / "cache" / "artifacts" / "metadata.cache"
+async def save_artifact_metadata(app: IApplication) -> dict[str, object]:
+    """Prepare the parent and publish one trusted metadata artifact on a worker.
 
-    def write_and_read() -> dict:
+    Parameters
+    ----------
+    app : IApplication
+        Current application supplying its storage path.
+
+    Returns
+    -------
+    dict of str to object
+        Stored metadata restored from its file.
+    """
+    storage = app.path("storage")
+    if not isinstance(storage, Path):
+        raise RuntimeError("Storage path is not configured")
+    target = storage / "framework" / "cache" / "artifacts" / "metadata.cache"
+
+    def write_and_read() -> dict[str, object]:
+        """Publish and restore the complete metadata dictionary.
+
+        Returns
+        -------
+        dict of str to object
+            Restored dictionary after verifying its outer shape.
+        """
         target.parent.mkdir(parents=True, exist_ok=True)
         Serializer.dumpToFile({"modules": ("billing", "catalog")}, target)
-        return Serializer.loadFromFile(target)
+        restored = Serializer.loadFromFile(target)
+        if not isinstance(restored, dict):
+            raise RuntimeError("Stored metadata is not a dictionary")
+        return restored
 
     return await asyncio.to_thread(write_and_read)
 ```
@@ -340,3 +515,149 @@ La reconstrucción de tipos/enums puede importar módulos por nombre. Utiliza es
 `FileBasedCache.get()` y `save()` llaman al mismo deserializador. Un sobre decodificado con metadatos mal formados o datos que no sean un diccionario se trata como ausencia; `save()` puede reemplazarlo. Un JSON truncado, tags desconocidos o módulos eliminados aún pueden propagar errores de decodificación o reconstrucción. Decide si debes eliminar y reconstruir un artefacto dañado o detener la compilación, registrando primero el error original. No confundas fallos de tu compilador con datos de caché inválidos.
 
 Las operaciones cierran sus archivos al terminar; `FileBasedCache` y `Serializer` no requieren `close()` ni ofrecen contextos de archivo. Las lecturas/escrituras siguen siendo bloqueantes: usa `asyncio.to_thread` desde componentes async cuando el coste importe. Cancelar esa espera no detiene una escritura ya iniciada en el hilo, y el reemplazo puede completarse después de la cancelación. La publicación con temporal evita mezclar dos escrituras en el mismo staging; no garantiza durabilidad tras un corte del proceso ni consistencia del cálculo con otras operaciones.
+
+<a id="ejecutar-una-invalidación-completa-sin-aplicación"></a>
+
+<a id="ejecutar-la-invalidación-desde-un-comando-de-aplicación"></a>
+
+## Comprobación opcional: Ejecutar la invalidación desde un comando de aplicación
+
+Desde la raíz de tu aplicación existente, añade este módulo completo como `app/console/commands/cache_artifact_demo_command.py` (o al directorio equivalente que ya descubre tu bootstrap). Ejecútalo con `uv run orionis cache:artifact-demo`. El comando recibe sus servicios del contenedor activo; no inicia ni cierra otra aplicación.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from msgspec import DecodeError
+from orionis.cache import FileBasedCache
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+
+
+def run_demo(root: Path) -> None:
+    """Create inputs and verify invalidation, empty data and corruption policy.
+
+    Parameters
+    ----------
+    root : Path
+        Temporary workspace owned entirely by this invocation.
+
+    Returns
+    -------
+    None
+        Assert the artifact lifecycle without reading application files.
+    """
+    sources = root / "sources"
+    sources.mkdir()
+    source = sources / "feature.py"
+    source.write_text("VALUE = 1\n", encoding="utf-8")
+    settings = root / "settings.json"
+    settings.write_text('{"enabled":true}', encoding="utf-8")
+    target = root / "compiled" / "index.cache"
+
+    def artifact() -> FileBasedCache:
+        """Construct a fresh reader with an immediately refreshed fingerprint.
+
+        Returns
+        -------
+        FileBasedCache
+            Artifact monitoring Python inputs and one explicit JSON input.
+        """
+        return FileBasedCache(
+            root / "compiled",
+            "index.cache",
+            monitored_dirs=[sources],
+            monitored_files=[settings],
+        )
+
+    def load_index() -> dict[str, object]:
+        """Read a valid dictionary or rebuild it from the current inputs.
+
+        Returns
+        -------
+        dict of str to object
+            Source names and sizes plus the synthetic settings text.
+        """
+        cache = artifact()
+        result = cache.get()
+        if result is None:
+            result = {
+                "modules": {
+                    item.name: item.stat().st_size
+                    for item in sorted(sources.glob("*.py"))
+                },
+                "settings": settings.read_text(encoding="utf-8"),
+            }
+            version, fingerprint = cache.save(result)
+            assert version == FileBasedCache.CACHE_VERSION
+            assert len(fingerprint) == 40
+        return result
+
+    assert artifact().get() is None
+    artifact().save({})
+    assert artifact().get() == {}
+    assert artifact().clear()
+    before = load_index()
+    stamp = target.stat().st_mtime_ns
+    artifact().save(before)
+    assert target.stat().st_mtime_ns == stamp
+    source.write_text("VALUE = 200\n", encoding="utf-8")
+    assert artifact().get() is None
+    after = load_index()
+    assert after["modules"]["feature.py"] > before["modules"]["feature.py"]
+    settings.write_text('{"enabled":false}', encoding="utf-8")
+    assert artifact().get() is None
+    assert load_index()["settings"] == '{"enabled":false}'
+    (sources / "ignored.txt").write_text(
+        "Not monitored by directory scans",
+        encoding="utf-8",
+    )
+    assert artifact().get() is not None
+    target.write_text("{truncated", encoding="utf-8")
+    try:
+        artifact().get()
+    except DecodeError:
+        artifact().clear()
+    else:
+        message = "Malformed JSON must not be treated as a normal miss"
+        raise AssertionError(message)
+    assert load_index()["settings"] == '{"enabled":false}'
+    assert artifact().clear()
+    assert not artifact().clear()
+    print(
+        "artifact: hit, no-op save, source/JSON invalidation and explicit recovery: OK",
+    )
+
+
+class CacheArtifactDemoCommand(BaseCommand):
+    """Inspect a source artifact using isolated resource fixtures."""
+
+    signature: str = "cache:artifact-demo"
+    description: str = "Inspect a source artifact using isolated resource fixtures."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Inspect a source artifact using isolated resource fixtures.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application owning this command lifecycle.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        assert await asyncio.to_thread(app.basePath.is_dir)
+        with TemporaryDirectory(prefix="orionis-artifact-demo-") as directory:
+            await asyncio.to_thread(run_demo, Path(directory))
+        return 0
+```
+
+Ejecuta `uv run orionis cache:artifact-demo`. Debe terminar con código cero y mostrar las comprobaciones descritas en el código. El comando utiliza el arranque existente. Los directorios temporales contienen exclusivamente recursos de las comprobaciones de bajo nivel, y salen del contexto después de completar las operaciones esperadas; no contienen otro proyecto Orionis.

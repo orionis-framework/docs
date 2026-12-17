@@ -44,72 +44,18 @@ Un timeout se transforma en `TimeoutError` y puede reintentarse con esas reglas.
 
 ### Declarar una política de reintentos limitada
 
-Guarda un job como este en `app/jobs/archive_report_job.py`. Su constructor contiene datos persistentes, no servicios activos:
+El job completo `QueuesDemoJob` de [escribir y enviar jobs](/es/queues/jobs-and-dispatch) declara `tries=3`, `timeout=10.0` y `backoff=(1.0, 5.0)`. El prerrequisito común configura `retry_after=90.0`, superior a ese timeout. No cambies los predeterminados de otros jobs para ejecutar el ejemplo.
 
-```python
-from typing import ClassVar
+Para un plazo adicional, implementa `retryUntil() -> float | None` y devuelve un instante epoch absoluto calculado antes del envío; conserva ese instante como campo del job si necesitas consultarlo al ejecutar. Se almacena en el sobre. Un reintento manual posterior no recalcula el plazo ni abre otra ventana.
 
-from orionis.queues import BaseJob, JobContext
-from orionis.support.facades import Storage
-
-
-class ArchiveReportJob(BaseJob):
-    __slots__ = ("report_id", "deadline")
-
-    report_id: str
-    deadline: float
-
-    tries: ClassVar[int | None] = 3
-    timeout: ClassVar[float | None] = 10.0
-    backoff: ClassVar[tuple[float, ...] | None] = (1.0, 5.0)
-
-    def __init__(self, report_id: str, deadline: float) -> None:
-        self.report_id = report_id
-        self.deadline = deadline
-
-    def retryUntil(self) -> float | None:
-        return self.deadline
-
-    async def handle(self, context: JobContext) -> None:
-        storage = await Storage.resolve()
-        disk = storage.disk("local")
-        source = disk.file(f"reports/{self.report_id}.txt")
-        if not await source.exists():
-            raise FileNotFoundError(f"Report {self.report_id} is not ready.")
-        await disk.file(f"archive/{self.report_id}.txt").write(
-            await source.read(),
-        )
-```
-
-El `retry_after` configurado de la conexión debe superar los diez segundos para este job. Si falta el informe, el worker decide si corresponde otro intento. Cuando existe, confirma automáticamente la finalización normal.
-
-Despáchalo desde un servicio asíncrono inicializado:
-
-```python
-from app.jobs.archive_report_job import ArchiveReportJob
-from orionis.support.facades import DateTime, Queue
-
-
-class ArchiveReportService:
-
-    async def submit(self, report_id: str) -> str:
-        manager = await Queue.resolve()
-        deadline = DateTime.now().timestamp() + 600.0
-        return await (
-            manager.dispatch(ArchiveReportJob(report_id, deadline))
-            .onConnection("database")
-            .onQueue("reports")
-        )
-```
-
-El deadline se calcula antes del despacho y se persiste tanto en el estado del job como en la política del sobre. Un reintento manual posterior no lo recalcula. Reutilizar un deadline vencido no concede otra ventana de diez minutos.
+La prueba completa [más abajo](#isolated-transitions) usa un presupuesto de dos intentos y backoff cero para verificar el reintento sin esperar ni producir efectos externos.
 
 <a id="job-context"></a>
 <a id="job-context-construction"></a>
 
 ## JobContext: inspeccionar y completar la reserva actual
 
-Orionis registra un `JobContext` nuevo dentro del scope DI aislado de cada job. Recíbelo como argumento anotado de `handle`, como en el ejemplo. No lo serialices en el constructor ni lo reutilices fuera de esa ejecución.
+Orionis registra un `JobContext` nuevo dentro del scope DI aislado de cada job. Recíbelo como argumento anotado de `handle`, como en la prueba completa de abajo. No lo serialices en el constructor ni lo reutilices fuera de esa ejecución.
 
 Su constructor avanzado es:
 
@@ -144,28 +90,7 @@ Los cuatro argumentos son obligatorios. El worker proporciona el driver, el clai
 | `finished` | `bool` | Si se completó una operación explícita del ciclo de vida. Inicialmente `False`. |
 | `failure` | `Exception \| None` | Excepción de un `fail` explícito completado. Inicialmente `None`. |
 
-Por ejemplo, puedes registrar metadatos con un logger inyectado sin añadir dependencias activas al estado persistente:
-
-```python
-from orionis.logging.contracts.logger import ILogger
-from orionis.queues import BaseJob, JobContext
-
-
-class ObserveAttemptJob(BaseJob):
-    __slots__ = ("record_id",)
-
-    record_id: str
-
-    def __init__(self, record_id: str) -> None:
-        self.record_id = record_id
-
-    async def handle(self, context: JobContext, logger: ILogger) -> None:
-        logger.info(
-            f"Job {context.id}: record={self.record_id}, "
-            f"attempt={context.attempts}, "
-            f"connection={context.connection}, queue={context.queue}",
-        )
-```
+La prueba `TransitionJob` recibe `JobContext` mediante DI. En una aplicación también puedes añadir `ILogger` a `handle()` y registrar `context.id`, `attempts`, `connection` y `queue`; esos datos operativos no forman parte del estado serializado.
 
 <a id="job-context-release"></a>
 
@@ -181,20 +106,9 @@ Una transición repetida o un `False` del driver por propiedad perdida/expirada 
 
 Es una liberación explícita, no el backoff automático de una excepción. Utiliza el delay indicado y no comprueba por sí misma el presupuesto ni el deadline. La siguiente reserva realiza esas validaciones. Retorna inmediatamente de `handle` después de liberar:
 
-```python
-from orionis.queues import BaseJob, JobContext
+En `TransitionJob`, el modo `release` libera la primera reserva con delay cero y retorna; la siguiente termina normalmente.
 
-
-class DeferFirstAttemptJob(BaseJob):
-    __slots__ = ()
-
-    async def handle(self, context: JobContext) -> None:
-        if context.attempts == 1:
-            await context.release(delay=5.0)
-            return
-```
-
-Este job mínimo pospone su primera reserva y completa normalmente la siguiente. Utiliza una conexión durable: `sync` no permite liberar para ejecutar después.
+Utiliza una conexión durable: `sync` no permite liberar para ejecutar después.
 
 <a id="job-context-delete"></a>
 
@@ -208,29 +122,9 @@ No recibe argumentos. Elimina la reserva propia y establece `finished=True`. Una
 
 La finalización normal de `handle` ya lo invoca automáticamente. Úsalo explícitamente cuando quieras confirmar una rama y retornar:
 
-```python
-from orionis.queues import BaseJob, JobContext
-from orionis.support.facades import Storage
+El modo `delete` del fixture confirma la reserva y retorna inmediatamente. Una comprobación de existencia en un servicio de negocio no reemplaza un lock distribuido atómico.
 
-
-class EnsureReportMarkerJob(BaseJob):
-    __slots__ = ("report_id",)
-
-    report_id: str
-
-    def __init__(self, report_id: str) -> None:
-        self.report_id = report_id
-
-    async def handle(self, context: JobContext) -> None:
-        storage = await Storage.resolve()
-        marker = storage.disk("local").file(f"markers/{self.report_id}.txt")
-        if await marker.exists():
-            await context.delete()
-            return
-        await marker.write("ready\n")
-```
-
-La comprobación de existencia es una decisión de aplicación, no un lock distribuido atómico de negocio. Una escritura exitosa del marcador sigue ocurriendo antes de la confirmación automática.
+Una escritura de negocio exitosa sigue ocurriendo antes de la confirmación automática.
 
 <a id="job-context-fail"></a>
 
@@ -244,23 +138,7 @@ async fail(exception: Exception) -> None
 
 Una transición repetida o un callback que devuelve `False` genera `QueueLeaseError`. Pueden propagarse errores de repositorio no disponible, resolución, SQL o eliminación. Si se registra el fallo pero no se elimina la reserva, pueden coexistir un evento de fallo y el job en cola.
 
-```python
-from orionis.queues import BaseJob, JobContext
-
-
-class ValidateReportIdJob(BaseJob):
-    __slots__ = ("report_id",)
-
-    report_id: str
-
-    def __init__(self, report_id: str) -> None:
-        self.report_id = report_id
-
-    async def handle(self, context: JobContext) -> None:
-        if not self.report_id.isdecimal():
-            await context.fail(ValueError("Report ID must contain decimal digits."))
-            return
-```
+El modo `fail` captura un `ValueError`, lo pasa a `context.fail(error)` y retorna. La prueba inspecciona solo el repositorio temporal que le pertenece.
 
 No existe un hook `failed()` en `IJob`, `BaseJob` ni en el flujo del worker. Implementa la decisión explícita en `handle` con `context.fail` o inspecciona el repositorio de fallos; no dependas de un callback de otro framework.
 
@@ -270,36 +148,11 @@ Después de un `release`, `delete` o `fail` exitoso, deja de ejecutar esa rama d
 
 ## Capturar una excepción dentro de handle
 
-Captura un error cuando el job pueda tomar una decisión explícita sobre su ciclo de vida. Este job completo registra un número inválido como fallo terminal y utiliza el manager de Storage inyectado solo para una entrada válida:
+Captura un error cuando el job pueda tomar una decisión explícita sobre su ciclo de vida:
 
-```python
-from orionis.queues import BaseJob, JobContext
-from orionis.storage.contracts.manager import IStorageManager
+El fixture completo de abajo captura el `ValueError` de `int("invalid")` y conserva su traceback al pasarlo a `context.fail(error)`. El modo `error` deja que la excepción llegue al worker y verifica el reintento automático.
 
-
-class ParseReportNumberJob(BaseJob):
-    __slots__ = ("raw",)
-
-    raw: str
-
-    def __init__(self, raw: str) -> None:
-        self.raw = raw
-
-    async def handle(
-        self,
-        context: JobContext,
-        storage: IStorageManager,
-    ) -> None:
-        try:
-            number = int(self.raw)
-        except ValueError as exc:
-            await context.fail(exc)
-            return
-
-        await storage.disk("local").put(f"parsed/{number}.txt", str(number))
-```
-
-El `ValueError` capturado conserva su traceback original al pasarlo a `context.fail(exc)`. El `return` posterior termina esa rama del handler. Los errores de `disk(...).put(...)` quedan fuera del bloque `try`: se propagan al worker, que aplica su política de reintentos automáticos.
+El `ValueError` capturado conserva su traceback original al pasarlo a `context.fail(error)`. El `return` posterior termina esa rama. Los errores fuera del bloque capturado siguen llegando al worker para su política de reintentos.
 
 Capturar y suprimir una excepción sin `fail` ni `release` hace que el handler parezca exitoso, salvo que ocurra otra excepción. La finalización normal provoca entonces la confirmación automática. Para conservar el manejo de errores del worker desde un bloque `except`, utiliza `raise` sin argumentos y propaga la excepción original.
 
@@ -331,14 +184,257 @@ Cada intento se ejecuta en una operación aislada `queue` con el ID del job como
 
 Si falla el repositorio o la liberación, ese error de recuperación se observa por separado y `raise_errors=True` conserva el error original del job. La cancelación se propaga después de intentar liberar una reserva no terminada, incluso ante cancelaciones repetidas.
 
+<a id="isolated-transitions"></a>
+
+## Verificar transiciones con almacenamiento propio
+
+Guarda el módulo completo en `tests/test_queue_transitions.py` de la aplicación existente. El runner nativo arranca el bootstrap actual e inyecta `IApplication`; no crea otra aplicación ni sustituye sus servicios/configuración. Este fixture construye un `Worker`, driver y repositorio dedicados sobre un archivo SQL temporal que solo él posee. Es una prueba de bajo nivel deliberada: `queue:work` usa, en cambio, el repositorio global configurado en `queue.failed`.
+
+Solo esta tabla temporal se lista y limpia. Verifica liberación explícita, delete, dos intentos por excepción, fallo explícito con traceback, ID de evento frente a job, replay con intentos reiniciados disponibilidad demorada, deadline vencido y liberación al cancelar `execute`. La secuencia replay del fixture (`push` y después `forget`) ilustra el orden real, pero no sustituye una prueba de `Queue.retryFailed` sobre la configuración de producción.
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+# Use Orionis native TestCase assertions without adding a pytest dependency.
+"""Verify real queue transitions using SQL storage owned by each case."""
+
+import asyncio
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import ClassVar
+from uuid import uuid4
+from orionis.database.connection import Connection
+from orionis.foundation.contracts.application import IApplication
+from orionis.queues import BaseJob, JobContext, JobEnvelope
+from orionis.queues.drivers.database import DatabaseQueueDriver
+from orionis.queues.failed.repository import DatabaseFailedJobRepository
+from orionis.queues.serializer import JobSerializer
+from orionis.queues.worker import Worker, WorkerOptions
+from orionis.test import TestCase
+
+
+class TransitionJob(BaseJob):
+    """Select an explicit transition or a controlled application error."""
+
+    __slots__ = ("mode",)
+    mode: str
+    entered: ClassVar[asyncio.Event | None] = None
+
+    def __init__(self, mode: str) -> None:
+        """Store primitive input for the selected transition.
+
+        Parameters
+        ----------
+        mode : str
+            Transition selected by the owning test.
+
+        Returns
+        -------
+        None
+            Retain the operation in serializable state.
+        """
+        self.mode = mode
+
+    async def handle(self, context: JobContext) -> None:
+        """Complete the selected transition and return immediately.
+
+        Parameters
+        ----------
+        context : JobContext
+            Current reservation injected by the real worker.
+
+        Returns
+        -------
+        None
+            Finish normally after an explicit transition or recovery.
+
+        Raises
+        ------
+        ValueError
+            If the test selects an automatic retry.
+        """
+        if self.mode == "release" and context.attempts == 1:
+            await context.release(delay=0.0)
+            return
+        if self.mode == "delete":
+            await context.delete()
+            return
+        if self.mode == "fail":
+            try:
+                int("invalid")
+            except ValueError as error:
+                await context.fail(error)
+                return
+        if self.mode == "error":
+            message = "Controlled retry demonstration"
+            raise ValueError(message)
+        if self.mode == "wait":
+            if self.entered is not None:
+                self.entered.set()
+            await asyncio.sleep(30.0)
+
+
+class TestQueueTransitions(TestCase):
+    """Exercise a real worker without modifying application queue settings."""
+
+    async def testTransitions(self, app: IApplication) -> None:  # noqa: PLR0915
+        """Verify release, delete, retry, failure replay and cancellation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application used for scopes and method injection.
+
+        Returns
+        -------
+        None
+            Assert transitions against a temporary SQLite database.
+        """
+        with TemporaryDirectory(prefix="orionis-queue-case-") as directory:
+            connection = Connection(
+                "queue_case",
+                {
+                    "driver": "sqlite",
+                    "database": str(Path(directory) / "queue.sqlite"),
+                    "prefix": "",
+                    "journal_mode": "WAL",
+                    "busy_timeout": 5000,
+                },
+            )
+            driver = DatabaseQueueDriver(connection, "case_jobs")
+            failed = DatabaseFailedJobRepository(connection, "case_failed_jobs")
+            serializer = JobSerializer()
+            serializer.register(TransitionJob)
+            worker = Worker(
+                app,
+                driver,
+                serializer,
+                WorkerOptions(
+                    "queue_case",
+                    queues=("case",),
+                    retry_after=90.0,
+                    sleep=0.0,
+                ),
+                failed,
+            )
+            try:
+                for mode, expected_attempts in (
+                    ("release", 2),
+                    ("delete", 1),
+                    ("error", 2),
+                    ("fail", 1),
+                ):
+                    identity, payload = serializer.encode(TransitionJob(mode))
+                    envelope = JobEnvelope(
+                        id=str(uuid4()),
+                        job=identity,
+                        payload=payload,
+                        connection="queue_case",
+                        queue="case",
+                        max_tries=2,
+                        timeout=10.0,
+                        backoff=(0.0,),
+                    )
+                    await driver.push(envelope)
+                    self.assertEqual(
+                        await worker.run(stop_when_empty=True, max_jobs=2),
+                        expected_attempts,
+                    )
+                    self.assertEqual(await driver.size("case"), 0)
+                    if mode in ("error", "fail"):
+                        events = await failed.all()
+                        self.assertEqual(len(events), 1)
+                        event = events[0]
+                        self.assertEqual(event.job_id, envelope.id)
+                        self.assertNotEqual(event.id, event.job_id)
+                        self.assertEqual(event.attempts, expected_attempts)
+                        self.assertIn("ValueError", event.traceback)
+                        self.assertIsNotNone(await failed.find(event.id))
+                        restored = serializer.decodeEnvelope(event.payload)
+                        self.assertEqual(await driver.push(restored), envelope.id)
+                        self.assertTrue(await failed.forget(event.id))
+                        replay = await driver.reserve(("case",), 90.0)
+                        self.assertIsNotNone(replay)
+                        self.assertEqual(replay.attempts, 1)
+                        self.assertTrue(await driver.delete(replay))
+                identity, payload = serializer.encode(TransitionJob("complete"))
+                delayed = JobEnvelope(
+                    id=str(uuid4()),
+                    job=identity,
+                    payload=payload,
+                    connection="queue_case",
+                    queue="case",
+                    max_tries=2,
+                    timeout=10.0,
+                    backoff=(0.0,),
+                )
+                await driver.push(delayed, delay=1.0)
+                self.assertEqual(await worker.run(stop_when_empty=True), 0)
+                self.assertEqual(await driver.size("case"), 1)
+                await asyncio.sleep(1.05)
+                self.assertEqual(await worker.run(stop_when_empty=True), 1)
+                expired = JobEnvelope(
+                    id=str(uuid4()),
+                    job=identity,
+                    payload=payload,
+                    connection="queue_case",
+                    queue="case",
+                    max_tries=2,
+                    timeout=10.0,
+                    backoff=(0.0,),
+                    retry_until=time.time() - 1.0,
+                )
+                await driver.push(expired)
+                self.assertEqual(await worker.run(stop_when_empty=True), 1)
+                events = await failed.all()
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0].job_id, expired.id)
+                self.assertIn("QueueRetryError", events[0].exception_type)
+                self.assertTrue(await failed.forget(events[0].id))
+                identity, payload = serializer.encode(TransitionJob("wait"))
+                await driver.push(
+                    JobEnvelope(
+                        id=str(uuid4()),
+                        job=identity,
+                        payload=payload,
+                        connection="queue_case",
+                        queue="case",
+                        max_tries=2,
+                        timeout=10.0,
+                        backoff=(0.0,),
+                    ),
+                )
+                reserved = await driver.reserve(("case",), 90.0)
+                self.assertIsNotNone(reserved)
+                TransitionJob.entered = asyncio.Event()
+                attempt = asyncio.create_task(worker.execute(reserved))
+                try:
+                    await asyncio.wait_for(TransitionJob.entered.wait(), 5.0)
+                finally:
+                    attempt.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await attempt
+                recovered = await driver.reserve(("case",), 90.0)
+                self.assertIsNotNone(recovered)
+                self.assertEqual(recovered.attempts, 2)
+                self.assertTrue(await driver.delete(recovered))
+            finally:
+                TransitionJob.entered = None
+                await driver.close()
+                await failed.close()
+                await connection.disconnect()
+```
+
+```shell
+uv run --no-sync orionis tests --start-dir tests/test_queue_transitions.py --no-panel --verbosity 1
+```
+
 <a id="command-failed"></a>
 
 ## queue:failed: listar eventos de fallo
 
-```bash
-orionis queue:failed
-python -B reactor queue:failed
-```
+`uv run --no-sync orionis queue:failed` es una referencia de inspección global; puede mostrar eventos ajenos a la demostración. No lo necesitas para el fixture aislado.
 
 No tiene argumentos posicionales ni opciones específicas de colas; dispone de `-h`/`--help`. Lista cronológicamente todos los eventos almacenados con este formato:
 
@@ -354,10 +450,7 @@ El primer ID es un **identificador del evento de fallo**, distinto de `job=...`.
 
 ## queue:retry: reencolar un evento registrado
 
-```bash
-orionis queue:retry FAILURE_ID
-python -B reactor queue:retry FAILURE_ID
-```
+`uv run --no-sync orionis queue:retry FAILURE_ID` se limita aquí a un ID de fallo propio, verificado por su job y enrutamiento.
 
 `id` es un `str` posicional obligatorio. Sustituye `FAILURE_ID` por uno listado en `queue:failed`. No existe argumento especial `all`, flag `--all` ni una opción para cambiar la conexión.
 
@@ -375,25 +468,13 @@ El comando imprime `Job JOB_ID queued for retry.` y devuelve `0`; un `QueueError
 
 Insertar y eliminar el fallo no forman una transacción entre almacenes. Si la inserción funciona y falla la eliminación del registro, el job puede estar en cola aunque el comando informe un error. Inspecciona la cola y el evento antes de repetir ciegamente la acción administrativa.
 
-```python
-from orionis.support.facades import Queue
-
-
-class RetryFailureService:
-
-    async def retry(self, failure_id: str) -> str:
-        manager = await Queue.resolve()
-        return await manager.retryFailed(failure_id)
-```
+La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
 <a id="command-forget"></a>
 
 ## queue:forget: eliminar un registro de fallo
 
-```bash
-orionis queue:forget FAILURE_ID
-python -B reactor queue:forget FAILURE_ID
-```
+`uv run --no-sync orionis queue:forget FAILURE_ID` elimina únicamente un evento propio verificado; no borres listados completos.
 
 `id` es un `str` posicional obligatorio. Elimina únicamente la evidencia del fallo; no ejecuta el job ni vacía una cola durable.
 
@@ -440,24 +521,7 @@ El ID es determinista para la conexión de colas, ID del job y token de reserva.
 
 Este método por sí solo **no valida el lease, elimina el job ni invoca un hook**. El worker coordina esos pasos. Utilízalo directamente solo al implementar una integración operativa de ese tipo:
 
-```python
-from orionis.queues.entities.failed_job import FailedJob
-from orionis.queues.entities.reserved_job import ReservedJob
-from orionis.support.facades import Queue
-
-
-class FailureRecordingService:
-
-    async def record(
-        self,
-        reserved: ReservedJob,
-        connection: str,
-        error: Exception,
-    ) -> FailedJob:
-        manager = await Queue.resolve()
-        repository = await manager.failed()
-        return await repository.record(reserved, connection, error)
-```
+La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
 Los errores SQL se propagan salvo que, tras un conflicto de inserción, pueda recuperarse el evento determinista existente. Una excepción recién creada y nunca lanzada tiene tipo/mensaje formateados, no un stack de ejecución que nunca adquirió.
 
@@ -471,26 +535,7 @@ async all() -> tuple[FailedJob, ...]
 
 No recibe argumentos. Devuelve una tupla inmutable ordenada por `failed_at` y después `id`. Un repositorio vacío devuelve `()`. No incorpora argumentos de paginación ni filtros.
 
-```python
-from orionis.support.facades import Queue
-
-
-class FailureSummaryService:
-
-    async def list(self) -> list[dict]:
-        manager = await Queue.resolve()
-        repository = await manager.failed()
-        return [
-            {
-                "failure_id": item.id,
-                "job_id": item.job_id,
-                "queue": item.queue,
-                "attempts": item.attempts,
-                "exception": item.exception_type,
-            }
-            for item in await repository.all()
-        ]
-```
+La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
 <a id="failed-repository-find"></a>
 
@@ -502,20 +547,7 @@ async find(failure_id: str) -> FailedJob | None
 
 Devuelve el evento o `None`. El identificador es el del fallo, no el del job. No decodifica ni ejecuta el job almacenado.
 
-Pasa el identificador por posición a `find()` y `forget()` cuando uses `IFailedJobRepository`. En 1.10.3, el parámetro se llama `failed_id` en el contrato y `failure_id` en `DatabaseFailedJobRepository`.
-
-```python
-from orionis.queues.entities.failed_job import FailedJob
-from orionis.support.facades import Queue
-
-
-class FailureInspectionService:
-
-    async def find(self, failure_id: str) -> FailedJob | None:
-        manager = await Queue.resolve()
-        repository = await manager.failed()
-        return await repository.find(failure_id)
-```
+La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
 <a id="failed-repository-forget"></a>
 
@@ -527,17 +559,7 @@ async forget(failure_id: str) -> bool
 
 Devuelve `True` únicamente cuando elimina una fila coincidente; en otro caso, `False`. No modifica la persistencia de jobs listos/reservados ni realiza reintentos.
 
-```python
-from orionis.support.facades import Queue
-
-
-class FailureRemovalService:
-
-    async def forget(self, failure_id: str) -> bool:
-        manager = await Queue.resolve()
-        repository = await manager.failed()
-        return await repository.forget(failure_id)
-```
+La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
 <a id="failed-repository-close"></a>
 
@@ -549,19 +571,11 @@ async close() -> None
 
 No recibe argumentos. La implementación nativa reinicia su marca de esquema preparado. **No desconecta la conexión DB compartida**, elimina filas ni desactiva permanentemente el repositorio. Una operación posterior vuelve a asegurar el esquema.
 
-El cierre de aplicación normalmente coordina esto mediante el manager. Un componente operativo puede llamar al contrato cuando controle ese ciclo de vida:
+El cierre de aplicación normalmente coordina esto mediante el manager. La prueba cierra solo los recursos que crea:
 
-```python
-from orionis.queues.contracts.failed_repository import IFailedJobRepository
+La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
-
-class FailureRepositoryLifecycle:
-
-    async def close(self, repository: IFailedJobRepository) -> None:
-        await repository.close()
-```
-
-El parámetro de `find`/`forget` se llama `failed_id` en la interfaz y `failure_id` en la implementación; los ejemplos utilizan identificadores posicionales para funcionar con ambas. Consulta la [referencia de API](/es/queues/api-reference) para los contratos.
+El contrato y la implementación nativa anotan `record.exception` como `BaseException`; `JobContext.fail` recibe `Exception`. El parámetro de `find`/`forget` se llama `failed_id` en la interfaz y `failure_id` en la implementación; los ejemplos utilizan identificadores posicionales para funcionar con ambas. Consulta la [referencia de API](/es/queues/api-reference) para los contratos.
 
 <a id="failed-job"></a>
 

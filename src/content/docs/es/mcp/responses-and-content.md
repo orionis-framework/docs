@@ -7,7 +7,7 @@ lastUpdated: false
 
 Los componentes MCP devuelven contenido mediante `McpResponse`, importado desde `orionis.mcp`. El dispatcher lo transforma en el resultado adecuado para una herramienta, un recurso o un prompt y lo envuelve en JSON-RPC. No devuelvas respuestas HTTP, strings ni diccionarios sin envolver desde `handle()`.
 
-Un handler puede devolver un `McpResponse` o una lista/tupla de ellos. `withMeta()`, `withContentMeta()`, `withAnnotations()`, `asUser()` y `asAssistant()` construyen una nueva respuesta, sin modificar la original.
+Un handler puede devolver un `McpResponse` o una lista/tupla de ellos. `withMeta()`, `withContentMeta()`, `withAnnotations()`, `asUser()` y `asAssistant()` construyen una nueva respuesta, sin modificar la original. Trata sus valores internos como datos de solo lectura cuando compartas o reutilices una respuesta; la inmutabilidad del builder no congela recursivamente todos los objetos contenidos.
 
 ## Elegir la respuesta adecuada
 
@@ -37,10 +37,20 @@ from orionis.mcp import McpResponse, Tool
 
 
 class ReportSummaryTool(Tool):
+    """Describe a report and link to its source."""
+
     name = "report-summary"
     description = "Describe the latest report and link to its source."
 
     async def handle(self) -> list[McpResponse]:
+        """
+        Describe a report and link to its source.
+
+        Returns
+        -------
+        list[McpResponse]
+            Report text and its resource reference.
+        """
         return [
             McpResponse.text("The latest report contains 12 completed orders."),
             McpResponse.resourceLink(
@@ -67,20 +77,39 @@ from orionis.schemas import Schema
 
 
 class OrderSummaryInput(Schema):
+    """Declare the order identifier to summarize."""
+
     order_id: int
 
 
 class OrderSummaryOutput(Schema):
+    """Declare the validated order summary."""
+
     order_id: int
     status: str
     total: float
 
 
 class OrderSummaryTool(Tool[OrderSummaryInput, OrderSummaryOutput]):
+    """Return a typed order summary."""
+
     name = "order-summary"
     description = "Return a typed order summary."
 
     async def handle(self, payload: OrderSummaryInput) -> McpResponse:
+        """
+        Return a typed order summary.
+
+        Parameters
+        ----------
+        payload : OrderSummaryInput
+            Validated order identifier.
+
+        Returns
+        -------
+        McpResponse
+            Structured data validated against the output schema.
+        """
         return McpResponse.structured({
             "order_id": payload.order_id,
             "status": "ready",
@@ -110,6 +139,8 @@ Para `order_id=42`, el resultado contiene:
 
 El fragmento omite la metadata del servidor y el sobre JSON-RPC. Declarar un esquema de salida exige contenido estructurado: un `text()` con aspecto de JSON no lo sustituye. Solo se permite **un** resultado estructurado por llamada; puedes acompañarlo de otros bloques. Un resultado marcado como error no se valida contra el esquema de salida de éxito.
 
+La validación de salida también normaliza el valor conforme al esquema, incluidas sus conversiones explícitas y aliases. El texto JSON generado por `structured()` se actualiza para reflejar el valor validado y conserva sus anotaciones y metadata. Los bloques creados mediante `text()` siguen siendo contenido de la aplicación y se conservan sin cambios. Una salida inválida se presenta como fallo de herramienta, sin exponer el detalle interno de validación.
+
 `structured()` normaliza tipos compatibles con msgspec, incluidos `Schema`, `msgspec.Struct`, dataclasses, enums, fechas, UUID y `Decimal`, respetando aliases y opciones de serialización. Rechaza valores no finitos, claves JSON que no sean strings, binarios anidados y objetos no soportados.
 
 ## Imágenes y audio
@@ -124,10 +155,20 @@ from orionis.support.facades import Storage
 
 
 class BrandAssetsTool(Tool):
+    """Read the logo and audio from application storage."""
+
     name = "brand-assets"
     description = "Return the bundled logo and welcome audio."
 
     async def handle(self) -> list[McpResponse]:
+        """
+        Read the logo and audio from application storage.
+
+        Returns
+        -------
+        list[McpResponse]
+            Image and audio blocks containing the stored bytes.
+        """
         disk = Storage.disk("local")
         logo, audio = await asyncio.gather(
             disk.file("brand/logo.png").read(),
@@ -181,7 +222,7 @@ assert csv_resource.content[0].resource.text.startswith("id,status")
 
 La selección del codec ignora mayúsculas y parámetros, pero conserva el MIME declarado. Estos formatos afectan al contenido; el transporte sigue utilizando sobres JSON-RPC JSON.
 
-Al implementar un `Resource`, `mime_type` se aplica a `text()` y `structured()`. Con MIME MessagePack, `structured()` conserva el valor original para codificarlo en binario. Un `resource()` explícito conserva su URI y MIME propios.
+Al implementar un `Resource`, `mime_type` se aplica a `text()` y `structured()`. Con MIME MessagePack, `structured()` conserva el valor estructurado ya normalizado a tipos JSON para codificarlo en binario. Un `resource()` explícito conserva su URI y MIME propios.
 
 ## Mensajes de prompts
 
@@ -192,10 +233,25 @@ from orionis.mcp import McpResponse, Prompt, PromptArgument
 
 
 class ReviewOrderPrompt(Prompt):
+    """Build ordered user and assistant messages."""
+
     name = "review-order"
     arguments = (PromptArgument(name="summary", required=True),)
 
     async def handle(self, summary: str) -> list[McpResponse]:
+        """
+        Build ordered user and assistant messages.
+
+        Parameters
+        ----------
+        summary : str
+            Order summary supplied by the client.
+
+        Returns
+        -------
+        list[McpResponse]
+            Prompt messages in their intended role order.
+        """
         return [
             McpResponse.text("Summarize the order and identify missing data.")
             .asUser(),
@@ -217,13 +273,30 @@ from orionis.schemas import Schema
 
 
 class OrderLookupInput(Schema):
+    """Declare the order identifier to find."""
+
     order_id: int
 
 
 class FindOrderTool(Tool[OrderLookupInput]):
+    """Find an order or return an expected tool error."""
+
     name = "find-order"
 
     async def handle(self, payload: OrderLookupInput) -> McpResponse:
+        """
+        Find an order or return an expected tool error.
+
+        Parameters
+        ----------
+        payload : OrderLookupInput
+            Validated order identifier.
+
+        Returns
+        -------
+        McpResponse
+            Order data or a safe expected failure.
+        """
         if payload.order_id != 42:
             return McpResponse.error("Order not found.")
         return McpResponse.structured({"order_id": 42, "status": "ready"})
@@ -231,9 +304,15 @@ class FindOrderTool(Tool[OrderLookupInput]):
 
 La llamada sigue siendo un resultado JSON-RPC, con `result.isError=true` y el mensaje en `content`. El cliente debe comprobar ese campo además de la presencia de `error` en el sobre.
 
-Un resultado normalizado con `isError=True` también se observa mediante `handleResult("tool_error", context)`, con `context.expected=True`, `flow="mcp"` y `phase="result"`. No crea una excepción ni activa el registro de error predeterminado. Utiliza el [hook de resultados de aplicación](/es/exceptions/handling-exceptions) si necesitas métricas u otro efecto explícito para estos resultados de negocio.
+Un resultado de negocio normalizado con `isError=True` también se observa mediante `handleResult("tool_error", context)`, con `context.expected=True`, `flow="mcp"` y `phase="result"`. No crea una excepción ni activa el registro de error predeterminado. Utiliza el [hook de resultados de aplicación](/es/exceptions/handling-exceptions) si necesitas métricas u otro efecto explícito para estos resultados de negocio.
 
 La validación fallida de argumentos de una herramienta produce `isError=true` con `Invalid tool arguments`. Una excepción inesperada durante su ejecución se reporta al manejador de excepciones de la aplicación y se presenta como `Tool execution failed`. En recursos y prompts, una excepción inesperada produce el error JSON-RPC `-32603`. Los parámetros de protocolo inválidos, los métodos desconocidos y el acceso denegado siguen sus propias rutas de error.
+
+### Conservar los errores de acceso denegado
+
+Devuelve `False` desde `authorize()` de la primitiva para utilizar el flujo nativo de acceso denegado MCP: la invocación directa devuelve JSON-RPC `-32602` con HTTP `403`, mientras el listado omite la entrada. Las excepciones de `Auth.authorize()` son excepciones ordinarias de aplicación para el dispatcher MCP y pueden convertirse en error de herramienta. Para una policy evaluada después de validar la entrada, lanza explícitamente `McpAuthorizationException` desde `orionis.mcp.exceptions` cuando la consulta booleana deniegue.
+
+Una vez iniciado SSE, su estado HTTP no puede cambiar a `403`: ciertos fallos de herramientas pueden generar frames de error dentro del stream `200`, mientras fallos de suscripción, desconexión o transporte pueden cerrarlo sin frame final. Utiliza preferentemente el hook previo para el permiso general y comprueba la policy del registro antes de abrir el stream. Consulta [autenticación y su matriz de errores](/es/mcp/http-and-clients#mcp-authentication-results).
 
 ## Metadata y anotaciones de contenido
 
@@ -280,6 +359,8 @@ from orionis.mcp import (
 
 
 class StoreHoursTool(Tool):
+    """Describe store hours without changing application data."""
+
     name = "store-hours"
     annotations = ToolAnnotations(
         read_only=True,
@@ -289,10 +370,20 @@ class StoreHoursTool(Tool):
     )
 
     async def handle(self) -> McpResponse:
+        """
+        Describe store hours without changing application data.
+
+        Returns
+        -------
+        McpResponse
+            Plain text describing store hours.
+        """
         return McpResponse.text("Monday to Friday, 09:00–17:00 UTC.")
 
 
 class PublicCatalogResource(Resource):
+    """Expose public catalog content with cache hints."""
+
     name = "public-catalog"
     uri = "catalog://public"
     mime_type = "application/json"
@@ -300,14 +391,20 @@ class PublicCatalogResource(Resource):
     icons = (Icon(src="https://example.org/catalog.svg", mime_type="image/svg+xml"),)
 
     async def handle(self) -> McpResponse:
+        """
+        Expose public catalog content with cache hints.
+
+        Returns
+        -------
+        McpResponse
+            Structured public catalog content.
+        """
         return McpResponse.structured({"categories": ["books", "music"]})
 ```
 
 `ToolAnnotations` expone `readOnlyHint`, `destructiveHint`, `idempotentHint` y `openWorldHint`. No impone esas propiedades durante la ejecución: la implementación y sus políticas deben cumplirlas. `Icon` acepta HTTPS o data URI; Orionis publica la referencia sin descargarla.
 
-Un icono puede anunciar sus dimensiones y tema preferido. Por ejemplo, `Icon(src="https://example.org/catalog.png", mime_type="image/png", sizes=("32x32",), theme="dark")` produce los campos de protocolo `src`, `mimeType`, `sizes` y `theme`. Los temas admitidos son `"light"` y `"dark"`.
-
-`CacheHint` informa al cliente mediante `ttlMs` y `cacheScope` en resultados que admiten caché: discovery, listados y lecturas de recursos. No crea una caché en el servidor ni añade esos campos a un resultado ordinario de `tools/call`. Sus valores predeterminados son `ttl_ms=0` y `scope="private"`; el TTL debe ser un entero no negativo.
+`CacheHint` informa al cliente mediante `ttlMs` y `cacheScope` en resultados que admiten caché: discovery, listados y lecturas de recursos. No crea una caché en el servidor ni añade esos campos a un resultado ordinario de `tools/call`. Sus valores predeterminados son `ttl_ms=0` y `scope="private"`; el TTL debe ser un entero no negativo. En una lectura de recurso, el dispatcher aplica la política `cache` de su declaración incluso si el handler devuelve un `ReadResourceResult` explícito.
 
 Declara `public` únicamente si el contenido puede compartirse entre identidades. Orionis fuerza TTL cero y ámbito privado en lecturas de continuación con `inputResponses` o `requestState`, pero no deduce si otros datos dependen del usuario. Consulta [configuración y límites](/es/mcp/stdio-and-configuration).
 
@@ -322,9 +419,19 @@ from orionis.mcp.protocol.results import CallToolResult
 
 
 class ExplicitResultTool(Tool):
+    """Return a complete tool result through protocol types."""
+
     name = "explicit-result"
 
     async def handle(self) -> CallToolResult:
+        """
+        Return a complete tool result through protocol types.
+
+        Returns
+        -------
+        CallToolResult
+            Explicit content, structured data and result metadata.
+        """
         return CallToolResult(
             content=(TextContent(text="Ready"),),
             structuredContent={"ready": True},
@@ -333,4 +440,4 @@ class ExplicitResultTool(Tool):
         )
 ```
 
-Este caso no permite devolver un diccionario con esos campos ni un tipo de resultado de otro método. Una herramienta con esquema de salida también debe aportar `structuredContent` válido al usar `CallToolResult`. Para código habitual de aplicación, `McpResponse` evita construir manualmente las estructuras específicas de cada operación. Las continuaciones con `InputRequiredResult` se explican en [flujos avanzados](/es/mcp/advanced-workflows).
+Este caso no permite devolver un diccionario con esos campos ni un tipo de resultado de otro método. Una herramienta con esquema de salida también debe aportar `structuredContent` válido al usar `CallToolResult`. Ese contenido se valida y normaliza, pero sus bloques de texto manuales no se reescriben ni se genera automáticamente una representación textual. Para código habitual de aplicación, `McpResponse` evita construir manualmente las estructuras específicas de cada operación. Las continuaciones con `InputRequiredResult` se explican en [flujos avanzados](/es/mcp/advanced-workflows).

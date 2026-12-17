@@ -1,6 +1,6 @@
 ---
 title: "Pruebas"
-description: "Crea casos TestCase sync y async con dependencias, fixtures, decoradores y resultados configurables mediante Reactor."
+description: "Crea casos TestCase sync y async con dependencias, fixtures, decoradores y resultados configurables mediante uv run orionis tests."
 editUrl: true
 lastUpdated: false
 ---
@@ -18,17 +18,17 @@ Hereda de `orionis.test.TestCase` cuando el método de prueba necesite un servic
 | [Dependencias y aislamiento](/es/testing/dependency-injection) | Inyectar servicios, resolverlos en fixtures y controlar scopes y recursos persistentes. |
 | [Resultados y configuración](/es/testing/results-and-reference) | Configurar `config/testing.py`, elegir verbosidad, filtrar la suite y guardar resultados JSON. |
 
-Si un servicio llama a una API externa, [prueba las peticiones salientes con `Http.fake(fixtures)`](/es/http-client/testing). También puedes consultar las [pruebas de Database y ORM](/es/orm/testing) y las [pruebas MCP](/es/mcp/testing).
+Las [pruebas de Database y ORM](/es/orm/testing) y las [pruebas MCP](/es/mcp/testing) conservan sus guías específicas en los menús de esos componentes.
 
 ## Flujo de ejecución
 
 ```mermaid
 flowchart TD
-    C["orionis test / python -B reactor test"] --> A["Bootstrap de la aplicación y proveedores"]
+    C["uv run orionis tests"] --> A["Bootstrap de la aplicación y proveedores"]
     A --> O["Opciones CLI sobre config/testing.py"]
     O --> D["Descubrir archivos y filtrar métodos test"]
     D --> R["Runner en executor"]
-    R --> T["TestCase: hooks y método mediante Application.invoke"]
+    R --> T["Hooks unittest; método mediante Application.invoke"]
     T --> X["Aserciones, cleanup y cierre del loop"]
     X --> E["TestResult y salida de consola"]
     E --> J["Archivo JSON si cache_results está activo"]
@@ -40,10 +40,52 @@ El runner usa un loop por caso para ejecutar y limpiar operaciones asíncronas; 
 La ejecución normal se inicia desde la raíz del proyecto:
 
 ```shell
-python -B reactor test
+uv run orionis tests
 ```
 
-También puedes ejecutar `orionis test` o `uv run python -B reactor test`. No necesitas instalar otro runner para utilizar este componente. Ejecutar directamente los casos con `unittest.main()` no arranca la aplicación de Orionis para su inyección.
+`tests` es el alias del comando nativo `test`, siempre que la aplicación no haya registrado su propio comando `tests`. En ese caso utiliza `uv run orionis test` para seleccionar el runner del framework. No necesitas instalar otro runner. `unittest.main()` no arranca la aplicación de Orionis para su inyección.
+
+## Trabajar dentro de tu aplicación
+
+Estas guías parten de una aplicación Orionis existente, con su entorno y bootstrap configurados. Ejecuta los comandos desde su raíz. Conserva sus proveedores, variables y dependencias; añade únicamente los servicios y casos que necesites. El CLI arranca y cierra la aplicación por ti.
+
+Para comprobar la integración, guarda este módulo sin reemplazar pruebas existentes:
+
+```python title="tests/testing_docs/test_application_ready.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Check the application supplied by the native test runner."""
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+class TestApplicationReady(TestCase):
+    """Check the existing application root and creation state."""
+
+    def testApplicationRoot(self, app: IApplication) -> None:
+        """
+        Check the root resolved by the running application.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied by the native runner.
+
+        Returns
+        -------
+        None
+            Complete the application assertions.
+        """
+        self.assertEqual(app.path("root"), app.basePath)
+        self.assertTrue(app.isBooted)
+```
+
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_application_ready.py --verbosity 1 --no-panel
+```
+
+Debe registrar un resultado `PASSED`. El método recibe la aplicación que arrancó el CLI. La propiedad `app.isBooted` confirma su creación; no comprueba un servidor HTTP ni sus dependencias externas. No añadas parámetros inyectables a `setUp`, `asyncSetUp`, `tearDown` ni sus variantes de clase: esos hooks conservan las firmas de `unittest`.
 
 ## Configurar el entorno de la suite
 

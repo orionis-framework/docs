@@ -1,268 +1,403 @@
 ---
 title: "Proteger y recuperar valores de aplicación"
-description: "Configura claves y cifrados, usa Crypt o IEncrypter y cifra texto desde controladores con tratamiento de errores."
+description: "Configura y conserva claves, guarda JSON tipado como texto cifrado, comprueba manipulaciones y planifica cambios sin perder datos."
 editUrl: true
 lastUpdated: false
 ---
 
-El servicio de cifrado permite guardar un valor y recuperar después su texto original con la misma clave. Usa [hashing](/es/cryptography/hashing) para contraseñas que solo deban verificarse; utiliza cifrado cuando tu aplicación necesite volver a leer el contenido.
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
+
+Usa el [servicio de la aplicación](/es/cryptography/encryption#proteger-un-valor-desde-un-servicio-de-la-aplicación) desde tu controlador o servicio existente. Este capítulo explica el payload, su persistencia y el ciclo de vida de las claves. Los comandos con archivo cifrado son comprobaciones opcionales y aisladas con una nota sintética; no constituyen una arquitectura de almacenamiento ni un requisito para cifrar.
 
 ## Configurar la clave y el cifrado
 
-Los ajustes pertenecen a `config/app.py`. `config/hashing.py` configura los hashes de contraseñas y no interviene en este servicio.
+El archivo estándar `config/app.py` resuelve estas variables de entorno. Sin ese archivo, la configuración validada del core resuelve las mismas opciones.
 
-| Ajuste | Variable de entorno | Comportamiento |
+| Configuración | Variable de entorno | Valor por defecto y validación |
 | --- | --- | --- |
-| `app.cipher` | `APP_CIPHER` | Identificador del cifrado. Predeterminado: `AES-256-GCM`. |
-| `app.key` | `APP_KEY` | Clave compartida por los procesos que deban descifrar los mismos valores. |
+| `app.cipher` | `APP_CIPHER` | `AES-256-GCM`; el cifrado de aplicación solo acepta `AES-128-GCM` y `AES-256-GCM`. |
+| `app.key` | `APP_KEY` | Sin secreto fijo por defecto. Si la clave resuelta falta, se genera una y se intenta persistirla. |
 
-Puedes consultar los identificadores en tiempo de ejecución con `Encrypter.SUPPORTED_CIPHERS` tras importar `Encrypter` desde `orionis.encrypter`. Este atributo de clase es un `frozenset` con las dos cadenas de la tabla. Usa esa misma grafía en `app.cipher`.
+Si personalizas una clase `BootstrapApp` existente, conserva sus demás campos y la herencia de `App`. Sus campos de cifrado siguen este patrón; no necesitas `cast()`:
 
-| Cifrado | Clave | IV por operación | Autenticación del contenido |
-| --- | --- | --- | --- |
-| `AES-128-GCM` | 16 bytes | 12 bytes | Genera y verifica un tag de 16 bytes. |
-| `AES-256-GCM` | 32 bytes | 12 bytes | Genera y verifica un tag de 16 bytes. |
-
-Para una clave de aplicación de 32 bytes, usa el valor predeterminado en `.env`.
-
-```dotenv
-APP_CIPHER=AES-256-GCM
+```text
+cipher: str | Cipher = field(default_factory=lambda: Env.get("APP_CIPHER", Cipher.AES_256_GCM))
+key: str | bytes | None = field(default_factory=lambda: Env.get("APP_KEY", None))
 ```
 
-La configuración admite una clave `bytes`, texto sin prefijo convertido a UTF-8 o texto con prefijo `base64:` que se decodifica antes de usarlo. La longitud exigida se aplica a los **bytes de la clave**, no a los caracteres de su representación Base64. Un cifrado no admitido, una clave Base64 inválida o una longitud incompatible impiden validar la configuración.
+`Cipher` y `App` se importan desde `orionis.foundation.config.app`; `Env`, desde `orionis.environment`; `field`, desde `dataclasses`. No necesitas crear un archivo de configuración local para seguir este tutorial.
 
-Si `app.key` es `None`, la configuración genera una clave aleatoria del tamaño correspondiente e intenta guardarla mediante `Env.set("APP_KEY", ...)`. Conserva ese valor para los siguientes arranques y despliegues.
+| Cipher | Clave necesaria después de normalizar |
+| --- | --- |
+| `AES-128-GCM` | Exactamente 16 bytes. |
+| `AES-256-GCM` | Exactamente 32 bytes. |
 
-### Generar una clave desde el CLI
+Utiliza la representación aleatoria `base64:...` generada por Orionis. Foundation también acepta `bytes` inmutables en configuración programática o texto sin prefijo que se codifica como UTF-8. La longitud se aplica a los **bytes decodificados**, no a los caracteres Base64 ni al número de caracteres Unicode. Una contraseña humana con la longitud correcta no sustituye a una clave aleatoria.
 
-Desde la raíz del proyecto, las dos alternativas equivalentes son:
+La configuración normaliza nombres o valores admitidos del enum, sin distinguir mayúsculas y eliminando espacios alrededor, y entrega al servicio el identificador canónico y la clave como bytes inmutables. Base64 inválido o longitud incorrecta producen `ValueError`; un tipo no admitido o una clave vacía pasados explícitamente a la entidad de configuración producen `TypeError`. El lector de entorno trata una cadena vacía como ausente: `APP_KEY=` no sirve para desactivar el cifrado ni conservar una clave anterior.
+
+Cuando la clave resuelta es `None`, la configuración genera una aleatoria y llama a `Env.set("APP_KEY", ...)`. Comprueba que se haya conservado en el almacén de secretos o archivo dotenv esperado: generar una clave no prueba que haya quedado persistida. Provisiona una clave y un cipher estables y compartidos **antes** de iniciar varios workers. Los arranques independientes sin un secreto retenido y común pueden perder la capacidad de leer sus valores entre sí.
+
+<a id="generar-una-clave-desde-el-cli"></a>
+
+### Generar una clave mediante la CLI
+
+Desde la raíz de la aplicación:
 
 ```bash
-orionis key:generate
+uv run orionis key:generate
+uv run orionis key:generate --help
 ```
+
+El comando utiliza el cipher configurado, genera una clave aleatoria `base64:` y escribe `APP_KEY` mediante `Env.set()` en dotenv y en el entorno del proceso actual. No muestra el secreto. Si ya existe una clave no vacía, la conserva y devuelve `0`; el bootstrap puede haberla generado antes de ejecutar el comando. Un fallo de guardado detectado devuelve `1`.
+
+`--force` vale false por defecto. **No ejecutes este reemplazo en la aplicación del tutorial después de guardar una nota, ni en una aplicación cuyos datos necesites conservar, sin planificar la migración:**
 
 ```bash
-python -B reactor key:generate
+uv run orionis key:generate --force
 ```
 
-El comando lee `app.cipher`, genera bytes aleatorios, los representa como `base64:...` y guarda `APP_KEY` en el entorno del proyecto. Si ya existe una clave no vacía, la conserva y termina correctamente.
+La opción sustituye la clave almacenada; no vuelve a cifrar datos, crea un anillo de claves ni actualiza el singleton de cifrado ya resuelto. La configuración debe ser válida antes de ejecutar el comando. Por ejemplo, cambiar `APP_CIPHER` a AES-128 manteniendo una clave de 32 bytes hace fallar el bootstrap antes de que `--force` pueda intervenir. Consulta [conservar y cambiar claves](#conservar-y-cambiar-claves).
 
-| Opción | Predeterminado | Efecto |
-| --- | --- | --- |
-| `--force` | `False` | Sustituye la clave existente. |
-| `-h`, `--help` | — | Muestra la ayuda del comando. |
-
-La sustitución explícita se ejecuta así:
-
-```bash
-orionis key:generate --force
-```
-
-```bash
-python -B reactor key:generate --force
-```
-
-**Reemplazar la clave no vuelve a cifrar los datos existentes.** Conserva la clave anterior si necesitas recuperarlos. Reinicia los procesos de la aplicación después de un cambio de clave o cifrado: el servicio resuelto conserva la configuración con la que se construyó.
+Reinicia los consumidores después de desplegar un cambio de configuración. Si utilizas compilación del bootstrap, conserva `.env` y las fuentes de configuración modificadas en sus rutas de invalidación y reconstruye o limpia los metadatos obsoletos siguiendo la [guía de caché del bootstrap](/es/console/command-cache). Protege también los snapshots compilados: pueden contener configuración normalizada con secretos.
 
 ## API disponible
 
-El contrato público `IEncrypter` declara dos métodos **síncronos**:
-
 | Método | Entrada | Resultado |
 | --- | --- | --- |
-| `encrypt(plaintext: str) -> str` | Texto no vacío y codificable en UTF-8. | Token cifrado completo como `str`. |
-| `decrypt(payload: str) -> str` | Token completo generado por `encrypt()`. | Texto original como `str`. |
+| `encrypt(plaintext: str) -> str` | Texto no vacío que se pueda codificar como UTF-8. | Token cifrado completo. |
+| `decrypt(payload: str) -> str` | Token completo con clave y cipher compatibles. | Texto original autenticado. |
 
-No añadas `await` a estas llamadas, aunque se utilicen dentro de un controlador `async`. La API no recibe directamente `bytes`, diccionarios, modelos o archivos; más adelante se muestra cómo representar otros datos como texto.
+Ambos métodos son **síncronos**, también dentro de métodos `async`. Resuelve o inyecta `IEncrypter` y después llámalos sin `await`. No reciben directamente `bytes`, diccionarios, structs, modelos ni archivos. Serializa explícitamente y valida la representación recuperada.
 
-## Usar inyección de dependencias en controladores
+<a id="usar-inyeccion-de-dependencias-en-controladores"></a>
+<a id="usar-inyección-de-dependencias-en-controladores"></a>
 
-Solicita `IEncrypter` desde `orionis.encrypter.contracts`. Orionis registra el servicio como singleton; el contenedor puede inyectarlo tanto en el constructor como en una acción.
+## Usar inyección de dependencias
 
-Crea `app/http/controllers/encryption_controller.py`:
+El contenedor puede inyectar `IEncrypter` en constructores y métodos que invoca. El comando introductorio demuestra la inyección en un método. Aquí un servicio concreto de aplicación recibe la dependencia en su constructor y el comando recibe ese servicio en `handle()`; el contenedor puede construir esta clase concreta sin un proveedor personalizado.
 
-```python
-from orionis.encrypter.contracts import IEncrypter
-from orionis.http import JSONResponse
-from orionis.http.base import BaseController
-from orionis.schemas import Schema
-
-
-class PlaintextPayload(Schema):
-    value: str
-
-
-class EncryptedPayload(Schema):
-    token: str
-
-
-class EncryptionController(BaseController):
-
-    def __init__(self, crypt: IEncrypter) -> None:
-        self._crypt = crypt
-
-    async def encrypt(self, payload: PlaintextPayload) -> JSONResponse:
-        if not payload.value:
-            return JSONResponse(
-                {"message": "The value must not be empty."},
-                status_code=422,
-            )
-
-        token = self._crypt.encrypt(payload.value)
-        return JSONResponse({"token": token})
-
-    async def decrypt(
-        self,
-        payload: EncryptedPayload,
-        crypt: IEncrypter,
-    ) -> JSONResponse:
-        try:
-            plaintext = crypt.decrypt(payload.token)
-        except (ValueError, RuntimeError):
-            return JSONResponse(
-                {"message": "The encrypted value is invalid."},
-                status_code=422,
-            )
-
-        return JSONResponse({"value": plaintext})
-```
-
-La acción `encrypt` usa la dependencia recibida en `__init__`; `decrypt` muestra la alternativa de recibirla directamente como argumento de la acción. Ambas resuelven el mismo servicio configurado. Los [esquemas](/es/validation) reciben y validan el cuerpo JSON antes de ejecutar la acción.
-
-En `routes/api.py` registra las acciones con la [fachada de rutas](/es/http/routing):
-
-```python
-from app.http.controllers.encryption_controller import EncryptionController
-from orionis.support.facades import Route
-
-
-Route.post("/secrets/encrypt", [EncryptionController, "encrypt"])
-Route.post("/secrets/decrypt", [EncryptionController, "decrypt"])
-```
-
-Envía un cuerpo JSON `{"value": "private note"}` a la primera ruta y utiliza el `token` devuelto como `{"token": "..."}` en la segunda. El ejemplo muestra el intercambio de datos; en un flujo de aplicación puedes persistir ese token y descifrarlo al recuperar el registro. Aplica la [autenticación y autorización](/es/authentication) que corresponda antes de permitir acceso al contenido.
+Las mismas anotaciones funcionan en constructores y acciones de controladores. Una llamada Python directa no activa la inyección: debe pasar los argumentos explícitamente. Para HTTP, primero autentica a quien llama y autoriza el acceso al registro concreto; no expongas un endpoint general que descifre tokens arbitrarios con la clave global de la aplicación.
 
 ## Usar la fachada Crypt
 
-La fachada utiliza el mismo servicio del contenedor y está disponible después del arranque de la aplicación. Impórtala desde el módulo público:
+La introducción demuestra `from orionis.support.facades import Crypt`. Después del arranque, `Crypt.encrypt(text)` y `Crypt.decrypt(token)` utilizan el mismo singleton que `IEncrypter` inyectado. `await Crypt.resolve()` lo resuelve explícitamente; las operaciones de cifrar y descifrar no llevan `await`.
 
-```python
-from orionis.http import JSONResponse
-from orionis.http.base import BaseController
-from orionis.support.facades import Crypt
-
-
-class EncryptionPreviewController(BaseController):
-
-    async def __call__(self) -> JSONResponse:
-        token = Crypt.encrypt("private note")
-        restored = Crypt.decrypt(token)
-
-        return JSONResponse({
-            "token": token,
-            "restored": restored,
-        })
-```
-
-También puedes utilizar `Crypt` o inyectar `IEncrypter` en servicios, comandos y otros componentes que resuelva el contenedor. No necesitas registrar un proveedor adicional para el servicio nativo.
+El proveedor nativo registra y prepara el servicio. No necesitas otro proveedor, configuración de hashing ni el extra JWT. El texto recuperado por cualquiera de las dos entradas sigue siendo sensible: evita registros, respuestas públicas de depuración y salidas de plantillas que omitan controles de acceso.
 
 ## Cifrar datos estructurados
 
-Serializa un objeto compatible con JSON antes de cifrarlo y decodifica el texto recuperado después. `decrypt()` devuelve texto; no reconstruye objetos automáticamente.
+Este es el mismo `NoteVault` de la introducción; si ya lo integraste, conserva ese archivo y sigue con las decisiones de persistencia. No crees otra copia.
+
+Crea los directorios necesarios y guarda este módulo completo en `app/services/note_vault.py`:
 
 ```python
-import json
+"""Protect and validate a small application note."""
+
+import msgspec
 
 from orionis.encrypter.contracts import IEncrypter
-from orionis.http import JSONResponse
-from orionis.http.base import BaseController
 
 
-class PreferencesPreviewController(BaseController):
+MAX_NOTE_LENGTH = 500
 
-    async def __call__(self, crypt: IEncrypter) -> JSONResponse:
-        preferences = {
-            "language": "es",
-            "notifications": True,
-        }
 
-        token = crypt.encrypt(json.dumps(preferences, ensure_ascii=False))
-        restored = json.loads(crypt.decrypt(token))
+class SecretNote(msgspec.Struct, forbid_unknown_fields=True):
+    """Describe the application data protected inside one encrypted value.
 
-        return JSONResponse({
-            "token": token,
-            "preferences": restored,
-        })
+    Attributes
+    ----------
+    owner_id : int
+        Account identifier expected by the application.
+    note : str
+        Non-empty note containing at most 500 characters.
+    """
+
+    owner_id: int
+    note: str
+
+
+class NoteVault:
+    """Protect small notes and verify their expected application context."""
+
+    def __init__(self, crypt: IEncrypter) -> None:
+        """Retain the configured encryption dependency.
+
+        Parameters
+        ----------
+        crypt : IEncrypter
+            Application encryption service supplied by the container.
+
+        Returns
+        -------
+        None
+            Store the service for later operations.
+        """
+        self._crypt = crypt
+
+    def encryptNote(self, owner_id: int, note: str) -> str:
+        """Validate a note and encrypt its JSON representation.
+
+        Parameters
+        ----------
+        owner_id : int
+            Positive account identifier supplied by trusted application code.
+        note : str
+            Synthetic note for this exercise.
+
+        Returns
+        -------
+        str
+            Complete encrypted token for storage.
+
+        Raises
+        ------
+        ValueError
+            If the identifier or note violates the application policy.
+        """
+        if type(owner_id) is not int or owner_id <= 0:
+            message = "Invalid owner identifier."
+            raise ValueError(message)
+        if not isinstance(note, str) or not 1 <= len(note) <= MAX_NOTE_LENGTH:
+            message = "Invalid note length."
+            raise ValueError(message)
+        payload = SecretNote(owner_id=owner_id, note=note)
+        text = msgspec.json.encode(payload).decode("utf-8")
+        return self._crypt.encrypt(text)
+
+    def decryptNote(self, token: str, expected_owner: int) -> str:
+        """Authenticate a token and validate the recovered note and owner.
+
+        Parameters
+        ----------
+        token : str
+            Complete token retrieved from storage.
+        expected_owner : int
+            Owner determined independently by trusted application code.
+
+        Returns
+        -------
+        str
+            Validated note belonging to the expected owner.
+
+        Raises
+        ------
+        ValueError
+            If the recovered note or owner violates the application policy.
+        msgspec.DecodeError
+            If the recovered text does not match the JSON schema.
+        RuntimeError
+            If the encryption service cannot authenticate the token.
+        """
+        text = self._crypt.decrypt(token)
+        payload = msgspec.json.decode(text, type=SecretNote)
+        if type(expected_owner) is not int or expected_owner <= 0:
+            message = "Invalid expected owner."
+            raise ValueError(message)
+        if (
+            payload.owner_id != expected_owner
+            or not 1 <= len(payload.note) <= MAX_NOTE_LENGTH
+        ):
+            message = "Invalid note context."
+            raise ValueError(message)
+        return payload.note
 ```
 
-Para representar bytes, realiza explícitamente una conversión de ida y vuelta. Aquí Base64 representa los bytes originales como texto **antes** del cifrado; no reemplaza la operación criptográfica.
+`msgspec` viene incluido con Orionis. `encryptNote()` valida los datos de aplicación y serializa el struct como JSON UTF-8 **antes** de cifrarlo. `decryptNote()` autentica primero, después decodifica contra el struct y comprueba la longitud y el contexto de propietario. Construir un struct directamente no valida tipos en tiempo de ejecución; por eso el método de escritura comprueba sus entradas explícitamente.
+
+`owner_id` queda protegido **dentro** del contenido cifrado, no añadido al token externo. El propietario esperado debe provenir por separado de lógica de aplicación confiable; aceptar un número arbitrario del cliente no lo autoriza. En una aplicación real, comprueba la propiedad del registro antes de leerlo y compara el contexto descifrado con ese registro autorizado. El ejercicio fija el propietario ficticio en `42` y no implementa login.
+
+### Guardar y recuperar la nota desde procesos distintos
+
+Guarda este módulo completo en `app/console/commands/crypto_note_command.py`:
 
 ```python
-import base64
+"""Store and recover the encrypted demonstration note."""
 
-from orionis.encrypter.contracts import IEncrypter
-from orionis.http import JSONResponse
-from orionis.http.base import BaseController
+from typing import ClassVar
+from app.services.note_vault import NoteVault
+from orionis.console import Argument
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
 
 
-class BinaryPreviewController(BaseController):
+class CryptoNoteCommand(BaseCommand):
+    """Store or recover one synthetic note across application starts."""
 
-    async def __call__(self, crypt: IEncrypter) -> JSONResponse:
-        original = b"\x00\xff\x10"
-        text = base64.b64encode(original).decode("ascii")
+    signature: str = "crypto:note"
+    description: str = "Store or read the encrypted demonstration note."
+    timestamps: bool = False
+    arguments: ClassVar[list[Argument]] = [
+        Argument(name_or_flags="--read", action="store_true", default=False),
+    ]
 
-        token = crypt.encrypt(text)
-        restored = base64.b64decode(crypt.decrypt(token), validate=True)
+    async def handle(self, app: IApplication, vault: NoteVault) -> int:
+        """Write a new demonstration file or check its authenticated content.
 
-        return JSONResponse({"matches": restored == original})
+        Parameters
+        ----------
+        app : IApplication
+            Application providing the configured storage directory.
+        vault : NoteVault
+            Application service constructed with its encryption dependency.
+
+        Returns
+        -------
+        int
+            Zero on success; one when the file cannot be written or recovered.
+        """
+        path = app.path("storage") / "crypto-demo" / "note.txt"
+        try:
+            if self.getArgument("read"):
+                token = path.read_text(encoding="ascii")
+                note = vault.decryptNote(token, expected_owner=42)
+                if note != "Demo only: café":
+                    self.writeLine("Unexpected demonstration content.")
+                    return 1
+                self.writeLine("Stored note recovered: OK")
+            else:
+                token = vault.encryptNote(owner_id=42, note="Demo only: café")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("x", encoding="ascii") as target:
+                    target.write(token)
+                self.writeLine("Encrypted demonstration note saved.")
+        except FileExistsError:
+            self.writeLine("Demonstration file already exists; use --read.")
+            return 1
+        except (OSError, ValueError, RuntimeError):
+            self.writeLine("The demonstration note could not be processed.")
+            return 1
+        return 0
 ```
 
-El servicio procesa el contenido completo en memoria; no proporciona cifrado de archivos en streaming.
+Desde la raíz de la aplicación ejecuta:
+
+```bash
+uv run orionis crypto:note
+uv run orionis crypto:note --read
+uv run orionis crypto:note --read
+```
+
+Mensajes esperados, en ese orden:
+
+```text
+Encrypted demonstration note saved.
+Stored note recovered: OK
+Stored note recovered: OK
+```
+
+Cada ejecución inicia un proceso nuevo de aplicación. El archivo situado bajo la ruta de storage configurada, por defecto `storage/crypto-demo/note.txt`, contiene únicamente el token completo, sin salto de línea final. La nota se recupera con el `APP_KEY` conservado; no queda guardada solo en memoria del comando. La escritura utiliza creación exclusiva y rechaza sobrescribir un archivo existente. Repetir la escritura devuelve `1` y pide utilizar `--read`; el token anterior queda intacto.
+
+La lectura devuelve `1` con un mensaje genérico si falta el archivo o su token está truncado, es incompatible o no supera la autenticación. No borra el archivo ni muestra texto plano, tokens, claves o detalles de excepciones. Conserva la clave correspondiente si necesitas recuperarlo después. Es una demostración local, no una estrategia de backup ni una bóveda de producción: aplica permisos y controles de acceso al contenido cifrado real y protege su clave por separado.
+
+Para persistir en base de datos, guarda el token completo en una columna de texto con capacidad suficiente y descífralo después de autorizar el acceso. El cifrado aleatorio no permite buscar texto plano ni comparar igualdad entre tokens recién cifrados. Actualiza el texto cifrado y la versión de clave gestionada por la aplicación en una operación de persistencia coordinada; el servicio de cifrado no gestiona una transacción de base de datos por ti.
+
+### Representar otros valores como texto
+
+JSON maneja valores estructurados compatibles; define y valida la representación de fechas, decimales o tipos propios de la aplicación. Para cifrar datos binarios, conviértelos primero en texto Base64 con `base64.b64encode(value).decode("ascii")`; después de `decrypt()`, revierte esa representación con `base64.b64decode(text, validate=True)`. Esta conversión interna representa bytes; AES-GCM realiza la protección. El servicio procesa valores completos en memoria y no ofrece cifrado de archivos en streaming.
 
 ## Qué contiene el token
 
-Cada llamada genera un IV aleatorio nuevo. Cifrar dos veces el mismo valor produce tokens diferentes que recuperan el mismo texto.
+Orionis codifica un sobre JSON como Base64 estándar. El sobre contiene `iv`, `value`, `tag` y `cipher`; los tres primeros campos también son Base64. En el cifrado GCM actual, el nonce decodificado tiene 12 bytes y el tag 16. El resultado usa Base64 estándar, con caracteres como `+`, `/` y `=`; no es URL-safe. Para transportarlo, prefiere un campo JSON o una columna de almacenamiento. Si necesitas una URL o un contexto HTML, aplica la codificación correspondiente; no concatenes el token sin codificar. El JSON y las dos capas Base64 aumentan el tamaño almacenado. Ambas capas Base64 rechazan espacios y caracteres Base64 inválidos: conserva el token completo exactamente en lugar de eliminar o insertar contenido arbitrariamente.
 
-```mermaid
-flowchart TD
-    A["Non-empty text"] --> B["UTF-8 encoding"]
-    B --> C["Encryption with the configured key and a new IV"]
-    C --> D["JSON envelope: iv, value, tag, cipher"]
-    D --> E["Base64 encoding of the envelope"]
-    E --> F["Text token for storage or transport"]
+El formato no contiene clave, identificador de clave, fecha de creación, caducidad, vinculación de tenant, identidad de registro ni marca de consumo. GCM autentica el contenido cifrado bajo su clave y nonce; el servicio no proporciona datos de aplicación autenticados adicionales. Un token válido puede reutilizarse e intercambiar tokens compatibles entre registros no queda automáticamente prohibido. Aplica estas reglas mediante campos protegidos de aplicación y estado confiable del servidor.
+
+No añadas un campo `expiry` al sobre externo esperando que se compruebe. El decodificador actual ignora campos JSON desconocidos; cambiar espacios del JSON tampoco invalida necesariamente el contenido cifrado. Incluye cualquier caducidad o contexto de registro dentro del texto plano, valídalos después de recuperarlo y utiliza estado de consumo del servidor cuando debas impedir reutilización. La envoltura Base64 y sus metadatos no son un mecanismo de autorización ni de caducidad.
+
+### Comprobar la autenticación del contenido cifrado
+
+Solo para esta comprobación aislada, el comando inspecciona el sobre y cambia un byte del texto cifrado manteniendo su tag original. Guárdalo en `app/console/commands/crypto_tamper_command.py`:
+
+```python
+"""Verify rejection of modified demonstration ciphertext."""
+
+import base64
+import json
+from orionis.console.base import BaseCommand
+from orionis.encrypter.contracts import IEncrypter
+
+
+class CryptoTamperCommand(BaseCommand):
+    """Check ciphertext authentication without changing stored records."""
+
+    signature: str = "crypto:tamper"
+    description: str = "Verify ciphertext modification is rejected."
+    timestamps: bool = False
+
+    async def handle(self, crypt: IEncrypter) -> int:
+        """Modify one ciphertext byte and require authentication failure.
+
+        Parameters
+        ----------
+        crypt : IEncrypter
+            Application encryption service supplied by the container.
+
+        Returns
+        -------
+        int
+            Zero when decryption rejects the modified ciphertext; one otherwise.
+        """
+        token = crypt.encrypt("Demo only: café")
+        envelope = json.loads(base64.b64decode(token, validate=True))
+        value = bytearray(base64.b64decode(envelope["value"], validate=True))
+        value[0] ^= 1
+        envelope["value"] = base64.b64encode(value).decode("ascii")
+        modified = base64.b64encode(json.dumps(envelope).encode()).decode("ascii")
+        try:
+            crypt.decrypt(modified)
+        except RuntimeError:
+            self.writeLine("Modified ciphertext rejected: OK")
+            return 0
+        self.writeLine("Modified ciphertext was accepted: FAILED")
+        return 1
 ```
 
-Guarda el token completo. Sus campos en Base64 contienen el IV de 12 bytes, el texto cifrado y la etiqueta de autenticación de 16 bytes. El descifrado verifica la etiqueta antes de devolver el texto original.
+```bash
+uv run orionis crypto:tamper
+```
 
-El token ocupa más espacio que el texto original por el IV, el tag, JSON y Base64. No contiene la clave, un identificador de clave, una fecha de caducidad ni una lista de claves anteriores. El campo `cipher` debe coincidir con el de la instancia que lo descifra; no cambia automáticamente su configuración.
+Salida esperada: `Modified ciphertext rejected: OK`, con código `0`. El comando crea un token desechable en memoria y deja `note.txt` intacto. El código de aplicación normalmente debe tratar los tokens como opacos; inspeccionar el sobre aquí prueba el rechazo y no es una forma de construir ni ampliar valores cifrados.
 
 ## Errores de entrada y descifrado
-
-`encrypt("")` lanza `ValueError`. Los espacios son texto válido y se conservan al descifrar. Por ejemplo, `Crypt.decrypt(Crypt.encrypt("  "))` devuelve los dos espacios originales. Si un formulario requiere texto visible, valida ese campo antes de cifrarlo.
 
 | Situación | Excepción pública |
 | --- | --- |
 | Entrada que no sea `str`. | `TypeError`. |
-| Texto o token vacío; texto que no se pueda codificar en UTF-8. | `ValueError`. |
-| Sobre Base64/JSON inválido, campos ausentes o incompatibles, cifrado distinto o tamaño de IV incorrecto. | `ValueError`. |
-| Fallo durante el cifrado. | `RuntimeError`. |
-| Tag GCM nulo o de longitud incorrecta, fallo de autenticación o fallo al recuperar UTF-8. | `RuntimeError`, con la causa original encadenada. |
+| Texto o token vacío, o texto plano que no se pueda codificar como UTF-8. | `ValueError`. |
+| Base64/JSON malformado, campos necesarios ausentes o de tipo incorrecto, cipher distinto o nonce cuya longitud no sea 12 bytes. | `ValueError`. |
+| Fallo durante el cifrado. | `RuntimeError("Encryption failed")`. |
+| Tag nulo, vacío o con longitud incorrecta; fallo de autenticación, incluida una clave incorrecta; UTF-8 inválido tras descifrar y autenticar. | `RuntimeError("Decryption failed")`, con su causa conservada. |
+| Descifrado válido pero JSON o esquema de aplicación inválido. | `msgspec.DecodeError` en el servicio de este tutorial. |
+| JSON de aplicación válido pero propietario distinto o longitud de nota inválida. | `ValueError` del servicio de aplicación. |
 
-La acción `decrypt` del ejemplo transforma los errores esperados del token en una respuesta HTTP sin devolver el detalle interno de la excepción. El resto de fallos sigue el [flujo de excepciones HTTP](/es/http/exceptions). No se necesita capturar `TypeError` allí porque el esquema ya exige un `str`.
+La validez criptográfica y la de los datos de aplicación se comprueban por separado. En una entrada accesible al usuario, devuelve un fallo genérico para contenido protegido rechazado, conserva diagnósticos internos sin registrar valores protegidos y distingue fallos operativos de almacenamiento en la monitorización privada correspondiente. Descifrar correctamente no demuestra por sí solo que quien llama pueda leer el resultado.
 
 ## Conservar y cambiar claves
 
-Todos los procesos que lean los mismos tokens necesitan la misma clave y el mismo cifrado. Conserva `APP_KEY` fuera del código publicado y mantén su valor estable entre reinicios y despliegues.
+Los procesos que lean los mismos tokens necesitan el mismo cipher y secreto. Mantén las claves fuera de Git, logs y artefactos de compilación sin protección. Conserva el secreto anterior mientras algún registro o backup lo necesite: perderlo hace irrecuperables esos valores mediante este servicio.
 
-El servicio no ofrece un anillo de claves ni un parámetro para intentar claves anteriores. Para cambiar la clave o el cifrado de datos existentes:
+Orionis no proporciona `key:rotate`, `APP_PREVIOUS_KEYS`, recuperación automática con claves anteriores, identificador de clave en tokens ni rotación atómica de múltiples registros. `key:generate --force` solo sustituye `APP_KEY`. No es una migración.
 
-1. Conserva acceso a su configuración original.
-2. Recupera cada valor con esa configuración.
-3. Cífralo con la configuración nueva.
-4. Sustituye el token solo cuando ambas operaciones hayan terminado correctamente.
-5. Cambia la configuración de lectura cuando los registros correspondientes ya se hayan migrado.
+Una migración debe coordinar lectores, escritores, datos y secretos:
 
-La aplicación debe identificar qué configuración corresponde a cada registro mientras dure la migración. `key:generate --force` solo sustituye `APP_KEY`; no ejecuta estos pasos.
+1. Inventaría registros y backups; registra su cipher y la versión de clave gestionada por la aplicación. Retén el secreto original de forma segura y verifica backups recuperables.
+2. Provisiona una clave aleatoria de destino para el cipher previsto mediante herramientas seguras de despliegue. Si cambia la longitud, genérala fuera del bootstrap actual con `SecureKeyGenerator.generate("AES-128-GCM")` o el cipher de destino correspondiente; el valor `base64:` devuelto debe ir a un almacén de secretos protegido, no a un log. Despliega `APP_KEY` y `APP_CIPHER` como una pareja compatible.
+3. Elige una migración offline controlada con las escrituras detenidas o implementa lectores de aplicación con versiones explícitas que seleccionen la configuración anterior o nueva de cada registro. `Crypt` nativo tiene una sola configuración activa; cambiarla no crea un lector con dos claves.
+4. Lee y autentica cada token anterior con su configuración original, valida los datos recuperados y cífralos con la configuración de destino. Solo después de completar ambas operaciones, persiste el token nuevo **junto con** su versión gestionada por la aplicación, con control de concurrencia y límites transaccionales adecuados al almacenamiento.
+5. Haz la migración reanudable y comprueba cantidades y recuperación antes de cambiar todos los lectores. Un cierre del proceso o escritor concurrente no debe dejar un token con una versión incorrecta ni reemplazar silenciosamente un registro más reciente.
+6. Activa las opciones de destino correspondientes, invalida los snapshots compilados afectados y reinicia los consumidores. Retira la clave anterior solo después de considerar backups antiguos y necesidades de reversión.
+
+Para datos CBC heredados, `Encrypter` actual los rechaza. Recupera registros confiables en un entorno offline controlado con la versión anterior del framework y la clave original, verifica sus datos mediante una fuente independiente cuando sea posible y vuelve a cifrarlos con GCM. Descifrar CBC antiguo correctamente no demuestra integridad del contenido.
+
+### Diagnosticar el ejercicio
+
+| Observación | Qué comprobar |
+| --- | --- |
+| `crypto:demo` o `crypto:note` no está registrado. | Directorio actual, ubicación de archivo/clase, bootstrap de consola y metadatos compilados obsoletos. |
+| La configuración falla antes de iniciar un comando. | Cipher admitido, representación `base64:` estricta, longitud compatible y origen de entorno. |
+| La comprobación en memoria funciona, pero una lectura posterior falla. | Persistencia de clave, variables sobrescritas en el despliegue, cipher y configuración compilada anterior. |
+| La nota falla después de sustituir la clave. | Recuperar la configuración original; generar otra clave no restaura el contenido. |
+| El JSON de aplicación se rechaza después de descifrar correctamente. | Esquema/versión de serialización y contexto de propietario confiable. |
 
 ---
 

@@ -5,23 +5,19 @@ editUrl: true
 lastUpdated: false
 ---
 
-This example connects multiple tabs to a public room, validates messages, and broadcasts them to its participants. It uses `Hub`, Orionis schemas, and the [JavaScript client](/en/realtime/javascript-client) published on npm as `@orionis-framework/realtime-client`, which manages the WebSocket transport.
+This example connects multiple tabs to a public room, validates messages, and broadcasts them to its participants. It uses Orionis Framework **1.16.0**, `Hub`, Orionis schemas, and the [JavaScript client](/en/realtime/javascript-client) **1.0.2** published as `@orionis-framework/realtime-client`.
 
 This is an **anonymous** demonstration: users supply their names and anyone who knows a room URL can join. A private application must resolve identity and authorize room access before joining the group. This example stores no history and does not promise delivery to disconnected users.
 
 ## 1. Create the hub
 
-From the project root, generate the hub using either alternative:
+Add the chat operations to a suitable application hub, or create the following example module when that path is free. The generator is an optional way to create a missing class; skip it when integrating an existing hub.
 
 ```bash
-python -B reactor make:realtime-hub chat
+uv run orionis make:realtime-hub chat
 ```
 
-```bash
-orionis make:realtime-hub chat
-```
-
-This creates `ChatHub` in `app/realtime/hubs/chat_hub.py`, initially with an `echo` remote method. Replace that file's contents with the following code to add the schema, room, and chat broadcast. If the file already exists, edit it directly: the generator does not overwrite it.
+For a newly generated, unused example module, implement the class below instead of its initial echo action. If that module or hub already serves application operations, retain them and integrate `ChatMessage`, `onConnect()` and `publish()` deliberately, or choose another class/module name and adjust the route import.
 
 ```python
 from orionis.realtime import Hub, remote
@@ -32,21 +28,45 @@ from orionis.schemas.fields import Field
 
 
 class ChatMessage(Schema, forbid_unknown_fields=True):
+    """Describe the author and text accepted by the public chat."""
 
     author: Field[str, MinLength(1), MaxLength(40)]
     text: Field[str, MinLength(1), MaxLength(500)]
 
 
 class ChatHub(Hub):
-
-    __slots__ = ()
+    """Broadcast validated messages to the URL-selected room."""
 
     async def onConnect(self) -> None:
+        """Join the room selected during the WebSocket handshake.
+
+        Returns
+        -------
+        None
+            Register this connection's room membership before readiness.
+        """
         room = self.context.socket.routeParams()["room"]
         await self.groups.join(room)
 
     @remote
     async def publish(self, message: ChatMessage) -> dict[str, int]:
+        """Publish a message to the current room.
+
+        Parameters
+        ----------
+        message : ChatMessage
+            Author and text validated by the hub dispatcher.
+
+        Returns
+        -------
+        dict[str, int]
+            Successful and failed transport delivery counts.
+
+        Raises
+        ------
+        RPCError
+            If the author or message contains only whitespace.
+        """
         author = message.author.strip()
         text = message.text.strip()
         if not author or not text:
@@ -71,7 +91,7 @@ The return value is an **acknowledgement of transport deliveries**. It does not 
 
 ## 2. Register the socket and page
 
-Register this route in `routes/websocket.py`. If you previously registered the template at `/realtime/echo`, replace that registration with the following one: this version of the hub needs the URL's `room` parameter.
+Add this declaration to the application's registered WebSocket route file. The chat URL needs `room`; keep an existing `/realtime/echo` endpoint if the application still uses it. These are separate routes, not a reason to replace a working hub registration.
 
 ```python
 from app.realtime.hubs.chat_hub import ChatHub
@@ -94,10 +114,10 @@ Check that the existing `app.withRouting(...)` call includes `web="routes/web.py
 
 ## 3. Create the browser client
 
-Install the client from the project root:
+Use the Realtime client already integrated into your application's frontend. Only if it is absent, add the version covered by this guide through that frontend's normal dependency workflow; the optional npm command is:
 
 ```bash
-npm install @orionis-framework/realtime-client
+npm install @orionis-framework/realtime-client@1.0.2
 ```
 
 Then follow [Serve the module from Orionis](/en/realtime/javascript-client#serve-the-module-from-orionis) to copy `node_modules/@orionis-framework/realtime-client/orionis-realtime.js` and serve it at `/assets/orionis-realtime.js`. This example's HTML loads that URL because it uses native browser modules without a bundler; import the npm package name directly when the frontend uses a bundler.
@@ -133,6 +153,7 @@ Save this complete document as `resources/views/chat.html`, the default views di
         import { RealtimeClient } from "/assets/orionis-realtime.js";
 
         const room = new URLSearchParams(location.search).get("room") || "lobby";
+        const validRoom = /^[a-z0-9-]{1,256}$/.test(room);
         const status = document.querySelector("#status");
         const button = document.querySelector("#send");
         const text = document.querySelector("#text");
@@ -162,8 +183,8 @@ Save this complete document as `resources/views/chat.html`, the default views di
                 : "State: " + state;
             updateButton();
         });
-        client.onError(() => {
-            status.textContent = "Connection unavailable. The reconnection policy will apply.";
+        client.onError((error) => {
+            delivery.textContent = errorText[error.code] || "Realtime reported a problem.";
         });
         client.on("message", ([item]) => {
             if (!item || typeof item.author !== "string" || typeof item.text !== "string") return;
@@ -174,10 +195,14 @@ Save this complete document as `resources/views/chat.html`, the default views di
         });
 
         async function connect() {
+            if (!validRoom) {
+                status.textContent = "Use a room with 1–256 lowercase letters, digits or hyphens.";
+                return;
+            }
             try {
                 await client.connect();
             } catch {
-                status.textContent = "Connection unavailable. The reconnection policy will apply.";
+                status.textContent = "Connection unavailable.";
             }
         }
 
@@ -192,6 +217,9 @@ Save this complete document as `resources/views/chat.html`, the default views di
                     author: author.value.trim(),
                     text: sentText.trim(),
                 }], { timeoutMs: 8000, serverTimeout: 5 });
+                if (!Number.isInteger(result?.delivered) || !Number.isInteger(result?.failed)) {
+                    throw new TypeError("Invalid delivery response");
+                }
                 delivery.textContent = "Delivered: " + result.delivered
                     + "; failed: " + result.failed + ".";
                 if (text.value === sentText) text.value = "";
@@ -214,23 +242,24 @@ Save this complete document as `resources/views/chat.html`, the default views di
 </html>
 ```
 
-The client waits for `ready` before enabling sends and reconnects according to its policy. The local deadline is eight seconds and server execution requests five. A timeout or disconnect does not prove that an operation had no effects: messages are not resent automatically, and unconfirmed text is preserved. The visible list keeps the latest 200 messages to bound DOM growth. `pagehide` stops the client and `pageshow` reconnects it when the page returns from the browser cache.
+The client validates the room against the route's character set and the 256-character group budget before connecting. It waits for `ready` before enabling sends and reconnects according to its policy. State changes control the connection status. The separate `onError` observer also handles callback and capacity failures that can occur while connected.
+
+The local deadline is eight seconds and server execution requests five. Unconfirmed text remains in the input for reconciliation after an interrupted operation. The visible list keeps the latest 200 messages to bound DOM growth. `pagehide` stops the client and `pageshow` reconnects it when the page returns from the browser cache.
 
 `textContent` displays messages as text without interpreting user input as HTML. The connection uses the page's host and port and selects `wss:` for HTTPS pages.
 
-## 4. Run with one worker
+<a id="4-run-with-one-worker"></a>
 
-Run from the project root so every tab shares the demonstration's connection registry:
+## 4. Check delivery within the existing worker
 
-```bash
-uv run python -B -m granian --interface asgi --host 127.0.0.1 --port 8000 --workers 1 bootstrap.app:app
-```
+Use the application's existing chat page and current HTTP origin. For the optional two-tab check, first confirm both connections reach the same worker: the built-in room registry is process-local. This example does not require changing `APP_ENV`, starting another service or replacing deployment settings.
 
-If the virtual environment is already active, you can run the same command without `uv run`. Granian is installed with Orionis; `bootstrap.app:app` points to the application configured in `bootstrap/app.py`.
 
-For local development, `python -B reactor serve` also runs a single worker on Windows and Unix. The Granian command above fixes the worker count explicitly in every environment. Read [Groups and deployment](/en/realtime/groups-and-deployment) before using multiple workers.
+An existing development launch normally has one worker, while a deployed application may have several. Preserve that topology and interpret delivery counts within the worker handling each connection. ASGI completed the documented Node client lifecycle; consult the [shutdown compatibility note](/en/realtime/groups-and-deployment#node-rsgi-shutdown) if your existing runtime uses RSGI.
 
-Open two tabs at [http://127.0.0.1:8000/chat?room=lobby](http://127.0.0.1:8000/chat?room=lobby), choose different names, and send messages. Both receive `lobby` events. A third tab at [http://127.0.0.1:8000/chat?room=python-help](http://127.0.0.1:8000/chat?room=python-help) receives only `python-help` events.
+Production mode can use multiple workers on Unix. `serve` derives that count from the environment and platform. Configure the production launcher for a single process when relying on this worker-local registry, or implement a distributed strategy. Read [Groups and deployment](/en/realtime/groups-and-deployment) before using multiple workers.
+
+On the application's current origin, optionally open two tabs at `/chat?room=lobby`, choose different names and send messages. Both receive `lobby` events when they share the worker. A third tab at `/chat?room=python-help` receives only `python-help` events. Retain any deployment prefix in all three URLs.
 
 Use the same host in every tab. The server checks handshake origins and the default configuration allows the same origin.
 
@@ -259,7 +288,7 @@ Connections in another room are not recipients. Groups are selected by hub class
 ## Verify and extend the example
 
 - A valid message appears once in each tab in the room.
-- Empty values, invalid types, or lengths outside the schema produce `validation_error`; whitespace-only strings produce `empty_message`.
+- The page trims author and text before sending. Empty values, invalid types, or lengths outside the schema produce `validation_error`. A direct RPC containing whitespace-only strings reaches the hub's `empty_message` check.
 - Closing a tab cancels its pending calls and removes its groups.
 - Reloading creates a new connection, runs `onConnect()`, and rejoins the room. Earlier messages are not recovered.
 - If only the sender receives messages across tabs, verify that the server uses one worker and all tabs share the same room and host.

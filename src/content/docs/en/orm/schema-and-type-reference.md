@@ -7,7 +7,13 @@ lastUpdated: false
 
 `Model`, `Schema`, and the compiler share a backend independent table representation: `TableDefinition`. `Integer`, `String`, and the other types are `ColumnDefinition` objects; structured constraints complete the physical schema. This reference covers public metadata. The [type catalog](/en/database/column-types) contains all 39 logical types, their 40 factories, constructors, arguments, and examples; [modifiers](/en/database/schema-modifiers) explain every fluent operation.
 
+Save the following complete model module as `app/models/project.py` in the [ORM application](/en/orm#orm-demo). It defines storage metadata and a model, with no SQL access at import time. The definition uses the same public `Column` factories available to migration blueprints.
+
 ```python
+"""Share a stable project schema with its model."""
+
+from typing import ClassVar
+
 from orionis.database.schema.column import Column
 from orionis.orm import Model
 from orionis.orm.schema import TableDefinition
@@ -15,7 +21,9 @@ from orionis.orm.schema.constraints import TableIndex, UniqueConstraint
 
 
 class ProjectsV1Schema:
-    table_definition = TableDefinition(
+    """Keep the original project schema stable for migrations."""
+
+    table_definition: ClassVar[TableDefinition] = TableDefinition(
         name="projects",
         columns={
             "id": Column.id(),
@@ -29,14 +37,16 @@ class ProjectsV1Schema:
 
 
 class Project(Model):
-    table_definition = ProjectsV1Schema.table_definition
+    """Map project rows with the same versioned schema definition."""
+
+    table_definition: ClassVar[TableDefinition] = ProjectsV1Schema.table_definition
     timestamps = False
-    fillable = ("name", "slug")
+    fillable: ClassVar[list[str]] = ["name", "slug"]
 ```
 
-The definition executes no DDL. A migration must call await `Schema.createFromDefinition`(ProjectsV1Schema.table_definition); Project can be used once its table exists. Preserve V1 and introduce a new definition for future changes to keep history reproducible. [`Model` definitions](/en/orm/models-and-attributes) explain how inline columns and explicit metadata are integrated.
+The definition executes no DDL. A migration calls `await Schema.createFromDefinition(ProjectsV1Schema.table_definition)`; `Project` can be used once its table exists. Preserve V1 and introduce a new definition for future changes to keep history reproducible. [`Model` definitions](/en/orm/models-and-attributes) explain how inline columns and explicit metadata are integrated.
 
-<a id="tabledefinition-init"></a>
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
 
 ## `TableDefinition`
 
@@ -265,7 +275,7 @@ A frozen=True/slots=True dataclass. Its constructor accepts all fields below, po
 length: int | None = None
 ```
 
-`Text`/binary length.
+String-like and binary length. Concrete constructors validate their own allowed values.
 
 <a id="columnoptions-precision"></a>
 
@@ -375,7 +385,7 @@ constraint_name: str | None = None
 timezone: bool = False
 ```
 
-`Date`/time timezone support where available.
+`DateTime`/`Time` timezone support where available; `Date()` has no timezone argument.
 
 <a id="columnoptions-collation"></a>
 
@@ -600,3 +610,109 @@ A StrEnum with 39 identifiers. Values are logical metadata, not a promise of ava
 ## Internal objects visible from modules
 
 `DefinitionBucket`() is an implementation accumulator, not an alternative table creation API. Its public containers columns={}, primary_columns=[], unique_constraints=[], foreign_keys=[], indexes=[], and kwargs={} group definitions while `Schema` processes a blueprint. `Schema._createTable` has a reserved prefix and is not public facade API. Use the five documented [`Schema`](/en/database/schema) operations to create tables.
+
+## Storage types, defaults and safety
+
+A column type describes SQL storage; it is not an input schema. Use [validation](/en/validation) for untrusted data. A fluent modifier mutates its `ColumnDefinition` and returns the same object. `.default(value)` is an insert default, not a Python model initializer: a callable runs on typed client inserts, while a non-`None` static value also produces a server default. `.defaultRaw(sql)` declares a trusted server expression; the last default declaration wins. Explicit `None` and omission are distinct. After `save()`, query again for server defaults other than the generated identity.
+
+`PickleType` loads Python objects and requires trusted stored data. `Strict` names select concrete SQL type families, not stricter request validation. Composite schema keys do not add a composite-identity model API: use builders filtering **all** identity columns for a pivot table. Native type availability, foreign-key enforcement and DDL support depend on the [backend](/en/database/dialects-and-production). The SQLite exercise above does not validate Oracle, SQL Server or other engines.
+
+## Verify shared metadata with SQLite
+
+**Optional CLI verification.** The module checks the described operations using its own reference data. Running it is unnecessary to use the existing model or schema. Keep its helper and ownership rules only when choosing this exact check.
+
+Save this complete consumer as `app/console/commands/orm_schema_demo_command.py` and run the command below. It selects an isolated named connection explicitly. The loaded model retains that connection for `save()`, despite `Project.connection` remaining `None`.
+
+```python
+"""Check a shared table definition on an owned SQLite connection."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from app.models.project import Project, ProjectsV1Schema
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.support.facades import DB, Schema
+
+
+class OrmSchemaDemoCommand(BaseCommand):
+    """Create a versioned definition and persist a hydrated model."""
+
+    signature: str = "orm:schema-demo"
+    description: str = "Check shared ORM and database metadata."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Verify the shared definition and close the owned connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Registry used to own the demonstration connection.
+
+        Returns
+        -------
+        int
+            Zero when every check passes; one otherwise.
+        """
+        checks: dict[str, bool] = {}
+        with TemporaryDirectory(prefix="orionis-orm-schema-") as directory:
+            if manager.hasConnection("orm_schema_demo"):
+                message = "The demonstration connection name is already registered"
+                raise RuntimeError(
+                    message,
+                )
+            manager.addConnection(
+                "orm_schema_demo",
+                {"driver": "sqlite", "database": str(Path(directory) / "demo.sqlite")},
+            )
+            schema = await Schema.connection("orm_schema_demo")
+            definition = ProjectsV1Schema.table_definition
+            try:
+                checks["shared table creation"] = await schema.createFromDefinition(
+                    definition,
+                )
+                result = (
+                    await DB.connection("orm_schema_demo")
+                    .table(definition)
+                    .insert(
+                        {"name": "Orionis", "slug": "orionis"},
+                    )
+                )
+                project = (
+                    await Project.query()
+                    .adoptConnection("orm_schema_demo")
+                    .findOrFail(result.last_insert_id)
+                )
+                checks["model hydration"] = (
+                    project.name == "Orionis" and project.isClean()
+                )
+                project.name = "Orionis Framework"
+                checks["hydrated connection retained"] = await project.save()
+                checks["same physical row"] = (
+                    await DB.connection("orm_schema_demo")
+                    .table(definition)
+                    .where("id", project.id)
+                    .value("name")
+                    == "Orionis Framework"
+                )
+                checks["definition inspection"] = definition.columnNames() == (
+                    "id",
+                    "name",
+                    "slug",
+                ) and definition.hasColumn("slug")
+                checks["table removal"] = await schema.drop(definition.name)
+            finally:
+                await manager.disconnect("orm_schema_demo")
+        for label, passed in checks.items():
+            self.writeLine(f"{label}: {'OK' if passed else 'FAILED'}")
+        return 0 if all(checks.values()) else 1
+```
+
+```shell
+uv run orionis orm:schema-demo
+```
+
+The six checks print `OK` and the command exits with `0`. A real application keeps `await Schema.createFromDefinition(ProjectsV1Schema.table_definition)` in a versioned migration and queries the configured application connection. Reusing the definition keeps model and migration declarations aligned; it does not compare an existing physical table or apply schema alterations.
+
+<a id="tabledefinition-init"></a>

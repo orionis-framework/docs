@@ -1,46 +1,74 @@
 ---
 title: "HTTP: from routes to responses"
-description: "Orionis provides a common HTTP API over ASGI and RSGI. The same controller can receive a normalized request, validate input and return JSON, HTML, a file, a stream or SSE.…"
+description: "Develop HTTP routes and APIs with Orionis 1.16.0, from parameters and validation to middleware, responses, files, and errors."
 editUrl: true
 lastUpdated: false
 ---
 
-Orionis provides a common HTTP API over ASGI and RSGI. The same controller can receive a normalized request, validate input and return JSON, HTML, a file, a stream or SSE. WebSocket connections use a separate connection API within the same routing system.
+Orionis **1.16.0** provides a common HTTP API over ASGI and RSGI. The kernel prepares routes, applies HTTP policies, opens a container scope, and invokes the handler with its dependencies. You can receive validated input and return JSON, HTML, files, streams, or SSE events. WebSocket connections use their own handlers and middleware.
 
-You need Python 3.14+, the framework's declared dependencies and a booted application to use facades and container services. Function examples are application code executed when the kernel handles a request. Examples that only construct responses can run without starting a server.
+Continue in your running Orionis application with Python 3.14 or later. Add the handler to a route file already registered for the required HTTP context, and retain its authentication and middleware policy. CLI inventory queries and request clients below are optional ways to check the integration.
 
-Create an Orionis project first using [installation](/en/getting-started/installation). The paths below are relative to that application, not to the installed framework package. Route declarations run during application boot; handlers run when a request matches a route.
+## Your first JSON endpoint
 
-Check the existing `app.withRouting(...)` call in `bootstrap/app.py`: it must register the route files you use, commonly `web="routes/web.py"` and `api="routes/api.py"`. Creating an unregistered route file does not expose its endpoints. Keep existing arguments when adding another file.
-
-## Return your first JSON response
-
-Add this handler and route to the API route file registered above, usually `routes/api.py`.
+Check that the `app.withRouting(...)` call in `bootstrap/app.py` registers `api="routes/api.py"`. Add this code to the registered API route file.
 
 ```python
 from orionis.support.facades import Route
 
 
-async def greeting(name: str) -> dict[str, str]:
-    return {"message": f"Hello, {name}"}
+async def greeting() -> dict[str, str]:
+    """Return the API greeting.
+
+    Returns
+    -------
+    dict[str, str]
+        Greeting serialized by the HTTP kernel.
+    """
+    return {"message": "Hello, Orionis!"}
 
 
-Route.get("/greetings/{name}", greeting)
+Route.get("/api/hello", greeting).name("api.hello")
 ```
 
-Start the development server from the project root with `uv run python -B reactor serve`. In a second terminal, run `curl http://127.0.0.1:8000/greetings/Ada` (use the address printed by `serve` if different). Expect HTTP `200` and `{"message":"Hello, Ada"}`. The route supplies `name` from the path and Orionis serializes the returned dictionary as JSON. If you get `404`, check the file registered under `api` and the URL. Orionis adds no `/api` prefix automatically.
+The registered handler is served by the existing HTTP process once your usual reload or deployment has loaded the change. You can optionally inspect its declaration from the application root:
+
+```bash
+uv run orionis route:list
+```
+
+Call `/api/hello` through your application's current HTTP origin. The optional curl command illustrates a local address only: replace that prefix with your actual origin and any deployment prefix. In PowerShell, you can use `curl.exe`.
+
+```bash
+curl -i http://127.0.0.1:8000/api/hello
+```
+
+The result is JSON with status `200` and body `{"message":"Hello, Orionis!"}`. Registering the file through `withRouting(api=...)` selects the API context and its authentication layers, regardless of the physical filename. Each endpoint declares its complete URL.
+
+## Choose the context and result
+
+| Element | Behavior |
+| --- | --- |
+| `web` routes | Apply sessions, CSRF, and session identity resolution. |
+| `api` routes | Resolve bearer credentials through the selected guard. Authentication middleware requires an identity when the endpoint needs one. |
+| `public()` | Skips the context's session, CSRF, and identity layers. Applicable global policies and application and route middleware still run. |
+| Route parameters | Convert according to the type declared in the URL and reach the handler by name. |
+| `Request` | Provides metadata, body readers, and temporary files for the active request. |
+| Input `Schema` | Receives the parsed, validated body before the action is invoked. |
+| `Response`, `dict`, or `msgspec.Struct` | Are supported return values. A directly returned `Schema` also undergoes output validation. |
+
+Injectable service types must be available at runtime. Persist uploaded files before using them in work that outlives the request. The scope and kernel capacity are released when the flow finishes, including work attached to the response.
 
 ## Recommended path
 
-1. [Routes](/en/http/routing): methods, parameters, groups and endpoint registration.
-2. [Middlewares](/en/http/middleware): creation, registration and request/response processing.
-3. [Controllers](/en/http/controllers): generation, actions, parameters and route integration.
-4. [Validation](/en/http/validation): receive validated controller input and return schemas as JSON.
-5. [Request and HTTP payloads](/en/http/requests): request access, body formats and uploaded files.
-6. [Responses](/en/http/responses): JSON, schemas, views, redirects and downloads.
-7. [HTTP exceptions](/en/http/exceptions): error responses and the diagnostic page.
-
-To call another service from a controller or a command, start with [your first outbound request](/en/http-client). The HTTP Client section shows [how to send each HTTP method](/en/http-client/requests), [how to pass parameters and credentials](/en/http-client/request-data) and how to test calls without network access.
+1. Declare methods, parameters, groups, and names in [Routes](/en/http/routing).
+2. Configure the pipeline and access policies in [HTTP middleware](/en/http/middleware).
+3. Organize actions and dependency injection in [Controllers](/en/http/controllers).
+4. Define body and output contracts in [HTTP validation](/en/http/validation).
+5. Read formats, repeated fields, and uploads in [Request and HTTP payloads](/en/http/requests).
+6. Build JSON, views, cookies, and downloads in [Responses](/en/http/responses).
+7. Handle error statuses and diagnostics in [HTTP exceptions](/en/http/exceptions).
+8. Call external services, configure their destinations, and test their responses in [Outbound HTTP client](/en/http-client/reference).
 
 For other HTTP flows and services, see [streaming and SSE](/en/realtime/streaming-and-sse), [WebSocket](/en/realtime/websocket) and [default pages and routes](/en/deployment/health-and-default-responses).
 

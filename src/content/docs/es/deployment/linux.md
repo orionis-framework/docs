@@ -20,7 +20,7 @@ flowchart TD
 
 ## 1. Preparar el servidor y la entrega
 
-Necesitas acceso administrativo, DNS dirigido al servidor, los puertos públicos 80 y 443 habilitados y una entrega de tu **aplicación**, no solamente del paquete `orionis`. Esa entrega debe contener `reactor`, `bootstrap/app.py`, los directorios de la aplicación, `pyproject.toml` y su `uv.lock` revisado. Excluye `.venv`, credenciales y cachés generadas en otra máquina.
+Necesitas acceso administrativo, DNS dirigido al servidor, los puertos públicos 80 y 443 habilitados y una entrega de tu **aplicación**, no solamente del paquete `orionis`. Esa entrega debe contener `bootstrap/app.py`, los directorios de la aplicación, `pyproject.toml` y su `uv.lock` revisado. Excluye `.venv`, credenciales y cachés generadas en otra máquina.
 
 La implementación requiere Python 3.14 o posterior. En este ejemplo se selecciona Python 3.14; conserva la versión de Python con la que hayas verificado tu aplicación. Granian y su integración RSGI/ASGI ya forman parte de las dependencias de Orionis.
 
@@ -50,7 +50,6 @@ Coloca la entrega preparada en `/tmp/orionis-release`. Los siguientes comandos c
 
 ```bash
 set -eu
-test -f /tmp/orionis-release/reactor
 test -f /tmp/orionis-release/bootstrap/app.py
 test -f /tmp/orionis-release/pyproject.toml
 test -f /tmp/orionis-release/uv.lock
@@ -103,12 +102,12 @@ Comprueba el arranque y las rutas desde la raíz:
 
 ```bash
 cd /srv/orionis-app
-sudo -u orionis -H .venv/bin/python -B reactor about
-sudo -u orionis -H .venv/bin/python -B reactor route:list
-sudo -u orionis -H .venv/bin/python -B reactor serve --export
+sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis about
+sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis route:list
+sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis serve --export
 ```
 
-`serve --export` muestra el comando generado sin iniciar el servidor. En Linux, `serve` usa un worker en desarrollo y las CPU disponibles para el proceso en producción. La dirección de escucha viene de `--host` o `app.host`, con `0.0.0.0` como valor de reserva en producción. El servicio de esta guía usa explícitamente loopback y un worker; no copies esos valores del comando exportado sin revisar la topología. Aplica las [migraciones](/es/database/migrations) que tu entrega requiera como una operación controlada, antes de atender tráfico.
+`serve --export` muestra el comando generado sin iniciar el servidor. En Linux, `serve` selecciona un worker en desarrollo y tantos workers como CPU disponibles en producción. `--host` prevalece sobre `app.host` opcional; sin ambos, la dirección depende del entorno, y el puerto procede de `--port`, `app.port` opcional o 8000. El servicio de esta guía usa explícitamente loopback y un worker; no copies esos valores del comando exportado sin revisar la topología. Aplica las [migraciones](/es/database/migrations) que tu entrega requiera como una operación controlada, antes de atender tráfico.
 
 ## 4. Registrar el servicio systemd
 

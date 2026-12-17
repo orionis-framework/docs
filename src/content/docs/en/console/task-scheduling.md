@@ -27,40 +27,84 @@ flowchart TD
 
 ## 1. Create the command
 
-Generate a command using either alternative:
+Work from the root of your existing application, with its current environment and `bootstrap/app.py`. Keep existing routes, providers, commands, configuration, and scheduled tasks. The examples add a report that reads sample records and prints a result; they create no project and modify no business data.
+
+Generate the new command if that destination is unused:
 
 ```shell
-orionis make:console-command scheduled_report --signature reports:build
-python -B reactor make:console-command scheduled_report --signature reports:build
+uv run orionis make:console-command scheduled_report --signature docs:scheduled-report
 ```
 
-The default destination is `app/console/commands/scheduled_report_command.py`. Replace its contents with this minimal example; a real application can query its database and write the report through [Storage](/en/storage):
+The default destination is `app/console/commands/scheduled_report_command.py`. For this new file, use the complete implementation below. Its small in-memory sales collection makes the result reproducible: December totals `150`. Replace the collection with your application service when adapting it to real reports:
 
 ```python
+"""Configure the application scheduler example."""
+
+from json import dumps
+from typing import ClassVar, cast
+
+from orionis.console import Argument
 from orionis.console.base import BaseCommand
 
 
 class ReportService:
-    async def build(self) -> int:
-        # Replace this operation with actual report generation.
-        return 1
+    """Render a report from the example sales records."""
+
+    def render(self, period: str, output_format: str) -> str:
+        """Render the selected period and its total.
+
+        Parameters
+        ----------
+        period : str
+            Month to include in the report.
+        output_format : str
+            Output format selected by the parser.
+
+        Returns
+        -------
+        str
+            Report containing only matching example records.
+        """
+        sales = (("2026-11", 40), ("2026-12", 60), ("2026-12", 90))
+        total = sum(amount for month, amount in sales if month == period)
+        if output_format == "json":
+            return dumps({"period": period, "total": total})
+        return f"period,total\n{period},{total}"
 
 
 class ScheduledReportCommand(BaseCommand):
-    signature = "reports:build"
-    description = "Build the daily report."
+    """Print the requested report without interactive prompts."""
+
+    signature: str = "docs:scheduled-report"
+    description: str = "Print the example sales report."
+    arguments: ClassVar[list[Argument]] = [
+        Argument(name_or_flags="period", type_=str),
+        Argument(name_or_flags="--format", choices=["csv", "json"], default="csv"),
+    ]
 
     async def handle(self, reports: ReportService) -> int:
-        generated = await reports.build()
-        self.success(f"Reports generated: {generated}")
+        """Render and print the requested report.
+
+        Parameters
+        ----------
+        reports : ReportService
+            Renderer resolved by the application container.
+
+        Returns
+        -------
+        int
+            Zero after printing the report.
+        """
+        period = cast("str", self.getArgument("period"))
+        output_format = cast("str", self.getArgument("format"))
+        self.writeLine(reports.render(period, output_format))
         return 0
 ```
 
 Check the command independently first:
 
 ```shell
-orionis reports:build
-python -B reactor reports:build
+uv run orionis docs:scheduled-report 2026-12 --format json
 ```
 
 Reactor discovers the command class and resolves `ReportService` when executing `handle()`. See [creating commands](/en/console/creating-commands) for naming, arguments, and options.
@@ -71,21 +115,37 @@ Reactor discovers the command class and resolves `ReportService` when executing 
 
 <a id="scheduler-registration"></a>
 
-The application class extends `BaseScheduler`, which implements `IBaseScheduler`. Its `tasks(schedule: ISchedule)` method registers tasks. The base declares `async def tasks(self, schedule: ISchedule) -> None` and raises `NotImplementedError` if it is not implemented; your override can be synchronous or asynchronous because the application invokes it through the container.
+The agenda class extends `BaseScheduler`, which implements `IBaseScheduler`. Its `tasks(schedule: ISchedule)` method registers tasks. The base declares `async def tasks(self, schedule: ISchedule) -> None` and raises `NotImplementedError` if it is not implemented; your override can be synchronous or asynchronous because the application invokes it through the container.
 
 Register tasks through the **`Schedule.command()`** facade or injected **`schedule.command()`** service. [See its signature, parameters, and complete CLI-argument example](/en/console/scheduler-execution#schedule-command).
 
-In `app/console/scheduler.py`:
+Add the declaration below to the existing `tasks()` method in `app/console/scheduler.py`, preserving its other tasks. If the application has no scheduler yet, this is the complete new module:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(self, schedule: ISchedule) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
-            schedule.command("reports:build", purpose="Build the daily report")
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"], purpose="Build the daily report")
             .coalesce()
             .misfireGraceTime(60)
             .maxInstances(1)
@@ -93,13 +153,15 @@ class Scheduler(BaseScheduler):
         )
 ```
 
-This runs `reports:build` daily at 02:30 in the application timezone (`app.timezone`, normally `APP_TIMEZONE`, default `UTC`). Its signature must exist in Reactor: naming a class or file is insufficient.
+The `args` list supplies the required period and output option exactly as on the CLI. `purpose` is an inspection label, not a command argument. This runs `docs:scheduled-report` daily at 02:30 in the application timezone (`app.timezone`, normally `APP_TIMEZONE`, default `UTC`). Its signature must exist in Reactor: naming a class or file is insufficient.
 
 Frequency methods such as `dailyAt()` are terminal and return `True`; preceding configuration methods return the same task. Set dates, listeners, and policies **before** selecting a frequency. The [frequency reference](/en/console/scheduler-frequencies) contains every method and examples.
 
-Keep the skeleton registration in `bootstrap/app.py`, or import your class and register it before `app.create()`:
+Inspect `bootstrap/app.py`: retain an existing `withScheduler(...)` registration and add the task to that class. Only if no agenda is registered, import the new class and add this line before the existing `app.create()`:
 
 ```python
+"""Configure the application scheduler example."""
+
 from app.console.scheduler import Scheduler
 
 # app is the Application instance configured by this bootstrap file.
@@ -111,8 +173,7 @@ app.withScheduler(Scheduler)
 ## 3. Inspect and run the agenda
 
 ```shell
-orionis schedule:list
-python -B reactor schedule:list
+uv run orionis schedule:list
 ```
 
 `schedule:list` builds the application scheduler, calls `tasks()`, and displays signatures, arguments, purposes, policies, dates, and schedule descriptions. It validates signatures and triggers without starting the clock or processing store entries.
@@ -120,33 +181,70 @@ python -B reactor schedule:list
 Keep this process running to execute the agenda:
 
 ```shell
-orionis schedule:work
-python -B reactor schedule:work
+uv run orionis schedule:work
 ```
 
 `schedule:work` loads the agenda, attaches listeners, starts the service, and waits for shutdown. The process must remain alive for tasks to run. `Ctrl+C` requests shutdown. Both commands support `-h`/`--help` and declare no additional command-specific arguments or options. Orionis does not include `schedule:run`.
 
+The daily report waits until its next 02:30; seeing no output immediately is expected. For a short, automatically stopped run with a result listener, use [the bounded command](/en/console/scheduler-execution#bounded-command-integration). Test the report command before leaving a recurring worker active.
+
+When changing a compiled bootstrap registration or configuration, rebuild it through your application's normal process. `uv run orionis optimize:clear` clears compiled metadata so normal bootstrap can read the new sources; `uv run orionis optimize` validates and compiles it again. Neither command starts scheduling.
+
 ## Dependencies in the agenda and each execution
 
-This module can replace `app/console/scheduler.py` while using the command above:
+The following complete minimal agenda illustrates both constructor and method injection. In an established agenda, merge these collaborators and the declaration into the existing class rather than replacing its tasks:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class ReportSchedulePolicy:
+    """Choose the report's local scheduling hour."""
+
     def hour(self) -> int:
+        """Return the configured reporting hour.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         return 2
 
 
 class ReportScheduleLabel:
+    """Supply the report's inspection label."""
+
     def purpose(self) -> str:
+        """Return the report label.
+
+        Returns
+        -------
+        str
+            Configured value for this application process.
+        """
         return "Daily reports"
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def __init__(self, policy: ReportSchedulePolicy) -> None:
+        """Initialize the required collaborators.
+
+        Parameters
+        ----------
+        policy : ReportSchedulePolicy
+            Collaborator choosing the local reporting hour.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.policy = policy
 
     async def tasks(
@@ -154,8 +252,22 @@ class Scheduler(BaseScheduler):
         schedule: ISchedule,
         labels: ReportScheduleLabel,
     ) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+        labels : ReportScheduleLabel
+            Collaborator supplying the inspection label.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
-            schedule.command("reports:build", purpose=labels.purpose())
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"], purpose=labels.purpose())
             .maxInstances(1)
             .dailyAt(self.policy.hour(), 30)
         )

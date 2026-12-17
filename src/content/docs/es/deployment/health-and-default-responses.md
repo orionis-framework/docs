@@ -1,72 +1,201 @@
 ---
 title: "Salud, errores y rutas predeterminadas"
-description: "Consulta la ruta de salud, publica un favicon, robots.txt y sitemap, y utiliza las respuestas de error predeterminadas."
+description: "El router registra favicon, robots.txt, sitemap.xml y la ruta de salud configurada por la aplicación. DefaultResponses renderiza páginas mediante IViewEngine, sirve un conjunto…"
 editUrl: true
 lastUpdated: false
 ---
 
-El router registra favicon, `robots.txt`, `sitemap.xml` y la ruta de salud configurada por la aplicación. `DefaultResponses` renderiza páginas mediante `IViewEngine`, sirve un conjunto cerrado de recursos del paquete y ofrece respuestas JSON cuando corresponde. No es un servidor estático para cualquier archivo del proyecto.
+Trabaja dentro de tu **aplicación existente**, con su bootstrap, rutas y servicios configurados. El router registra GET para `/favicon.ico`, `/robots.txt`, `/sitemap.xml` y la ruta de salud. `DefaultResponses` renderiza HTML mediante `IViewEngine`, construye JSON y sirve una lista cerrada de recursos del paquete; no publica cualquier archivo del proyecto.
 
 ## Comprobar disponibilidad
 
-La ruta de salud devuelve 200 en estado normal y 503 durante mantenimiento. `Accept: application/json` solicita JSON con un mensaje de estado; la representación HTML muestra la página correspondiente. Es una señal del estado de la aplicación, no una comprobación automática de cada base de datos, cola o dependencia externa.
+Comprueba el proceso por la ruta declarada en `app.withRouting(health="/up")`, desde otra consola:
 
-Con el servidor local en ejecución, consulta la ruta de salud configurada. En PowerShell usa `curl.exe` con los mismos argumentos.
+```shell
+uv run orionis serve --interface asgi --host 127.0.0.1 --port 8000 --no-reload
+```
 
 ```shell
 curl -i -H "Accept: application/json" http://127.0.0.1:8000/up
 ```
 
-Con el manejador integrado, la respuesta es HTTP 200 con `{"message":"Online Application"}`. En un proyecto local desechable, `reactor down` la cambia a HTTP 503 con `{"message":"Application in Maintenance"}`. Ejecuta `uv run python -B reactor down` y `uv run python -B reactor up` desde la raíz del mismo proyecto. Cada worker vuelve a consultar la marca de mantenimiento como máximo una vez cada 100 milisegundos. Una sonda debe comprobar el código de estado, que es independiente del idioma.
+El estado normal devuelve `200` y `{"message":"Online Application"}`. Durante mantenimiento devuelve `503` y `{"message":"Application in Maintenance"}`. Ambas respuestas añaden `Cache-Control: no-cache, no-store, must-revalidate`. Sin una preferencia JSON, renderiza la página HTML correspondiente. En Windows utiliza `curl.exe`; si restringiste `ALLOWED_HOSTS`, añade el `Host` público esperado.
 
-Un servicio que recibe una instancia de `IDefaultResponses` puede llamar a `await pages.health(request)` para obtener la misma respuesta negociada que ofrece la ruta de salud. Para los archivos del sitio, `await pages.favicon()`, `await pages.robotsTxt()` y `await pages.sitemapXml()` devuelven una respuesta de archivo si existe un candidato o un error HTTP si falta.
+La ruta devuelve el estado de mantenimiento de Orionis; **no comprueba automáticamente base de datos, cola, correo ni otros servicios**. Añade un endpoint de disponibilidad propio cuando el balanceador necesite validar dependencias, con sus timeouts y política de acceso. El proceso debe haber iniciado el flujo HTTP para responder, pero un `200` no verifica todos los componentes diferidos.
 
-### Publicar archivos para buscadores y un favicon
+Puedes cambiar el path en el registro de bootstrap existente. `None` o una cadena vacía conservan el fallback `/up`; no deshabilitan la ruta. No sustituyas tu bootstrap por otro ejemplo para cambiar este valor.
 
-Coloca los archivos en el directorio de almacenamiento público de la aplicación (`storage/app/public` por defecto). El router expone las siguientes rutas GET:
+Para una ventana de mantenimiento, desde la misma raíz y con la misma configuración:
 
-| Ruta | Archivo de la aplicación, en orden de búsqueda | Si falta |
-| --- | --- | --- |
-| `/favicon.ico` | `favicon.ico`, después `favicon.png` y por último `favicon.svg` | Utiliza el icono incluido en el paquete. |
-| `/robots.txt` | `robots.txt` | Utiliza el archivo robots del paquete. |
-| `/sitemap.xml` | `sitemap.xml` | Devuelve HTTP 404. |
+```shell
+uv run orionis down
+uv run orionis up
+```
 
-Para generar el sitemap a partir de los datos de tu aplicación, registra una acción GET en `/sitemap.xml`. Una ruta GET de la aplicación en cualquiera de estas tres direcciones sustituye a su manejador predeterminado.
+Son operaciones alternativas: ejecuta `down` al iniciar la ventana y `up` al finalizarla, no consecutivamente como preparación normal. Escriben el marcador `app.path("storage_framework") / "maintenance"`. Los workers que comparten ese directorio lo consultan con una caché de hasta 100 ms; no necesitan reiniciar para observarlo. Un marcador ilegible activa mantenimiento y una marca ausente/no reconocida vuelve a la configuración. No cierran conexiones ni cancelan trabajo ya iniciado. La ruta de salud sigue accesible y refleja el estado; los demás endpoints pasan por la política de mantenimiento.
 
 ## Presentar errores desde un servicio
 
-```python
-from orionis.http.default.contracts.responses import IDefaultResponses
+Añade este controlador en un archivo nuevo de tu aplicación:
 
-async def unavailable(pages: IDefaultResponses):
-    return await pages.error(
-        503, {"message": "Catalog temporarily unavailable"},
-        expects_json=True, headers={"Retry-After": "30"},
-    )
+```python title="app/http/controllers/deployment_pages_controller.py"
+"""Present an application-owned service-unavailable response."""
+
+from orionis.http import HTMLResponse, JSONResponse
+from orionis.http.default.responses import DefaultResponses
+
+
+class DeploymentPagesController:
+    """Present a public error without exposing internal diagnostics."""
+
+    async def unavailable(self, pages: DefaultResponses) -> HTMLResponse | JSONResponse:
+        """
+        Return a temporary service-unavailable response.
+
+        Parameters
+        ----------
+        pages : DefaultResponses
+            Concrete response service resolved by the existing application.
+
+        Returns
+        -------
+        HTMLResponse | JSONResponse
+            JSON response with a retry interval and a noncacheable policy.
+        """
+        return await pages.error(
+            503,
+            {"message": "Catalog temporarily unavailable"},
+            expects_json=True,
+            headers={"Retry-After": "30"},
+        )
 ```
 
-Tras el arranque, importa `DefaultResponses` de `orionis.http.default.responses` y llama a `await unavailable(await app.build(DefaultResponses))`. El núcleo HTTP construye la misma clase concreta. Para inyectar `IDefaultResponses` por tipo, registra el enlace en un proveedor de la aplicación. `error` acepta estado entero/`HTTPStatus` entre 100 y 599 y contenido texto o diccionario. HTML escapa la descripción; JSON conserva los valores. El ejemplo devuelve tanto `Retry-After: 30` como `Cache-Control: no-cache, no-store, must-revalidate`. El servicio añade esa política cuando falta `Cache-Control` y conserva el valor que proporcione el llamador.
+Usa la clase concreta `DefaultResponses`, que el contenedor puede construir. **`IDefaultResponses` no está registrado automáticamente**; si prefieres ese contrato, declara su binding explícito en el proveedor existente. No des por hecho que la instancia construida para tu controlador sea el objeto interno que utiliza el kernel.
 
-Las páginas de excepción contienen traceback y contexto y pueden incluir un enlace de asistencia que codifica parte del diagnóstico en una URL. Revisa qué información muestra tu manejador y configura debug para el entorno. El método `exception()` no constituye por sí solo una frontera de autorización para ver detalles.
+Añade esta ruta al archivo API que ya registra tu bootstrap, conservando sus imports y rutas actuales:
 
-El servicio de respuestas predeterminadas también aporta dos operaciones que usa el kernel. `pages.asset(path)` recibe el nombre exacto de un recurso, relativo al prefijo reservado del framework, y devuelve un `FileResponse` si el archivo pertenece a la lista permitida y está presente. Si el nombre es desconocido o falta el archivo, devuelve una respuesta 404. `await pages.dump(content)` envuelve el fragmento HTML ya escapado por `VarDumper.toHtml()` en una página de diagnóstico con `Cache-Control: no-store`. El renderizador confía en ese fragmento. El kernel comprueba el modo debug antes de invocarlo.
+```python title="routes/api.py"
+"""Register the temporary public-error demonstration route."""
+
+from orionis.support.facades import Route
+from app.http.controllers.deployment_pages_controller import DeploymentPagesController
+
+Route.get(
+    "/_deployment/unavailable",
+    [DeploymentPagesController, "unavailable"],
+).public()
+```
+
+```shell
+curl -i http://127.0.0.1:8000/_deployment/unavailable
+```
+
+Debe devolver `503`, el mensaje público, `Retry-After: 30` y una política `Cache-Control` no almacenable. `.public()` evita las capas de sesión/CSRF/identidad del perfil, pero conserva las políticas globales y el middleware explícito. Es una demostración de respuesta de error, no un endpoint de salud para el balanceador. Retira esta ruta cuando termine la comprobación.
+
+`error(status_code, content, *, expects_json, headers=None)` acepta un estado entero/`HTTPStatus` entre 100 y 599. Un texto JSON se convierte en `{"message": texto}`; un diccionario conserva sus campos. HTML escapa la descripción. Una política `Cache-Control` explícita prevalece; si falta, se añade la política general sin caché. No incluyas secretos ni tracebacks en un mensaje público.
+
+Guarda este módulo para validar los contratos sin iniciar otra aplicación ni otro loop:
+
+```python title="tests/deployment_docs/test_default_pages.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Check default responses through the existing application container."""
+
+import json
+from orionis.foundation.contracts.application import IApplication
+from orionis.http.default.responses import DefaultResponses
+from orionis.test import TestCase
+from app.http.controllers.deployment_pages_controller import DeploymentPagesController
+
+
+class TestDefaultPages(TestCase):
+    """Check public errors without starting another application."""
+
+    async def testUnavailable(self, app: IApplication) -> None:
+        """
+        Resolve the controller and validate its response contract.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native test runner.
+
+        Returns
+        -------
+        None
+            Complete status, payload and header assertions.
+        """
+        controller = await app.make(DeploymentPagesController)
+        response = await app.call(controller, "unavailable")
+        self.assertEqual(response.getStatusCode(), 503)
+        self.assertEqual(json.loads(response.getBody()), {
+            "message": "Catalog temporarily unavailable",
+        })
+        self.assertEqual(response.getHeader("retry-after"), ["30"])
+        self.assertIn("no-store", ",".join(response.getHeader("cache-control") or []))
+
+    async def testExplicitCachePolicy(self, pages: DefaultResponses) -> None:
+        """
+        Preserve an explicitly supplied response cache policy.
+
+        Parameters
+        ----------
+        pages : DefaultResponses
+            Concrete service resolved through application dependency injection.
+
+        Returns
+        -------
+        None
+            Complete the header assertion.
+        """
+        response = await pages.error(
+            404,
+            "Missing",
+            expects_json=True,
+            headers={"Cache-Control": "private, max-age=10"},
+        )
+        self.assertEqual(response.getHeader("cache-control"), ["private, max-age=10"])
+
+    def testAssetAllowlist(self, pages: DefaultResponses) -> None:
+        """
+        Reject an arbitrary path outside the packaged asset allowlist.
+
+        Parameters
+        ----------
+        pages : DefaultResponses
+            Concrete service resolved through application dependency injection.
+
+        Returns
+        -------
+        None
+            Complete the missing-resource assertion.
+        """
+        response = pages.asset("../../../.env")
+        self.assertEqual(response.getStatusCode(), 404)
+```
+
+```shell
+uv run orionis tests --start-dir tests/deployment_docs/test_default_pages.py --no-panel --verbosity 1
+```
+
+Debe registrar **tres casos aprobados**. El CLI usa la aplicación y resuelve el controlador/servicio; esta prueba no abre un socket HTTP. Si tu proyecto registra su propio comando `tests`, utiliza `uv run orionis test` con los mismos argumentos. Consulta [Pruebas](/es/testing).
 
 ## Personalizar autenticación opcional
 
-`Route.auth()` registra GET/POST de login, registro y recuperación; GET de verificación de email y POST de logout. Logout exige identidad de sesión. Las páginas para invitados usan `GuestMiddleware`; la verificación admite el enlace desde un navegador ya autenticado. El pipeline web proporciona sesión y CSRF.
+Los formularios de autenticación son una funcionalidad opcional de la aplicación y no un requisito para publicar HTTP. Si la aplicación los utiliza, conserva su `Route.auth()` en el archivo web ya registrado. No lo añadas una segunda vez durante el despliegue.
 
-```python
-from orionis.support.facades import Route
-
-Route.auth()
-```
-
-Registra el helper una vez en `routes/web.py`. Para sustituir un controlador, pasa `login_controller`, `register_controller` o `forgot_password_controller`. El registro predeterminado utiliza `app.models.user.User`, plantillas de la aplicación, hashing y envío de correo. Consulta [los nombres de ruta y las acciones esperadas](/es/authentication/account-recovery). El perfil y el formulario de cambio de contraseña de un usuario autenticado requieren [sus propias rutas web](/es/authentication/session-authentication#cambiar-la-contraseña-de-un-usuario-autenticado).
+El perfil web aporta sesión y CSRF. Login, registro y recuperación utilizan middleware para invitados; logout exige identidad de sesión y la verificación admite el enlace desde un navegador autenticado. El registro resuelve el modelo configurado en `auth.identity.model`; no está fijado a `app.models.user.User`. Los controladores predeterminados necesitan también vistas, hashing, correo, tablas y política de verificación compatibles. Sigue [identidad y sesión](/es/authentication/session-authentication) y [recuperación de cuentas](/es/authentication/account-recovery) para una integración completa, no una declaración aislada de rutas.
 
 ## Cachés y cambios de archivos
 
-El reloj de las páginas HTML integradas muestra la zona horaria de la aplicación. Si cambia el nombre de la aplicación, el idioma o la zona horaria, el servicio invalida el HTML en caché de los estados disponible y en mantenimiento. Las respuestas JSON de salud indican el estado independientemente del reloj HTML.
+| Ruta | Candidato de la aplicación | Fallback |
+| --- | --- | --- |
+| `/favicon.ico` | `favicon.ico`, `favicon.png`, `favicon.svg`, en ese orden. | Favicon del paquete. |
+| `/robots.txt` | `robots.txt`. | Archivo del paquete. |
+| `/sitemap.xml` | `sitemap.xml`. | HTML 404; no se genera un mapa de rutas de negocio. |
 
-Reinicia los workers después de añadir o reemplazar candidatos públicos para que seleccionen el favicon, robots o sitemap esperado. Editar el contenido de un archivo ya seleccionado se refleja en lecturas posteriores. Las páginas de error y excepción se renderizan por petición; no reutilizan el error de otra solicitud. Comprueba la URL de salud configurada por tu aplicación antes de establecer sondas en el balanceador.
+Estos candidatos se buscan en `app.path("storage_app_public")`, normalmente `storage/app/public`, mediante el servicio de directorios. Esa ruta no cambia automáticamente al modificar el disco `public` de `config/filesystems.py`: mantén ambas configuraciones coherentes si personalizas el almacenamiento. Declarar GET de favicon, robots o sitemap en las rutas de aplicación reemplaza sus handlers predeterminados.
 
-Continúa con [recuperación de cuentas](/es/authentication/account-recovery) para conocer los requisitos de las páginas de autenticación.
+El servicio conserva el path elegido mientras exista. Cambiar su contenido se observa en lecturas posteriores; eliminarlo provoca una nueva selección. Al añadir un candidato de mayor prioridad, reinicia los workers para que lo seleccionen. El montaje `/static` es responsabilidad de Granian y es distinto de estos handlers y de `/_orionis/assets/`, que solo admite archivos internos de una lista cerrada. Un archivo publicado por Granian no atraviesa el middleware de las rutas.
+
+El HTML de salud se almacena por estado en la instancia y se invalida al cambiar nombre, locale o zona horaria de la aplicación. Las páginas de error y excepción se renderizan por petición. `exception()` puede incluir traceback, contexto y un enlace de asistencia que codifica diagnósticos: no es una frontera de autorización. Mantén `APP_DEBUG=bool:false` y una [política de excepciones](/es/exceptions) adecuada en producción.

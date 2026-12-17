@@ -21,13 +21,15 @@ The scheduler maintains task definitions and their next run times. Configure tha
 | `coalesce: bool` | `TASKS_COALESCE` | `True`. Collapses multiple pending overdue runs into one. |
 | `misfire_grace_time: int \| None` | `TASKS_MISFIRE_GRACE_TIME` | `30`. Allowed lateness in seconds; positive integer or `None` for no lateness limit. |
 | `replace_existing: bool` | `TASKS_REPLACE_EXISTING` | `True`. Replaces persisted definitions sharing a signature at startup. |
-| `jitter: int` | `TASKS_JITTER` | `0`. Nonnegative maximum delay in seconds for schedules that support jitter. |
+| `jitter: int` | `TASKS_JITTER` | `0`. Default jitter cap in seconds for compatible triggers; nonnegative integer. Per-task settings take precedence. |
 
 Python configuration requires actual booleans; general integer settings reject `bool`. Unknown drivers, a selected store set to `None`, a maximum below one, and a nonpositive grace time raise `ValueError`; incompatible types raise `TypeError`.
 
 ### Actual jitter behavior
 
-For a compatible frequency, `Schedule.info()` reports the configured jitter as `random_delay` and `Schedule.boot()` registers the job with that limit on its trigger. For example, `TASKS_JITTER=13` gives `dailyAt(2, 30)` a delay of up to 13 seconds. A task’s own `randomDelay()` sample overrides the global limit, including a sample of zero. Exact schedules use zero jitter. [Supported frequencies](/en/console/scheduler-frequencies#bounds-and-jitter) · [`randomDelay()`](/en/console/scheduler-frequencies#task-randomdelay)
+When loading task entities, the service applies `TASKS_JITTER` to compatible triggers unless the task has its own `.randomDelay(...)`. `randomDelay(0)` explicitly disables inherited jitter. The per-task method first samples a cap from zero through its argument; the trigger then samples a delay up to that cap for each run.
+
+Exact selectors (`onceAt`, `everySeconds` and its wrappers, `everyMinuteAt`, `everyMinutesAt` and its wrappers, `hourlyAt`, `everyHoursAt` and its wrappers) ignore global jitter and reject a positive per-task sampled cap. Use `every(seconds=...)` when elapsed-second work should permit jitter. Set modifiers before the terminal selector. [The frequency reference](/en/console/scheduler-frequencies#task-randomdelay) explains the options.
 
 ### Stores and driver enumeration
 
@@ -39,6 +41,8 @@ For a compatible frequency, `Schedule.info()` reports the configured jitter as `
 `Drivers` exposes `MEMORY = "memory"`, `REDIS = "redis"`, and `DATABASE = "database"`. Individual entity `driver` fields require their exact name. The service has no custom driver registration mechanism.
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.foundation.config.scheduler import (
     Database,
     Drivers,
@@ -99,11 +103,10 @@ TASKS_REPLACE_EXISTING=True
 
 The `sqlite` connection must exist in [Database configuration](/en/database/configuration). The store uses its credentials and engine options but creates a **separate synchronous SQL connection engine**. It does not share an async connection or request transaction. With SQLite `:memory:`, that engine has its own in-memory database; it is not durable storage and does not automatically share another connection's data.
 
-On startup, the store creates its table if necessary. you can prepare it before starting the scheduler with either alternative:
+A database-backed scheduler can create its native table at startup. If your deployment needs to prepare it first, review the selected connection and table in the existing configuration, then run:
 
 ```shell
-orionis schedule:migrate
-python -B reactor schedule:migrate
+uv run orionis schedule:migrate
 ```
 
 [`schedule:migrate`](/en/database/commands#schedule-migrate) uses the configured `scheduler.stores.database` even when `TASKS_STORE` selects memory or Redis. It creates APScheduler's native table and indexes without starting tasks, preserves existing jobs, and closes its temporary engine. It accepts no `--database`; select the connection with `DB_TASK_CONNECTION`. `DB_TASK_TABLE` is used directly, without the Orionis SQL connection prefix. The command does not import application migrations, write migration history, or update incompatible tables.
@@ -112,7 +115,7 @@ Its integrated implementation uses:
 
 | Column | Stored information |
 |---|---|
-| `id` | Command signature, primary key up to 191 characters. |
+| `id` | Command signature, native APScheduler string primary key (up to 191 characters). |
 | `next_run_time` | Indexed next-run timestamp; `NULL` when paused. |
 | `job_state` | Serialized job state: executor reference, trigger, arguments, and policies. |
 
@@ -130,14 +133,7 @@ The scheduler components, SQL access, and Redis client are already Orionis depen
 | `oracle` | `oracledb` | `orionis[oracle]` |
 | `sqlserver` | `pyodbc` | `orionis[sqlserver]`; also requires the system ODBC driver. |
 
-Install optional packages through the project's selector:
-
-```shell
-orionis packages
-python -B reactor packages
-```
-
-Select the extra for the engine you use; [Database drivers](/en/database/drivers) explains their requirements. Redshift is explicitly rejected because this store requires enforced unique keys and indexes. Oracle receives a dialect-specific precision adjustment for `next_run_time`.
+If the required synchronous client is absent, the store reports a dependency error. Keep dependency changes separate from configuring schedules; [Database drivers](/en/database/drivers) explains their requirements. Redshift is explicitly rejected because this store requires enforced unique keys and indexes. Oracle receives a dialect-specific precision adjustment for `next_run_time`.
 
 ## Redis
 
@@ -166,6 +162,8 @@ A reachable Redis server is required. Another Python client installation is unne
 
 This store uses the **synchronous** Redis client. Its two keys belong to the scheduler, separately from queue Redis prefixes and Cache keys. Use dedicated keys for independent agendas. Public configuration does not expose username, TLS, cluster, or a connection URL; adding such fields to these entities does not apply them.
 
+Before changing the store, connection, table, or Redis keys, plan the cutover with the application owner. Changing these settings selects a different agenda; it does not move existing records. Keep existing `.env` values and the rest of `BootstrapScheduler` when adding a setting. After compiled configuration changes, use the application's normal rebuild procedure and restart the scheduler worker.
+
 ## Recovery after restart
 
 The implementation persists an importable reference to the framework executor, passing a **command signature and argument list**. Reactor resolves the command and dependencies again at execution time. It does not persist the container, a command object, a request scope, or Python event listeners.
@@ -182,7 +180,7 @@ With `replace_existing=False`, an already-persisted signature can raise `Conflic
 
 <a id="store-construction"></a>
 
-`ScheduleStore(app: IApplication, db_manager: IConnectionManager) -> None` implements `IScheduleStore`. Its provider registers a singleton; construction validates `app.config("scheduler")`. The following synchronous methods create store objects; they do not start a clock or dispatch commands.
+`ScheduleStore(app: IApplication, db_manager: IConnectionManager) -> None` implements `IScheduleStore`. Its provider registers a singleton; construction validates `app.config("scheduler")`. The synchronous `database()` and `redis()` methods create store objects; `async migrate()` prepares the configured SQL table without starting a clock or dispatching commands.
 
 <a id="store-store"></a>
 
@@ -208,18 +206,34 @@ Returns the scheduler’s SQL storage object built from the selected connection,
 
 Returns an uncached scheduler Redis storage object using the configured task and run-time keys, host, port, database, and password. `redis=None` raises `RuntimeError`; connection errors can surface later when Redis is accessed.
 
-Inspect configuration through injection without constructing extra stores:
+Save this complete command as `app/console/commands/scheduler_settings_command.py` and run `uv run orionis scheduler:settings`. It inspects existing configuration through injection without constructing extra stores:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseCommand
 from orionis.console.contracts.store import IScheduleStore
 
 
 class SchedulerSettingsCommand(BaseCommand):
+    """Print the existing scheduler store and policies."""
+
     signature = "scheduler:settings"
     description = "Show scheduler settings."
 
     async def handle(self, stores: IScheduleStore) -> int:
+        """Run the command and report its status.
+
+        Parameters
+        ----------
+        stores : IScheduleStore
+            Validated scheduler configuration supplied by the container.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         self.writeLine(f"Store: {stores.store}")
         self.writeLine(f"Max instances: {stores.config.max_instances}")
         self.writeLine(f"Replace existing: {stores.config.replace_existing}")
@@ -227,3 +241,7 @@ class SchedulerSettingsCommand(BaseCommand):
 ```
 
 Normally leave store creation and closing to `Schedule`. Calling `database()` or `redis()` directly is an integration API, not a prerequisite for using the agenda.
+
+### `async migrate() -> None`
+
+Creates the configured SQL job table and its indexes if absent, on a worker thread, then closes the temporary engine. Existing job records remain. The public `uv run orionis schedule:migrate` command uses this method and returns `0` on success or `1` for reported configuration/database errors. This is schema preparation, not migration of schedules between stores.

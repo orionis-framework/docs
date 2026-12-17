@@ -5,9 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
+Estos ejemplos operativos se ejecutan únicamente sobre una conexión de aprendizaje propia, aquí `docs_database`, registrada en la aplicación actual. Antes de un comando que ejecute migraciones o seeders, inspecciona todos los archivos descubiertos y sus conexiones explícitas: seleccionar un destino no filtra archivos ni limita un `DB.connection(...)` escrito dentro de ellos. Los comandos de reversión/borrado son referencias opcionales para recursos descartables propios, no pasos del recorrido inicial. Conserva las migraciones y datos de negocio.
+
+Trabaja desde la raíz de tu aplicación existente y conserva su entorno, conexión y esquema actuales. La [introducción](/es/database) muestra cómo consultar desde un servicio. Los módulos completos de comprobación usan datos sintéticos propios y son opcionales; no se requiere preparar la conexión SQLite del ejemplo para leer esta referencia. Las declaraciones de esquema no ejecutan SQL hasta llamar a una operación de migración o Schema.
+
 Esta referencia reúne los comandos de inspección, generación, migración, carga de datos y limpieza de Database. Ejecútalos desde la raíz del proyecto, con el entorno Python y la conexión configurados.
 
-Cada par de ejemplos muestra **dos alternativas**: `orionis` y `python -B reactor`. Ejecuta una de ellas. Si utilizas uv para administrar el entorno, puedes anteponer `uv run` al comando Python.
+Utiliza **`uv run orionis ...`** desde la raíz del proyecto para seleccionar la CLI instalada en su entorno. Los ejemplos muestran invocaciones individuales, no pares que debas repetir.
+
+Los cambios DDL y datos iniciales pertenecen al proceso de evolución controlada de tu aplicación, no a cada petición HTTP. Conserva sus archivos e historial aplicados. Los ejemplos `demo_*` son opcionales y se ejecutan solo sobre su conexión de comprobación; crea una migración o seeder nuevo únicamente cuando tu dominio realmente lo requiera. Antes de cualquier comando que aplique pendientes, inspecciona su alcance: no ejecuta solo el archivo visible en esta página.
+
+## Primera secuencia de inspección
+
+Después de la [migración de productos](/es/database/migrations#demo-products-migration), ejecuta:
+
+```shell
+uv run orionis db:show --database docs_database
+uv run orionis db:table demo_products --database docs_database
+uv run orionis migrate:status --database docs_database
+```
+
+El primero identifica la conexión elegida y su catálogo. El segundo inspecciona la tabla real de tres columnas y cuenta sus filas. El último muestra los stems y lotes descubiertos. No necesitas un cliente SQL gráfico. Los cambios y la inspección requieren permisos para sus operaciones reales; instalar un driver opcional no prueba que la conexión sea utilizable.
 
 ## Opciones comunes y selección de conexión
 
@@ -21,8 +39,7 @@ Los generadores `make:*` no admiten `--database`: crean archivos y utilizan las 
 Para consultar una ayuda concreta:
 
 ```bash
-orionis db:show --help
-python -B reactor db:show --help
+uv run orionis db:show --help
 ```
 
 ## Elegir el comando
@@ -67,13 +84,14 @@ Crea las siete tablas internas de autenticación y autorización desde las defin
 | Tokens personales | `auth.tokens.table` (`AUTH_TOKEN_TABLE`, predeterminado `personal_access_tokens`). |
 | Recuperación de contraseñas | `auth.passwords.table` (`AUTH_PASSWORD_RESET_TABLE`, predeterminado `password_reset_tokens`). |
 
+Cuando JWT está habilitado **y** existe `auth.jwt.private_key`, prepara además `auth.jwt.families_table` y `auth.jwt.refresh_table` en `auth.jwt.connection`, o en la predeterminada cuando se omite. Un verificador sin clave privada no crea tablas de renovación. No se crea una tabla de JWT de acceso ni una lista de revocación. Las colisiones de nombres se comprueban por conexión antes de crear tablas; los esquemas existentes no se actualizan. Consulta [almacenamiento JWT](/es/authentication/jwt).
+
 Requiere restricciones de unicidad efectivas. Los nombres configurados de tokens y recuperación deben ser distintos entre sí y de las tablas de autorización, sin distinguir mayúsculas; una colisión devuelve `1` antes de crear tablas. El comando conserva los datos existentes y no ejecuta `ALTER` para adaptar esquemas incompatibles.
 
 La identidad (`users` y su modelo), las migraciones de negocio, los nombres de roles y permisos, sus asignaciones y las policies siguen en la aplicación. Este comando prepara sus tablas técnicas; no crea cuentas, concede privilegios, ejecuta seeders ni escribe historial de migraciones.
 
 ```shell
-orionis auth:migrate
-python -B reactor auth:migrate
+uv run orionis auth:migrate
 ```
 
 En una base nueva, ejecuta `migrate`, luego `auth:migrate` y finalmente `seed`. Para una aplicación existente, conserva las migraciones aplicadas y sus schemas; consulta la [guía de almacenamiento de autenticación](/es/database/migrations#authentication-storage).
@@ -85,8 +103,7 @@ En una base nueva, ejecuta `migrate`, luego `auth:migrate` y finalmente `seed`. 
 Crea las tablas de entradas y locks de `cache.stores.database`: `DB_CACHE_TABLE` y `DB_CACHE_LOCK_TABLE`, usando `DB_CACHE_CONNECTION` y su prefijo de tablas. El store de base de datos debe estar configurado aunque `CACHE_STORE` seleccione otro backend. Consulta [cache SQL](/es/cache/stores-and-drivers#driver-database).
 
 ```shell
-orionis cache:migrate
-python -B reactor cache:migrate
+uv run orionis cache:migrate
 ```
 
 <a id="queue-migrate"></a>
@@ -96,8 +113,7 @@ python -B reactor cache:migrate
 El comando existente prepara cada conexión de colas con driver `database` y el repositorio central `queue.failed`, incluidos los prefijos de sus tablas SQL. `QUEUE_DB_CONNECTION` selecciona la conexión SQL de la cola de base de datos estándar; `QUEUE_FAILED_DB_CONNECTION`, el almacenamiento de fallos. Funciona también con `QUEUE_CONNECTION=sync` o `redis`, sin abrir clientes Redis, crear drivers de colas ni arrancar consumidores. Consulta [preparación de colas](/es/queues/drivers-and-configuration#command-migrate).
 
 ```shell
-orionis queue:migrate
-python -B reactor queue:migrate
+uv run orionis queue:migrate
 ```
 
 <a id="schedule-migrate"></a>
@@ -107,8 +123,7 @@ python -B reactor queue:migrate
 Crea la tabla e índices nativos de APScheduler mediante `scheduler.stores.database`, `DB_TASK_CONNECTION` y `DB_TASK_TABLE`. Utiliza directamente el nombre de tabla configurado, sin el prefijo de conexión de Orionis. El store de base de datos debe existir aunque `TASKS_STORE` seleccione memoria o Redis. Cierra su engine síncrono temporal al terminar la preparación, sin arrancar el scheduler ni ejecutar tareas. Consulta [almacenamiento del scheduler](/es/console/scheduler-configuration#config-database).
 
 ```shell
-orionis schedule:migrate
-python -B reactor schedule:migrate
+uv run orionis schedule:migrate
 ```
 
 <a id="session-migrate"></a>
@@ -118,8 +133,7 @@ python -B reactor schedule:migrate
 Crea `session.table` (`SESSION_DB_TABLE`, predeterminado `sessions`) usando `session.connection` (`SESSION_DB_CONNECTION`) y su prefijo SQL. Una conexión omitida selecciona la predeterminada. Funciona también cuando `SESSION_DRIVER` utiliza otro store y conserva las sesiones existentes. Consulta [sesiones SQL](/es/sessions/stores-and-concurrency).
 
 ```shell
-orionis session:migrate
-python -B reactor session:migrate
+uv run orionis session:migrate
 ```
 
 <a id="db-show"></a>
@@ -140,13 +154,11 @@ Muestra un resumen de la conexión y las tablas visibles. Úsalo para confirmar 
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis db:show
-python -B reactor db:show
+uv run orionis db:show --database docs_database
 ```
 
 ```bash
-orionis db:show --database sqlite --counts --views
-python -B reactor db:show --database sqlite --counts --views
+uv run orionis db:show --database docs_database --counts --views
 ```
 
 La primera tabla muestra Connection, Driver, Database, Size, Open connections, Tables, Views y Materialized views. Después aparecen los nombres y tamaños de las tablas; `--counts` añade Rows. Sin `--views` igualmente se muestran los **totales** de vistas en el resumen, pero no su listado.
@@ -170,8 +182,7 @@ Inspecciona una tabla física existente: conexión, nombre resuelto, cantidad de
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis db:table products --database sqlite
-python -B reactor db:table products --database sqlite
+uv run orionis db:table products --database docs_database
 ```
 
 Las columnas muestran nombre, tipo, nullable, default y si forman parte de la clave primaria. Los índices incluyen nombre, columnas, unicidad y marca de PK; las claves externas incluyen columna, referencia y ON DELETE. Si no hay índices o claves externas, aparece un mensaje específico.
@@ -199,8 +210,7 @@ Elimina los objetos de usuario descubiertos en la conexión seleccionada. Sirve 
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis db:wipe --database sqlite
-python -B reactor db:wipe --database sqlite
+uv run orionis db:wipe --database docs_database
 ```
 
 :::caution[Eliminación de objetos y datos]
@@ -212,7 +222,7 @@ Sin `--force`, pide confirmación con respuesta predeterminada **no**. Rechazarl
 Para una automatización que deliberadamente deba vaciar **esa conexión**, la forma no interactiva es:
 
 ```bash
-python -B reactor db:wipe --database sqlite --force
+uv run orionis db:wipe --database docs_database --force
 ```
 
 `--force` no valida el entorno ni garantiza rollback; sólo omite la pregunta. El comando no contiene una protección adicional basada en `APP_ENV`. El catálogo visible y los permisos del usuario de base de datos determinan qué objetos puede descubrir y eliminar. La operación no está limitada al prefijo de tablas del framework.
@@ -245,8 +255,7 @@ Ejecuta los seeders pendientes, en el orden de descubrimiento. Usa este comando 
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis db:seed --database sqlite
-python -B reactor db:seed --database sqlite
+uv run orionis db:seed --database docs_database
 ```
 
 Es un alias de `seed`, con las mismas opciones y comportamiento. Cada seeder completado queda registrado en `seeders`; ejecutarlo de nuevo no repite los ya registrados. Muestra progreso por archivo o un mensaje indicando que no hay pendientes.
@@ -270,8 +279,7 @@ Genera el archivo de una migración con métodos async up() y down() vacíos. No
 También acepta `--help`/`-h`.
 
 ```bash
-orionis make:database-migration create_products
-python -B reactor make:database-migration create_products
+uv run orionis make:database-migration create_products
 ```
 
 Con las rutas predeterminadas crea `database/migrations/m<YYYYmmddHHMMSS>_create_products.py`, con clase `CreateProducts`. La marca temporal usa la zona horaria de la aplicación; no se introduce literalmente `<YYYYmmddHHMMSS>` en el comando.
@@ -295,8 +303,7 @@ Genera una definición de esquema reutilizable para una tabla. Es un archivo Pyt
 También acepta `--help`/`-h`.
 
 ```bash
-orionis make:database-schema products
-python -B reactor make:database-schema products
+uv run orionis make:database-schema products
 ```
 
 Con las rutas predeterminadas genera `database/schemas/products_schema.py`. También admite subdirectorios, como `catalog/products`. el stub contiene una constante de módulo, sin clase contenedora:
@@ -327,11 +334,10 @@ Genera un seeder con async run() vacío para definir datos iniciales. No lo ejec
 También acepta `--help`/`-h`.
 
 ```bash
-orionis make:database-seeder initial_products
-python -B reactor make:database-seeder initial_products
+uv run orionis make:database-seeder initial_products
 ```
 
-Con las rutas predeterminadas crea `database/seeders/initial_products_seeder.py` y `InitialProductsSeeder`. Admite nombres con subdirectorios, por ejemplo `catalog/initial_products`.
+Con las rutas predeterminadas crea un archivo como `database/seeders/s20261022090000_initial_products_seeder.py` con la clase `InitialProductsSeeder`. El prefijo registra la fecha y hora de creación en la zona horaria de la aplicación. Admite nombres con subdirectorios, por ejemplo `catalog/initial_products`.
 
 Completa `run()` y ejecuta `db:seed` cuando las tablas existan. Sólo admite `name` y ayuda; no incorpora flags para modelo, sobrescritura ni cantidad. Consulta [Seeders](/es/database/seeders).
 
@@ -353,18 +359,17 @@ Genera una factory para un modelo existente. El archivo permite definir atributo
 También acepta `--help`/`-h`.
 
 ```bash
-orionis make:factory ProductFactory --model Product
-python -B reactor make:factory ProductFactory --model Product
+uv run orionis make:factory ProductFactory --model Product
 ```
 
 ```bash
-orionis make:factory catalog/ProductFactory --model catalog/Product
-python -B reactor make:factory catalog/ProductFactory --model catalog/Product
+uv run orionis make:factory catalog/ProductFactory --model catalog/Product
 ```
 
 El primer ejemplo crea `database/factories/product_factory.py`, clase `ProductFactory`, e import de `app.models.product.Product`. El segundo utiliza las carpetas `catalog` correspondientes. Los destinos se resuelven mediante las rutas configuradas `database_factories` y `app_models`.
 
 El generador no comprueba que exista el módulo del modelo: un nombre sintácticamente válido puede crear un import que falle después si falta ese archivo. El stub incluye `model = Product` y `definition()` síncrono que devuelve `{}`. Debes completar los atributos: el comando no genera el modelo ni crea su tabla, ni acepta `--count` o `--force`. Para construir o persistir datos utiliza después `make()`/`create()` en código; consulta [Factories](/es/orm/factories).
+
 
 ## `migrate`
 
@@ -381,13 +386,11 @@ Aplica todas las migraciones pendientes en la conexión seleccionada. Es el coma
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis migrate --database sqlite
-python -B reactor migrate --database sqlite
+uv run orionis migrate --database docs_database
 ```
 
 ```bash
-orionis migrate --database sqlite --seed
-python -B reactor migrate --database sqlite --seed
+uv run orionis migrate --database docs_database --seed
 ```
 
 Las migraciones pendientes de una ejecución comparten un batch; cada archivo utiliza su propia transacción. El CLI muestra líneas RUNNING/DONE/FAIL con tiempos o indica que no hay pendientes.
@@ -407,8 +410,7 @@ Muestra cada migración descubierta, si ya fue aplicada y su lote. Úsalo para c
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis migrate:status --database sqlite
-python -B reactor migrate:status --database sqlite
+uv run orionis migrate:status --database docs_database
 ```
 
 La tabla contiene Migration, Status (`Ran` o `Pending`) y Batch (`-` si está pendiente). Si no descubre archivos, muestra un mensaje específico.
@@ -432,13 +434,11 @@ Revierte los últimos lotes de migraciones aplicadas mediante sus métodos down(
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis migrate:rollback --database sqlite
-python -B reactor migrate:rollback --database sqlite
+uv run orionis migrate:rollback --database docs_database
 ```
 
 ```bash
-orionis migrate:rollback --database sqlite --step 2
-python -B reactor migrate:rollback --database sqlite --step 2
+uv run orionis migrate:rollback --database docs_database --step 2
 ```
 
 `--step` cuenta **lotes, no archivos**. Si N supera la cantidad disponible, selecciona todos los lotes disponibles. Se revierte en orden inverso de aplicación, con una transacción por archivo. Un número no positivo se rechaza; un fallo detiene el proceso y las reversiones ya confirmadas no se deshacen como un único conjunto.
@@ -458,8 +458,7 @@ Revierte todas las migraciones registradas como aplicadas en la conexión. Utili
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis migrate:reset --database sqlite
-python -B reactor migrate:reset --database sqlite
+uv run orionis migrate:reset --database docs_database
 ```
 
 No aplica migraciones después de revertirlas. No elimina por catálogo las tablas ajenas al historial; un `down()` puede ejecutar operaciones propias, por lo que su implementación determina qué objetos desaparecen. Cuando revierte la última aplicada elimina la tabla de historial de seeders. La tabla migrations permanece vacía. Si no había migraciones aplicadas, no hace esa limpieza adicional.
@@ -483,13 +482,11 @@ Revierte las migraciones seleccionadas y después aplica todas las pendientes. �
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis migrate:refresh --database sqlite
-python -B reactor migrate:refresh --database sqlite
+uv run orionis migrate:refresh --database docs_database
 ```
 
 ```bash
-orionis migrate:refresh --database sqlite --step 1
-python -B reactor migrate:refresh --database sqlite --step 1
+uv run orionis migrate:refresh --database docs_database --step 1
 ```
 
 La fase de aplicación no se limita a los archivos recién revertidos: ejecuta todas las migraciones que estén pendientes en ese momento. No existe una transacción global que envuelva ambas fases. No acepta `--seed`; para poblar después utiliza `db:seed`.
@@ -509,8 +506,7 @@ Revierte todas las migraciones aplicadas, elimina las tablas de historial de mig
 También acepta `--database`/`-d` y `--help`/`-h`.
 
 ```bash
-orionis migrate:fresh --database sqlite
-python -B reactor migrate:fresh --database sqlite
+uv run orionis migrate:fresh --database docs_database
 ```
 
 La nueva ejecución comienza el historial de migraciones en batch 1. **No equivale a `db:wipe`**: usa los métodos `down()` de las migraciones, no un borrado por catálogo de todas las tablas. Si una tabla ajena no se retira por esos métodos, permanece.
@@ -550,3 +546,7 @@ Las migraciones utilizan transacciones por archivo, pero la posibilidad de rever
 Los cuatro comandos `migrate:*` que ejecutan `down()` no solicitan la confirmación interactiva de `db:wipe`. Su efecto sobre los datos depende de las migraciones. No existe `--force` en esos comandos: no lo añadas copiando convenciones de otro CLI.
 
 Para profundizar: [Migraciones](/es/database/migrations), [Seeders](/es/database/seeders), [Factories](/es/orm/factories), [transacciones](/es/database/transactions) y [pruebas con una base aislada](/es/orm/testing).
+
+Cuando JWT está habilitado expresamente para emisión, `auth:migrate` también prepara sus tablas configuradas de refresh tokens y familias en `auth.jwt.connection`; con JWT deshabilitado no crea ese almacenamiento. Estas tablas siguen siendo independientes del historial de migraciones de aplicación.
+
+Al capturar salida de consola redirigida en Windows, selecciona UTF-8 para el proceso Python antes de iniciarlo (por ejemplo `PYTHONUTF8=1`). Es una opción del intérprete, no una configuración de Database que se cargue después desde `.env`. La salida de terminal y los resultados SQL programáticos son interfaces diferentes.

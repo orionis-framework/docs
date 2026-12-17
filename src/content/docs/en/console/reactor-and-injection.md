@@ -7,9 +7,7 @@ lastUpdated: false
 
 Reactor locates, parses and executes commands. The CLI, scheduled commands and calls from other components pass through this same service. Import the public facade as follows:
 
-```python
-from orionis.support.facades import Reactor
-```
+`from orionis.support.facades import Reactor`
 
 Writing, questions and progress bars belong to [Console and its helpers](/en/console/console-output). Reactor does not return captured stdout or a structured handler result: it returns an exit code.
 
@@ -44,16 +42,39 @@ async call(signature: str, args: list[str] | None = None) -> int
 
 `signature` is the registered name without the executable. `args` is the list of tokens after the signature; `None` means no arguments.
 
+Save as `app/console/commands/dispatch_greeting_command.py` in the existing application:
+
 ```python
+"""Invoke the registered greeting command."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class GreetingRunner:
-    async def run(self) -> int:
-        return await Reactor.call("app:greet", ["Ada", "--times", "2"])
+class DispatchGreetingCommand(BaseCommand):
+    """Invoke the registered greeting command."""
+
+    timestamps: bool = False
+    signature: str = "docs:dispatch-greeting"
+    description: str = "Invoke the registered greeting command."
+
+    async def handle(self) -> int:
+        """
+        Invoke the registered greeting command.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await Reactor.call("docs:greet", ["Ada", "--times", "2"])
 ```
 
-This uses the command from [creating commands](/en/console/creating-commands). Each value is a separate list element: do not pass a shell string such as `"Ada --times 2"` or include `python`, `reactor` or `orionis`. A value containing spaces is one element, such as `"Ada Lovelace"`; shell quotes are not part of it.
+```shell
+uv run orionis docs:dispatch-greeting
+```
+
+First add `docs:greet` from [the console introduction](/en/console#create-first-command); it accepts a name and `--times`. Each value is a separate list element: do not pass a shell string such as `"Ada --times 2"` or include `python`, `reactor` or `orionis`. A value containing spaces is one element, such as `"Ada Lovelace"`; shell quotes are not part of it.
 
 The call runs in the same process and awaits the handler. It creates no independent process, does not enqueue a job and has no general execution timeout. It follows this flow:
 
@@ -83,6 +104,8 @@ sequenceDiagram
 
 An integer returned by the handler is preserved, including nonzero values. Other successful return types normalize to `0`. A nonzero code selects `FAIL` feedback when timestamps are enabled and is delivered to `handleResult` as a failed result. It retains its original integer value and does not manufacture an exception. Successful zero outcomes select `DONE`. Check the returned value; the base failed-result hook does not add an ERROR log.
 
+A Reactor call opens its own console scope and isolated failure operation, without repeating CLI startup or shutdown. Scoped dependencies belong to that call; do not retain them in a process singleton. Use `await app.invoke(...)` or `await app.call(...)` for structured service results without CLI parsing, or `await app.handleCommand([...])` when the existing application must run its CLI lifecycle.
+
 <a id="reactor-hascommand"></a>
 
 ## hasCommand: check a signature
@@ -93,15 +116,38 @@ async hasCommand(signature: str) -> bool
 
 Returns whether the loader finds the signature. It can load metadata and construct its parser; it does not execute the handler or verify that its business operation will succeed.
 
+Save as `app/console/commands/conditional_greeting_command.py` in the existing application:
+
 ```python
+"""Check registration before dispatch."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class ConditionalRunner:
-    async def run(self) -> int:
-        if not await Reactor.hasCommand("app:greet"):
+class ConditionalGreetingCommand(BaseCommand):
+    """Check registration before dispatch."""
+
+    timestamps: bool = False
+    signature: str = "docs:conditional-greeting"
+    description: str = "Check registration before dispatch."
+
+    async def handle(self) -> int:
+        """
+        Check registration before dispatch.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        if not await Reactor.hasCommand("docs:greet"):
             return 1
-        return await Reactor.call("app:greet", ["Ada"])
+        return await Reactor.call("docs:greet", ["Ada"])
+```
+
+```shell
+uv run orionis docs:conditional-greeting
 ```
 
 Import or configuration errors during this query can propagate. Unlike `call()`, `hasCommand()` does not wrap the operation in the same exception handler.
@@ -127,14 +173,39 @@ Materializes the complete registry, excludes signatures that both **start and en
 | `object` | Handler class reference. |
 | `method` | Method name to invoke. |
 
+Save as `app/console/commands/command_catalog_command.py` in the existing application:
+
 ```python
+"""List registered command signatures."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class CommandCatalog:
-    async def signatures(self) -> list[str]:
+class CommandCatalogCommand(BaseCommand):
+    """List registered command signatures."""
+
+    timestamps: bool = False
+    signature: str = "docs:command-catalog"
+    description: str = "List registered command signatures."
+
+    async def handle(self) -> int:
+        """
+        List registered command signatures.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         metadata = await Reactor.info()
-        return [item["signature"] for item in metadata]
+        for item in metadata:
+            self.writeLine(item["signature"])
+        return 0
+```
+
+```shell
+uv run orionis docs:command-catalog
 ```
 
 Do not serialize the entire list directly as JSON: it contains classes and parsers. The service caches and returns that same list without copying it; treat it as read-only. It is not a mechanism for adding or modifying commands. Loading errors can propagate.
@@ -153,20 +224,32 @@ command(
 This **synchronous** method returns a builder. In actual usage, pass an importable class, `[Class, "method"]` or `[Class]` to use `__call__`. Broad contract annotations do not mean import strings or a `None` method are accepted: loader validation requires a callable reference and a valid method name.
 
 ```python
+"""Demonstrate the console API."""
+
 from orionis.support.facades import Reactor
 
 
 class StatusHandler:
+    """Demonstrate the console API."""
+
     async def __call__(self) -> int:
+        """
+        Verify the documented console behavior.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         return 0
 
 
-Reactor.command("app:status", StatusHandler).description(
+Reactor.command("docs:status", StatusHandler).description(
     "Check command wiring."
 ).timestamp(enabled=False)
 ```
 
-Declare it in a configured console route file before loading the registry. The builder supports `.description()`, `.arguments()`, `.timestamp()` and `.get()`; see [its reference and DI examples](/en/console/command-routing).
+Save this complete definition in the existing `routes/console.py` (or its configured equivalent), before loading the registry. Run `uv run orionis docs:status`; it exits with `0`. The builder supports `.description()`, `.arguments()`, `.timestamp()` and `.get()`; see [its reference and DI examples](/en/console/command-routing).
 
 <a id="reactor-injection"></a>
 
@@ -174,34 +257,114 @@ Declare it in a configured console route file before loading the registry. The b
 
 A component performing several CLI operations can retain the injected contract:
 
-```python
-from orionis.console.core.contracts.reactor import IReactor
-
-
-class ReportWorkflow:
-    def __init__(self, reactor: IReactor) -> None:
-        self.reactor = reactor
-
-    async def build(self, report_id: int) -> int:
-        return await self.reactor.call("reports:build-one", [str(report_id)])
-```
-
-For a single action, receive it in a container-invoked method:
+Save as `app/console/commands/greeting_workflow_command.py` in the existing application:
 
 ```python
+"""Resolve a workflow with constructor injection."""
+
 from orionis.console.base import BaseCommand
 from orionis.console.core.contracts.reactor import IReactor
 
 
-class BuildDailyCommand(BaseCommand):
-    signature = "reports:daily"
-    description = "Run one report command."
+class ReportWorkflow:
+    """Resolve a workflow with constructor injection."""
 
-    async def handle(self, reactor: IReactor) -> int:
-        return await reactor.call("reports:build-one", ["42"])
+    def __init__(self, reactor: IReactor) -> None:
+        """
+        Verify the documented console behavior.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Value supplied for reactor.
+
+        Returns
+        -------
+        None
+            Complete the operation.
+        """
+        self.reactor = reactor
+
+    async def build(self) -> int:
+        """
+        Verify the documented console behavior.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await self.reactor.call("docs:greet", ["Ada"])
+
+
+class GreetingWorkflowCommand(BaseCommand):
+    """Resolve a workflow with constructor injection."""
+
+    timestamps: bool = False
+    signature: str = "docs:greeting-workflow"
+    description: str = "Resolve a workflow with constructor injection."
+
+    async def handle(self, workflow: ReportWorkflow) -> int:
+        """
+        Resolve a workflow with constructor injection.
+
+        Parameters
+        ----------
+        workflow : ReportWorkflow
+            Value supplied for workflow.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await workflow.build()
 ```
 
-The `reports:build-one` command is defined in [the Storage example](/en/console/creating-commands#dependency-injection). The nested call opens another scope and returns its code to the outer command. Avoid cycles of commands calling each other. Annotating services on a direct Python method call does not activate DI: the container or Reactor must invoke it.
+```shell
+uv run orionis docs:greeting-workflow
+```
+
+For a single action, receive it in a container-invoked method:
+
+Save as `app/console/commands/injected_greeting_command.py` in the existing application:
+
+```python
+"""Inject the command dispatcher into the handler."""
+
+from orionis.console.base import BaseCommand
+from orionis.console.core.contracts.reactor import IReactor
+
+
+class InjectedGreetingCommand(BaseCommand):
+    """Inject the command dispatcher into the handler."""
+
+    timestamps: bool = False
+    signature: str = "docs:injected-greeting"
+    description: str = "Inject the command dispatcher into the handler."
+
+    async def handle(self, reactor: IReactor) -> int:
+        """
+        Inject the command dispatcher into the handler.
+
+        Parameters
+        ----------
+        reactor : IReactor
+            Value supplied for reactor.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        return await reactor.call("docs:greet", ["Ada"])
+```
+
+```shell
+uv run orionis docs:injected-greeting
+```
+
+These examples call `docs:greet` from [the first command](/en/console#create-first-command). The nested call opens another scope and returns its code to the outer command. Avoid cycles of commands calling each other. Annotating services on a direct Python method call does not activate DI: the container or Reactor must invoke it.
 
 <a id="reactor-exceptions"></a>
 
@@ -213,16 +376,39 @@ A command can also catch an error and return its own code. Reactor cannot recogn
 
 The parser uses `SystemExit`: help normally exits with `0`, and invalid usage with `2`. `SystemExit` is not an `Exception` and is not converted to return code `1`. Programmatic help calls must handle it explicitly:
 
+Save as `app/console/commands/greeting_help_command.py` in the existing application:
+
 ```python
+"""Display nested help and keep control of the caller."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.facades import Reactor
 
 
-class HelpRunner:
-    async def showGreetingHelp(self) -> int:
+class GreetingHelpCommand(BaseCommand):
+    """Display nested help and keep control of the caller."""
+
+    timestamps: bool = False
+    signature: str = "docs:greeting-help"
+    description: str = "Display nested help and keep control of the caller."
+
+    async def handle(self) -> int:
+        """
+        Display nested help and keep control of the caller.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         try:
-            return await Reactor.call("app:greet", ["--help"])
+            return await Reactor.call("docs:greet", ["--help"])
         except SystemExit as result:
             return result.code if isinstance(result.code, int) else 1
+```
+
+```shell
+uv run orionis docs:greeting-help
 ```
 
 Async cancellation, `KeyboardInterrupt` and other exits outside `Exception` also bypass that handler. Errors while opening/closing the scope, starting measurements before the catch block, or inside the logger/catcher itself can propagate. The `int` return contract describes an execution that completes this flow; it does not guarantee converting every process error into a code.
@@ -232,3 +418,5 @@ Async cancellation, `KeyboardInterrupt` and other exits outside `Exception` also
 ## Manual commands and task events
 
 A manual `Reactor.call()` does not itself emit scheduler events. `EXECUTED`, `ERROR`, `MISSED` and listener hooks belong to commands executed as scheduler tasks. If Reactor returns `1` without raising to the scheduler, it can emit `EXECUTED` with `retval=1`, rather than necessarily `ERROR`. See [listeners and events](/en/console/scheduler-listeners).
+
+Run `uv run orionis docs:greet Ada --times 4` to observe status `2` from its range check. A nested `await Reactor.call("docs:greet", ["Ada", "--times", "4"])` returns the same `2`; it does not raise a business exception.

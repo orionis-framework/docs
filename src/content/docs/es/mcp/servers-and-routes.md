@@ -9,14 +9,13 @@ Un servidor MCP es una declaración de las herramientas, recursos y prompts que 
 
 ## Crear la declaración del servidor
 
-Desde la raíz del proyecto, utiliza cualquiera de estas alternativas:
+Amplía la declaración `Server` que tu aplicación ya publica. Cuando necesites otra declaración y su módulo de destino esté libre, este generador es una ayuda opcional dentro del mismo proyecto:
 
 ```bash
-orionis make:mcp-server demo
-python -B reactor make:mcp-server demo
+uv run orionis make:mcp-server demo
 ```
 
-Son dos formas de ejecutar el mismo generador; ejecuta una. Crea `app/mcp/servers/demo_server.py` con la clase `DemoServer`. Este es el contenido real de la plantilla:
+El comando crea `app/mcp/servers/demo_server.py` con la clase `DemoServer`. Este es el contenido de la plantilla:
 
 ```python
 from orionis.mcp import Server
@@ -45,9 +44,11 @@ El argumento `name` es obligatorio. No hay flags propios de este generador para 
 
 Los destinos corresponden a las rutas de aplicación configuradas para MCP. Para subdirectorios se acepta, por ejemplo, `make:mcp-tool support/find_ticket`: crea `app/mcp/tools/support/find_ticket_tool.py` y `FindTicketTool`. Los directorios se crean automáticamente. El archivo se escribe en minúsculas y la clase se forma a partir de las palabras separadas por `_`; un nombre CamelCase no se convierte automáticamente a snake_case. Si el nombre ya termina con el sufijo correspondiente, no se añade dos veces. No se aceptan rutas absolutas, segmentos vacíos, `.` ni `..`, ni componentes incompatibles con un nombre de módulo. Un archivo existente produce un error y se conserva; no existe `--force`.
 
-## Primera aplicación MCP completa
+<a id="primera-aplicación-mcp-completa"></a>
 
-Para comprobar todo el flujo con un solo archivo, reemplaza `app/mcp/servers/demo_server.py` por este ejemplo. Después puedes distribuir las clases entre los directorios de componentes:
+## Un servidor de saludos completo dentro de la aplicación
+
+La declaración completa siguiente reúne los componentes de saludo en un módulo. Utilízala en un módulo de ejemplo nuevo y aún sin uso, o integra las clases en tus módulos MCP existentes. Conserva los demás componentes, claves de registro y políticas de acceso; no reemplaces un archivo que ya publica operaciones de negocio.
 
 ```python
 from orionis.mcp import McpResponse, Prompt, PromptArgument, Resource, Server, Tool
@@ -55,35 +56,84 @@ from orionis.schemas import Schema
 
 
 class GreetInput(Schema):
+    """Declare the name supplied by the client."""
+
     name: str
 
 
 class GreetTool(Tool[GreetInput, str]):
+    """Return a typed greeting."""
+
     name = "greet"
     description = "Return a greeting."
 
     async def handle(self, payload: GreetInput) -> McpResponse:
+        """
+        Greet the person identified by the validated payload.
+
+        Parameters
+        ----------
+        payload : GreetInput
+            Validated name supplied by the client.
+
+        Returns
+        -------
+        McpResponse
+            Greeting matching the declared string output.
+        """
         return McpResponse.structured(f"Hello, {payload.name}!")
 
 
 class GreetingResource(Resource):
+    """Expose a greeting through a URI template."""
+
     name = "greeting"
     uri_template = "demo://greetings/{name}"
     mime_type = "text/plain"
 
     async def handle(self, name: str) -> McpResponse:
+        """
+        Read the greeting selected by the URI.
+
+        Parameters
+        ----------
+        name : str
+            Name extracted from the resource URI.
+
+        Returns
+        -------
+        McpResponse
+            Text content for the requested resource.
+        """
         return McpResponse.text(f"Hello, {name}!")
 
 
 class GreetingPrompt(Prompt):
+    """Build a reusable greeting instruction."""
+
     name = "greeting"
     arguments = (PromptArgument(name="name", required=True),)
 
     async def handle(self, name: str) -> McpResponse:
+        """
+        Build a user message for the requested name.
+
+        Parameters
+        ----------
+        name : str
+            Required argument supplied by the client.
+
+        Returns
+        -------
+        McpResponse
+            User message containing the greeting instruction.
+        """
         return McpResponse.text(f"Greet {name} in a friendly way.").asUser()
 
 
 class DemoServer(Server):
+    """Publish the greeting tool, resource and prompt."""
+
     name = "Demo"
     instructions = "Use the greeting components to welcome a user."
     tools = (GreetTool,)
@@ -105,22 +155,25 @@ Mcp.web("/mcp/demo", DemoServer)
 Mcp.local("demo", DemoServer)
 ```
 
-En la configuración existente de `bootstrap/app.py`, asegúrate de incluir `ai="routes/ai.py"` en `app.withRouting(...)`, antes de `app.create()`. Por ejemplo, si ya utilizas esa llamada, incorpora el argumento conservando tus otros archivos de rutas:
+En la configuración existente de `bootstrap/app.py`, incluye `ai="routes/ai.py"` en `app.withRouting(...)`, antes de `app.create()`. Conserva los demás argumentos que ya utilice tu aplicación. El registro mínimo es:
 
 ```python
 app.withRouting(
     ai="routes/ai.py",
-    api="routes/api.py",
-    web="routes/web.py",
-    console="routes/console.py",
 )
 ```
 
 `Mcp.web()` crea una ruta **POST** con semántica API y devuelve una ruta fluida. `Mcp.local()` registra un handle STDIO y no crea una URL. Importa siempre `Mcp` desde `orionis.support.facades`. El mecanismo de registro MCP es `Mcp.web()`, no un método `Route.mcp()`.
 
-Para HTTP, inicia el servidor de desarrollo con `orionis serve` o `python -B reactor serve`; el endpoint será `http://localhost:8000/mcp/demo` si utilizas la dirección predeterminada. La página [HTTP y clientes](/es/mcp/http-and-clients) explica los encabezados y el JSON-RPC necesario: abrir esa URL con un GET en el navegador no lista herramientas.
+Utiliza el archivo AI que ya carga el bootstrap de tu aplicación; Slim MCP suele utilizar `routes/ai.py`. Solo si realmente falta ese contexto y la aplicación necesita registrar MCP, el helper opcional `bootstrap:ai` puede conectarlo. Conserva los transportes y declaraciones de servidor existentes.
 
-Para STDIO, utiliza `orionis mcp:start demo` o `python -B reactor mcp:start demo`. El cliente debe lanzar el proceso y comunicarse por su entrada y salida estándar; consulta [STDIO y configuración](/es/mcp/stdio-and-configuration).
+En HTTP, el proceso existente de la aplicación atiende la ruta MCP registrada tras su recarga habitual. Utiliza su origen y endpoint actuales, con el prefijo de despliegue correspondiente. [HTTP y clientes](/es/mcp/http-and-clients) ofrece comprobaciones opcionales con las cabeceras y JSON-RPC necesarios; abrir una URL MCP con GET del navegador no lista herramientas.
+
+Para STDIO, utiliza `uv run orionis mcp:start demo`. El cliente debe lanzar el proceso desde la raíz de la aplicación y comunicarse por su entrada y salida estándar; consulta [STDIO y configuración](/es/mcp/stdio-and-configuration).
+
+### Proteger un servidor HTTP registrado
+
+`Mcp.web()` no exige credenciales automáticamente. En el registro actual, selecciona `.authGuard("token")` y `AuthenticateTokenMiddleware` para PAT, o `.authGuard("jwt")` y `AuthenticateJwtMiddleware` para un perfil JWT habilitado. No dupliques la ruta ni reemplaces el guard global de la aplicación. El [ejemplo completo de servidor privado](/es/mcp/http-and-clients#mcp-authentication) también comprueba permisos dentro de los tres tipos de primitivas. La política del middleware HTTP no se transfiere a `Mcp.local()`.
 
 ## Varios servidores en la misma aplicación
 
@@ -132,12 +185,14 @@ from orionis.mcp import Server
 
 
 class SupportServer(Server):
+    """Publish the greeting tool for support clients."""
+
     name = "Support"
     instructions = "Welcome users contacting support."
     tools = (GreetTool,)
 ```
 
-En `routes/ai.py`, reemplaza los registros anteriores por:
+El siguiente bloque muestra el inventario resultante cuando se necesitan ambos servidores. Conserva los registros existentes de `DemoServer` una sola vez y añade únicamente las entradas de `SupportServer` que falten al archivo AI configurado, tras comprobar que sus rutas, nombres y handles estén libres. Conserva los demás registros y middleware de acceso de la aplicación:
 
 ```python
 from app.mcp.servers.demo_server import DemoServer
@@ -155,7 +210,7 @@ Mcp.local("support", SupportServer)
 
 Los endpoints deben ser rutas fijas: no admiten parámetros `{...}`, query strings ni fragmentos. Para separar servidores utiliza `/mcp/demo` y `/mcp/support`, por ejemplo, en lugar de un endpoint parametrizado `/mcp/{server}`. Una dirección HTTP duplicada o un handle STDIO repetido falla al registrar. Los handles tienen entre 1 y 128 caracteres, comienzan con letra o dígito y solo admiten letras, dígitos, puntos, `_` y `-`.
 
-Si necesitas separar los registros por dominio, crea los archivos y configura una lista en lugar de `ai="routes/ai.py"`:
+Separar los registros por dominio es opcional. Si la aplicación necesita esa organización, mueve cada declaración una sola vez a su archivo de destino y actualiza la llamada existente a `withRouting()`. La siguiente lista ilustra esos dos destinos; conserva los demás archivos AI y argumentos de enrutamiento que ya utiliza la aplicación:
 
 ```python
 app.withRouting(
@@ -163,19 +218,18 @@ app.withRouting(
 )
 ```
 
-Cada archivo debe importar sus clases y registrar sus propios servidores. Crear el directorio no registra su contenido por descubrimiento automático: la lista de `withRouting()` determina qué módulos se cargan.
+Cada archivo debe importar sus clases y registrar sus propios servidores. Retira las declaraciones trasladadas de su módulo anterior para evitar registrarlas dos veces. Crear el directorio no registra su contenido por descubrimiento automático: la lista de `withRouting()` determina qué módulos se cargan.
 
 ## Comprobar el registro y organizar componentes
 
-```bash
-orionis mcp:list
-python -B reactor mcp:list
+Estos comandos de inventario son comprobaciones opcionales de los registros existentes de la aplicación:
 
-orionis route:list
-python -B reactor route:list
+```bash
+uv run orionis mcp:list
+uv run orionis route:list
 ```
 
-`mcp:list` muestra el transporte, el endpoint o el identificador y la clase del servidor. En la tabla de rutas HTTP y WebSocket de `route:list`, busca `POST` y la ruta de tu endpoint MCP. Para encontrar un identificador STDIO, usa `mcp:list`. Ambos comandos aceptan `--help`.
+`mcp:list` muestra transporte, endpoint o handle y clase del servidor; no inicia transportes ni lista las herramientas internas. `route:list` permite revisar las rutas HTTP, incluidos los POST MCP. Los handles STDIO solo aparecen en el inventario MCP. También puedes consultar `--help` en cada comando.
 
 Cuando separes el ejemplo, coloca cada clase en el archivo del componente indicado por su generador y actualiza la declaración:
 
@@ -187,6 +241,8 @@ from orionis.mcp import Server
 
 
 class DemoServer(Server):
+    """Assemble greeting components from their own modules."""
+
     name = "Demo"
     instructions = "Use the greeting components to welcome a user."
     tools = (GreetTool,)
@@ -196,12 +252,14 @@ class DemoServer(Server):
 
 `GreetInput` puede permanecer junto a `GreetTool`. Las guías de [Tools](/es/mcp/tools), [Resources](/es/mcp/resources) y [Prompts](/es/mcp/prompts) desarrollan esos archivos, sus hooks y sus contratos. No dupliques las declaraciones del ejemplo de un solo archivo y la organización separada en el mismo servidor.
 
-Para integraciones que necesitan el inventario, `Mcp.servers()` devuelve de forma síncrona una tupla de entradas `(transporte, dirección, clase_del_servidor)`. `Mcp.getWebServer(path)` y `Mcp.getLocalServer(name)` devuelven metadatos compilados y producen `KeyError` si el registro no existe. `finalizeRoutes()` indexa las rutas HTTP definitivas y rechaza rutas duplicadas o dinámicas. El framework invoca `await dispatchHttp(request)` en un endpoint HTTP registrado, `await startLocal(name)` desde la consola y `await shutdown()` para despertar las suscripciones abiertas durante el apagado. Los handlers habituales solo necesitan las declaraciones de herramientas, recursos o prompts.
+Para integraciones que necesitan el inventario, `Mcp.servers()` devuelve de forma síncrona una tupla de entradas `(transporte, dirección, clase_del_servidor)`. `Mcp.getWebServer(path)` y `Mcp.getLocalServer(name)` devuelven metadatos compilados y producen `KeyError` si el registro no existe. El framework gestiona el dispatch, el transporte y su apagado mediante el ciclo de vida de la aplicación.
 
 ## Ciclo de vida del servidor y de cada llamada
 
 ```mermaid
 flowchart TD
+    accTitle: Registro y ciclo de vida de una llamada MCP
+    accDescr: La aplicación compila servidores, recibe peticiones y ejecuta componentes dentro de un scope que conserva durante los streams.
     A["Arranque"] --> B["Cargar routes/ai.py"]
     B --> C["Compilar Server y contratos"]
     C --> D["Registrar endpoint o handle"]
@@ -213,7 +271,7 @@ flowchart TD
     I --> J["Cerrar scope"]
 ```
 
-El manager compila una vez por clase de servidor. Valida nombres, URIs, contratos y metadata, y conserva catálogos inmutables; no mantiene una instancia mutable de cada herramienta entre llamadas. Cada operación se ejecuta en un scope: el kernel HTTP, el transporte STDIO o el cliente de pruebas lo abre antes del dispatch. El dispatcher construye el componente mediante el contenedor, evalúa `shouldRegister()` y `authorize()` cuando existen, valida los argumentos e invoca el handler. Una llamada con stream mantiene su scope hasta terminar o cancelarse.
+El manager compila una vez por clase de servidor y por instancia de aplicación. Valida nombres, URIs, contratos y metadata, y conserva catálogos inmutables. El dispatcher resuelve los componentes mediante el contenedor en el scope de cada operación; conserva el ciclo de vida normal de las dependencias que hayas registrado. El kernel HTTP, el transporte STDIO o el cliente de pruebas abre ese scope antes del dispatch. El dispatcher evalúa `shouldRegister()` y `authorize()` cuando existen, valida los argumentos e invoca el handler. Una llamada con stream mantiene su scope hasta terminar o cancelarse.
 
 También se construyen componentes al evaluar su visibilidad en los listados. Por ello, los constructores deben preparar colaboradores y evitar efectos de negocio como enviar correos o escribir registros de dominio.
 
@@ -228,7 +286,7 @@ La inyección corresponde a las clases `Tool`, `Resource` y `Prompt`, tanto en `
 | `name`, `version` | Nombre y versión de la implementación; ambos deben ser no vacíos. |
 | `title`, `description`, `website_url`, `icons` | Presentación del servidor. Los iconos son declaraciones `Icon`; sus fuentes admiten HTTPS o URI `data:`. |
 | `instructions` | Instrucciones de uso entregadas durante el descubrimiento. |
-| `tools`, `resources`, `prompts` | Tuplas de clases que forman los catálogos. |
+| `tools`, `resources`, `prompts` | Tuplas de clases que forman los catálogos. `tools` también admite grupos `ToolCatalog`, descritos en flujos avanzados. |
 | `list_changed = False` | Habilita el anuncio de cambios de los catálogos presentes cuando se cambia a `True`. No detecta cambios de datos automáticamente. |
 | `resource_subscriptions = False` | Habilita suscripciones a recursos cuando se cambia a `True`. Requiere publicar las notificaciones correspondientes. |
 | `cache` | `CacheHint()` predeterminado: TTL cero y ámbito privado. Declara frescura al cliente; no implementa una caché de resultados en el servidor. |

@@ -13,11 +13,13 @@ La conexión predeterminada es `sync`: esperar un dispatch ejecuta el job en ese
 
 | Driver | Almacenamiento | Cuándo se ejecuta | Uso y consideraciones |
 |---|---|---|---|
-| `sync` | Ninguno para los jobs pendientes. | Durante el `await` del dispatch. | Útil cuando necesitas el resultado de la ejecución antes de continuar o quieres verificar el flujo sin un consumidor. El productor asume su tiempo de ejecución; no admite delay ni reintentos persistentes. |
+| `sync` | Ninguno para los jobs pendientes. | Durante el `await` del dispatch. | Útil cuando necesitas que el intento termine antes de continuar o quieres verificar el flujo sin un consumidor. El dispatch devuelve el ID del job, no el retorno de `handle()`. El productor asume su tiempo de ejecución; no admite delay ni reintentos persistentes. |
 | `database` | Una tabla de una conexión de [Database](/es/database). | Cuando un worker reserva el registro disponible. | Reutiliza infraestructura SQL y puede insertar el job en la misma transacción que tus datos. Las consultas, escrituras y reservas añaden carga a esa base de datos. |
 | `redis` | Conjuntos ordenados y hashes en Redis. | Cuando un worker reserva el job disponible. | Permite transiciones atómicas mediante Lua y separa el transporte de la base de datos de negocio. Necesita un servidor Redis y una política de persistencia adecuada a tus necesidades. |
 
 La [configuración](/es/queues/configuration) explica cada campo, las variables de entorno y las conexiones con nombre.
+
+Conserva la conexión que ya utiliza tu aplicación. Si quieres una comprobación SQL aislada opcional, sigue [el ejercicio de cola dedicada](/es/queues#queues-demo) para añadir una conexión persistente separada; no es un requisito de esta referencia ni del dispatch actual. Su recorrido exitoso crea únicamente su tabla de jobs de forma diferida. `queue:migrate` tiene mayor alcance: accede también a las colas SQL existentes y al repositorio global de fallos actual. Las secciones Redis describen el backend; para probarlo utiliza un servidor local de pruebas identificado y un prefijo dedicado.
 
 ## Dependencias incluidas
 
@@ -32,13 +34,6 @@ Los fallos terminales se guardan en SQL mediante `failed`, incluso si los jobs s
 ## `sync`: ejecución inmediata
 
 `SyncQueueDriver.push()` serializa el envelope, construye una reserva con `attempts=1` y utiliza el mismo pipeline de ejecución que los workers. El productor espera a que termine `handle()`; el identificador se devuelve después de una ejecución correcta. Si el job falla, el dispatch propaga su excepción original tras el tratamiento del fallo.
-
-```dotenv
-QUEUE_CONNECTION=sync
-QUEUE_SYNC_QUEUE=default
-QUEUE_SYNC_RETRY_AFTER=90.0
-QUEUE_WORKER_TIMEOUT=60.0
-```
 
 Este backend tiene las siguientes particularidades:
 
@@ -56,14 +51,6 @@ No se debe crear un worker para una conexión `sync`: `Queue.worker()` rechaza e
 
 El driver utiliza una conexión del servicio Database. `QUEUE_DB_CONNECTION` es el nombre de esa **conexión SQL**, mientras que `database` es, por defecto, el nombre de la **conexión de colas**.
 
-```dotenv
-QUEUE_CONNECTION=database
-QUEUE_TABLE=jobs
-QUEUE_DB_QUEUE=default
-QUEUE_DB_RETRY_AFTER=90.0
-QUEUE_WORKER_TIMEOUT=60.0
-```
-
 Si omites `QUEUE_DB_CONNECTION`, se utiliza la conexión SQL predeterminada. Configura la conexión de Database antes de enviar o consumir trabajo.
 
 ### Creación de la tabla y compatibilidad
@@ -78,11 +65,10 @@ La conexión debe imponer restricciones únicas: `DatabaseQueueDriver` rechaza u
 
 ### Preparar las tablas: queue:migrate
 
-Ejecuta desde la raíz del proyecto una de estas alternativas:
+Ejecuta desde la raíz del proyecto existente tras comprobar **todos** los destinos SQL configurados y la conexión global de fallos:
 
 ```shell
-orionis queue:migrate
-python reactor queue:migrate
+uv run orionis queue:migrate
 ```
 
 No recibe argumentos ni opciones propias; admite `-h` / `--help`. Lee la configuración de colas de la aplicación y crea las tablas faltantes con sus columnas e índices:
@@ -131,17 +117,6 @@ Una inserción utiliza la [transacción SQL de la tarea](/es/database/transactio
 
 ## `redis`: persistencia y transiciones atómicas
 
-```dotenv
-QUEUE_CONNECTION=redis
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-REDIS_DB=0
-QUEUE_REDIS_PREFIX=example:queues
-QUEUE_REDIS_QUEUE=default
-QUEUE_REDIS_RETRY_AFTER=90.0
-QUEUE_WORKER_TIMEOUT=60.0
-```
-
 Añade `REDIS_PASSWORD` cuando el servidor la requiera. La configuración utiliza campos separados; no existe un campo `url` en la entidad Redis de colas. El driver construye un cliente asíncrono con `protocol=2` y establece la conexión de red al utilizarlo, no al construir el manager.
 
 Para el prefijo `example:queues` y la cola `reports`, se utilizan estas claves:
@@ -156,7 +131,7 @@ Para el prefijo `example:queues` y la cola `reports`, se utilizan estas claves:
 
 El hash tag `{reports}` coloca juntas las claves que necesita cada transición. El prefijo no puede contener `{` ni `}`; el constructor del driver lo rechaza con `QueueStorageError`. Este formato de claves no implica que el manager configure un cliente Redis Cluster.
 
-`push`, `reserve`, `release` y `delete` usan scripts Lua mediante `EVAL`. Comprueban los tipos de las cinco claves antes de modificar el estado. El servidor y sus permisos deben permitir las operaciones utilizadas por esos scripts. Los errores de transporte o de script se presentan como `QueueStorageError`, conservando la excepción Redis como causa.
+`push`, `reserve`, `release` y `delete` usan scripts Lua con `EVALSHA` y recurren una vez a `EVAL` solo ante `NOSCRIPT` (consulta [la recuperación de scripts](#redis-script-cache)). Comprueban los tipos de las cinco claves antes de modificar el estado. El servidor y sus permisos deben permitir las operaciones utilizadas por esos scripts. Los errores de transporte o de script se presentan como `QueueStorageError`, conservando la excepción Redis como causa.
 
 Al reservar, el script recupera hasta 100 reservas vencidas y las devuelve al conjunto de disponibles. En esa operación prefiere un job ya disponible frente a uno de los vencidos que está recuperando. Después incrementa el contador, asigna un token nuevo y fija la reserva de un job. La selección entre colas respeta el orden de prioridad configurado; no hay una promesa de orden global entre colas.
 
@@ -188,16 +163,7 @@ La reserva protege las transiciones del transporte; no hace transaccionales los 
 
 Estos métodos están en el **driver** devuelto por `Queue.connection()`. No existen `Queue.size()` ni `Queue.clear()` en el manager incluido.
 
-```python
-from orionis.support.facades import Queue
-
-
-class QueueMonitor:
-
-    async def pendingReports(self) -> int:
-        driver = await Queue.connection("database")
-        return await driver.size("reports")
-```
+Consulta el comando completo de inspección con inyección en [fachada e inyección](/es/queues/manager-and-injection#facade).
 
 `size(queue)` cuenta todos los jobs persistidos de ese canal: disponibles, retrasados y reservados. `clear(queue)` devuelve cuántos eliminó y también elimina las reservas activas. No detiene el código de un job que ya está ejecutándose; su confirmación posterior deja de tener una reserva válida. Úsalo cuando quieras descartar deliberadamente el contenido completo de ese canal.
 
@@ -230,3 +196,5 @@ Se importan desde `orionis.queues.schema`. Son herramientas de infraestructura; 
 Las transiciones de cola intentan primero `EVALSHA` con el digest del script. Si el nodo Redis responsable devuelve `NOSCRIPT`, el driver vuelve a intentar esa transición una vez con `EVAL`, que ejecuta y cachea el mismo script. La siguiente llamada utiliza de nuevo `EVALSHA`; los reinicios de Redis y la expulsión de scripts no requieren un indicador global de carga en la aplicación.
 
 Esta recuperación solo aplica a `NOSCRIPT`, cuando Redis no ejecutó el script ausente. El driver no convierte otros errores de transporte en una repetición incondicional; sigue aplicándose la política de reintentos configurada en el cliente Redis. No cambian las claves, hash tags, tokens de reserva ni comprobaciones de propiedad. El digest identifica código Lua cacheado; no es un mecanismo de seguridad ni autenticación.
+
+Si una creación concurrente de esquema o inserción de fallo produce un error, la recuperación comprueba si otra operación ya la completó. Si también falla la consulta de recuperación, Orionis conserva el error SQL original y su causa, informa del error secundario centralmente y no confirma que el esquema o fallo esté persistido.

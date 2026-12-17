@@ -11,21 +11,12 @@ Este capítulo crea tres endpoints pequeños para comprobar el registro completo
 
 ## Generar sockets y hubs con el CLI
 
-Desde la raíz del proyecto, ejecuta el generador del componente que necesites:
+Parte del socket o hub existente de la aplicación. Los generadores siguientes son ayudas opcionales cuando necesitas un componente faltante; no deben ejecutarse para un handler que ya existe.
 
 ```bash
-python -B reactor make:realtime-socket chat
-python -B reactor make:realtime-hub chat
+uv run orionis make:realtime-socket chat
+uv run orionis make:realtime-hub chat
 ```
-
-Sus equivalentes mediante el comando directo son:
-
-```bash
-orionis make:realtime-socket chat
-orionis make:realtime-hub chat
-```
-
-Son alternativas para crear cada componente; no necesitas ejecutar ambas formas del mismo comando.
 
 | Generador | Resultado predeterminado para `chat` |
 | --- | --- |
@@ -53,7 +44,7 @@ Las guías de [WebSocket](/es/realtime/websocket#generar-un-socket-con-el-cli) y
 
 ## Preparar los archivos
 
-Desde la raíz de tu proyecto, crea los archivos de aplicación indicados y conserva los que ya existan:
+Integra el socket, hub y página elegidos en los módulos que ya poseen esas responsabilidades. Las rutas siguientes muestran una organización completa al añadir módulos faltantes; conserva los archivos existentes y utiliza nombres distintos cuando sea necesario.
 
 ```text
 app/
@@ -89,7 +80,23 @@ from orionis.http.base import BaseController
 
 
 class LiveDemoController(BaseController):
+    """Handle the WebSocket echo and finite SSE demonstration."""
+
     async def socket(self, socket: WebSocket, channel: str) -> None:
+        """Accept the connection and echo messages with its channel.
+
+        Parameters
+        ----------
+        socket : WebSocket
+            WebSocket connection supplied by the kernel.
+        channel : str
+            Channel converted from the connection URL.
+
+        Returns
+        -------
+        None
+            Finish processing when the connection closes.
+        """
         await socket.accept()
         try:
             while True:
@@ -101,7 +108,26 @@ class LiveDemoController(BaseController):
             await socket.close()
 
     async def progress(self, job_id: int) -> EventStreamResponse:
+        """Return finite progress events for the selected job.
+
+        Parameters
+        ----------
+        job_id : int
+            Job identifier converted from the HTTP route.
+
+        Returns
+        -------
+        EventStreamResponse
+            Response whose producer yields the progress events.
+        """
         async def events() -> AsyncIterator[ServerSentEvent]:
+            """Yield the job progress events and its terminal notification.
+
+            Yields
+            ------
+            ServerSentEvent
+                Progress or terminal SSE event.
+            """
             for step in range(1, 4):
                 await asyncio.sleep(1)
                 yield ServerSentEvent(
@@ -126,8 +152,17 @@ from orionis.realtime import Hub, remote
 
 
 class StatusHub(Hub):
+    """Expose the connection's route parameters."""
+
     @remote
     async def where(self) -> dict[str, str]:
+        """Return the connection identifier and selected channel.
+
+        Returns
+        -------
+        dict[str, str]
+            Selected connection or profile values.
+        """
         channel = self.context.socket.routeParams()["channel"]
         return {
             "channel": channel,
@@ -181,7 +216,7 @@ La URL SSE es `/live/jobs/12/events`. El archivo API tampoco incorpora automáti
 
 ## Configurar la carga en bootstrap/app.py
 
-Modifica la llamada **existente** a `app.withRouting(...)`, antes de `app.create()`. Este fragmento muestra los tres archivos del recorrido:
+Lee primero el registro existente de `app.withRouting(...)`. Utiliza sus archivos ya configurados cuando sea posible. Solo si falta uno de estos contextos, integra ese registro puntual en la misma llamada; el fragmento ilustra la forma resultante, no un bootstrap que debas reemplazar.
 
 ```python
 app.withRouting(
@@ -212,7 +247,7 @@ Usa `websocket=websocket_files` dentro de la misma llamada. Crea ambos archivos 
 | Registro | Pipeline |
 | --- | --- |
 | HTTP en `routes/web.py` | Perfil WEB: sesión, CSRF y contexto de autenticación de sesión, además del pipeline HTTP y middleware de aplicación/ruta. |
-| HTTP en `routes/api.py` | Perfil API sin sesión WEB; resuelve el contexto de autenticación de token y ejecuta el pipeline HTTP. |
+| HTTP en `routes/api.py` | Perfil API que resuelve el guard bearer configurado (`token` o el `jwt` opcional) y ejecuta el pipeline HTTP. |
 | `Route.websocket` o `Route.hub` | Controles compartidos del handshake, admisión/origen y middleware WebSocket explícito. |
 
 Los perfiles nativos no exigen por sí solos una identidad para cada endpoint. Aplica las restricciones de acceso de tu aplicación.
@@ -266,28 +301,19 @@ Los rechazos pueden terminar el recorrido antes de la acción. En WebSocket se r
 
 Un `Hub` también tiene scopes de invocación. No guardes estado de usuario en atributos del Hub esperando reutilizar la instancia; consulta su [ciclo de vida](/es/realtime/hubs-and-methods). Una respuesta SSE mantiene el scope HTTP durante su entrega y limpieza, no solo durante el método del controlador.
 
-## Iniciar y comprobar
+<a id="iniciar-y-comprobar"></a>
 
-Desde la raíz del proyecto puedes utilizar cualquiera de estas alternativas:
+## Comprobar las conexiones existentes
 
-```bash
-orionis serve
-```
+El servidor existente atiende las rutas añadidas tras la recarga habitual de la aplicación. Puedes inspeccionar opcionalmente su inventario desde ese proyecto; conserva el servicio activo y su origen real.
 
-```bash
-uv run python -B reactor serve
-```
 
-El CLI selecciona RSGI por defecto; `--interface asgi` selecciona ASGI. Usa la URL mostrada en consola; los ejemplos siguientes suponen `http://localhost:8000`.
+Para las comprobaciones opcionales, sustituye el prefijo ilustrativo `http://127.0.0.1:8000` por el origen actual y prefijo de despliegue de tu aplicación. Los clientes de navegador ya derivan el origen WebSocket de su página. Si necesitas cambiar la interfaz del servidor existente, sigue su procedimiento de reinicio y la [nota de compatibilidad ASGI](/es/realtime/groups-and-deployment#node-rsgi-shutdown).
 
-Revisa los registros con cualquiera de estas formas:
+Revisa las rutas HTTP y WebSocket registradas.
 
 ```bash
-orionis route:list
-```
-
-```bash
-python -B reactor route:list
+uv run orionis route:list
 ```
 
 La tabla debe incluir `WEBSOCKET /live/socket/{channel:slug}`, `WEBSOCKET /live/hubs/{channel:slug}` y `GET /live/jobs/{job_id:int}/events`. `WEBSOCKET` es una clave interna de despacho, no un verbo que debas enviar con `fetch`.
@@ -297,7 +323,7 @@ La tabla debe incluir `WEBSOCKET /live/socket/{channel:slug}`, `WEBSOCKET /live/
 Desde una terminal:
 
 ```bash
-curl -N "http://localhost:8000/live/jobs/12/events"
+curl -N "http://127.0.0.1:8000/live/jobs/12/events"
 ```
 
 Recibirás tres eventos `progress` con `job_id` igual a `12` y `step` de `1` a `3`, seguidos de `done`. El flujo termina después. El [cliente EventSource](/es/realtime/streaming-and-sse) cierra su suscripción al recibir ese evento.
@@ -357,8 +383,8 @@ El resultado contiene `channel: "lobby"` y el ID de conexión generado. El méto
 
 ## Reinicio y diagnóstico
 
-Si modificas rutas o configuración, aplica el cambio al proceso activo. Con un bootstrap compilado, ten en cuenta su invalidación configurada; si procede, limpia cachés con `orionis optimize:clear` o `python -B reactor optimize:clear` y reinicia el servidor.
+Si modificas rutas o configuración, aplica el cambio al proceso activo. Con un bootstrap compilado, ten en cuenta su invalidación configurada y limpia cachés con `uv run orionis optimize:clear` cuando corresponda. Reinicia el servidor tras cambiar su bootstrap.
 
 Si un endpoint no aparece, comprueba su archivo en `withRouting`, su importación de la fachada y `route:list`. Si un WebSocket se rechaza, revisa además origen, capacidad y middleware de socket. Una ruta GET con el mismo path no reemplaza el registro de conexión.
 
-Para comprobar el chat en dos pestañas, sigue su [comando de un solo worker](/es/realtime/chat). El servidor de desarrollo también inicia un solo worker. Si en producción hay varios procesos, cada uno usa su propio registro predeterminado de conexiones Realtime.
+Para una comprobación opcional en dos pestañas, utiliza el [ejemplo de salas del worker existente](/es/realtime/chat). El manager predeterminado conserva las conexiones dentro de cada proceso; una aplicación desplegada con varios workers necesita su diseño de entrega compartida, no otro servidor local para la demostración.

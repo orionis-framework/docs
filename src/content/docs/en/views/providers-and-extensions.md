@@ -54,6 +54,8 @@ Named registration replaces filters, globals, or tests that already exist. Choos
 This example adds `{% support_link %}`. Save the extension as `app/views/extensions/support_link.py`:
 
 ```python
+from typing import ClassVar
+
 from jinja2 import nodes
 from jinja2.ext import Extension
 from jinja2.parser import Parser
@@ -61,9 +63,24 @@ from markupsafe import Markup
 
 
 class SupportLinkExtension(Extension):
-    tags = {"support_link"}
+    """Render a fixed support link through a template tag."""
+
+    tags: ClassVar[set[str]] = {"support_link"}
 
     def parse(self, parser: Parser) -> nodes.Output:
+        """
+        Compile the support tag into an output node.
+
+        Parameters
+        ----------
+        parser : Parser
+            Jinja parser positioned on the tag token.
+
+        Returns
+        -------
+        nodes.Output
+            Node calling the extension during rendering.
+        """
         lineno = next(parser.stream).lineno
         return nodes.Output(
             [self.call_method("_renderLink")],
@@ -71,6 +88,14 @@ class SupportLinkExtension(Extension):
         )
 
     def _renderLink(self) -> Markup:
+        """
+        Build the support link with escaped values.
+
+        Returns
+        -------
+        Markup
+            Trusted anchor markup containing the support address.
+        """
         email = "help@example.com"
         return Markup('<a href="mailto:{email}">{email}</a>').format(
             email=email,
@@ -92,20 +117,69 @@ from orionis.view.contracts.environment import IViewEnvironment
 
 
 def money(value: object) -> str:
+    """
+    Format a decimal amount as currency text.
+
+    Parameters
+    ----------
+    value : object
+        Value whose string representation is a decimal number.
+
+    Returns
+    -------
+    str
+        Amount with a currency symbol and two fractional digits.
+    """
     amount = Decimal(str(value))
     return f"${amount:,.2f}"
 
 
-def positive(value: int | float) -> bool:
+def positive(value: float) -> bool:
+    """
+    Check whether a number is greater than zero.
+
+    Parameters
+    ----------
+    value : float
+        Number evaluated by the template test.
+
+    Returns
+    -------
+    bool
+        Whether the number is positive.
+    """
     return value > 0
 
 
 async def delivery_label(country: str) -> str:
+    """
+    Select the delivery label for a country code.
+
+    Parameters
+    ----------
+    country : str
+        Destination country code.
+
+    Returns
+    -------
+    str
+        Local or international delivery label.
+    """
     return "Local delivery" if country == "CO" else "International delivery"
 
 
 class ViewHelpersProvider(ServiceProvider):
+    """Register shared template helpers during application startup."""
+
     async def boot(self) -> None:
+        """
+        Extend the application's configured template environment.
+
+        Returns
+        -------
+        None
+            Register filters, tests, globals and extensions.
+        """
         environment: IViewEnvironment = await self.app.make(IViewEnvironment)
         environment.addFilter("money", money)
         environment.addTest("positive", positive)
@@ -116,13 +190,13 @@ class ViewHelpersProvider(ServiceProvider):
         environment.addExtension("jinja2.ext.loopcontrols")
 ```
 
-`money` formats an amount without creating HTML; ordinary escaping remains active. `positive` returns a boolean. `support_email` is a constant value. `delivery_label` is asynchronous: Jinja awaits its result automatically, without `await` in the template. This example performs no I/O, but uses the same asynchronous signature as a helper that needs to await it.
+`money` formats an amount without creating HTML; ordinary escaping remains active. It expects a valid decimal number: it does not validate user amounts or apply business currency and rounding rules. `positive` returns a boolean. `support_email` is a constant value. `delivery_label` is asynchronous: Jinja awaits its result automatically, without `await` in the template. This example performs no I/O, but uses the same asynchronous signature as a helper that needs to await it.
 
 The base class provides an empty `register()` when no application services need registration. If additional bindings are needed, define them in synchronous `register()`; resolve dependencies and configure views in asynchronous `boot()`. `boot(self)` does not automatically receive services as parameters: resolve them using `self.app.make(...)`.
 
 ### Integrate it in bootstrap/app.py
 
-Import the class and add it to the existing setup **before `app.create()`**:
+Prefer extending the `boot()` method of the application's existing view/helper provider with these registrations. If you choose the separate `ViewHelpersProvider` shown here, ensure it is registered once through the project's existing discovery or provider list. The fragment illustrates that registration before startup; do not replace bootstrap or discard current providers.
 
 ```python
 from app.providers.view_helpers_provider import ViewHelpersProvider
@@ -134,7 +208,7 @@ app.withProviders(ViewHelpersProvider)
 
 Foundation registers services before completing asynchronous boots. Core providers, including views, are prepared before application providers; therefore the custom provider can resolve `IViewEnvironment` and extend native helpers. Explicit calls and discovery participate in the final registry: do not infer dependencies between several providers solely from argument order in `withProviders(...)`.
 
-During a normal request, the runtime has already completed this startup. In a custom process using an application outside HTTP/CLI kernels, await `app.boot()` before using helpers; synchronous `app.create()` alone does not complete pending asynchronous boots.
+During a request or native command, the runtime has already completed provider startup. Register the extension in your existing application's provider and let its HTTP/CLI dispatcher own startup and shutdown. Do not boot or close the application from a rendering method.
 
 ## Use extensions from a controller
 
@@ -181,7 +255,17 @@ from orionis.support.facades import View
 
 
 class ViewHelpersController:
+    """Render a page using the registered view helpers."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Supply request-specific data to the helper demonstration.
+
+        Returns
+        -------
+        HTMLResponse
+            Page containing formatted data and extension output.
+        """
         return await View.make(
             "examples.helpers",
             total="1250.50",
@@ -211,7 +295,7 @@ The page displays `$1,250.50`, `In stock`, `Local delivery`, the support email, 
 
 The environment, engine, and factory are singletons per process. Register helpers at startup and pass users, permissions, results, and changing data through `View.make()` context. A shared mutable global does not isolate data between requests or tenants.
 
-Globals and filters are called as template functions, without automatic injection into their parameters: they receive arguments from the Jinja expression. When a helper needs a service, resolve it explicitly or use a stable dependency prepared at boot; do not retain a request instance inside the provider.
+Globals and filters are called as template functions, without automatic injection into their parameters: they receive arguments from the Jinja expression. When a helper needs a service, resolve it explicitly or use a stable dependency prepared at boot; do not retain a request instance inside the provider. A synchronous helper runs on the rendering event loop; registering a blocking query as a filter does not make it asynchronous. Prepare data through appropriate services before rendering.
 
 To replace the engine, implement asynchronous `IViewEngine.render(template, context) -> str` and replace its binding before constructing the factory. Changing registration after resolving singletons or pinning the facade does not rebuild their references. The usual application extension adds helpers to the existing environment, as shown above.
 

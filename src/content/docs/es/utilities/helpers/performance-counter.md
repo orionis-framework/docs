@@ -5,29 +5,17 @@ editUrl: true
 lastUpdated: false
 ---
 
-`PerformanceCounter` mide el tiempo transcurrido entre un inicio y una parada mediante `time.perf_counter()`. Úsalo para medir una consulta, una transformación o una operación de un servicio. Mide duración transcurrida, incluidas las esperas; no representa exclusivamente consumo de CPU.
+Utiliza este helper dentro de los servicios y handlers de tu **aplicación Orionis existente**. Conserva el entorno, la configuración y el runtime actuales. Las operaciones de referencia siguientes actúan sobre valores que tu aplicación ya posee; los comandos y las pruebas del final son diagnósticos opcionales.
+
+Mide la operación del servicio existente que necesitas observar, en lugar de iniciar otro comando para realizar el trabajo de negocio. Utiliza un `PerformanceCounter()` propio por medición: envuelve una transformación síncrona en `with counter`, o una operación con espera en `async with counter`, y consulta `counter.getMilliseconds()` después del bloque. Devuelve o registra esa cifra mediante la política de respuestas/logs de la aplicación. No compartas su intervalo mutable entre peticiones concurrentes.
 
 ## Crear y medir
 
 <a id="performancecounter-method-init"></a>
 
-```python
-from orionis.support.performance import PerformanceCounter
-
-counter = PerformanceCounter()
-counter.start()
-total = sum(range(100))
-counter.stop()
-
-assert total == 4950
-assert counter.getMilliseconds() >= 0
-```
-
-`__init__(self) -> None` no recibe configuración. Cada instancia conserva un inicio, un resultado y el modo de medición. También puedes importar la clase desde `orionis.support.performance.counter`. No necesita inicializar la aplicación para usarla directamente.
+Importa `PerformanceCounter` desde `orionis.support.performance` o `orionis.support.performance.counter`. Utiliza `time.perf_counter()` para medir duración **transcurrida**, incluidas las esperas, no tiempo exclusivo de CPU. Una instancia nueva no recibe argumentos.
 
 ## Inicio, parada y reinicio
-
-Todos estos métodos carecen de argumentos adicionales y devuelven **la misma instancia** para facilitar el encadenamiento. Las firmas siguientes conservan los nombres y retornos de la implementación.
 
 <a id="performancecounter-method-start"></a>
 <a id="performancecounter-method-stop"></a>
@@ -35,30 +23,13 @@ Todos estos métodos carecen de argumentos adicionales y devuelven **la misma in
 
 ### Medición síncrona
 
-```python
-def start(self) -> PerformanceCounter: ...
-def stop(self) -> PerformanceCounter: ...
-def restart(self) -> PerformanceCounter: ...
+```text
+start() -> PerformanceCounter
+stop() -> PerformanceCounter
+restart() -> PerformanceCounter
 ```
 
-`start()` registra un nuevo inicio en modo síncrono y borra el resultado anterior. `stop()` calcula la diferencia respecto a ese inicio. `restart()` descarta la medición anterior y comienza otra en modo síncrono; funciona incluso en una instancia que todavía no se haya iniciado.
-
-```python
-from orionis.support.performance import PerformanceCounter
-
-counter = PerformanceCounter().start()
-first_total = sum(range(100))
-assert counter.stop() is counter
-first_seconds = counter.elapsedTime()
-
-assert counter.restart() is counter
-second_total = sum(range(200))
-counter.stop()
-assert first_total == 4950 and second_total == 19900
-assert first_seconds >= 0 and counter.elapsedTime() >= 0
-```
-
-`stop()` antes del inicio lanza `ValueError`. Después de `astart()` o `arestart()`, lanza `RuntimeError`: debes usar `astop()`. Una segunda llamada a `stop()` vuelve a calcular la diferencia desde el mismo inicio; no congela el primer resultado. Para una medición distinta, vuelve a iniciar.
+`start()` registra un inicio síncrono y borra el resultado anterior. `stop()` registra la diferencia desde ese inicio. `restart()` descarta el intervalo anterior e inicia en modo síncrono, incluso sobre una instancia no usada. Todos devuelven la misma instancia. `stop()` sin inicio produce `ValueError`; tras un inicio asíncrono produce `RuntimeError`. Las paradas repetidas recalculan la duración desde el inicio original.
 
 <a id="performancecounter-method-astart"></a>
 <a id="performancecounter-method-astop"></a>
@@ -66,41 +37,19 @@ assert first_seconds >= 0 and counter.elapsedTime() >= 0
 
 ### Medición asíncrona
 
-```python
-async def astart(self) -> PerformanceCounter: ...
-async def astop(self) -> PerformanceCounter: ...
-async def arestart(self) -> PerformanceCounter: ...
+```text
+async astart() -> PerformanceCounter
+async astop() -> PerformanceCounter
+async arestart() -> PerformanceCounter
 ```
 
-Se usan con `await`. `astart()` registra el inicio y elimina el resultado anterior en modo asíncrono. `astop()` guarda la duración; `arestart()` descarta el intervalo anterior e inicia otro en ese mismo modo. No realizan E/S: sus firmas asíncronas permiten integrarlos en flujos asíncronos.
-
-```python
-from orionis.http import JSONResponse
-from orionis.support.performance import PerformanceCounter
-
-class MeasurementController:
-    async def __call__(self) -> JSONResponse:
-        counter = PerformanceCounter()
-        await counter.astart()
-        first_total = sum(range(100))
-        await counter.astop()
-        first_seconds = await counter.aelapsedTime()
-
-        await counter.arestart()
-        second_total = sum(range(200))
-        await counter.astop()
-        return JSONResponse({
-            "totals": [first_total, second_total],
-            "first_seconds": first_seconds,
-            "second_seconds": await counter.agetSeconds(),
-        })
-```
-
-En una instancia nueva, o después de un inicio síncrono, `astop()` lanza `RuntimeError` porque el modo no es asíncrono. No mezcles las parejas `start()/stop()` y `astart()/astop()`. Un nuevo inicio o reinicio sí puede cambiar explícitamente de modo.
+Espera estos métodos con `await`. Realizan las mismas operaciones en modo asíncrono y no hacen I/O por sí mismos. `astop()` sobre un contador sin uso o tras un inicio síncrono produce `RuntimeError`. Mantén consistente cada pareja de inicio y parada; un nuevo inicio o reinicio puede cambiar explícitamente de modo.
 
 ## Leer el resultado y convertir unidades
 
-Los diez lectores no reciben argumentos y devuelven un `float`. Todos requieren un intervalo **iniciado y detenido**: antes de la parada, o después de reiniciar sin detener de nuevo, lanzan `ValueError`. No permiten consultar una medición en curso.
+Los lectores no reciben argumentos y devuelven `float`. Requieren un intervalo completado; de lo contrario producen `ValueError`. Reiniciar invalida el resultado anterior. Un intervalo parado se puede leer con ambas familias: el modo restringe inicio y parada, no sus lectores.
+
+### Lectores síncronos
 
 <a id="performancecounter-method-elapsedtime"></a>
 <a id="performancecounter-method-getmicroseconds"></a>
@@ -108,36 +57,14 @@ Los diez lectores no reciben argumentos y devuelven un `float`. Todos requieren 
 <a id="performancecounter-method-getseconds"></a>
 <a id="performancecounter-method-getminutes"></a>
 
-### Lectores síncronos
-
-```python
-def elapsedTime(self) -> float: ...
-def getMicroseconds(self) -> float: ...
-def getMilliseconds(self) -> float: ...
-def getSeconds(self) -> float: ...
-def getMinutes(self) -> float: ...
-```
-
-| Método | Resultado a partir del intervalo almacenado |
+| Método | Duración almacenada |
 | --- | --- |
-| `elapsedTime()` | Segundos, sin conversión. |
-| `getMicroseconds()` | Segundos multiplicados por `1_000_000`. |
-| `getMilliseconds()` | Segundos multiplicados por `1_000`. |
-| `getSeconds()` | Segundos, igual a `elapsedTime()`. |
-| `getMinutes()` | Segundos divididos entre `60`. |
+| `elapsedTime()`, `getSeconds()` | Segundos. |
+| `getMicroseconds()` | Segundos × 1.000.000. |
+| `getMilliseconds()` | Segundos × 1.000. |
+| `getMinutes()` | Segundos / 60. |
 
-```python
-from orionis.support.performance import PerformanceCounter
-
-with PerformanceCounter() as counter:
-    result = sum(range(100))
-
-seconds = counter.elapsedTime()
-assert counter.getSeconds() == seconds
-assert counter.getMicroseconds() == seconds * 1_000_000
-assert counter.getMilliseconds() == seconds * 1_000
-assert counter.getMinutes() == seconds / 60
-```
+### Lectores asíncronos
 
 <a id="performancecounter-method-aelapsedtime"></a>
 <a id="performancecounter-method-agetmicroseconds"></a>
@@ -145,36 +72,7 @@ assert counter.getMinutes() == seconds / 60
 <a id="performancecounter-method-agetseconds"></a>
 <a id="performancecounter-method-agetminutes"></a>
 
-### Lectores asíncronos
-
-```python
-async def aelapsedTime(self) -> float: ...
-async def agetMicroseconds(self) -> float: ...
-async def agetMilliseconds(self) -> float: ...
-async def agetSeconds(self) -> float: ...
-async def agetMinutes(self) -> float: ...
-```
-
-Devuelven las mismas unidades y aplican las mismas conversiones que sus equivalentes síncronos. Debes esperarlos con `await`. El modo restringe la pareja de inicio/parada, no los lectores: un resultado detenido puede leerse con cualquiera de las dos familias.
-
-```python
-from orionis.http import JSONResponse
-from orionis.support.performance import PerformanceCounter
-
-class TimingController:
-    async def __call__(self) -> JSONResponse:
-        async with PerformanceCounter() as counter:
-            total = sum(range(100))
-
-        return JSONResponse({
-            "total": total,
-            "elapsed": await counter.aelapsedTime(),
-            "microseconds": await counter.agetMicroseconds(),
-            "milliseconds": await counter.agetMilliseconds(),
-            "seconds": await counter.agetSeconds(),
-            "minutes": await counter.agetMinutes(),
-        })
-```
+Espera `aelapsedTime()`, `agetMicroseconds()`, `agetMilliseconds()`, `agetSeconds()` y `agetMinutes()`. Utilizan las mismas unidades y devuelven los mismos resultados almacenados.
 
 ## Gestores de contexto
 
@@ -183,73 +81,146 @@ class TimingController:
 <a id="performancecounter-method-aenter"></a>
 <a id="performancecounter-method-aexit"></a>
 
-```python
-def __enter__(self) -> Self: ...
-def __exit__(
-    self,
-    exc_type: type[BaseException] | None,
-    exc_val: BaseException | None,
-    exc_tb: TracebackType | None,
-) -> None: ...
-async def __aenter__(self) -> Self: ...
-async def __aexit__(
-    self,
-    exc_type: type[BaseException] | None,
-    exc_val: BaseException | None,
-    exc_tb: TracebackType | None,
-) -> None: ...
-```
-
-`with` ejecuta `start()` al entrar y `stop()` al salir. `async with` espera `astart()` y `astop()`. Ambos devuelven la misma instancia en la entrada. Python proporciona a los métodos de salida el tipo, valor y traceback de la excepción, o tres `None` si el bloque termina normalmente; no necesitas invocarlos manualmente.
-
-Los métodos de salida devuelven `None`: **no suprimen las excepciones**. La duración queda registrada al salir también cuando el bloque falla, siempre que no hayas cambiado su modo dentro del contexto.
-
-```python
-from orionis.support.performance import PerformanceCounter
-
-counter = PerformanceCounter()
-try:
-    with counter:
-        raise ValueError("Importación inválida")
-except ValueError:
-    assert counter.getSeconds() >= 0
-```
-
-Utiliza una instancia por medición. Anidar contextos o realizar mediciones concurrentes con el mismo contador sobrescribe su inicio y resultado.
+`with counter` llama a `start()`/`stop()`; `async with counter` espera `astart()`/`astop()`. La entrada devuelve la misma instancia. La salida devuelve `None`, registra el tiempo y **no suprime excepciones**. No cambies de modo dentro del bloque ni compartas un contador entre mediciones anidadas o concurrentes: cada inicio sobrescribe su estado. Usa una instancia nueva por operación independiente.
 
 ## Inyección de dependencias
 
-El contenedor puede construir la clase concreta sin argumentos e inyectarla en un constructor o una acción. Este controlador conserva la dependencia mediante el constructor y utiliza el contexto asíncrono:
+El contenedor actual construye la clase concreta sin registro, por lo que una acción o un servicio existente puede solicitarla explícitamente. El contrato opcional `IPerformanceCounter`, de `orionis.support.performance.contracts.counter`, no tiene binding automático. Para utilizarlo, registra `self.app.transient(IPerformanceCounter, PerformanceCounter)` en el proveedor existente de tu aplicación y conserva ese proveedor en el bootstrap. El lifetime transient evita compartir estado mutable de medición entre consumidores.
 
-```python
-from orionis.http import JSONResponse
+## Opcional: comprobar un caso sintético con un comando
+
+Si quieres una comprobación aislada, añade este módulo completo solo cuando su ruta esté libre y el descubrimiento de comandos existente incluya ese directorio. Usa datos sintéticos mediante el despacho normal del CLI; no es necesario instalarlo para utilizar el helper en un servicio.
+
+```python title="app/console/commands/utility_counter_command.py"
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+import json
+from orionis.console.base import BaseCommand
 from orionis.support.performance import PerformanceCounter
 
-class ReportController:
-    def __init__(self, counter: PerformanceCounter) -> None:
-        self.counter = counter
 
-    async def __call__(self) -> JSONResponse:
-        async with self.counter:
+class UtilityCounterCommand(BaseCommand):
+    """Measure a command using its injected performance counter."""
+
+    signature: str = "docs:utility-counter"
+    description: str = "Measure a transformation using an injected counter."
+    timestamps: bool = False
+
+    async def handle(self, counter: PerformanceCounter) -> int:
+        """
+        Execute the documented operation in the existing application.
+
+        Parameters
+        ----------
+        counter : PerformanceCounter
+            Counter constructed for this command by the application container.
+
+        Returns
+        -------
+        int
+            Zero after completing the documented command.
+        """
+        async with counter:
             total = sum(range(100))
-        return JSONResponse({
+        self.writeLine(json.dumps({
             "total": total,
-            "duration_ms": self.counter.getMilliseconds(),
-        })
+            "seconds": await counter.agetSeconds(),
+            "milliseconds": counter.getMilliseconds(),
+        }))
+        return 0
 ```
 
-Para depender de `IPerformanceCounter`, declara tu binding explícitamente:
+```shell
+uv run orionis docs:utility-counter
+```
 
-```python
-from orionis.container.providers import ServiceProvider
+El JSON contiene `total: 4950` y duraciones no negativas; sus valores exactos varían. El contador no imprime ni persiste nada por sí mismo.
+
+## Comprobaciones nativas opcionales
+
+Las pruebas siguientes son comprobaciones de regresión opcionales dentro de la aplicación actual. No forman parte de la preparación del runtime del helper.
+
+Estas tres pruebas nativas comprueban unidades, modos, reinicio y manejo de excepciones:
+
+```python title="tests/utility_runtime_docs/test_counter.py"
+# ruff: noqa: PT009, PT027
+# Preserve native TestCase assertions and explicit expected fixture values.
+"""Exercise the runtime helper inside the existing Orionis application."""
+
 from orionis.support.performance import PerformanceCounter
-from orionis.support.performance.contracts.counter import IPerformanceCounter
+from orionis.test import TestCase
 
-class TimingProvider(ServiceProvider):
-    def register(self) -> None:
-        self.app.transient(IPerformanceCounter, PerformanceCounter)
+
+class TestUtilityCounter(TestCase):
+    """Verify counter modes, units and context ownership."""
+
+    def testReadersAndRestart(self) -> None:
+        """
+        Verify unit conversion and restart invalidation.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        counter = PerformanceCounter()
+        with self.assertRaises(ValueError):
+            counter.getSeconds()
+        with self.assertRaises(ValueError):
+            counter.stop()
+        with counter:
+            total = sum(range(100))
+        seconds = counter.elapsedTime()
+        self.assertEqual(total, 4950)
+        self.assertGreaterEqual(seconds, 0)
+        self.assertEqual(counter.getMicroseconds(), seconds * 1_000_000)
+        self.assertEqual(counter.getMilliseconds(), seconds * 1000)
+        self.assertEqual(counter.getMinutes(), seconds / 60)
+        self.assertIs(counter.restart(), counter)
+        with self.assertRaises(ValueError):
+            counter.getSeconds()
+        counter.stop()
+
+    async def testModesAndAsyncReaders(self) -> None:
+        """
+        Verify asynchronous readers and incompatible measurement modes.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        counter = PerformanceCounter()
+        with self.assertRaises(RuntimeError):
+            await counter.astop()
+        await counter.astart()
+        with self.assertRaises(RuntimeError):
+            counter.stop()
+        await counter.astop()
+        self.assertEqual(await counter.aelapsedTime(), counter.elapsedTime())
+        self.assertEqual(await counter.agetMicroseconds(), counter.getMicroseconds())
+        self.assertEqual(await counter.agetMilliseconds(), counter.getMilliseconds())
+        self.assertEqual(await counter.agetMinutes(), counter.getMinutes())
+        self.assertIs(await counter.arestart(), counter)
+        await counter.astop()
+        self.assertGreaterEqual(await counter.agetSeconds(), 0)
+
+    def testContextRecordsFailure(self) -> None:
+        """
+        Record elapsed time without suppressing the block's exception.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        counter = PerformanceCounter()
+        with self.assertRaisesRegex(ValueError, "demonstration"), counter:
+            message = "demonstration failure"
+            raise ValueError(message)
+        self.assertGreaterEqual(counter.getSeconds(), 0)
 ```
 
-Registra `TimingProvider` con `app.withProviders(TimingProvider)` en `bootstrap/app.py`; después puedes anotar la dependencia con `IPerformanceCounter`. No existe un binding nativo automático para ese contrato. El ciclo transitorio evita compartir el estado de una medición entre consumidores distintos. Una misma instancia sigue sin admitir mediciones simultáneas.
-
-Consulta [inyección y ciclos de vida](/es/application/container/bindings-and-invocation) para registrar implementaciones alternativas. El contador no imprime resultados, no persiste métricas ni agrega varias muestras; utiliza sus valores de retorno para construir ese comportamiento en tu aplicación.
+```shell
+uv run orionis tests --start-dir tests/utility_runtime_docs/test_counter.py --no-panel --verbosity 1
+```

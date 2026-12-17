@@ -5,9 +5,9 @@ editUrl: true
 lastUpdated: false
 ---
 
-Una aplicación puede mantener una conexión abierta para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Orionis ofrece tres formas de construir estos flujos. Comparten el servidor y el sistema de rutas, pero cada una define un intercambio diferente.
+Orionis **1.16.0** permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El cliente oficial JavaScript **1.0.2** implementa el protocolo Realtime v1 con JSON.
 
-Esta sección parte de un proyecto creado mediante la [guía de instalación](/es/getting-started/installation). Los ejemplos indican qué archivos crear, cómo registrar sus rutas, qué ejecutar en Python y cómo conectarse desde el navegador.
+Esta sección amplía tu aplicación Orionis existente. Trabaja desde su raíz y conserva su configuración y sus registros de bootstrap. Los ejemplos indican qué archivos crear, cómo registrar sus rutas, qué ejecutar en Python y cómo conectarse desde el navegador.
 
 ## Elegir el flujo adecuado
 
@@ -35,6 +35,8 @@ El cliente debe interpretar el formato de su canal. `EventSource` no consume un 
 
 ```mermaid
 flowchart TD
+    accTitle: Conexiones Realtime, WebSocket y HTTP en Orionis
+    accDescr: La aplicación registra handlers WebSocket y hubs Realtime sobre WebSocket, además de rutas HTTP con respuestas SSE o streams de bytes. Cada cliente consume el formato de su endpoint.
     A["Aplicación Orionis y rutas registradas"] --> B["Conexión WebSocket"]
     A --> C["Petición HTTP GET"]
     B --> D["Route.websocket: handler de conexión"]
@@ -47,7 +49,7 @@ flowchart TD
     J --> K["JavaScript: fetch consume bytes"]
 ```
 
-El diagrama muestra las variantes admitidas, no una negociación automática entre ellas. Seleccionas el flujo al registrar la ruta y al construir el cliente.
+Selecciona el flujo al registrar la ruta y construir el cliente. El cliente oficial Realtime utiliza las rutas de hub con JSON; un cliente MessagePack debe implementar las tramas binarias de ese protocolo. Consulta [protocolo y streams](/es/realtime/protocol-and-streaming) para la correspondencia entre codecs y mensajes.
 
 | Registro | Archivo habitual | Cliente del ejemplo |
 | --- | --- | --- |
@@ -88,4 +90,18 @@ Los grupos Realtime seleccionan conexiones; no almacenan usuarios, mensajes ni p
 7. [WebSocket](/es/realtime/websocket): implementa un handler de conexión y un cliente sin el contrato Realtime.
 8. [Streaming y SSE](/es/realtime/streaming-and-sse): entrega progreso y otros eventos, consume el flujo y gestiona desconexiones.
 
-Los ejemplos de navegador utilizan APIs nativas de JavaScript. Ejecútalos desde una página HTTP de tu aplicación, con el origen y puerto de su servidor. Las conexiones seguras utilizan `wss:` para WebSocket y `https:` para SSE.
+Los ejemplos de navegador utilizan `RealtimeClient` o las APIs nativas `WebSocket`, `EventSource` y `fetch`, según el endpoint. Ejecútalos desde una página HTTP de tu aplicación con el origen y puerto de su servidor. Las conexiones seguras utilizan `wss:` para WebSocket y `https:` para SSE.
+
+## Ejecutar y comprobar los ejemplos
+
+Localiza los archivos de rutas que tu aplicación actual ya registra y añade allí el handler elegido. Conserva las demás rutas y políticas. Si realmente falta un contexto HTTP o WebSocket necesario, revisa el registro puntual descrito en su capítulo sin reconstruir el bootstrap. La consulta CLI siguiente es una comprobación opcional del inventario.
+
+```bash
+uv run orionis route:list
+```
+
+Con `APP_ENV=development`, el servidor de desarrollo utiliza un worker en Windows y Unix. Comprueba `/up` para verificar la respuesta HTTP y espera la trama `ready` para confirmar una conexión Realtime antes de invocar métodos. El cliente oficial espera ese handshake durante `connect()`.
+
+El origen HTTP de la aplicación activa también es el punto de partida de los ejemplos de navegador. ASGI fue la interfaz verificada para su ciclo Node.js completo; la [nota de compatibilidad del cierre en Windows/Node](/es/realtime/groups-and-deployment#node-rsgi-shutdown) explica el límite observado con RSGI. Cambiar de interfaz pertenece al procedimiento de reinicio de tu runtime existente, no a otro servidor para esta guía.
+
+La reconexión de `RealtimeClient` restaura el transporte conforme a sus límites configurados. Tras reconectar, vuelve a incorporar los grupos autorizados y restablece las suscripciones de tu aplicación. Las operaciones que requieran persistencia o recuperación de mensajes necesitan su propio almacenamiento y política de repetición.

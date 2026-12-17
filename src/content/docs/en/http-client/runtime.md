@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-A controller can use the same `Http.client("catalog")` builder for several operations. Each awaited send has its own deadline and response. When an Orionis runtime is active, compatible calls on the same event loop reuse connections. Configure the [catalog integration](/en/http-client/configuration) before trying these examples.
+A controller can use the same `Http.client("catalog")` builder for several operations. Each awaited send has its own deadline and response. When an Orionis runtime is active, compatible calls on the same event loop reuse connections. Use the [integration already configured in your application](/en/http-client/configuration), adapting the illustrative profile and paths while retaining its environment and bootstrap.
 
 ## Choose who starts and closes the client
 
@@ -13,35 +13,46 @@ A controller can use the same `Http.client("catalog")` builder for several opera
 | --- | --- |
 | HTTP controller or middleware under ASGI with lifespan | Orionis opens the runtime during application startup and closes it on shutdown. The first actual network send initializes the pool. Each incoming request can use the same worker's pool. |
 | RSGI application under Granian | Orionis binds the pool to the worker's event loop using RSGI startup and shutdown hooks. |
-| Reactor command | The CLI runtime manages resources for the command. Resolve the manager by injection or use the facade during the command. Await any child tasks before returning. |
-| Standalone script, background program you start yourself | Call `await app.boot()` and pair it with `await app.aclose()` in a `finally` on the same event loop. |
+| Native application command (`uv run orionis ...`) | The CLI runtime manages resources for the command. Resolve the manager by injection or use the facade during the command. Await any child tasks before returning. |
+| Existing application service, command, job or native test | Keep ownership with its active Orionis runtime. Independent headless ownership is a separate [lifecycle integration](/en/application/lifecycle), not preparation for these examples. |
 | Direct HTTP dispatch without a running server lifespan | An unowned send can use a temporary transport that closes after that operation. Run with the normal application lifecycle when connection reuse matters. |
 
 A pool belongs to one application, process and event loop. Separate server workers have separate pools and limits. Keep builders tied to the application currently handling the work. The [integration examples](/en/http-client/integrations) show how to inject the manager into application code.
 
-### Run a standalone command-line script
+<a id="run-a-standalone-command-line-script"></a>
+### Run an application command
 
-Save this as `read_product.py` beside your project's `reactor` and run `python read_product.py` in the project environment. Use the profile of a real catalog you control that returns `{"data":{"name":"Notebook"}}`, or replace the network call with a [fake](/en/http-client/testing) for a local rehearsal. The script prints the product name.
+As an optional CLI check, save the following command at an unused `app/console/commands/read_product_command.py` path and run `uv run orionis catalog:read-product`. It uses the existing integration and CLI-owned lifecycle. Keep the current command discovery and bootstrap. Use a catalog you control returning `{"data":{"name":"Notebook"}}`, or verify the same call with a [native test fake](/en/http-client/testing) without network traffic.
 
 ```python
-import asyncio
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
 
-from bootstrap.app import app
+from orionis.console.base import BaseCommand
 from orionis.http.client import IHttpManager
 
 
-async def main() -> None:
-    await app.boot()
-    try:
-        http = await app.make(IHttpManager)
+class ReadProductCommand(BaseCommand):
+    """Read a catalog product through the application's native command."""
+
+    signature = "catalog:read-product"
+    description = "Read a product through the configured catalog integration."
+
+    async def handle(self, http: IHttpManager) -> None:
+        """Read and display the product within the native CLI lifecycle.
+
+        Parameters
+        ----------
+        http : IHttpManager
+        Application-managed outbound client supplied by the container.
+
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
         result = await http.client("catalog").get("/products/42")
-        print(result.throw().json("data.name"))
-    finally:
-        await app.aclose()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+        self.info(str(result.throw().json("data.name")))
 ```
 
 ## Bound concurrent work
@@ -49,23 +60,47 @@ if __name__ == "__main__":
 For example, fetch distinct product IDs four at a time. The following service is called after application startup. Each batch finishes before the next batch starts, so a list of thousands of IDs creates at most four request tasks at once. With the sample payload above, `await product_names(http, [42])` returns `{42: "Notebook"}`.
 
 ```python
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
 import asyncio
 from itertools import batched
-
 from orionis.http.client import IHttpManager
 
 
 async def product_names(http: IHttpManager, ids: list[int]) -> dict[int, str]:
-    catalog = http.client("catalog").acceptJson().connectTimeout(1).deadline(4)
+    """Read product names in batches owned by the current task.
+
+    Parameters
+    ----------
+    http : IHttpManager
+    Application-managed outbound client supplied by the container.
+    ids : list[int]
+    Product identifiers to read in bounded batches.
+
+    Returns
+    -------
+    dict[int, str]
+    Validated names indexed by the requested product identifiers.
+
+    Raises
+    ------
+    TypeError
+    If a returned name is not a string.
+    """
+    catalog = http.client("catalog").acceptJson()
     names = {}
     for batch in batched(ids, 4):
         async with asyncio.TaskGroup() as group:
             tasks = {
-                key: group.create_task(catalog.get(f"/products/{key}"))
-                for key in batch
+                key: group.create_task(catalog.get(f"/products/{key}")) for key in batch
             }
         for key, task in tasks.items():
-            names[key] = task.result().throw().json("data.name")
+            name = task.result().throw().json("data.name")
+            if not isinstance(name, str):
+                message = "Expected a product name string."
+                raise TypeError(message)
+            names[key] = name
     return names
 ```
 
@@ -114,6 +149,6 @@ The native manager creates the HTTPX transport itself. Registering an `IHttpTran
 
 ### HTTPX behavior
 
-- **TLS and proxies.** The HTTPX transport uses HTTPS, verifies the server certificate and uses HTTP/1.1. It sets `trust_env=False` for its TLS context and transport. The public Orionis configuration has no option to select a proxy, provide a client certificate for mutual TLS, disable certificate verification or enable HTTP/2.
+- **TLS and proxies.** The HTTPX transport supports authorized HTTP and HTTPS destinations and uses HTTP/1.1. For HTTPS it verifies the server certificate; use HTTPS for remote credentials. It sets `trust_env=False` for its TLS context and transport. The public Orionis configuration has no option to select a proxy, provide a client certificate for mutual TLS, disable certificate verification or enable HTTP/2.
 - **Compression and size.** Orionis sets `Accept-Encoding: identity` itself. On a response with a body it accepts absent `Content-Encoding` or `identity`; for example, `Content-Encoding: gzip` raises `HttpDecodeException` during the awaited send. Downloads are buffered within the response budget. For a large export, use an upstream paginated or bounded endpoint. This version offers neither streaming downloads nor multipart uploads.
 - **Redirects, cookies and attempts.** Each send issues one attempt. The application receives a 3xx and its `Location` header directly. Received `Set-Cookie` values remain available as headers; the client does not keep a cookie jar or retry calls automatically. [Requests](/en/http-client/requests) · [Responses and errors](/en/http-client/responses)

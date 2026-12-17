@@ -10,18 +10,38 @@ lastUpdated: false
 
 `BaseCommand` inherits `Console`, which implements `IConsole`. Inside a command, use `self.writeLine()`, `self.table()` and the other inherited methods directly: **you do not need to import or instantiate `Console`**. Use this as the main pattern:
 
+Save as `app/console/commands/import_summary_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from orionis.console.base import BaseCommand
 
+
 class ImportSummaryCommand(BaseCommand):
-    signature = 'app:import-summary'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:import-summary"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
-        self.writeLine('Import summary')
-        self.table(['Status', 'Rows'], [['created', 12], ['skipped', 3]])
-        self.success('Finished', timestamp=False)
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        self.writeLine("Import summary")
+        self.table(["Status", "Rows"], [["created", 12], ["skipped", 3]])
+        self.success("Finished", timestamp=False)
         return 0
+```
+
+```shell
+uv run orionis docs:import-summary
 ```
 
 Inherited methods are synchronous except [`sleep()`](/en/console/progress#console-sleep). Calling them inside `async handle()` does not make output or prompts asynchronous. Text methods write to stdout; `error()` does not automatically use stderr or change the exit code.
@@ -40,34 +60,42 @@ writeLine(message: str) -> None
 
 `write()` delegates to `print()`: it converts values to text, places `sep` between them and appends `end`. `file=None` selects stdout; `flush=True` flushes the buffer. `sep=None` and `end=None` use the defaults of `print`. `SupportsWrite[str]` describes an object with `write(str)`, not a filename. `writeLine()` prints one message followed by a newline. Both return `None`; conversion errors, invalid `print()` arguments and stream errors propagate.
 
+Save as `app/console/commands/write_values_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from io import StringIO
 from orionis.console.base import BaseCommand
 
+
 class WriteValuesCommand(BaseCommand):
-    signature = 'app:write-values'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:write-values"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
-        self.write('Processed', 24, 'rows', sep=' | ', flush=True)
-        self.writeLine('Import complete')
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        self.write("Processed", 24, "rows", sep=" | ", flush=True)
+        self.writeLine("Import complete")
         buffer = StringIO()
-        self.write('created', 24, sep=',', end='', file=buffer)
-        assert buffer.getvalue() == 'created,24'
+        self.write("created", 24, sep=",", end="", file=buffer)
+        assert buffer.getvalue() == "created,24"
         return 0
 ```
 
-## Inspect values in a command
-
-Use the inherited `dump()` to print values while a command runs. It returns `None` synchronously. For example, inside `ImportSummaryCommand.handle()`:
-
-```python
-self.dump({"created": 12, "skipped": 3}, max_depth=2)
+```shell
+uv run orionis docs:write-values
 ```
-
-By default, the dump includes each value’s type (`show_types=True`), expands nested values (`expand_all=True`) and continues the command. Use `show_index=True` to number multiple arguments, `max_depth` to limit expansion and `insert_line=True` to add spacing. Override the displayed source with `module_path` and `line_number`. The dumper copies each value with `deepcopy`, so pass a printable summary for objects that cannot be copied.
-
-The remaining options default to `False`. With `force_exit=True` the process exits with status 1. With `redirect_output=True` the dump uses the interpreter’s original output streams. Combining both options exits the process immediately. For request-aware debugging, see [Debug](/en/utilities/helpers/debug).
 
 <a id="console-success"></a>
 <a id="console-info"></a>
@@ -86,20 +114,40 @@ The remaining options default to `False`. With `force_exit=True` the process exi
 
 `message` is the text to print. Keyword-only `timestamp` controls the date and time; no global `Console` option replaces this argument. All return `None`, do not raise because of the displayed status and do not stop the command. Date service and stdout errors propagate.
 
+Save as `app/console/commands/status_messages_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from orionis.console.base import BaseCommand
 
+
 class StatusMessagesCommand(BaseCommand):
-    signature = 'app:status-messages'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:status-messages"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
-        self.info('Reading input', timestamp=False)
-        self.warning('Two rows were skipped', timestamp=False)
-        self.fail('Import could not be completed', timestamp=False)
-        self.error('The supplied file has an invalid format', timestamp=False)
-        self.success('Summary saved', timestamp=False)
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        self.info("Reading input", timestamp=False)
+        self.warning("Two rows were skipped", timestamp=False)
+        self.fail("Import could not be completed", timestamp=False)
+        self.error("The supplied file has an invalid format", timestamp=False)
+        self.success("Summary saved", timestamp=False)
         return 0
+```
+
+```shell
+uv run orionis docs:status-messages
 ```
 
 <a id="console-textsuccess"></a>
@@ -131,26 +179,46 @@ Each method accepts only `message: str`, prints a line and returns `None`. They 
 | `textMutedBold(message: str) -> None` | Bold gray. |
 | `textUnderline(message: str) -> None` | Underlined. |
 
+Save as `app/console/commands/styled_text_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from orionis.console.base import BaseCommand
 
+
 class StyledTextCommand(BaseCommand):
-    signature = 'app:styled-text'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:styled-text"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
-        self.textSuccess('Created')
-        self.textSuccessBold('All records created')
-        self.textInfo('Reading configuration')
-        self.textInfoBold('Selected connection: sqlite')
-        self.textWarning('Skipped an existing record')
-        self.textWarningBold('Review the skipped records')
-        self.textError('Invalid row')
-        self.textErrorBold('Import failed')
-        self.textMuted('Elapsed: 0.2 seconds')
-        self.textMutedBold('Import details')
-        self.textUnderline('Summary')
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        self.textSuccess("Created")
+        self.textSuccessBold("All records created")
+        self.textInfo("Reading configuration")
+        self.textInfoBold("Selected connection: sqlite")
+        self.textWarning("Skipped an existing record")
+        self.textWarningBold("Review the skipped records")
+        self.textError("Invalid row")
+        self.textErrorBold("Import failed")
+        self.textMuted("Elapsed: 0.2 seconds")
+        self.textMutedBold("Import details")
+        self.textUnderline("Summary")
         return 0
+```
+
+```shell
+uv run orionis docs:styled-text
 ```
 
 <a id="console-line"></a>
@@ -170,21 +238,41 @@ clearLine() -> None
 
 `clear()` clears the screen and moves the cursor home using ANSI **only when stdout is a terminal** (`isatty()`); it writes nothing to redirected output. `clearLine()` writes `\r \r` and flushes: it returns to the start and overwrites one character, without guaranteeing that an entire long line is erased. All return `None`; stream errors propagate.
 
+Save as `app/console/commands/terminal_output_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from orionis.console.base import BaseCommand
 
+
 class TerminalOutputCommand(BaseCommand):
-    signature = 'app:terminal-output'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:terminal-output"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         self.clear()
-        self.write('Preparing...', end='', flush=True)
+        self.write("Preparing...", end="", flush=True)
         self.clearLine()
-        self.writeLine('Ready')
+        self.writeLine("Ready")
         self.line()
         self.newLine(2)
         return 0
+```
+
+```shell
+uv run orionis docs:terminal-output
 ```
 
 <a id="console-table"></a>
@@ -198,20 +286,40 @@ table(headers: list, rows: list) -> None
 
 Provide text headers and the same number of cells in every row: width calculation uses `zip()`, so short rows truncate the columns and extra cells are not displayed. There is no automatic wrapping to terminal width, alignment option or pagination.
 
+Save as `app/console/commands/table_output_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from orionis.console.base import BaseCommand
 
+
 class TableOutputCommand(BaseCommand):
-    signature = 'app:table-output'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:table-output"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
-        rows = [['customers', 120], ['orders', 48]]
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        rows = [["customers", 120], ["orders", 48]]
         if rows:
-            self.table(['Resource', 'Imported'], rows)
+            self.table(["Resource", "Imported"], rows)
         else:
-            self.writeLine('No rows to display')
+            self.writeLine("No rows to display")
         return 0
+```
+
+```shell
+uv run orionis docs:table-output
 ```
 
 <a id="console-exception"></a>
@@ -223,21 +331,40 @@ exception(exception: Exception) -> None
 
 Accepts an `Exception` instance and displays its type, message and a Rich traceback with `max_frames=1`, one context line and no local variables. Returns `None`; an argument not derived from `Exception` raises `TypeError`. Displaying it does not rethrow it, record an event or mark the command as failed.
 
+Save as `app/console/commands/check_input_command.py` in the existing application:
+
 ```python
+"""Validate an import quantity."""
+
 from orionis.console.base import BaseCommand
 
 
 class CheckInputCommand(BaseCommand):
-    signature = "app:check-input"
-    description = "Validate an import quantity."
+    """Validate an import quantity."""
+
+    timestamps: bool = False
+    signature: str = "docs:check-input"
+    description: str = "Validate an import quantity."
 
     async def handle(self) -> int:
+        """
+        Validate an import quantity.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         try:
             int("invalid")
         except ValueError as error:
             self.exception(error)
             return 1
         return 0
+```
+
+```shell
+uv run orionis docs:check-input
 ```
 
 <a id="console-exitsuccess"></a>
@@ -249,25 +376,45 @@ exitSuccess(message: str | None = None) -> None
 exitError(message: str | None = None) -> None
 ```
 
-A nonempty `message` is written via `success()` or `error()` with a timestamp. The methods then call `sys.exit(0)` or `sys.exit(1)`, respectively. Python raises `SystemExit`, runs pending `finally` blocks and flushes buffered output during normal interpreter shutdown. To report a status to Reactor and continue in the calling application, return an integer from `handle()`.
+When `message` contains text, the method first calls `success()` or `error()` with timestamps enabled. It then raises `SystemExit(0)` or `SystemExit(1)` through `sys.exit()`. Normal stack unwinding, `finally` blocks and buffered-output flushing remain available. Reactor does not normalize `SystemExit` into an ordinary command result.
 
-For ordinary commands, return an integer from `handle()`, as in the previous example. Use these methods only when the entire process running the command, including its other tasks, must terminate:
+For ordinary commands, return an integer from `handle()`, as in the previous example. This isolated demonstration exits successfully and prints `Cleanup completed` from its finalizer:
+
+Save as `app/console/commands/process_exit_command.py` in the existing application:
 
 ```python
+"""Demonstrate SystemExit and finalization."""
+
 from orionis.console.base import BaseCommand
 
-class ProcessExitCommand(BaseCommand):
-    signature = 'app:process-exit'
-    description = 'Demonstrate inherited command output.'
 
-    def terminateProcess(self, success: bool) -> None:
-        if success:
+class ProcessExitCommand(BaseCommand):
+    """Demonstrate SystemExit and finalization."""
+
+    timestamps: bool = False
+    signature: str = "docs:process-exit"
+    description: str = "Demonstrate SystemExit and finalization."
+
+    async def handle(self) -> None:
+        """
+        Demonstrate SystemExit and finalization.
+
+        Returns
+        -------
+        None
+            Complete the operation.
+        """
+        try:
             self.exitSuccess()
-        else:
-            self.exitError()
+        finally:
+            self.writeLine("Cleanup completed")
 ```
 
-Defining the class does not run the `terminateProcess()` helper; it terminates the process only when called. Optional messages require the same booted application as other timestamped output. Do not call these methods from a programmatically invoked command when the calling process must continue.
+```shell
+uv run orionis docs:process-exit
+```
+
+Optional messages use the same booted date service as other timestamped output. For programmatic composition, return an integer so the caller can inspect the result without catching `SystemExit`.
 
 <a id="executor"></a>
 <a id="executor-running"></a>
@@ -275,7 +422,7 @@ Defining the class does not run the `terminateProcess()` helper; it terminates t
 <a id="executor-fail"></a>
 ## Execution status helpers
 
-Reactor uses `Executor` to display command status. You can construct `Executor()` directly for custom terminal output. Its `running()`, `done()` and `fail()` methods each return `None`.
+`Executor` implements `IExecutor`. **It does not execute processes and is not inherited by `BaseCommand`**: it displays execution status. Its constructor accepts no arguments, and all three methods return `None`:
 
 ```text
 running(program: str, time: str = "") -> None
@@ -285,17 +432,32 @@ fail(program: str, time: str = "") -> None
 
 `program` is a label; `time` is text already calculated by the caller, not a timer. It prints a timestamp, dot padding and `RUNNING`, `DONE` or `FAIL`, flushing stdout. `done()` and `fail()` prepend ` ~ ` to the time text. It uses `DateTime`, so this example belongs in a booted application command. Date and stream errors propagate; displaying `FAIL` does not raise an exception.
 
+Save as `app/console/commands/measure_command.py` in the existing application:
+
 ```python
+"""Show execution status."""
+
 from time import perf_counter
 from orionis.console.base import BaseCommand
 from orionis.console.output.executor import Executor
 
 
 class MeasureCommand(BaseCommand):
-    signature = "app:measure"
-    description = "Show execution status."
+    """Show execution status."""
+
+    timestamps: bool = False
+    signature: str = "docs:measure"
+    description: str = "Show execution status."
 
     async def handle(self) -> int:
+        """
+        Show execution status.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
         output = Executor()
         output.running("Inventory summary")
         started = perf_counter()
@@ -310,12 +472,16 @@ class MeasureCommand(BaseCommand):
         return 0
 ```
 
+```shell
+uv run orionis docs:measure
+```
+
 <a id="help-command"></a>
 <a id="help-command-parseactions"></a>
 <a id="help-command-printactions"></a>
 ## Inspect and display help
 
-Reactor calls the static `HelpCommand.printActions()` helper when rendering argparse help. Display a registered command’s help with `python reactor <signature> --help`. These are the concrete helper’s signatures.
+`HelpCommand` implements `IHelpCommand`. It is a static parser helper, not a command superclass:
 
 ```text
 HelpCommand.parseActions(actions: list[argparse.Action]) -> dict[str, Any]
@@ -327,18 +493,45 @@ HelpCommand.printActions(command_name: str, actions: list[argparse.Action],
 
 `printActions()` displays a panel and tables for arguments, options and subcommands. `is_error=True` adds an invalid-usage diagnostic; it still returns `None`, without raising a parsing error or changing the exit code itself. It accepts previously constructed actions; invalid-object and rendering errors propagate.
 
+Save as `app/console/commands/show_help_command.py` in the existing application:
+
 ```python
+"""Display help from argparse actions."""
+
 import argparse
+from orionis.console.base import BaseCommand
 from orionis.console.output.help_command import HelpCommand
 
-parser = argparse.ArgumentParser(prog="app:report")
-parser.add_argument("name", help="Report name")
-parser.add_argument("--format", choices=["csv", "json"], default="csv")
 
-metadata = HelpCommand.parseActions(parser._actions)
-assert metadata["positionals"][0]["dest"] == "name"
-HelpCommand.printActions("app:report", parser._actions)
-HelpCommand.printActions("app:report", parser._actions, is_error=True)
+class ShowHelpCommand(BaseCommand):
+    """Display help from argparse actions."""
+
+    timestamps: bool = False
+    signature: str = "docs:show-help"
+    description: str = "Display help from argparse actions."
+
+    async def handle(self) -> int:
+        """
+        Display help from argparse actions.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        parser = argparse.ArgumentParser(prog="docs:report")
+        name = parser.add_argument("name", help="Report name")
+        format_option = parser.add_argument(
+            "--format", choices=["csv", "json"], default="csv",
+        )
+        metadata = HelpCommand.parseActions([name, format_option])
+        self.writeLine(metadata["positionals"][0]["dest"])
+        HelpCommand.printActions("docs:report", [name, format_option])
+        return 0
+```
+
+```shell
+uv run orionis docs:show-help
 ```
 
 The example accesses `parser._actions` because this API specifically accepts argparse actions; let Reactor construct and display help for application commands.
@@ -375,17 +568,39 @@ The example accesses `parser._actions` because this API specifically accepts arg
 | `MAGENTA` | `ESC[35m` | Magenta text. |
 | `ITALIC` | `ESC[3m` | Italic. |
 
+Save as `app/console/commands/ansi_output_command.py` in the existing application:
+
 ```python
+"""Demonstrate inherited command output."""
+
 from orionis.console.enums.styles import ANSIColors
 from orionis.console.base import BaseCommand
 
+
 class AnsiOutputCommand(BaseCommand):
-    signature = 'app:ansi-output'
-    description = 'Demonstrate inherited command output.'
+    """Demonstrate inherited command output."""
+
+    timestamps: bool = False
+    signature: str = "docs:ansi-output"
+    description: str = "Demonstrate inherited command output."
 
     async def handle(self) -> int:
-        self.writeLine(f'{ANSIColors.CYAN.value}Report details{ANSIColors.DEFAULT.value}')
+        """
+        Demonstrate inherited command output.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        self.writeLine(
+            f"{ANSIColors.CYAN.value}Report details{ANSIColors.DEFAULT.value}"
+        )
         return 0
+```
+
+```shell
+uv run orionis docs:ansi-output
 ```
 
 Continue with [interactive questions](/en/console/interactive-input), [progress](/en/console/progress) or [programmatic execution](/en/console/reactor-and-injection).
@@ -395,11 +610,50 @@ Continue with [interactive questions](/en/console/interactive-input), [progress]
 
 In a utility that does not extend `BaseCommand`, you can import and construct `Console`. This is an independent use; inside a command, use inherited methods through `self`. `Console()` takes no arguments.
 
-```python
-from orionis.console import Console
+Save as `app/console/commands/utility_output_command.py` in the existing application:
 
-console = Console()
-console.writeLine("Import summary")
-console.table(["Status", "Rows"], [["created", 12], ["skipped", 3]])
-console.success("Finished", timestamp=False)
+```python
+"""Invoke an ordinary console utility."""
+
+from orionis.console import Console
+from orionis.console.base import BaseCommand
+
+
+def render_summary() -> None:
+    """
+    Render a summary from an ordinary utility.
+
+    Returns
+    -------
+    None
+        Write the summary to stdout.
+    """
+    console = Console()
+    console.writeLine("Import summary")
+    console.table(["Status", "Rows"], [["created", 12], ["skipped", 3]])
+    console.success("Finished", timestamp=False)
+
+
+class UtilityOutputCommand(BaseCommand):
+    """Invoke an ordinary console utility."""
+
+    timestamps: bool = False
+    signature: str = "docs:utility-output"
+    description: str = "Invoke an ordinary console utility."
+
+    async def handle(self) -> int:
+        """
+        Invoke an ordinary console utility.
+
+        Returns
+        -------
+        int
+            Zero on success; nonzero on failure.
+        """
+        render_summary()
+        return 0
+```
+
+```shell
+uv run orionis docs:utility-output
 ```

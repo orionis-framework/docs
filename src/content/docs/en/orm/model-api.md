@@ -7,6 +7,8 @@ lastUpdated: false
 
 This reference uses `Article` from [models and attributes](/en/orm/models-and-attributes), after its table is migrated and the application booted. Fragments with `article` assume an instance of that class; SQL execution appears in async functions suitable for controllers or services. The synchronous `toSql()` inspection method does not require the table to exist.
 
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
+
 ## Class, instance and builder methods
 
 `Article.query()` and delegated entries such as `Article.where(...)` create queries. `Article.create(...)` belongs to the class; `article.update(...)` and `article.delete()` belong to an instance. `Article.query().update(...)` and `.delete()` are mass writes returning counts, without assignment policy or per-row events. `Article.update(...)` is not a static update entry: use `query()` explicitly.
@@ -17,7 +19,21 @@ from app.models.article import Article
 
 
 class ArticleController:
+    """Expose a controlled title update for an existing article."""
+
     async def rename(self, article_id: int) -> JSONResponse:
+        """Rename an existing article and return the visible result.
+
+        Parameters
+        ----------
+        article_id : int
+            Value used by this operation.
+
+        Returns
+        -------
+        JSONResponse
+            Result of the documented operation.
+        """
         article = await Article.findOrFail(article_id)
         original_title = article.getOriginal("title")
         article.title = "Updated title"
@@ -104,7 +120,14 @@ async def all(cls) -> Collection[Self]
 Async class method: returns a possibly empty `Collection` of models, honoring scopes and soft deletes. It hydrates every result; filter or paginate large tables.
 
 ```python
-async def list_articles():
+async def list_articles() -> list[dict[str, object]]:
+    """Serialize every article visible to the model query.
+
+    Returns
+    -------
+    list[dict[str, object]]
+        Result of the documented operation.
+    """
     return (await Article.all()).serialize()
 ```
 
@@ -119,7 +142,19 @@ async def find(cls, key: Any) -> Self | None
 Looks up a scalar identity with default filters and returns a model or `None`. A list is not a multiple-identity lookup API; use `whereIn` instead.
 
 ```python
-async def optional_article(article_id: int):
+async def optional_article(article_id: int) -> dict[str, object] | None:
+    """Return visible article data when its identity exists.
+
+    Parameters
+    ----------
+    article_id : int
+        Value used by this operation.
+
+    Returns
+    -------
+    dict[str, object] | None
+        Result of the documented operation.
+    """
     article = await Article.find(article_id)
     return article.toDict() if article is not None else None
 ```
@@ -135,7 +170,19 @@ async def findOrFail(cls, key: Any) -> Self
 Like `find`, but absence raises `ModelNotFoundException`. SQL, configuration and cast failures remain independent errors.
 
 ```python
-async def require_article(article_id: int):
+async def require_article(article_id: int) -> Article:
+    """Retrieve an article or propagate the not-found exception.
+
+    Parameters
+    ----------
+    article_id : int
+        Value used by this operation.
+
+    Returns
+    -------
+    Article
+        Result of the documented operation.
+    """
     return await Article.findOrFail(article_id)
 ```
 
@@ -150,7 +197,14 @@ async def first(cls) -> Self | None
 Returns the first model or `None`. Without `orderBy`, which row comes first is unspecified; use `Article.orderBy(...).first()` when ordering matters.
 
 ```python
-async def first_article():
+async def first_article() -> Article | None:
+    """Retrieve any article or return None.
+
+    Returns
+    -------
+    Article | None
+        Result of the documented operation.
+    """
     return await Article.first()
 ```
 
@@ -165,7 +219,14 @@ async def firstOrFail(cls) -> Self
 No-argument class variant raising `ModelNotFoundException` if no row exists. Chain the builder variant to apply filters.
 
 ```python
-async def require_any_article():
+async def require_any_article() -> Article:
+    """Retrieve any article or propagate the not-found exception.
+
+    Returns
+    -------
+    Article
+        Result of the documented operation.
+    """
     return await Article.firstOrFail()
 ```
 
@@ -180,7 +241,14 @@ async def create(cls, attributes: dict[str, Any]) -> Self
 Constructs, mass assigns and calls `save`; returns the model. Important: it returns that instance even when a listener vetoes `save`. To require a successful write, construct the instance and check the `save` boolean. SQL defaults are not reloaded.
 
 ```python
-async def create_article():
+async def create_article() -> Article:
+    """Return the model produced by the create convenience method.
+
+    Returns
+    -------
+    Article
+        Result of the documented operation.
+    """
     return await Article.create({"title": "Guide", "status": "draft", "published": False})
 ```
 
@@ -196,6 +264,18 @@ Mass deletion by identities; no keys returns `0`. Returns the affected row count
 
 ```python
 async def delete_articles(ids: list[int]) -> int:
+    """Delete the supplied identities using the bulk lifecycle.
+
+    Parameters
+    ----------
+    ids : list[int]
+        Value used by this operation.
+
+    Returns
+    -------
+    int
+        Result of the documented operation.
+    """
     return await Article.destroy(*ids)
 ```
 
@@ -210,7 +290,14 @@ async def save(self) -> bool
 Inserts a new instance; otherwise updates only differences against the original snapshot. Returns `False` for a before-event veto or an UPDATE matching no row, and `True` for insertion, update or no changes. Maintains declared timestamps. SQL/listener errors propagate; no transaction wraps the whole lifecycle.
 
 ```python
-async def persist_article():
+async def persist_article() -> Article:
+    """Insert an article and require a successful save result.
+
+    Returns
+    -------
+    Article
+        Result of the documented operation.
+    """
     article = Article({"title": "Guide", "status": "draft", "published": False})
     if not await article.save():
         raise ValueError("The article was not saved")
@@ -229,6 +316,18 @@ Instance method: applies `fill(attributes)` then `save`. Returns a boolean, unli
 
 ```python
 async def publish(article: Article) -> bool:
+    """Mass assign the publication fields and save the instance.
+
+    Parameters
+    ----------
+    article : Article
+        Value used by this operation.
+
+    Returns
+    -------
+    bool
+        Result of the documented operation.
+    """
     return await article.update({"status": "published", "published": True})
 ```
 
@@ -244,6 +343,18 @@ Returns `False` for an unsaved instance or a `deleting` veto. Targets its origin
 
 ```python
 async def remove_article(article_id: int) -> bool:
+    """Retrieve and delete the requested article.
+
+    Parameters
+    ----------
+    article_id : int
+        Value used by this operation.
+
+    Returns
+    -------
+    bool
+        Result of the documented operation.
+    """
     article = await Article.findOrFail(article_id)
     return await article.delete()
 ```
@@ -256,7 +367,7 @@ async def remove_article(article_id: int) -> bool:
 def freshTimestamp(cls) -> datetime
 ```
 
-Returns the current aware datetime in the application timezone via `DateTime.now()`. Override this classmethod to supply the instant used for automatic timestamps. Each managed column applies its own UTC storage rule when written. [Timestamp storage](/en/orm/models-and-attributes#datetime-storage).
+Returns the current aware datetime in the application timezone via `DateTime.now()`. Override this classmethod to supply the instant used for automatic timestamps. The ORM writes these timestamps in the timezone configured in `config/app.py`. [Timestamp storage](/en/orm/models-and-attributes#datetime-storage).
 
 ```python
 timestamp = Article.freshTimestamp()
@@ -469,7 +580,19 @@ def wasChanged(self, *attributes: str) -> bool
 Checks keys recorded by the last successful persistence, not pending changes. Without names checks any recorded change. A no-change `save` clears it; failures or vetoes do not necessarily replace an older record.
 
 ```python
-async def rename(article: Article):
+async def rename(article: Article) -> tuple[bool, bool]:
+    """Save the new title and report whether the title changed.
+
+    Parameters
+    ----------
+    article : Article
+        Value used by this operation.
+
+    Returns
+    -------
+    tuple[bool, bool]
+        Result of the documented operation.
+    """
     saved = await article.update({"title": "New title"})
     return saved, article.wasChanged("title")
 ```
@@ -535,7 +658,17 @@ async def get(self) -> Collection[TModel]
 Executes the plan, hydrates each row with casts, fires `retrieved` in order, then loads requested relationships. Returns `Collection`; propagates `QueryException`, cast/listener errors and `RelationNotFoundException`.
 
 ```python
-async def published_articles():
+from orionis.orm import Collection
+
+
+async def published_articles() -> Collection[Article]:
+    """Retrieve published articles in identity order.
+
+    Returns
+    -------
+    Collection[Article]
+        Result of the documented operation.
+    """
     return await Article.where("published", True).orderBy("id").get()
 ```
 
@@ -550,7 +683,14 @@ async def first(self) -> TModel | None
 Executes a copy of the plan with limit 1 and returns a model or `None`; the original limit is unchanged. Runs retrieved/eager loading when a row exists.
 
 ```python
-async def oldest_article():
+async def oldest_article() -> Article | None:
+    """Retrieve the lowest article identity.
+
+    Returns
+    -------
+    Article | None
+        Result of the documented operation.
+    """
     return await Article.orderBy("id").first()
 ```
 
@@ -565,7 +705,14 @@ async def firstOrFail(self) -> TModel
 Like `first`, raising `ModelNotFoundException` for absence.
 
 ```python
-async def require_published():
+async def require_published() -> Article:
+    """Retrieve a published article or raise when absent.
+
+    Returns
+    -------
+    Article
+        Result of the documented operation.
+    """
     return await Article.where("published", True).firstOrFail()
 ```
 
@@ -580,7 +727,19 @@ async def find(self, key: Any) -> TModel | None
 Adds a primary-key condition to the same builder then calls `first`; preserves previous filters and returns a model or `None`. Reusing it with another identity accumulates conditions.
 
 ```python
-async def find_published(article_id: int):
+async def find_published(article_id: int) -> Article | None:
+    """Retrieve the identity only when it is published.
+
+    Parameters
+    ----------
+    article_id : int
+        Value used by this operation.
+
+    Returns
+    -------
+    Article | None
+        Result of the documented operation.
+    """
     return await Article.where("published", True).find(article_id)
 ```
 
@@ -595,7 +754,19 @@ async def findOrFail(self, key: Any) -> TModel
 Like `find`, raising `ModelNotFoundException` when absent. Accepts one required scalar identity.
 
 ```python
-async def require_published_id(article_id: int):
+async def require_published_id(article_id: int) -> Article:
+    """Require a published article with the supplied identity.
+
+    Parameters
+    ----------
+    article_id : int
+        Value used by this operation.
+
+    Returns
+    -------
+    Article
+        Result of the documented operation.
+    """
     return await Article.where("published", True).findOrFail(article_id)
 ```
 
@@ -610,7 +781,19 @@ async def value(self, column: str) -> Any
 Projects one column on a clone, retrieves a model and returns its attribute (with accessor when present) or `None`. The result alone cannot distinguish an absent row from a null value.
 
 ```python
-async def title_of(article_id: int):
+async def title_of(article_id: int) -> str | None:
+    """Return the requested article value.
+
+    Parameters
+    ----------
+    article_id : int
+        Value used by this operation.
+
+    Returns
+    -------
+    str | None
+        Result of the documented operation.
+    """
     return await Article.where("id", article_id).value("title")
 ```
 
@@ -625,7 +808,14 @@ async def pluck(self, column: str) -> Collection[Any]
 Projects a column on a clone and returns a `Collection` of values, preserving `None`. Runs hydration/retrieved. Retain needed keys when combining projections and relationships; this does not accept Collection.pluck's second `key` argument.
 
 ```python
-async def all_titles():
+async def all_titles() -> list[str]:
+    """Retrieve article titles in identity order.
+
+    Returns
+    -------
+    list[str]
+        Result of the documented operation.
+    """
     return (await Article.orderBy("id").pluck("title")).all()
 ```
 
@@ -637,7 +827,7 @@ async def all_titles():
 def clone(self) -> Self
 ```
 
-Clones the builder with an independent plan and eager-loading list. Model class and connection remain the same; it does not turn an executed query into a database snapshot.
+Clones the builder with copied plan lists and an independent eager-loading list. Existing clause objects and nested plans remain shared, so this is not a deep copy of every expression. Model class and connection remain the same; it does not turn an executed query into a database snapshot.
 
 ```python
 base = Article.where("published", True)
@@ -651,7 +841,7 @@ assert first_page is not base
 
 ## Metadata and advanced integration
 
-`__meta__` is `None` for abstract models. Concrete models have `ModelMetadata` containing `table_name`, `table`, `columns`, `primary_key`, `casts`, `cast_lookup`, `fillable`, `guarded`, `hidden`, `timestamps`, `incrementing`, `connection`, `created_column`, `updated_column`, `deleted_column`, `uses_unique_ids`, `accessors`, `mutators`, `appends`, `scopes`, `global_scopes` and `events`. This is compiled class metadata; declare ordinary options on the class rather than mutating internal registries per request.
+`__meta__` is `None` for abstract models. Concrete models have `ModelMetadata` containing `table_name`, `table`, `columns`, `primary_key`, `casts`, `cast_lookup`, `fillable`, `guarded`, `hidden`, `timestamps`, `incrementing`, `connection`, `created_column`, `updated_column`, `deleted_column`, `datetime_storage`, `uses_unique_ids`, `accessors`, `mutators`, `appends`, `scopes`, `global_scopes` and `events`. This is compiled class metadata; declare ordinary options on the class rather than mutating internal registries per request.
 
 
 
@@ -851,3 +1041,153 @@ from orionis.orm import ModelQueryBuilder
 
 query = ModelQueryBuilder(Article)
 ```
+
+## Run the persistence exercise
+
+**Optional CLI verification.** The module checks the described operations using its own reference data. Running it is unnecessary to use the existing model or schema. Keep its helper and ownership rules only when choosing this exact check.
+
+Start with the [current application's ORM example](/en/orm#orm-demo). Save this complete module as `app/console/commands/model_demo_command.py`; create the directories if missing. The command creates a private named SQLite database, makes its own model table and removes the database after closing the connection. It does not depend on an `articles` table or the default database's contents.
+
+```python
+"""Verify model persistence on a command-owned SQLite database."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import ClassVar
+
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.orm import Boolean, Integer, Model, String
+from orionis.support.facades import DB, Schema
+
+
+class LifecycleArticle(Model):
+    """Map the command's isolated article table."""
+
+    table = "lifecycle_articles"
+    connection = "orm_model_demo"
+    id = Integer().primary().autoIncrement()
+    title = String(120)
+    published = Boolean().default(value=False)
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["title", "published"]
+
+
+def allow_article(article: LifecycleArticle) -> bool:
+    """Reject the synthetic title used to demonstrate a write veto.
+
+    Parameters
+    ----------
+    article : LifecycleArticle
+        Candidate for insertion.
+
+    Returns
+    -------
+    bool
+        Whether insertion may continue.
+    """
+    return article.title != "Blocked"
+
+
+class ModelDemoCommand(BaseCommand):
+    """Exercise insertion, state, vetoes and deletion in isolation."""
+
+    signature: str = "orm:model-demo"
+    description: str = "Check model persistence and original state."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Run model checks and dispose the temporary connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Registry used to own the demonstration connection.
+
+        Returns
+        -------
+        int
+            Zero when every check passes; one otherwise.
+        """
+        checks: dict[str, bool] = {}
+        with TemporaryDirectory(prefix="orionis-model-demo-") as directory:
+            if manager.hasConnection("orm_model_demo"):
+                message = "The demonstration connection name is already registered"
+                raise RuntimeError(
+                    message,
+                )
+            manager.addConnection(
+                "orm_model_demo",
+                {"driver": "sqlite", "database": str(Path(directory) / "demo.sqlite")},
+            )
+            schema = await Schema.connection("orm_model_demo")
+            try:
+                await schema.createFromModel(LifecycleArticle)
+                article = LifecycleArticle({"title": "Draft"})
+                checks["constructor leaves SQL defaults unloaded"] = (
+                    article.published is None
+                )
+                checks["insert and generated identity"] = (
+                    await article.save() and article.id == 1
+                )
+                checks["insert snapshot"] = article.isClean() and article.wasChanged(
+                    "id",
+                    "title",
+                )
+                loaded = await LifecycleArticle.findOrFail(article.id)
+                checks["hydrated defaults and state"] = (
+                    loaded.published is False and loaded.isClean()
+                )
+                before = loaded.getOriginal("title")
+                loaded.title = "Revised"
+                checks["dirty before save"] = (
+                    before == "Draft" and loaded.getDirty() == {"title": "Revised"}
+                )
+                saved = await loaded.save()
+                checks["changes after save"] = (
+                    saved
+                    and loaded.getChanges() == {"title": "Revised"}
+                    and loaded.isClean()
+                )
+                checks["clean save clears changes"] = (
+                    await loaded.save() and not loaded.wasChanged()
+                )
+                LifecycleArticle.registerEvent("creating", allow_article)
+                blocked = LifecycleArticle({"title": "Blocked"})
+                checks["save veto returns false"] = not await blocked.save()
+                returned = await LifecycleArticle.create({"title": "Blocked"})
+                checks["create can return unsaved model"] = (
+                    returned.id is None and await LifecycleArticle.query().count() == 1
+                )
+                await (
+                    DB.connection("orm_model_demo")
+                    .table("lifecycle_articles")
+                    .where("id", loaded.id)
+                    .delete()
+                )
+                loaded.title = "Missing row"
+                checks["missing update returns false"] = (
+                    not await loaded.save() and loaded.isDirty("title")
+                )
+                checks["unsaved delete returns false"] = not await blocked.delete()
+                final = LifecycleArticle({"title": "Remove me", "published": False})
+                checks["persist then delete"] = (
+                    await final.save()
+                    and await final.delete()
+                    and await LifecycleArticle.find(final.id) is None
+                )
+            finally:
+                LifecycleArticle.flushEvents()
+                await manager.disconnect("orm_model_demo")
+        for label, passed in checks.items():
+            self.writeLine(f"{label}: {'OK' if passed else 'FAILED'}")
+        return 0 if all(checks.values()) else 1
+```
+
+```shell
+uv run orionis orm:model-demo
+```
+
+Every line must end in `OK`; exit status is `0`. The checks distinguish pending attributes (`getDirty`), the persisted snapshot (`getOriginal`) and the last successful write (`getChanges`). The missing-row update is deliberately performed after a raw delete; it returns `False` without inventing a not-found exception. `create()` returns the vetoed instance, so use an explicit `save()` boolean when successful persistence is required. This executable exercise verifies SQLite; the reference does not promise identical generated-key behavior for every driver.
+
+The sections below are focused reference fragments using the separate `Article` mapping. They belong in an existing async controller, command or service; do not paste `await` at module scope or assume the fragments create their own schema.

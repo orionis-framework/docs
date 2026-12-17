@@ -1,93 +1,95 @@
 ---
 title: "Creating and starting an application"
-description: "Install your Orionis project, start its development server, and open the application in your browser."
+description: "Start your application with uv run orionis, check each skeleton's routes, and run its first tests."
 editUrl: true
 lastUpdated: false
 ---
 
-## 1. Install the project
+<a id="1-install-the-project"></a>
 
-Use the [Blank project for Orionis 1.13.2](/en/getting-started/installation#obtain-a-stack-manually). It includes the route file and uses local services. After the two sample tests pass, keep your terminal in the directory containing `reactor` and `pyproject.toml`. If you used the installer, check `uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"` to see which framework it resolved.
+## 1. Open your existing application
 
-## 2. Start the development server
-
-From the generated project root, start the server in the project environment.
+Work in the root of the Orionis application you already run. Its environment, lockfile, key, routes and services remain the starting point. The following version and command queries are optional diagnostics; they do not install or initialize the project. Project creation is covered only in [Installation](/en/getting-started/installation).
 
 ```bash
-uv run --locked python -B reactor serve
+uv run python --version
+uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
+uv run orionis list
 ```
 
-If the project environment is already active, the installed `orionis serve` command starts the same server.
+The commands run from your current application's root. Python 3.14 or later is required; the existing `uv.lock` records its resolved dependency versions. No second folder or virtual environment is needed.
+
+Use **`uv run orionis ...`** for application commands. uv selects the project's environment, and the CLI loads `app` from its `bootstrap/app.py`. Run commands from that root, which contains `pyproject.toml` and `bootstrap/`.
+
+<a id="2-start-the-development-server"></a>
+
+## 2. Use the running service
+
+Continue through the HTTP, MCP or WebSocket endpoint already published by your application. A process managed by your development environment, IDE or deployment does not need another `serve` process. The command below is an operational reference only if the local instance is stopped and you intend to resume it.
+
+```bash
+uv run orionis serve
+```
+
+When used, `serve` starts Granian with RSGI by default and uses the project's server settings. The local development fallback is `127.0.0.1:8000`, with automatic reload; this is not the assumed address of your running application. Its owner controls startup and shutdown.
+
+If you maintain that stopped local runtime, its help describes host, port, interface and reload options. The following commands illustrate those options; they are not additional instances to launch beside your existing service.
+
+```bash
+uv run orionis serve --help
+uv run orionis serve --host 127.0.0.1 --port 8080
+```
+
+Add `--interface asgi` and `--no-reload` to the same command when needed. `serve` uses the application configuration to determine the runtime environment. Read [deployment](/en/deployment) before preparing a production service.
+
+:::note[reactor compatibility]
+The skeletons retain the `reactor` launcher. `uv run python reactor serve` delegates to the same framework CLI. The recommended command for everyday development is `uv run orionis serve`.
+:::
 
 ## 3. Open the application
 
-Open the URL shown in the console. The default address is [http://localhost:8000](http://localhost:8000); if the server reports a different address, use that one.
+Use the application's current origin and configured health path, often `/up`. That health route returns `200` during normal operation and `503` during maintenance. It does not verify the database or other external services; use the application's own service checks for those.
 
-On the Blank stack, open `/up` for the built-in health response. The first route you add below is `/greeting`. A 404 at `/` is expected until you register a homepage.
+The table describes unchanged stock skeletons as a reference. Your application's actual routes take precedence: do not recreate a welcome page, example endpoint or database setup merely to follow this guide.
+
+| Skeleton | First check |
+| --- | --- |
+| Master and SSR | The unchanged skeleton has a welcome page at `/`; use your application's actual page and existing identity workflow. |
+| Blank | Open `/up` and add your routes to the registered files under `routes/`. Start with [HTTP routing](/en/http/routing). |
+| Slim API | Request `GET /api/example` to receive JSON from the example controller. |
+| Slim MCP | Check `/up`, run `uv run orionis mcp:list`, and connect an MCP client to the HTTP endpoint `/mcp`. Read [MCP](/en/mcp). |
+| Slim Realtime | Check `/up` and connect a WebSocket client to `/realtime/echo` or `/ws/echo`. Read [Realtime](/en/realtime). |
+| Slim Worker | Inspect the existing queue/scheduler configuration; optional inventory is shown below. |
+
+Optional clients must target the same existing origin, port and path as the runtime you are inspecting.
 
 :::note[Migrations and seeders]
-Migrations prepare the database schema; seeders insert initial data. Run migrations when the application's features require database tables, and seeders when you need their initial data. Review [Migrations and initial data](/en/getting-started/installation#migrations-and-initial-data) before running them.
+Existing schema and business data are preserved throughout this guide. Migration or seeder execution is not a prerequisite for inspecting a running application. When a real feature requires a schema/data change, use the application's established migration workflow and review its effects; see [Migrations and initial data](/en/getting-started/installation#migrations-and-initial-data).
 :::
 
-## Return JSON from a controller
+<a id="start-slim-worker"></a>
 
-In a project with HTTP routes, create `app/http/controllers/greeting_controller.py`. The controller receives the configured application through its action parameter.
+### Inspect an existing worker
 
-```python
-from orionis import IApplication
-from orionis.http import JSONResponse
-
-
-class GreetingController:
-    async def show(self, app: IApplication) -> JSONResponse:
-        return JSONResponse({"message": "Hello", "app": app.config("app.name")})
-```
-
-In the web route file registered with `withRouting(web=...)`, usually `routes/web.py`, add this route at module level. After saving both files, press Ctrl+C in the server terminal and run the same `serve` command again.
-
-```python
-from app.http.controllers.greeting_controller import GreetingController
-from orionis.support.facades import Route
-
-Route.get("/greeting", [GreetingController, "show"])
-```
-
-Open `/greeting` on the local server. The JSON object contains `"message": "Hello"` and the application name from `config/app.py`. The container supplies `IApplication` when it invokes the action. Continue with [route parameters and named routes](/en/http/routing) or [validating request data](/en/validation/controllers-and-http).
-
-With the server still running, open a second terminal in the project root and check the response without a browser:
+For a worker application, keep using its configured queue, existing tables and running consumer. You can optionally inspect scheduled declarations without dispatching jobs or changing storage:
 
 ```bash
-uv run --locked python -c "import json; from urllib.request import urlopen; print(json.load(urlopen('http://127.0.0.1:8000/greeting'))['message'])"
+uv run orionis schedule:list
 ```
 
-Expect `Hello`. If you selected a different port for `serve`, use it in the URL.
+Dispatching a job or starting another consumer is a separate operational action, not a prerequisite here. Use an application-owned harmless job only when you intend to exercise that queue, and follow its existing connection and retry policy.
 
-## Test the controller
+A running scheduler or queue worker remains owned by its existing process manager. Consult [queues](/en/queues) and [task scheduling](/en/console/task-scheduling) when you need to change or resume those services.
 
-Stop the server with Ctrl+C. Create `tests/test_greeting.py`. Reactor supplies the same configured application that the HTTP action receives. The test calls the action directly and checks its status and decoded body.
+## 4. Inspect routes and run tests
 
-```python
-import json
+As optional verification, inspect the current route inventory or run selected application tests after checking their fixtures and service requirements.
 
-from app.http.controllers.greeting_controller import GreetingController
-from orionis import IApplication
-from orionis.test import TestCase
-
-
-class TestGreeting(TestCase):
-    async def testGreeting(self, app: IApplication) -> None:
-        response = await GreetingController().show(app)
-        self.assertEqual(response.getStatusCode(), 200)
-        self.assertEqual(
-            json.loads(response.getBody()),
-            {"message": "Hello", "app": app.config("app.name")},
-        )
+```bash
+uv run orionis route:list
+uv run orionis tests
 ```
 
-From the project root, run the command below. Python’s `-X utf8` keeps the test report readable when its output is redirected on Windows.
+The initial tests depend on the skeleton. Add your own cases under `tests/` and check which services or data they need before running them. If your application registers its own `tests` command, use `uv run orionis test` to select the built-in runner.
 
-```shell
-uv run --locked python -X utf8 -B reactor test --start-dir tests --file-pattern test_greeting.py
-```
-
-Expect one passing test. Running `uv run --locked python -X utf8 -B reactor test` also runs the two tests supplied with this Blank revision. Learn how to [organize and select tests](/en/testing/writing-and-running-tests).
+Continue with [architecture and lifecycle](/en/getting-started/architecture-and-lifecycle), [configuration](/en/application/configuration), and [writing and running tests](/en/testing/writing-and-running-tests).

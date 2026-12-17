@@ -9,60 +9,67 @@ A `Mailable` brings together the subject, recipients, content, and attachments o
 
 For a one-off message, see [sending and results](/en/mail/sending-and-results). Mailer selection is covered in [configuration](/en/mail/configuration).
 
-## Generate a class
-
-From the project root, use either alternative:
-
-```bash
-orionis make:mail welcome
-```
-
-```bash
-python -B reactor make:mail welcome
-```
-
-The syntax is `make:mail name`. `name` is a required positional `str` argument; the command adds no options beyond `-h` / `--help` and has no overwrite option. Its destination is `app.path("app_notifications")`, which is `app/notifications` in the default project structure.
-
-| Input | Default file | Class |
-| --- | --- | --- |
-| `welcome` | `app/notifications/welcome_mail.py` | `WelcomeMail` |
-| `billing/invoice` | `app/notifications/billing/invoice_mail.py` | `InvoiceMail` |
-| `welcome_mail` | `app/notifications/welcome_mail.py` | `WelcomeMail` |
-
-The generator accepts subdirectories with `/` or `\`, creates the required directories, and removes an extension supplied on the final component. It lowercases file and directory names and adds `_mail` to the filename and `Mail` to the class when missing. The class is formed from `_`-separated components: use `order_ready` to obtain `OrderReadyMail`. CamelCase is not automatically converted to snake_case: `WelcomeMail` produces `welcomemail.py`.
-
-Normalized components must match `[a-z][a-z0-9_]*`. Absolute paths and empty, `.` or `..` components are rejected. An existing file causes an error and is not replaced.
-
-The template generates a constructor receiving `IApplication`, an `envelope()` that reads `mail.from_address.address` and `mail.from_address.name`, and a `content()` returning `Content(text="Notification message")`. Its initial subject is `"Notification subject"`. It adds no recipients: declare them or supply them when sending. It inherits `attachments()`, whose initial result is `()`.
+From your existing application root, see the [application context guide](/en/mail#mail-demo), using the existing configured runtime; API details match Orionis **1.16.0**. The following components run inside that application; `Content`, `Envelope` and `Attachment` declarations can also be constructed without booting it.
 
 <a id="mailable-construction"></a>
+
 ## Define a notification with application data
 
-Replace the contents of `app/notifications/welcome_mail.py` with a declaration focused on your use case:
+Replace the contents of `app/notifications/personal_welcome_mail.py` with a declaration focused on your use case:
 
 ```python
 from orionis.mail import Content, Envelope, Mailable
 
 
-class WelcomeMail(Mailable):
+class PersonalWelcomeMail(Mailable):
+    """Declare a reusable welcome notification with explicit business data."""
+
     __slots__ = ("recipient", "name")
 
     def __init__(self, recipient: str, name: str) -> None:
+        """Store the data and dependencies needed by the notification.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+        name : str
+            Display name included in the message content.
+
+        Returns
+        -------
+        None
+            Retain inputs without sending a message.
+        """
         self.recipient = recipient
         self.name = name
 
     def envelope(self) -> Envelope:
+        """Declare the message subject and recipient options.
+
+        Returns
+        -------
+        Envelope
+            Headers augmented by explicit sending options.
+        """
         return Envelope(subject="Welcome", to=self.recipient)
 
     def content(self) -> Content:
+        """Declare the notification's literal bodies or template context.
+
+        Returns
+        -------
+        Content
+            Content rendered only when the message is prepared.
+        """
         return Content(
-            view="emails.welcome",
+            view="emails.personal_welcome",
             text=f"Welcome, {self.name}.",
             data={"name": self.name},
         )
 ```
 
-With the default view configuration, create `resources/views/emails/welcome.html`:
+With the default view configuration, create `resources/views/emails/personal_welcome.html`:
 
 ```html
 <p>Welcome, {{ name }}.</p>
@@ -73,23 +80,32 @@ With the default view configuration, create `resources/views/emails/welcome.html
 In a booted application, a controller can send the instance:
 
 ```python
-from app.notifications.welcome_mail import WelcomeMail
+from app.notifications.personal_welcome_mail import PersonalWelcomeMail
 from orionis.http import JSONResponse
 from orionis.support.facades import Mail
 
 
 class WelcomeController:
+    """Store a welcome notification through the configured file mailer."""
+
     async def __call__(self) -> JSONResponse:
+        """Store the welcome message and report its publication status.
+
+        Returns
+        -------
+        JSONResponse
+            JSON response identifying the stored outcome.
+        """
         manager = await Mail.resolve()
         result = await (
             manager.mailer("file")
             .fromAddress("notifications@example.com", "Example App")
-            .send(WelcomeMail("ana@example.com", "Ana"))
+            .send(PersonalWelcomeMail("ana@example.com", "Ana"))
         )
         return JSONResponse({"status": result.status.value})
 ```
 
-The example selects the configured mailer named `file`: it stores the message and returns the `stored` status. Change the selection according to your [configuration](/en/mail/configuration). `send()` is the asynchronous operation; constructing `WelcomeMail` neither renders nor sends anything.
+The example selects the configured mailer named `file`: it stores the message and returns the `stored` status. Change the selection according to your [configuration](/en/mail/configuration). `send()` is the asynchronous operation; constructing `PersonalWelcomeMail` neither renders nor sends anything.
 
 ## Send an instance or a class
 
@@ -97,7 +113,7 @@ When given an **instance**, `send()` uses that object. Its constructor has alrea
 
 When given a **class derived from `Mailable`**, the manager executes `await app.build(Class)` for each send. The container builds a new instance and injects its constructor dependencies. This also allows sending the class generated by `make:mail`, whose constructor receives `IApplication`.
 
-For example, this class uses application configuration and requires no business arguments:
+Save the following complete class as `app/notifications/project_notice_mail.py`. It uses application configuration and requires no business arguments:
 
 ```python
 from orionis.foundation.contracts.application import IApplication
@@ -105,15 +121,43 @@ from orionis.mail import Content, Envelope, Mailable
 
 
 class ProjectNoticeMail(Mailable):
+    """Declare a notice using application configuration."""
+
     __slots__ = ("application",)
 
     def __init__(self, application: IApplication) -> None:
+        """Store the data and dependencies needed by the notification.
+
+        Parameters
+        ----------
+        application : IApplication
+            Booted application supplied by the container.
+
+        Returns
+        -------
+        None
+            Retain inputs without sending a message.
+        """
         self.application = application
 
     def envelope(self) -> Envelope:
+        """Declare the message subject and recipient options.
+
+        Returns
+        -------
+        Envelope
+            Headers augmented by explicit sending options.
+        """
         return Envelope(subject="Project notice")
 
     def content(self) -> Content:
+        """Declare the notification's literal bodies or template context.
+
+        Returns
+        -------
+        Content
+            Content rendered only when the message is prepared.
+        """
         name = str(self.application.config("app.name"))
         return Content(text=f"A notification from {name}.")
 ```
@@ -121,12 +165,22 @@ class ProjectNoticeMail(Mailable):
 After defining or importing `ProjectNoticeMail`, an asynchronous service can send it as follows:
 
 ```python
+from app.notifications.project_notice_mail import ProjectNoticeMail
 from orionis.mail import MailResult
 from orionis.support.facades import Mail
 
 
 class ProjectNoticeService:
+    """Store an application-built notification through the mail manager."""
+
     async def send(self) -> MailResult:
+        """Store the application-built project notice locally.
+
+        Returns
+        -------
+        MailResult
+            Local publication outcome and the stored MIME file path.
+        """
         manager = await Mail.resolve()
         return await (
             manager.mailer("file")
@@ -136,7 +190,7 @@ class ProjectNoticeService:
         )
 ```
 
-Do not pass a class needing `recipient: str` or `name: str` expecting the manager to invent those values; prepare an instance as with `WelcomeMail`. Class construction failures become `MailCompositionException` and retain their original cause. See [manager and injection](/en/mail/manager-and-injection) for service resolution through contracts.
+Do not pass a class needing `recipient: str` or `name: str` expecting the manager to invent those values; prepare an instance as with `PersonalWelcomeMail`. Class construction failures become `MailCompositionException` and retain their original cause. See [manager and injection](/en/mail/manager-and-injection) for service resolution through contracts.
 
 ## Complete Mailable contract
 
@@ -163,15 +217,38 @@ from orionis.mail import Attachment, Content, Envelope, Mailable
 
 
 class GuideMail(Mailable):
+    """Declare a notification carrying an existing Storage document."""
+
     __slots__ = ()
 
     def envelope(self) -> Envelope:
+        """Declare the message subject and recipient options.
+
+        Returns
+        -------
+        Envelope
+            Headers augmented by explicit sending options.
+        """
         return Envelope(subject="User guide", to="ana@example.com")
 
     def content(self) -> Content:
+        """Declare the notification's literal bodies or template context.
+
+        Returns
+        -------
+        Content
+            Content rendered only when the message is prepared.
+        """
         return Content(text="Your guide is attached.")
 
     def attachments(self) -> Sequence[Attachment]:
+        """Declare the Storage files to read during message preparation.
+
+        Returns
+        -------
+        Sequence[Attachment]
+            Deferred attachment declarations in their MIME order.
+        """
         return (
             Attachment.fromStorage(
                 "documents/guide.pdf",
@@ -193,6 +270,7 @@ An `async def` implementation returns a coroutine and is rejected with `MailComp
 Keep the methods repeatable. The pipeline does not mutate the mailable, but it does not freeze its state either: do not modify a shared instance while it is used by several sends.
 
 <a id="envelope"></a>
+
 ## Envelope: subject and recipient groups
 
 All arguments are keyword-only:
@@ -237,6 +315,7 @@ Returns the deduplicated union of `To`, `Cc`, and `Bcc`, in that order. It exclu
 An incomplete `Envelope()` is a valid declaration. Before transport, a sender and at least one recipient among `To`, `Cc`, and `Bcc` are required. The composer omits the `Bcc` header from MIME and retains those recipients only in the transport envelope.
 
 <a id="address"></a>
+
 ## Address and recipient declarations
 
 `Address(address: str, name: str | None = None)` is an immutable value object for one mailbox and its display name. Use `Address("ana@example.com", "Ana")`; do not put `"Ana <ana@example.com>"` or several comma-separated addresses in `address`.
@@ -257,7 +336,7 @@ assert address.asHeader().display_name == "Ana López"
 assert address.asHeader().addr_spec == "Ana@example.com"
 ```
 
-The `Recipients` alias, defined in `orionis.mail.entities.address` and re-exported by `orionis.mail.types`, accepts `str | Address | list[str | Address] | tuple[str | Address, ...]`. Sets, generators, and `None` are unsupported. A tuple `(email, name)` means two recipient entries, not a mailbox/name pair: use `Address` for that.
+The `Recipients` alias, defined in `orionis.mail.types`, accepts `str | Address | list[str | Address] | tuple[str | Address, ...]`. Sets, generators, and `None` are unsupported. A tuple `(email, name)` means two recipient entries, not a mailbox/name pair: use `Address` for that.
 
 <a id="address-one_address"></a>
 ### `one_address(value: str | Address, name: str | None = None) -> Address`
@@ -295,3 +374,196 @@ Explicit chain options are applied over the mailable's `Envelope`:
 Content comes exclusively from `content()`. `send(mailable)` accepts no extra `data` or callback, even `None`; those variants belong to direct sending and are documented in [sending and results](/en/mail/sending-and-results).
 
 `Envelope` and `Address` are immutable. Their validation errors raise `MailCompositionException`; the [API reference](/en/mail/api-reference) gathers module signatures and errors.
+
+<a id="run-a-complete-notification-and-inspect-mime"></a>
+
+## Optional check: Run a complete notification and inspect MIME
+
+From your existing application root, add this complete module as `app/console/commands/mail_composition_demo_command.py` (or the equivalent directory your bootstrap already discovers). Run `uv run orionis mail:composition-demo`. The command receives services from the active container; it neither starts nor closes another application. It selects the configured `file` mailer and retains its output for inspection.
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+from email import policy
+from email.parser import BytesParser
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.mail import Content, Envelope, Mailable, MailStatus
+from orionis.mail.contracts import IMailManager
+
+
+class WelcomeMail(Mailable):
+    """Declare a welcome message using explicit notification data."""
+
+    def __init__(self, recipient: str, name: str) -> None:
+        """Store the recipient and display name for this notification.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving the welcome message.
+        name : str
+            Display name inserted into the plain-text body.
+
+        Returns
+        -------
+        None
+            Retain data without rendering or sending anything.
+        """
+        self.recipient = recipient
+        self.name = name
+
+    def envelope(self) -> Envelope:
+        """Declare the default subject and visible recipient.
+
+        Returns
+        -------
+        Envelope
+            Notification headers augmented by sending options.
+        """
+        return Envelope(subject="Welcome", to=self.recipient)
+
+    def content(self) -> Content:
+        """Declare a literal plain-text welcome body.
+
+        Returns
+        -------
+        Content
+            Body requiring no template or HTTP request.
+        """
+        return Content(text=f"Welcome, {self.name}.")
+
+
+class ProjectNoticeMail(Mailable):
+    """Declare a notification whose constructor receives the application."""
+
+    def __init__(self, application: IApplication) -> None:
+        """Store the injected application for synchronous declarations.
+
+        Parameters
+        ----------
+        application : IApplication
+            Booted application supplied by the container.
+
+        Returns
+        -------
+        None
+            Retain the dependency without performing I/O.
+        """
+        self.application = application
+
+    def envelope(self) -> Envelope:
+        """Declare the notice subject while leaving recipients to the caller.
+
+        Returns
+        -------
+        Envelope
+            Headers completed by the sending branch.
+        """
+        return Envelope(subject="Project notice")
+
+    def content(self) -> Content:
+        """Read the application name into a plain-text declaration.
+
+        Returns
+        -------
+        Content
+            Body identifying the configured application.
+        """
+        return Content(
+            text=f"A notification from {self.application.config('app.name')}.",
+        )
+
+
+class MailCompositionDemoCommand(BaseCommand):
+    """Inspect reusable notifications in the existing application."""
+
+    signature: str = "mail:composition-demo"
+    description: str = "Inspect reusable notifications in the existing application."
+    timestamps: bool = False
+
+    async def handle(self, manager: IMailManager, app: IApplication) -> int:
+        """Inspect reusable notifications in the existing application.
+
+        Parameters
+        ----------
+        manager : IMailManager
+            Native mail manager supplied by the existing application.
+        app : IApplication
+            Current application supplying paths, configuration and container services.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        base = manager.mailer("file").fromAddress("notices@example.test", "Demo")
+        notification = WelcomeMail("ana@example.test", "Ana")
+        result = (
+            await base.to("ana@EXAMPLE.TEST")
+            .cc("ops@example.test")
+            .bcc("archive@example.test")
+            .replyTo("support@example.test")
+            .subject("Account ready")
+            .send(notification)
+        )
+        assert result.status is MailStatus.STORED
+        assert result.recipients == (
+            "ana@example.test",
+            "ops@example.test",
+            "archive@example.test",
+        )
+        assert result.file_path is not None
+        mime = BytesParser(policy=policy.default).parsebytes(
+            result.file_path.read_bytes(),
+        )
+        assert str(mime["Subject"]) == "Account ready"
+        assert mime["Bcc"] is None
+        assert "archive@example.test" not in str(mime)
+        assert mime.get_content().strip() == "Welcome, Ana."
+        assert notification.envelope().subject == "Welcome"
+        other = await base.to("other@example.test").subject("Independent").raw("Ready")
+        assert other.recipients == ("other@example.test",)
+        injected = await base.to("owner@example.test").send(ProjectNoticeMail)
+        assert injected.file_path is not None
+        parsed = BytesParser(policy=policy.default).parsebytes(
+            injected.file_path.read_bytes(),
+        )
+        assert (
+            parsed.get_content().strip()
+            == f"A notification from {app.config('app.name')}."
+        )
+        print("instance: merged options, deduplication and hidden Bcc verified")
+        print("branches: isolated; class: application dependency injected")
+        return 0
+```
+
+Run `uv run orionis mail:composition-demo`. It should exit with code zero and print the checks described in its code. Published `.eml` files remain under your application retention policy; the command changes neither the default mailer nor SMTP settings. Composition errors occur before invoking the transport.
+
+<a id="generate-a-class"></a>
+
+## Optional scaffolding: Generate a class
+
+From the project root, generate an example file separate from the introductory walkthrough:
+
+```bash
+uv run orionis make:mail personal_welcome
+```
+
+The syntax is `make:mail name`. `name` is a required positional `str` argument; the command adds no options beyond `-h` / `--help` and has no overwrite option. Its destination is `app.path("app_notifications")`, which is `app/notifications` in the default project structure.
+
+| Input | Default file | Class |
+| --- | --- | --- |
+| `personal_welcome` | `app/notifications/personal_welcome_mail.py` | `PersonalWelcomeMail` |
+| `welcome` | `app/notifications/welcome_mail.py` | `WelcomeMail` |
+| `billing/invoice` | `app/notifications/billing/invoice_mail.py` | `InvoiceMail` |
+| `welcome_mail` | `app/notifications/welcome_mail.py` | `WelcomeMail` |
+
+The generator accepts subdirectories with `/` or `\`, creates the required directories, and removes an extension supplied on the final component. It lowercases file and directory names and adds `_mail` to the filename and `Mail` to the class when missing. The class is formed from `_`-separated components: use `order_ready` to obtain `OrderReadyMail`. CamelCase is not automatically converted to snake_case: `WelcomeMail` produces `welcomemail.py`.
+
+Normalized components must match `[a-z][a-z0-9_]*`. Absolute paths and empty, `.` or `..` components are rejected. An existing file causes an error and is not replaced.
+
+The template generates a constructor receiving `IApplication`, an `envelope()` that reads `mail.from_address.address` and `mail.from_address.name`, and a `content()` returning `Content(text="Notification message")`. Its initial subject is `"Notification subject"`. It adds no recipients: declare them or supply them when sending. It inherits `attachments()`, whose initial result is `()`.

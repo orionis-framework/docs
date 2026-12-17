@@ -5,145 +5,151 @@ editUrl: true
 lastUpdated: false
 ---
 
-A transaction groups reads and writes into a unit that can be committed together. Use the same connection name and asyncio task. `DB`, raw SQL and models using that connection share transaction state. No distributed coordinator spans connections or servers.
+A transaction groups SQL work on one connection in its owning asyncio task. Normal context exit commits; an exception escaping the body rolls back that level and propagates. Catch outside the context whose work must be discarded. Handling the error inside makes normal exit attempt a commit.
 
-## Async context manager
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
-```python
-from orionis.support.facades import DB
+## Context and manual control
 
+`async with db.transaction() as transaction` yields the transaction context, not a query builder or SQL checkout. Keep using `db`. Do not manually commit or roll back the same level owned by the context. A root level owns a checkout; nested levels request savepoints, not independent transactions. Redshift rejects nesting.
 
-async def transfer(source_id: int, target_id: int, amount: int) -> None:
-    if source_id == target_id or amount <= 0:
-        raise ValueError("Invalid transfer")
-    async with DB.transaction():
-        debited = await DB.execute(
-            "UPDATE accounts SET balance = balance - :amount "
-            "WHERE id = :id AND balance >= :amount",
-            {"amount": amount, "id": source_id},
-        )
-        if debited != 1:
-            raise ValueError("Account missing or insufficient funds")
-        credited = await DB.execute(
-            "UPDATE accounts SET balance = balance + :amount WHERE id = :id",
-            {"amount": amount, "id": target_id},
-        )
-        if credited != 1:
-            raise ValueError("Target account missing")
-```
+The gateway/facade methods `beginTransaction(name=None)`, `commit(name=None)` and `rollback(name=None)` all require `await` and return `None`. A direct `IConnection` instead starts with `begin()`. Begin before the body's try block; if beginning fails there is no owned level to undo. Without an active level, settlement raises `TransactionException`. After a commit failure, do not assume another rollback level remains available.
 
-Requires `accounts` with a unique `id` and integer `balance`. The debit condition is evaluated in the database, avoiding reliance on an earlier read that could become stale.
+The demonstration uses a manual `finally: rollback()` because its preview must never commit. In a committing workflow, prefer the context manager, or catch `BaseException` around the body, roll back and re-raise, with commit in `else`. Cleanup failures should not hide the original business failure.
 
-Entry opens a dedicated connection and transaction level. Normal exit awaits `commit()`. Any escaping `BaseException`, including cancellation, triggers `rollback()` and propagates. Hiding an exception **inside** the block makes exit appear successful and commits: re-raise or catch outside.
+## Same connection, same task
 
-`async with DB.transaction() as transaction` yields the context, not a builder or SQL connection. Continue querying through `DB` or models; do not manually settle the same level managed by the context.
+A named gateway scopes its own calls, not every call in the block. An unrelated unnamed `DB.table(...)` still uses its default or migration connection. Use `db` consistently or provide the same explicit name on each operation. No distributed transaction spans multiple named connections.
 
-```mermaid
-flowchart TD
-    A["Enter async with"] --> B["Acquire connection + BEGIN"]
-    B --> C["Await operations in owner task"]
-    C --> D{"Exception escapes?"}
-    D -->|"No"| E["Await COMMIT"]
-    D -->|"Yes"| F["Await ROLLBACK"]
-    E --> G["Release root connection"]
-    F --> G
-    F --> H["Propagate exception"]
-```
-
-## Equivalent manual control
-
-```python
-from orionis.support.facades import DB
-
-
-async def record_event(message: str) -> None:
-    await DB.beginTransaction()
-    try:
-        await DB.execute(
-            "INSERT INTO audit_log (message) VALUES (:message)", {"message": message}
-        )
-    except BaseException:
-        await DB.rollback()
-        raise
-    else:
-        await DB.commit()
-```
-
-`beginTransaction(name=None)`, `commit(name=None)` and `rollback(name=None)` are async and return `None`. Begin occurs before `try`: if it fails there is no owned level to roll back. Commit is in `else`: after a failure, do not assume an active level remains available to roll back.
-
-Each settlement closes the innermost level; without an active transaction, `commit()`/`rollback()` raise `TransactionException`. Keep the same name for begin, queries and settlement. See [DB signatures](/en/database/db-facade#transaction-control).
-
-Use `finally` to release resources you created. Do not dispose the singleton manager after business operations. For a test or preview that must always roll back, use `try/finally` and `rollback()` with no commit branch.
-
-## Selecting the connection
-
-```python
-from orionis.support.facades import DB
-
-
-async def report_event(message: str) -> None:
-    reporting = DB.connection("reporting")
-    async with reporting.transaction():
-        await reporting.execute(
-            "INSERT INTO audit_log (message) VALUES (:message)", {"message": message}
-        )
-```
-
-A scoped gateway does not establish a block-wide implicit default. Unnamed `DB.table("...")` still resolves the manager default, except within the dedicated migration context. Use the scoped gateway or `connection="reporting"` on each builder to participate in its transaction.
-
-## Savepoints and nesting
-
-```python
-from orionis.support.facades import DB
-
-
-async def save_with_optional_event() -> None:
-    async with DB.transaction():
-        await DB.execute(
-            "INSERT INTO notes (body) VALUES (:body)", {"body": "retained"}
-        )
-        try:
-            async with DB.transaction():
-                await DB.execute(
-                    "INSERT INTO notes (body) VALUES (:body)", {"body": "discarded"}
-                )
-                raise ValueError("Discard only inner work")
-        except ValueError:
-            pass
-```
-
-The first level starts a root transaction; later levels create savepoints on the same connection. Catching outside the inner context rolls back its row while the outer row can commit. If the exception also escapes the outer block, everything rolls back.
-
-Redshift rejects nesting with `TransactionException`. Other drivers request savepoints, subject to their DDL compatibility. These are not independent transactions, and `DB.transaction()` exposes no savepoint-name or isolation arguments.
-
-## Concurrency and task ownership
-
-A `ContextVar` retains the stack and owning task. A child inherits context but not ownership: attempting to use that active state raises `TransactionException`. Do not share a transaction through `asyncio.gather()` or `create_task()`; await operations sequentially in its task.
-
-Outside transactions, independent tasks may acquire different physical connections. Create a builder per query: sharing mutable builders can mix conditions. In-memory SQLite uses one pooled connection with exclusive checkout, serializing acquisition.
-
-`IConnection.inTransaction()` returns `True` only for the owning task with active levels. A child receives `False`, which does not authorize use of an inherited transaction. Inherited state that has already settled is cleared during resolution.
-
-ORM pagination performs its count and rows sequentially inside transactions and may run them concurrently outside. Without a transaction there is no shared-snapshot guarantee between those results.
+An asyncio child inherits context but not ownership of the active transaction. Queries in that inherited active state raise `TransactionException`; `inTransaction()` is true only in the owning task. Do not use `gather()` or `create_task()` to share that active transaction. The example deliberately demonstrates rejection; production work should await sequentially in its owning task. In-memory SQLite serializes checkouts on its single physical connection.
 
 ## Isolation and cancellation
 
-Backend settings determine isolation. No universal policy or deadlock retries are added. Builder `lockForUpdate()`/`sharedLock()` apply on execution and depend on dialect support; Redshift rejects them and SQLite does not provide relational-server row locks.
+Isolation comes from the backend/configuration; this API adds no universal isolation policy, deadlock retry, named-savepoint parameter or distributed coordinator. SQLite row-lock requests are omitted, while Redshift rejects them. Schema creation can request SQLite BEGIN IMMEDIATE when it owns a temporary transaction; ordinary work does not thereby change an existing transaction's mode.
 
-`Connection.createTable()` requests `BEGIN IMMEDIATE` on SQLite when creating its own temporary transaction. It does not change an existing transaction's mode; normal operations use `BEGIN`.
-
-Pool acquisition remains cancellable. Transaction control and cleanup drain driver work before propagating cancellation; Oracle also protects native execution and Redshift drains its worker. This protects resources but does not guarantee immediately stopping server-side SQL.
-
-A submitted `COMMIT` may have persisted changes even when the caller receives `CancelledError`. Cancellation does not prove rollback. Verify outcomes through a stable identity or idempotency before retrying.
+Acquisition remains cancellable. Submitted transaction control and cleanup drain driver work before propagating cancellation, which does not imply instantly stopping SQL on the server. If COMMIT was submitted, changes can persist even when the caller receives `CancelledError`. Verify durable outcome using a stable operation identity before retrying.
 
 ## External effects and DDL
 
-Keep blocks short. Email, files and HTTP calls are not rolled back with SQL. A database queue can participate on its connection; Redis does not share the SQL transaction. This layer exposes no general `afterCommit` API.
+SQL rollback cannot unsend an email, undo a filesystem write or cancel an external HTTP operation. A SQL queue joins only when it uses the same connection and owning task; Redis does not share that SQL transaction. There is no general `afterCommit()` API here.
 
-DDL can implicitly commit depending on the backend. A transaction-wrapped migration does not guarantee complete structural rollback: test errors, locks and DDL against the chosen backend.
+DDL may implicitly commit or have limited rollback/savepoint support on a backend. A transaction-wrapped migration is not proof of structural rollback. Test failure paths on the target database; the runnable chapter proves SQLite data transactions only. See [migrations](/en/database/migrations).
 
-### Transaction
+The native `Transaction(connection)` implements `ITransaction`: async entry opens a level and returns itself; async exit commits or rolls back and does not suppress the body's exception. When rollback/cleanup also fails during an escaping body error, secondary failures are reported internally with SQL/bindings redacted while the body's error stays primary.
 
-`Transaction(connection: IConnection)` implements `ITransaction`. `async __aenter__() -> ITransaction` opens a level and returns `self`. `async __aexit__(exc_type: type[BaseException] | None, exc: BaseException | None, traceback: TracebackType | None) -> bool` commits or rolls back according to `exc_type` and always returns `False`. Exceptions are not suppressed. Use `async with connection.transaction()` rather than calling these special methods manually.
+<!-- Preserve established links to this chapter. -->
+<a id="async-context-manager"></a>
+<a id="equivalent-manual-control"></a>
+<a id="selecting-the-connection"></a>
+<a id="savepoints-and-nesting"></a>
+<a id="concurrency-and-task-ownership"></a>
+<a id="transaction"></a>
 
-When a body error is already escaping a transaction, rollback or connection-cleanup failures do not replace it. Secondary or late SQL failures are reported through the failure runtime with SQL and bindings redacted. Keep rollback in the transaction-owning task.
+## Run rollback, savepoint and ownership checks
+
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
+
+Prepare the [isolated database helper](/en/database/db-facade#query-demo-data). This complete command creates no durable application record. It shows an inner rollback while the outer transaction succeeds, rejection of a child task, and both automatic and manual rollback.
+Save `app/console/commands/transactions_demo_command.py`:
+
+```python
+"""Check db:transaction-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+import asyncio
+from orionis.database import TransactionException
+
+
+class DbTransactionDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:transaction-demo"
+    description: str = "Run the isolated db:transaction-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            async with db.transaction():
+                await db.table("notes").insert({"body": "outer"})
+                try:
+                    async with db.transaction():
+                        await db.table("notes").insert({"body": "inner"})
+                        message = "Discard inner preview"
+                        raise ValueError(message)
+                except ValueError:
+                    pass
+                try:
+                    await asyncio.create_task(db.select("SELECT body FROM notes"))
+                except TransactionException:
+                    self.writeLine("child_rejected=True")
+                else:
+                    message = "A child used its parent's active transaction."
+                    raise AssertionError(
+                        message,
+                    )
+            self.writeLine(
+                # Format diagnostic output around a bound SQL result; do not build SQL
+                # here.
+                f"after_savepoint={await db.select('SELECT body FROM notes')}",  # noqa: S608
+            )
+            try:
+                async with db.transaction():
+                    await db.table("products").where("id", 1).update({"stock": 0})
+                    message = "Discard this stock preview"
+                    raise ValueError(message)
+            except ValueError:
+                pass
+            self.writeLine(
+                (
+                    "rollback_stock="
+                    f"{await db.table('products').where('id', 1).value('stock')}"
+                ),
+            )
+            await db.beginTransaction()
+            try:
+                await db.table("notes").insert({"body": "manual preview"})
+            finally:
+                await db.rollback()
+            self.writeLine(f"after_manual_rollback={await db.table('notes').count()}")
+        return 0
+```
+
+```shell
+uv run orionis db:transaction-demo
+```
+
+Expected output:
+
+```text
+child_rejected=True
+after_savepoint=[{'body': 'outer'}]
+rollback_stock=5
+after_manual_rollback=1
+```
+
+```mermaid
+flowchart TD
+    accTitle: Own and settle a transaction level
+    accDescr: The owning task executes statements, then the context attempts commit on normal exit or rollback when an exception escapes.
+    A["Enter transaction context"] --> B["Own checkout or savepoint"]
+    B --> C["Await statements in the owning task"]
+    C --> D{"Exception escapes?"}
+    D -- No --> E["Await commit"]
+    D -- Yes --> F["Await rollback and propagate"]
+    E --> G["Release settled resources"]
+    F --> G
+```

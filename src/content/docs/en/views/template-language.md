@@ -9,7 +9,7 @@ Orionis uses Jinja2 syntax inside text files, normally `.html`. Expressions writ
 
 ## Compose a complete page
 
-The following example shows a report page with navigation, a shared layout, a reusable card, and a macro. All template files are created inside `resources/views`:
+Integrate these blocks, includes and macros into the report page and layout your application already renders. The complete files below illustrate a new report page when names are free; retain existing layouts and partials, or choose distinct names and update `extends`/`include` accordingly. `resources/views` represents the currently configured view search directory, not a reason to change it.
 
 ```text
 resources/views/
@@ -125,7 +125,17 @@ from orionis.support.facades import View
 
 
 class ReportPageController(BaseController):
+    """Render reports with a shared layout and macros."""
+
     async def index(self) -> HTMLResponse:
+        """
+        Render recent reports with their layout and reusable fragments.
+
+        Returns
+        -------
+        HTMLResponse
+            Rendered report dashboard.
+        """
         reports = [
             {
                 "title": "Monthly summary",
@@ -186,6 +196,8 @@ Prefer explicit arguments for reusable fragments. Use `include ... without conte
 {% include "partials/announcement.html" ignore missing %}
 ```
 
+`ignore missing` only skips an absent file; it does not silence syntax or execution errors in a file that exists. Included templates and parents are loaded during page rendering; their loading can be synchronous even when the entry point uses the asynchronous engine.
+
 ## Variables, conditions, and collections
 
 Use presentation expressions with prepared data. This fragment can be placed in a page receiving `reports`:
@@ -222,11 +234,15 @@ The environment always has `enable_async=True`, and the engine uses `render_asyn
 
 Do not write `await` or use `asyncio.run()` in expressions. The first link uses the registered route and adds `page=2` to the query string. A custom asynchronous function can also be registered in a [provider](/en/views/providers-and-extensions). Helpers that access requests or sessions need their execution context to exist.
 
+A blocking synchronous function still runs on the thread rendering the template. Prepare its results before rendering or use a service that manages that work appropriately.
+
 ## HTML escaping and literal text
 
 Application autoescaping is enabled by default: if a title contains `<script>`, `{{ report.title }}` displays escaped text. This also applies inside layouts, includes, and macros. See [configuration and cache](/en/views/configuration-and-cache) for its setting.
 
 `|safe` declares that a string is already trusted HTML; it does not clean or validate it. Use it only with content controlled or sanitized by your application. The `markdown` filter also does not sanitize external HTML; see its [examples and boundaries](/en/views/filters).
+
+Keep HTML attribute values quoted. Escaping does not validate URL schemes or turn data into safe JavaScript or CSS code; decide separately which links and active content the application accepts.
 
 To display another tool's syntax without Jinja evaluating it, use a `raw` block:
 

@@ -1,9 +1,11 @@
 ---
 title: "Facades, dates, and runtime utilities"
-description: "A facade is a class-level proxy to an object resolved by the Orionis service container. Imports are lazy, so importing orionis.support.facades does not eagerly load every…"
+description: "Resolve application facades and combine dates, diagnostics and patterns through executable examples."
 editUrl: true
 lastUpdated: false
 ---
+
+Work from your **existing Orionis application** root, using its current environment and bootstrap. Add the named files only when those names are unused. Use these modules from a controller or service in the running application. The HTTP or CLI dispatcher owns the lifecycle; diagnostic commands and native tests below are optional verification.
 
 The detailed [Workers](/en/utilities/helpers/workers) and [PerformanceCounter](/en/utilities/helpers/performance-counter) references cover signatures, contexts and injection. Other services retain their module guides.
 
@@ -44,7 +46,7 @@ Import facades from `orionis.support.facades`:
 | `DB` | Database query builder. |
 | [`Debug`](/en/utilities/helpers/debug) | Value inspection through `dump()` and `dd()`. |
 | `Hash` | Password and value hashing. |
-| [`Http`](/en/http-client/integrations) | Build an outbound request for a named HTTPS integration and await its response. |
+| `Http` | Outbound HTTP client, not the incoming request. |
 | `Lang` | Translation. |
 | `Log` | Text event logging with severity filtering. |
 | `Mail` | Mail construction and delivery. |
@@ -81,158 +83,22 @@ Except for `DateTime`, these classes obtain their target from the container. Con
 
 ### Measure an operation
 
-```python
-from orionis.support.performance import PerformanceCounter
-
-with PerformanceCounter() as counter:
-    total = sum(range(100))
-
-assert total == 4950
-assert counter.getSeconds() >= 0
-assert counter.getMilliseconds() >= 0
-```
+Use [PerformanceCounter](/en/utilities/helpers/performance-counter) sync or async contexts inside the current command or service. They measure elapsed time; they do not create an executor or own the measured work. That guide includes a complete command and tests.
 
 ### Work with dates without bootstrapping the container
 
-```python
-from orionis.support.facades import DateTime
-
-instant = DateTime.parse("2026-10-06T12:30:00Z", tz="UTC")
-later = DateTime.addDays(instant, 2)
-
-assert instant.timezone_name == "UTC"
-assert later.to_date_string() == "2026-10-08"
-assert DateTime.diffInDays(instant, later) == 2
-```
+`DateTime` needs no service resolution, but this guide uses it from the existing application and preserves its configured clock. The complete service in the final section calculates instants and calendar boundaries using explicit zones without changing `app.timezone`.
 
 ### Call a container-backed facade
 
-```python
-from orionis.support.facades import Cache, Log, Storage
-
-# Run after the Orionis application has booted and bound these services.
-async def completed_import() -> None:
-    Log.info("Import completed")
-    await Cache.set("imports:last", "customers.csv", ttl=300)
-    await Storage.disk("local").put("imports/customers.txt", b"done")
-```
-
-
+Resolve the target with `await SomeFacade.resolve()` before using synchronous selectors whose deferred provider might not have started yet. The complete example resolves `Application` and `Log` without calling `pin()` to replace shared services. A session additionally needs its binding in an active scope; starting another application does not supply one.
 
 ## Date and time API
 
-### Choose between Orionis and the Python standard library
+Before application creation, `DateTime` uses UTC by default. During `create()`, Orionis applies the configured timezone and locale before registering eager providers. Read them with `getTimezone()` and `getLocale()`. Calendar boundaries such as `startOfMonth(dt, tz)` first convert the supplied instant into the selected zone. `parse()` and `fromDatetime()` interpret a naive input as wall time in that zone and convert an offset-aware input to it. `local()` uses the configured application zone and `naive()` produces a value without a zone.
 
-Import `DateTime` from `orionis.support.facades`. Its synchronous class methods work in a standalone script. A fresh process starts with timezone `UTC` and locale `en`. Creating an Orionis application applies `app.timezone` and `app.locale`, normally read from `APP_TIMEZONE` and `APP_LOCALE`. Supplying `tz=` makes an operation independent of the application timezone.
+`formatLocal()` converts the instant before formatting and applies the configured locale. `isToday()` compares local calendar dates. `diffInDays()` and `diffInHours()` return absolute truncated elapsed-time differences, so a calendar day crossing a daylight-saving transition need not be 24 hours. `fromFormat()` and `formatLocal()` use Pendulum tokens; `Stringable.toDate()` uses Python strptime tokens. Invalid dates, units, locales and zones propagate their validation errors.
 
-| When you need to… | Use | Result |
-| --- | --- | --- |
-| Parse an ISO timestamp or format a value in a library shared with other Python projects | `datetime.fromisoformat()`, `astimezone()`, `strftime()` and `zoneinfo.ZoneInfo` from the standard library | A standard `datetime.datetime` or a string. Choose the timezone and formatting pattern explicitly. |
-| Interpret user input in the application timezone or calculate a local calendar boundary | `DateTime.fromDatetime()`, `parse()` or `startOfDay()` | A `pendulum.DateTime`, a subclass of `datetime.datetime` with calendar arithmetic and formatting methods. |
-| Measure a fixed elapsed span or work with an interval between two dates | `datetime.timedelta` for a standard duration, or `DateTime.duration()` and `DateTime.interval()` for Pendulum operations | Respectively `timedelta`, `pendulum.Duration` and `pendulum.Interval`. |
-
-Run this comparison in a Python script. Both paths preserve the instant when converting it from UTC to Bogotá. The Python format string uses `%` directives. Pendulum's `format()` uses tokens on the returned object.
-
-```python
-from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
-
-import pendulum
-from orionis.support.facades import DateTime
-
-source = datetime.fromisoformat("2026-01-15T14:30:00+00:00")
-standard = source.astimezone(ZoneInfo("America/Bogota"))
-local = DateTime.fromDatetime(source, tz="America/Bogota")
-
-assert isinstance(local, pendulum.DateTime) and isinstance(local, datetime)
-assert standard.strftime("%Y-%m-%d %H:%M") == local.format("YYYY-MM-DD HH:mm")
-assert local.format("HH:mm Z") == "09:30 -05:00"
-assert DateTime.fromTimestamp(local.timestamp(), tz="UTC") == source
-assert datetime.fromisoformat(local.isoformat()).astimezone(UTC) == source
-```
-
-In an application using the stock configuration, set the following values in the project’s `.env`, then start the application from its root. Run the Python block from a controller or command after startup. The same input instant now uses the application’s zone and Spanish month name. [Configuration loading](/en/environment/compiled-configuration)
-
-```dotenv
-APP_TIMEZONE=America/Bogota
-APP_LOCALE=es
-```
-
-```python
-from orionis.support.facades import DateTime
-
-assert DateTime.getTimezone() == "America/Bogota"
-assert DateTime.getLocale() == "es"
-assert DateTime.formatLocal("2026-01-15T14:30:00Z", "DD MMMM YYYY HH:mm") == "15 enero 2026 09:30"
-```
-
-### Interpret a wall time and compare instants
-
-A naive datetime contains a calendar date and clock time without a usable UTC offset. Python raises `TypeError` when ordering a naive datetime against an aware one. Equality between the two returns `False`. Supply the zone that the input actually represents before comparing or serializing. A date-only `datetime.date` also requires an explicit clock time before passing it to `fromDatetime()`.
-
-```python
-from datetime import UTC, datetime
-
-from orionis.support.facades import DateTime
-
-appointment = datetime(2026, 1, 15, 9, 30)
-local = DateTime.fromDatetime(appointment, tz="America/Bogota")
-closing = datetime(2026, 1, 15, 15, 0, tzinfo=UTC)
-assert local < closing
-assert local == DateTime.parse("2026-01-15T14:30:00Z", tz="UTC")
-assert local != appointment
-assert DateTime.addMinutes(local, 30) == closing
-assert local.minute == 30
-```
-
-When New York sets its clocks back, 01:30 occurs twice. An ISO timestamp with an offset identifies which occurrence the sender means. After conversion to New York, the two values share the same `tzinfo`. Python then compares their local date and time and ignores `fold`, the flag that distinguishes the second occurrence. Convert to UTC to order events by instant.
-
-```python
-from datetime import UTC
-from orionis.support.facades import DateTime
-
-zone = "America/New_York"
-earlier = DateTime.parse("2025-11-02T01:30:00-04:00", tz=zone)
-later = DateTime.parse("2025-11-02T01:30:00-05:00", tz=zone)
-assert (earlier.fold, later.fold) == (0, 1)
-assert earlier == later
-assert earlier.astimezone(UTC) < later.astimezone(UTC)
-assert DateTime.diffInHours(earlier, later) == 1
-assert DateTime.interval(earlier, later).total_seconds() == 3600
-```
-
-When New York moves its clocks forward, 02:30 on March 9, 2025 never occurs. In Orionis 1.10.3, parsing this local input produces 01:30. If a booking must preserve the entered time, format the result with the input pattern and reject a mismatch. For a repeated time, ask for an explicit offset because both occurrences have the same clock reading.
-
-```python
-from orionis.support.facades import DateTime
-
-entered = "2025-03-09 02:30"
-pattern = "YYYY-MM-DD HH:mm"
-result = DateTime.fromFormat(entered, pattern, tz="America/New_York")
-assert result.format(pattern) == "2025-03-09 01:30"
-```
-
-Before application creation, `DateTime` uses UTC by default. During `create()`, Orionis applies the configured timezone and locale before registering eager providers. Read them with `getTimezone()` and `getLocale()`. Calendar boundaries such as `startOfMonth(dt, tz)` first convert the supplied instant into the selected zone. `parse()` and `fromDatetime()` interpret a naive input as wall time in that zone and convert an offset-aware input to it. `local()` uses the system zone and `naive()` produces a value without a zone.
-
-`formatLocal()` converts the instant to the application timezone and applies the configured locale. `isToday()` compares local calendar dates. `diffInDays()` and `diffInHours()` return absolute differences in whole elapsed days (24 hours) and hours. A calendar day crossing a daylight-saving transition can contain 23 or 25 hours.
-
-Use `parse()` for ISO input. A date alone gives midnight, a time alone uses today in the selected zone, and `"now"` returns the current instant. The default `strict=True` raises `ValueError` for unrecognized text. `strict=False` also accepts text such as `"January 15, 2026 at 9:30 AM"`. A duration such as `"P1D"` raises `TypeError`. If the input format is known, use `fromFormat()` with an explicit Pendulum pattern to disambiguate the month and day.
-
-`fromFormat()` and `formatLocal()` use Pendulum tokens. `Stringable.toDate()` returns a standard `datetime.datetime`. Its default pattern is `%Y-%m-%d` and it accepts Python `strptime()` directives. Passing `None` selects `datetime.fromisoformat()`, which preserves an explicit offset. Orionis attaches the application zone when the input has none.
-
-```python
-from orionis.support.facades import DateTime
-
-instant = DateTime.parse("2026-10-06T12:30:00Z", tz="UTC")
-month_start = DateTime.startOfMonth(instant, tz="UTC")
-deadline = DateTime.add(instant, days=2, hours=3)
-assert month_start.to_iso8601_string() == "2026-10-01T00:00:00Z"
-assert DateTime.diffInHours(instant, deadline) == 51
-assert DateTime.fromFormat("06/10/2026", "DD/MM/YYYY", tz="UTC").day == 6
-assert DateTime.parse("January 15, 2026 at 9:30 AM", tz="UTC", strict=False) == (
-    DateTime.fromFormat("15/01/2026 09:30", "DD/MM/YYYY HH:mm", tz="UTC")
-)
-```
 
 | Signature | Result |
 | --- | --- |
@@ -245,7 +111,7 @@ assert DateTime.parse("January 15, 2026 at 9:30 AM", tz="UTC", strict=False) == 
 | `yesterday(tz: str \| None=None) -> pendulum.DateTime` | Return the date for yesterday in the specified or default timezone. |
 | `parse(date_string: str, tz: str \| None=None, *, strict: bool=True) -> pendulum.DateTime` | Parse a date string and convert it to the configured timezone. |
 | `fromFormat(date_string: str, fmt: str, tz: str \| None=None, locale: str \| None=None) -> pendulum.DateTime` | Parse a date string using explicit format tokens. |
-| `local(year: int, month: int=1, day: int=1, hour: int=0, minute: int=0, second: int=0, microsecond: int=0) -> pendulum.DateTime` | Create a datetime object in the local system timezone. |
+| `local(year: int, month: int=1, day: int=1, hour: int=0, minute: int=0, second: int=0, microsecond: int=0) -> pendulum.DateTime` | Create a datetime in the configured application timezone. |
 | `naive(year: int, month: int=1, day: int=1, hour: int=0, minute: int=0, second: int=0, microsecond: int=0) -> pendulum.DateTime` | Create a timezone-naive datetime object. |
 | `fromTimestamp(timestamp: float, tz: str \| None=None) -> pendulum.DateTime` | Convert a Unix timestamp to a datetime in the configured timezone. |
 | `fromDatetime(dt: stdlib_datetime \| pendulum.DateTime, tz: str \| None=None) -> pendulum.DateTime` | Convert a standard datetime object to the configured timezone. |
@@ -255,15 +121,15 @@ assert DateTime.parse("January 15, 2026 at 9:30 AM", tz="UTC", strict=False) == 
 | `startOf(unit: str, dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the start of the given unit of time (e.g. 'hour', 'decade'). |
 | `endOf(unit: str, dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the given unit of time (e.g. 'hour', 'decade'). |
 | `startOfDay(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the start of the day (00:00:00). |
-| `endOfDay(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the day (`23:59:59.999999`). |
+| `endOfDay(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the day (23:59:59). |
 | `convertToLocal(dt: str \| stdlib_datetime \| pendulum.DateTime) -> pendulum.DateTime` | Convert a date to the configured local timezone. |
 | `formatLocal(dt: str \| stdlib_datetime \| pendulum.DateTime \| None=None, format_string: str='YYYY-MM-DD HH:mm:ss') -> str` | Format a date in the configured timezone and locale. |
 | `startOfWeek(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the start of the week (Monday 00:00:00). |
-| `endOfWeek(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the week (Sunday `23:59:59.999999`). |
+| `endOfWeek(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the week (Sunday 23:59:59). |
 | `startOfMonth(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the start of the month (first day at 00:00:00). |
-| `endOfMonth(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the month (last day at `23:59:59.999999`). |
+| `endOfMonth(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the month (last day at 23:59:59). |
 | `startOfYear(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the start of the year (January 1st at 00:00:00). |
-| `endOfYear(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the year (December 31st at `23:59:59.999999`). |
+| `endOfYear(dt: pendulum.DateTime \| None=None, tz: str \| None=None) -> pendulum.DateTime` | Return the end of the year (December 31st at 23:59:59). |
 | `addDays(dt: pendulum.DateTime, days: int) -> pendulum.DateTime` | Add days to a given date. |
 | `addHours(dt: pendulum.DateTime, hours: int) -> pendulum.DateTime` | Add hours to a given datetime. |
 | `addMinutes(dt: pendulum.DateTime, minutes: int) -> pendulum.DateTime` | Add minutes to a given datetime. |
@@ -290,16 +156,8 @@ assert DateTime.parse("January 15, 2026 at 9:30 AM", tz="UTC", strict=False) == 
 
 If a report groups events by local calendar day, parse its source timestamps before computing the boundary. An offset-free timestamp belongs to the selected zone. A timestamp ending in `Z` identifies a UTC instant and can fall on the previous local date.
 
-```python
-from orionis.support.facades import DateTime
 
-zone = "America/Bogota"
-wall_time = DateTime.parse("2026-01-15T00:30", tz=zone)
-instant = DateTime.parse("2026-01-15T00:30Z", tz="UTC")
-start = DateTime.startOfDay(instant, tz=zone)
-assert wall_time.to_iso8601_string() == "2026-01-15T00:30:00-05:00"
-assert start.to_iso8601_string() == "2026-01-14T00:00:00-05:00"
-```
+`DateTime.local()` and calendar operations use `app.timezone`. In `America/New_York`, the local time `2024-03-10 02:30` falls in the spring gap. When converting a Python `datetime` through `DateTime.fromDatetime()`, `fold=0` becomes `01:30-05:00` and `fold=1` becomes `03:30-04:00`. `DateTime.local()` has no `fold` argument. An input with an explicit offset retains its instant when converted.
 
 ## Console quotes
 
@@ -307,14 +165,6 @@ For a command that can accept different sources of quotations, annotate its depe
 
 `Inspire(quotes=None)` uses the built-in catalog. A custom nonempty list is retained by reference and its entries must provide `quote` and `author`. `random()` returns a quote mapping; `printQuote(console)` prints it through the supplied `Console` and returns `None`. If the retained list later becomes empty, selection uses the fallback quote.
 
-```python
-from orionis.console import Console
-from orionis.support.inspirational.inspire import Inspire
-
-quotes = Inspire([{"quote": "Keep examples executable.", "author": "Documentation team"}])
-assert quotes.random()["author"] == "Documentation team"
-quotes.printQuote(Console())
-```
 
 ## Configuration
 
@@ -367,22 +217,207 @@ These utilities require Python 3.14 or newer. Public names use Orionis's camelCa
 | `system/` | CPU/RAM-aware worker calculation. |
 | `types/` | `Collection`, `DotDict`, `StdClass`, `Stringable`, and `MISSING`. |
 
-## Read the details of an exception
-
-Use `Parser.exception(error)` when reporting an exception from your application. The factory constructs an `ExceptionParser` directly. Its `toDict()` method returns the same dictionary on repeated calls to that instance. If several consumers share the parser, changes to that dictionary are visible to all of them.
-
-```python
-from orionis.support.formatter.serializer import Parser
-
-error = ValueError("invalid quantity")
-parsed = Parser.exception(error)
-details = parsed.toDict()
-assert details["error_type"] == "ValueError"
-assert parsed.toDict() is details
-```
-
 ## Reference and next steps
 
-[__init__.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/system/workers.py)
+[__init__.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/system/workers.py)
 
 [Return to the module index](/en/utilities).
+
+## Complete existing-application integration
+
+Save this service and call its methods from an injected application component. The command and tests that follow are optional checks. It resolves `Application` and `Log` without changing shared services, uses explicit zones for calculations, preserves clock configuration and limits error diagnostics to the type. It writes no cache or business files.
+
+```python title="app/services/utilities_runtime.py"
+"""Inspect facade ownership, dates, diagnostics and process-local patterns."""
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.support.facades import Application as ApplicationFacade
+from orionis.support.facades import DateTime, Log
+from orionis.support.formatter.serializer import Parser
+from orionis.support.inspirational import Inspire
+from orionis.support.patterns.final import Final
+from orionis.support.patterns.singleton import Singleton
+
+
+class ProcessCatalog(metaclass=Singleton):
+    """Retain one small catalog object per concrete class and process."""
+
+    def __init__(self, label: str = "initial") -> None:
+        """
+        Store the first constructor's label without opening external resources.
+
+        Parameters
+        ----------
+        label : str, optional
+            Label retained when this process first constructs the catalog.
+
+        Returns
+        -------
+        None
+            Retain the first label for subsequent access.
+        """
+        self.label = label
+
+
+class FinalOptions(metaclass=Final):
+    """Prevent subclassing while retaining ordinary mutable instance data."""
+
+    label: str = "initial"
+
+
+class RuntimeUtilities:
+    """Inspect application-owned services and standalone utility values."""
+
+    async def describe(self, app: IApplication) -> dict[str, object]:
+        """
+        Resolve current services and calculate explicit-zone date values.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application that owns facade targets and clock settings.
+
+        Returns
+        -------
+        dict[str, object]
+            Application identity checks, dates and controlled diagnostic values.
+        """
+        current = await ApplicationFacade.resolve()
+        logger = await Log.resolve()
+        instant = DateTime.parse("2026-10-06T12:30:00Z", tz="UTC")
+        deadline = DateTime.add(instant, days=2, hours=3)
+        local_start = DateTime.startOfDay(instant, tz="America/Bogota")
+        first = ProcessCatalog()
+        second = ProcessCatalog("ignored")
+        options = FinalOptions()
+        options.label = "updated"
+        try:
+            message = "Synthetic utilities failure"
+            raise ValueError(message)
+        except ValueError as error:
+            parsed = Parser.exception(error).toDict()
+        quote = Inspire([
+            {"quote": "Keep examples executable.", "author": "Documentation team"},
+        ]).random()
+        return {
+            "same_application": current is app,
+            "logger_resolved": logger is await Log.resolve(),
+            "timezone": DateTime.getTimezone(),
+            "utc_instant": instant.to_iso8601_string(),
+            "deadline": deadline.to_iso8601_string(),
+            "elapsed_hours": DateTime.diffInHours(instant, deadline),
+            "local_day_start": local_start.to_iso8601_string(),
+            "same_catalog": first is second,
+            "final_label": options.label,
+            "error_type": parsed["error_type"],
+            "quote": quote,
+        }
+```
+
+```python title="app/console/commands/utilities_runtime_command.py"
+"""Run utility integration through the current application's native CLI."""
+
+import json
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from app.services.utilities_runtime import RuntimeUtilities
+
+
+class UtilitiesRuntimeCommand(BaseCommand):
+    """Print application identity and standalone runtime utility results."""
+
+    signature: str = "docs:utilities-runtime"
+    description: str = "Inspect facades, dates and process-local utilities."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, utilities: RuntimeUtilities) -> int:
+        """
+        Print diagnostics without changing the application's clock or lifetime.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by console dispatch.
+        utilities : RuntimeUtilities
+            Concrete utility service resolved by the container.
+
+        Returns
+        -------
+        int
+            Zero after printing the selected values.
+        """
+        self.writeLine(json.dumps(await utilities.describe(app)))
+        return 0
+```
+
+```shell
+uv run orionis docs:utilities-runtime
+```
+
+It should report shared application and catalog identity, `elapsed_hours: 51`, `final_label: "updated"`, `error_type: "ValueError"` and Bogotá day start `2026-10-06T00:00:00-05:00`. The global `timezone` depends on your configuration.
+
+`Final` prevents inheritance, not instance mutation. `Singleton` retains one instance per class and process and ignores subsequent constructor arguments; it is distinct from `app.singleton()` and unsuitable for request state. Its constructor remains synchronous even through its awaitable entry point; do not put blocking I/O there.
+
+`Parser.exception(...).toDict()` returns the same cached dictionary and can contain exception text, paths and code. This example exposes only `error_type`; do not use the full result as a public error response. `Inspire` uses the supplied catalog without registering a service; to inject `IInspire`, register your implementation in the existing provider.
+
+### Verify runtime integration
+
+```python title="tests/utilities_docs/test_utilities_runtime.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions and exception checks.
+"""Verify the runtime utility workflow through the existing application."""
+
+from orionis.test import TestCase
+from types import new_class
+from orionis.foundation.contracts.application import IApplication
+from app.services.utilities_runtime import FinalOptions, RuntimeUtilities
+
+
+class TestUtilitiesRuntime(TestCase):
+    """Verify the documented runtime integration."""
+
+    async def testRuntimeUtilities(self, app: IApplication) -> None:
+        """
+        Resolve facades and verify date and process-local pattern results.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplying services and clock configuration.
+
+        Returns
+        -------
+        None
+            Complete runtime utility assertions.
+        """
+        utilities = await app.make(RuntimeUtilities)
+        result = await utilities.describe(app)
+        self.assertTrue(result["same_application"])
+        self.assertTrue(result["logger_resolved"])
+        self.assertTrue(result["same_catalog"])
+        self.assertEqual(result["elapsed_hours"], 51)
+        self.assertEqual(result["final_label"], "updated")
+        self.assertEqual(result["error_type"], "ValueError")
+        self.assertEqual(result["local_day_start"], "2026-10-06T00:00:00-05:00")
+
+    def testFinalInheritance(self) -> None:
+        """
+        Reject subclassing without treating final instances as immutable.
+
+        Returns
+        -------
+        None
+            Complete final-class and ordinary-mutation assertions.
+        """
+        with self.assertRaises(TypeError):
+            new_class("DerivedOptions", (FinalOptions,))
+        options = FinalOptions()
+        options.label = "mutable"
+        self.assertEqual(options.label, "mutable")
+```
+
+```shell
+uv run orionis tests --start-dir tests/utilities_docs/test_utilities_runtime.py --no-panel --verbosity 1
+```
+
+Cases extend `orionis.test.TestCase`; run the command from the same root. Selected methods receive injection; setup and cleanup hooks do not. If your application registers a command of its own named `tests`, use `uv run orionis test` with the same arguments.

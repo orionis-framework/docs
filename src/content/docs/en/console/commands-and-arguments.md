@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+For a complete command that combines a positional, repeated options, flags, defaults and injected services, start with the [inventory tutorial](/en/console/creating-commands#complete-command).
+
 CLI values are defined with `Argument` and processed through `argparse`. The signature identifies the command; it does not incorporate an additional syntax such as `{name}`. Declare arguments in `BaseCommand.arguments` or `.arguments([...])` when registering a [console route](/en/console/command-routing).
 
 <a id="argument-construction"></a>
@@ -27,7 +29,7 @@ Import `Argument` from `orionis.console`. It is an immutable dataclass with keyw
 | `metavar` | `str \| tuple[str, ...] \| None = None`. | Display label for values; a tuple supports distinct labels for fixed cardinality. |
 | `dest` | `str \| None = None`. | Key name in resolved arguments. |
 | `version` | `str \| None = None`. | Required text when `action="version"`. |
-| `extra` | `dict[str, Any]`, empty by default. | Extra keyword arguments for `ArgumentParser.add_argument()`. They override matching keys in the generated parameters. Use JSON-compatible values when caching command metadata. |
+| `extra` | `dict[str, Any]`, fresh `{}`. | Forwarded last to `add_argument`; can override generated parser options. |
 
 `-h` and `--help` are reserved by Orionis. Empty iterables and non-string elements are rejected; flag/name/action combinations must also be valid for `argparse`.
 
@@ -48,33 +50,47 @@ Fields are validated during entity construction. Some incompatibilities appear o
 Each row is an independent definition. This command demonstrates an **option** with an optional value. Save it in `app/console/commands/inspect_mode_command.py`:
 
 ```python
+"""Demonstrate a flag with an optional value."""
+
 from typing import ClassVar
 from orionis.console import Argument
 from orionis.console.base import BaseCommand
 
 
 class InspectModeCommand(BaseCommand):
+    """Print the selected execution mode."""
+
     signature = "app:inspect-mode"
     description = "Show the selected execution mode."
     arguments: ClassVar[list[Argument]] = [
         Argument(
-            name_or_flags="--mode", nargs="?",
-            default="normal", const="fast", choices=("normal", "fast", "safe"),
+            name_or_flags="--mode",
+            nargs="?",
+            default="normal",
+            const="fast",
+            choices=("normal", "fast", "safe"),
         ),
     ]
 
     async def handle(self) -> int:
+        """Print the parsed mode and return success.
+
+        Returns
+        -------
+        int
+            Zero after printing the mode.
+        """
         self.writeLine(self.getArgument("mode"))
         return 0
 ```
 
 ```shell
-python -B reactor app:inspect-mode
-python -B reactor app:inspect-mode --mode
-python -B reactor app:inspect-mode --mode safe
+uv run orionis app:inspect-mode
+uv run orionis app:inspect-mode --mode
+uv run orionis app:inspect-mode --mode safe
 ```
 
-These invocations print `normal`, `fast` and `safe`, respectively. You can replace `python -B reactor` with `orionis`.
+These invocations print `normal`, `fast` and `safe`, respectively.
 
 Use `required=True` for a required option. Use `nargs="?"` for an optional positional; `required=False` alone does not make it optional. A list produced by `nargs` groups values from one occurrence; `append` accumulates occurrences of an option.
 
@@ -101,6 +117,8 @@ Import `ArgumentAction` from `orionis.console.enums.actions`. Use its members or
 This complete command demonstrates the seven actions that produce values. Save it as `app/console/commands/inspect_options_command.py`:
 
 ```python
+"""Inspect argparse actions through a complete command."""
+
 from typing import ClassVar
 from orionis.console import Argument
 from orionis.console.base import BaseCommand
@@ -108,23 +126,50 @@ from orionis.console.enums.actions import ArgumentAction
 
 
 class InspectOptionsCommand(BaseCommand):
+    """Display values produced by argument actions."""
+
     signature = "app:inspect-options"
     description = "Inspect parsed command options."
     arguments: ClassVar[list[Argument]] = [
-        Argument(name_or_flags="--format", action=ArgumentAction.STORE,
-                 choices=("json", "csv"), default="json"),
-        Argument(name_or_flags="--preview", action="store_const",
-                 const="preview", default="write", dest="mode"),
+        Argument(
+            name_or_flags="--format",
+            action=ArgumentAction.STORE,
+            choices=("json", "csv"),
+            default="json",
+        ),
+        Argument(
+            name_or_flags="--preview",
+            action="store_const",
+            const="preview",
+            default="write",
+            dest="mode",
+        ),
         Argument(name_or_flags="--verbose", action="store_true", default=False),
-        Argument(name_or_flags="--no-color", action="store_false",
-                 default=True, dest="color"),
+        Argument(
+            name_or_flags="--no-color",
+            action="store_false",
+            default=True,
+            dest="color",
+        ),
         Argument(name_or_flags="--tag", action="append", default=[]),
-        Argument(name_or_flags="--email", action="append_const",
-                 const="email", default=[], dest="channels"),
+        Argument(
+            name_or_flags="--email",
+            action="append_const",
+            const="email",
+            default=[],
+            dest="channels",
+        ),
         Argument(name_or_flags=("-v", "--verbosity"), action="count", default=0),
     ]
 
     async def handle(self) -> int:
+        """Print the parsed options as a table.
+
+        Returns
+        -------
+        int
+            Zero after printing the options.
+        """
         self.table(
             ["Key", "Value"],
             [[key, repr(value)] for key, value in self.getArguments().items()],
@@ -133,11 +178,7 @@ class InspectOptionsCommand(BaseCommand):
 ```
 
 ```shell
-orionis app:inspect-options --format csv --preview --verbose --no-color --tag urgent --tag paid --email --email -vv
-```
-
-```shell
-python -B reactor app:inspect-options --format csv --preview --verbose --no-color --tag urgent --tag paid --email --email -vv
+uv run orionis app:inspect-options --format csv --preview --verbose --no-color --tag urgent --tag paid --email --email -vv
 ```
 
 Results are `format="csv"`, `mode="preview"`, `verbose=True`, `color=False`, `tag=["urgent", "paid"]`, `channels=["email", "email"]` and `verbosity=2`.
@@ -147,6 +188,8 @@ Use `default=[]` for `append` and `append_const`, and `default=0` for `count`. I
 Help and version actions can use names different from the reserved flags:
 
 ```python
+"""Demonstrate help and version actions."""
+
 from typing import ClassVar
 from orionis.console import Argument
 from orionis.console.base import BaseCommand
@@ -154,17 +197,27 @@ from orionis.console.enums.actions import ArgumentAction
 
 
 class ApplicationInfoCommand(BaseCommand):
+    """Expose CLI information actions."""
+
     signature = "app:info"
     description = "Show application CLI information."
     arguments: ClassVar[list[Argument]] = [
         Argument(name_or_flags="--usage", action=ArgumentAction.HELP),
         Argument(
-            name_or_flags="--release", action=ArgumentAction.VERSION,
+            name_or_flags="--release",
+            action=ArgumentAction.VERSION,
             version="Example application CLI",
         ),
     ]
 
     async def handle(self) -> int:
+        """Print the default information message.
+
+        Returns
+        -------
+        int
+            Zero after printing the message.
+        """
         self.writeLine("Use --usage or --release for CLI information.")
         return 0
 ```
@@ -172,8 +225,8 @@ class ApplicationInfoCommand(BaseCommand):
 Save it in `app/console/commands/application_info_command.py` and run:
 
 ```shell
-orionis app:info --usage
-python -B reactor app:info --release
+uv run orionis app:info --usage
+uv run orionis app:info --release
 ```
 
 `--usage` prints command help; `--release` prints the configured text. Both terminate with code `0` before executing `handle()`. Native `--help` remains available on every command.
@@ -185,10 +238,29 @@ python -B reactor app:info --release
 Define custom converters at module level so the loader can import them when reconstructing metadata. For example, in `app/console/types.py`:
 
 ```python
+"""Convert positive integer command arguments."""
+
 import argparse
 
 
 def positive_integer(value: str) -> int:
+    """Convert text to a positive integer.
+
+    Parameters
+    ----------
+    value : str
+        Text supplied by argparse.
+
+    Returns
+    -------
+    int
+        Positive converted value.
+
+    Raises
+    ------
+    argparse.ArgumentTypeError
+        If the text is not a positive integer.
+    """
     try:
         number = int(value)
     except ValueError as error:
@@ -201,6 +273,8 @@ def positive_integer(value: str) -> int:
 In your command's argument list:
 
 ```python
+"""Declare a typed option with aliases and a destination."""
+
 from app.console.types import positive_integer
 from orionis.console import Argument
 
@@ -225,7 +299,7 @@ The loader uses `allow_abbrev=False`: write `--limit`, not `--lim`. You can pass
 getArgument(key: str, default: Any | None = None) -> Any | None
 ```
 
-Looks up the exact parser key, determined by `dest` or the option name. A missing key returns `default`; a present `None` is preserved. A non-string key raises `TypeError`. In `orionis app:sync_users --row-limit 50`, a command that declares `--row-limit` normally reads its value with `getArgument("row_limit")`. The parser converts hyphens to underscores in the option key. The [command signature](/en/console/creating-commands#base-command) keeps the spelling `app:sync_users`.
+Looks up the exact parser key, determined by `dest` or the option name. A missing key returns `default`; a present `None` is preserved. A non-string key raises `TypeError`. Do not use flag text with its hyphens: the usual key for `--row-limit` is `row_limit`.
 
 <a id="base-getarguments"></a>
 
@@ -248,6 +322,8 @@ setArguments(args: dict[str, Any]) -> None
 Reactor calls it before `handle()`. It merges the dictionary through `update`, without deleting earlier keys or running the parser. A non-dictionary value raises `TypeError`. It is also useful for isolated command tests:
 
 ```python
+"""Inspect command argument state without executing a handler."""
+
 from orionis.console.base import BaseCommand
 
 command = BaseCommand()
@@ -268,6 +344,8 @@ This example inspects state without invoking the base class's unimplemented `han
 `Argument.addToParser(parser: argparse.ArgumentParser) -> None` registers its validated definition on an existing parser. Reactor already performs this step for command classes and routes. Use the method when an integration owns a separate parser:
 
 ```python
+"""Register an Argument on an independent parser."""
+
 import argparse
 from orionis.console import Argument
 
@@ -278,3 +356,5 @@ assert parser.parse_args(["--limit", "25"]).limit == 25
 ```
 
 The parser converts the supplied text to the integer `25`; this does not execute a command.
+
+Unknown options, omitted required inputs, failed conversions and invalid choices normally raise `SystemExit(2)` before the handler runs. Help raises `SystemExit(0)`. This also applies to `await Reactor.call(...)`; catch `SystemExit` explicitly if the calling component must continue. The loader builds a parser even for commands with no declared arguments. See [programmatic execution](/en/console/reactor-and-injection).

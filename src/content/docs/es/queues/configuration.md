@@ -11,38 +11,9 @@ La configuración se declara en `config/queue.py`, mediante la clase `BootstrapQ
 
 ## Estructura principal
 
-```python
-from dataclasses import dataclass, field
+Conserva el `BootstrapQueue` existente de `config/queue.py`. Sus cuatro campos aparecen abajo; esta página explica sus contratos sin reemplazar la configuración del proyecto. Para una comprobación SQL aislada opcional, consulta [la guía de aplicación existente](/es/queues#queues-demo).
 
-from orionis.environment import Env
-from orionis.foundation.config.queue import (
-    Connections,
-    Database,
-    Failed,
-    Queue,
-    Redis,
-    Sync,
-    Worker,
-)
-
-
-@dataclass(frozen=True, kw_only=True, slots=True)
-class BootstrapQueue(Queue):
-
-    default: str = field(
-        default_factory=lambda: Env.get("QUEUE_CONNECTION", "sync"),
-    )
-
-    connections: Connections | dict[str, Sync | Database | Redis | dict] = field(
-        default_factory=Connections,
-    )
-
-    failed: Failed | dict = field(default_factory=Failed)
-
-    worker: Worker | dict = field(default_factory=Worker)
-```
-
-Esta definición usa los mismos valores de entorno y defaults de las entidades nativas. El archivo distribuido por Orionis hace explícitos también los campos de cada conexión para facilitar su edición.
+La definición incluida usa los mismos valores de entorno y defaults de las entidades nativas. El archivo distribuido por Orionis hace explícitos también los campos de cada conexión para facilitar su edición.
 
 | Campo | Tipo admitido | Predeterminado | Efecto |
 |---|---|---|---|
@@ -51,7 +22,7 @@ Esta definición usa los mismos valores de entorno y defaults de las entidades n
 | `failed` | `Failed` o `dict`. | `Failed()`. | Selecciona la conexión SQL y la tabla compartidas para guardar fallos terminales. |
 | `worker` | `Worker` o `dict`. | `Worker()`. | Define concurrencia, espera de sondeo y valores de ejecución heredados por los jobs. |
 
-La entidad nativa `Queue` convierte los diccionarios anidados de conexiones, workers y trabajos fallidos en entidades validadas. Estas conservan los atributos públicos adicionales válidos en `toDict()`, que también convierte los miembros de `Drivers` a texto. Usa `getFields(include_dynamic=True)` para incluir los atributos adicionales en los metadatos. Los nombres privados, palabras reservadas, identificadores inválidos y nombres ya usados por la clase producen `TypeError`. El constructor de `BootstrapQueue` de la plantilla acepta únicamente sus argumentos declarados de nivel superior.
+La entidad nativa `Queue` convierte los diccionarios anidados de conexiones, workers y trabajos fallidos en entidades validadas. Estas conservan los atributos públicos adicionales válidos en `toDict()`, que también convierte los miembros de `Drivers` a texto. Usa `getFields(include_dynamic=True)` para incluir los atributos adicionales en los metadatos. Los nombres privados, palabras reservadas, identificadores inválidos y nombres ya usados por la clase producen `TypeError`. El constructor de `BootstrapQueue` de la plantilla acepta únicamente sus argumentos declarados de nivel superior. Los extras son metadatos de la aplicación: `failed={"driver": "memory"}` no sustituye el repositorio SQL y `Redis(url=...)` no configura una URL Redis.
 
 <a id="config-connections"></a>
 
@@ -63,38 +34,7 @@ El nombre de la conexión de colas, por ejemplo `reports`, no tiene que ser el d
 
 Para conexiones con nombre propio, indica siempre `driver` en su diccionario. Si falta, Orionis intenta inferirlo del nombre de esa entrada; esto solo funciona directamente con `sync`, `database` o `redis`.
 
-```python
-from dataclasses import dataclass, field
-
-from orionis.foundation.config.queue import Database, Failed, Queue, Redis, Sync, Worker
-
-
-@dataclass(frozen=True, kw_only=True, slots=True)
-class BootstrapQueue(Queue):
-
-    default: str = "reports"
-
-    connections: dict[str, Sync | Database | Redis | dict] = field(
-        default_factory=lambda: {
-            "inline": Sync(),
-            "reports": Database(table="report_jobs", queue="exports"),
-            "notifications": Redis(
-                prefix="example:notifications",
-                queue="mail",
-            ),
-        },
-    )
-
-    failed: Failed | dict = field(
-        default_factory=lambda: Failed(table="failed_jobs"),
-    )
-
-    worker: Worker | dict = field(
-        default_factory=lambda: Worker(timeout=30.0, tries=3, backoff=(1.0, 5.0)),
-    )
-```
-
-Este ejemplo sustituye `config/queue.py`. Usa la conexión SQL predeterminada para `reports` y los fallos; Redis conserva el host, puerto y credenciales del entorno. Los jobs pueden seleccionar `reports` con `.onConnection("reports")`; el worker debe consumir esa misma conexión y el canal correspondiente.
+La demostración añade únicamente `queues_demo`, con conexión SQL `queues_demo_db`, tabla `queues_demo_jobs` y canal `queues_demo`. Conserva las entradas existentes, la conexión predeterminada, los valores de worker y el repositorio `failed`. Productores y workers seleccionan esa conexión explícitamente. Un diccionario con este nombre personalizado necesita `driver="database"`; la entidad `Database(...)` ya declara el driver.
 
 Los nombres de conexión y de cola aceptan de 1 a 128 caracteres ASCII: el primero debe ser una letra o un dígito; después se admiten letras, dígitos, `.`, `_` y `-`. Los nombres se conservan tal como se escriben: no se recortan ni se convierten a minúsculas. Las tablas aceptan identificadores SQL ASCII sin esquema: `[A-Za-z_]\w*`, por ejemplo `report_jobs`.
 
@@ -186,19 +126,7 @@ Las opciones `tries`, `timeout` y `backoff` de `BaseJob` sustituyen estos defaul
 
 `worker.timeout` debe ser **estrictamente menor** que el `retry_after` de **todas** las conexiones declaradas, incluida `sync`, incluso si no es la predeterminada. Además, el manager comprueba la misma relación con el timeout efectivo de cada job en el momento del envío. Aumenta la reserva si un job necesita un timeout mayor; una reserva no se renueva automáticamente mientras el job trabaja.
 
-Un ejemplo de entorno con tipos válidos:
-
-```dotenv
-QUEUE_CONNECTION=database
-QUEUE_DB_RETRY_AFTER=120.0
-QUEUE_SYNC_RETRY_AFTER=120.0
-QUEUE_REDIS_RETRY_AFTER=120.0
-QUEUE_WORKER_CONCURRENCY=4
-QUEUE_WORKER_SLEEP=0.5
-QUEUE_WORKER_TIMEOUT=60.0
-QUEUE_WORKER_TRIES=4
-QUEUE_WORKER_BACKOFF="(1.0, 5.0, 15.0)"
-```
+Estas claves describen la configuración; no son instrucciones para sustituir `.env`. Conserva `APP_KEY`, `DB_CONNECTION`, las opciones de cola y los valores predeterminados existentes. Para un ajuste deliberado, `QUEUE_WORKER_BACKOFF="(1.0, 5.0, 15.0)"` es un literal de colección; `"1,5,15"` no es la lista o tupla requerida.
 
 `Env` interpreta números y literales de colección. La secuencia debe convertirse en una lista o tupla real, no en una cadena separada por comas sin sintaxis de colección. Si quedan valores de tipo incorrecto, la configuración no los fuerza: rechaza booleanos como enteros o duraciones, puertos escritos como cadenas y tiempos `NaN` o infinitos.
 
@@ -209,3 +137,66 @@ La construcción de las entidades produce `TypeError` ante tipos o campos no adm
 Por ejemplo, `Worker(timeout=90.0)` es válido por sí solo, pero `Queue(worker=Worker(timeout=90.0))` se rechaza con las conexiones predeterminadas, cuyas reservas duran 90 segundos. Una conexión nombrada no declarada, un nombre de cola incorrecto o un delay inválido durante el uso de la API producen `QueueConfigurationError`.
 
 La validación estática no prueba credenciales, accesibilidad del servidor ni permisos SQL. Esos problemas aparecen al realizar la operación correspondiente. La [guía de drivers](/es/queues/drivers-and-configuration) detalla qué recursos se crean y cuándo, y la [referencia de API](/es/queues/api-reference) recoge los contratos públicos.
+
+## Validar opciones en la aplicación
+
+Guarda este comando completo en `app/console/commands/queues_config_demo_command.py` (o la ruta `app_commands` existente). El runner de consola registrado lo descubre. Ejecuta desde la raíz del proyecto:
+
+```shell
+uv run orionis queues:config-demo
+```
+
+```python
+"""Validate queue configuration through the existing application command runner."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.config.queue import Queue as QueueConfig
+from orionis.foundation.contracts.application import IApplication
+from orionis.queues.drivers.database import eligible_clauses
+from orionis.queues.functions import current_time, validate_name, validate_seconds
+from orionis.queues.schema import (
+    build_failed_jobs_table,
+    build_jobs_table,
+    validate_table_name,
+)
+
+class QueuesConfigDemoCommand(BaseCommand):
+    """Validate queue settings and inspect schemas in the current application."""
+
+    signature: str = "queues:config-demo"
+    description: str = "Validate queue configuration without backend I/O."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Validate the active settings without opening storage clients.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplying the existing queue configuration.
+
+        Returns
+        -------
+        int
+            Zero after validating settings and inspecting schema definitions.
+        """
+        settings = QueueConfig(**app.config("queue")).toDict()
+        assert settings["default"] in settings["connections"]
+        for options in settings["connections"].values():
+            assert settings["worker"]["timeout"] < options["retry_after"]
+        assert validate_name("queues_demo", "queue") == "queues_demo"
+        assert validate_seconds(90, "retry_after", positive=True) == 90.0
+        jobs = build_jobs_table("queues_demo_jobs")
+        failed = build_failed_jobs_table("queues_demo_failed_probe")
+        assert jobs.hasColumn("reservation_token")
+        assert failed.hasColumn("traceback")
+        assert validate_table_name("queues_demo_jobs") == "queues_demo_jobs"
+        assert len(eligible_clauses("queues_demo", current_time())) == 3
+        assert current_time() > 0
+        self.success("Queue settings and schema definitions validated.")
+        return 0
+```
+
+Los helpers solo construyen definiciones: nunca crean la tabla de prueba. El comando valida la configuración existente y usa el reloj de la aplicación sin abrir clientes SQL ni Redis. Al añadir la demostración, mantén `retry_after` estrictamente por encima del timeout actual del worker; aumenta la reserva propia si hace falta, conservando los valores del worker.
+
+Las duraciones y los plazos de reintento deben tener una representación float finita. Los enteros demasiado grandes fallan con errores de configuración o payload. La validación estática no demuestra conectividad.

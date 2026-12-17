@@ -5,9 +5,9 @@ editUrl: true
 lastUpdated: false
 ---
 
-Un filtro transforma el valor situado a la izquierda de `|`. Puedes encadenarlos y pasar argumentos: `{{ names | sort | join(", ") }}`. El entorno de Orionis incluye los filtros estándar de Jinja y añade `json` y `markdown`. Los ejemplos siguientes cubren todos los nombres registrados por defecto, incluidos sus alias.
+Un filtro transforma el valor situado a la izquierda de `|`. Puedes encadenarlos y pasar argumentos: `{{ names | sort | join(", ") }}`. En Orionis 1.16.0 con Jinja 3.1.6, el entorno contiene los 54 filtros estándar y añade `json` y `markdown`. Los ejemplos siguientes cubren los 56 nombres registrados por defecto, incluidos sus alias.
 
-Los filtros que producen un iterador se combinan con `|list` cuando necesitas mostrar su contenido o reutilizarlo. Los ejemplos son fragmentos de archivos dentro de `resources/views/`; no se ejecutan como código Python.
+Los filtros que producen un iterador se combinan con `|list` cuando necesitas mostrar su contenido o reutilizarlo. Consumir un iterador lo agota; materialízalo antes de recorrerlo varias veces. Los ejemplos son fragmentos de archivos dentro de `resources/views/`; no se ejecutan como código Python. Sus comentarios muestran el texto visible: el HTML fuente puede contener entidades por el autoescape.
 
 ## Filtros añadidos por Orionis
 
@@ -93,7 +93,7 @@ Elimina etiquetas y normaliza espacios al presentar un resumen de HTML. No lo ut
 
 ### abs, int, float y round
 
-`abs` obtiene el valor absoluto. `int` y `float` convierten texto y aceptan un valor predeterminado cuando falla la conversión; `int` admite `base`. `round` admite precisión y los métodos `common`, `ceil` y `floor`; devuelve un número de punto flotante, por lo que puedes encadenar `|int` si necesitas un entero.
+`abs` obtiene el valor absoluto. `int` y `float` convierten texto y aceptan un valor predeterminado cuando falla la conversión; `int` admite `base`. `round` admite precisión y los métodos `common`, `ceil` y `floor`; puede conservar un entero o devolver un número de punto flotante según la entrada y el método. Encadena `|int` si necesitas un entero.
 
 ```html
 {{ -7 | abs }}                    {# 7 #}
@@ -269,7 +269,7 @@ JavaScript puede leer `JSON.parse(document.getElementById("page-data").textConte
 
 ## Añadir filtros propios
 
-Registra funciones mediante `IViewEnvironment.addFilter()` en el `boot()` de un provider. Consulta [Providers y extensiones](/es/views/providers-and-extensions) para el registro completo y los filtros asíncronos; modifica el entorno durante el arranque, antes de atender peticiones.
+Registra funciones mediante `IViewEnvironment.addFilter()` en el `boot()` de un provider. Consulta [Providers y extensiones](/es/views/providers-and-extensions) para el ejemplo completo de registro; modifica el entorno durante el arranque, antes de atender peticiones.
 
 ---
 

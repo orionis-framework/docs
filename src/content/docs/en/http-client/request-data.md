@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-The examples use the `catalog` profile from [your first request](/en/http-client). It allows `https://catalog.example.com`. To use your provider, change the configured origin and use paths supported by its API. Add this import to the file containing your example. Call the functions from a controller, command or other async entry point in a running application.
+Use the integration already configured in your existing application. The `catalog` profile and `https://catalog.example.com` from [your first request](/en/http-client) are illustrative; map them to your authorized destination and provider paths. Add a new origin/profile only when introducing a new integration, preserving the current environment and entries. Call these functions from an existing service or controller; commands and native tests are optional checks. The facade import is:
 
 ```python
 from orionis.support.facades import Http
@@ -16,28 +16,64 @@ from orionis.support.facades import Http
 ### Use an absolute URL
 
 ```python
-async def product_by_url():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def product_by_url() -> object:
+    """Read a product from an authorized absolute URL.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     result = await Http.get("https://catalog.example.com/products/42")
     return result.throw().json()
 ```
 
-For a one-off call, pass the full HTTPS URL. Orionis checks the origin against `allowed_origins` and uses the global limits. The same destination works with `Http.get(url)`, `Http.head(url)`, `Http.options(url)`, `Http.query(url, json=filters)`, `Http.post(url)`, `Http.put(url)`, `Http.patch(url)` and `Http.delete(url)`. Use `Http.send(method, url)` when choosing the verb at runtime. `QUERY` requires an explicit body. Await each call.
+For a one-off call, pass the full authorized HTTP or HTTPS URL. Use HTTPS for remote credentials. Orionis checks the origin against `allowed_origins` and uses the global limits. The same destination works with `Http.get(url)`, `Http.head(url)`, `Http.options(url)`, `Http.query(url, json=filters)`, `Http.post(url)`, `Http.put(url)`, `Http.patch(url)` and `Http.delete(url)`. Use `Http.send(method, url)` when choosing the verb at runtime. `QUERY` requires an explicit body. Await each call.
 
 ### Bind an origin for several calls
 
 ```python
-async def product_on_origin():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def product_on_origin() -> object:
+    """Read a product through a bound destination.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.baseUrl("https://catalog.example.com")
     result = await catalog.get("/products/42")
     return result.throw().json()
 ```
 
-`baseUrl()` takes the HTTPS origin and, when applicable, its port. Put an API prefix in the path, for example `/v2/products/42`. Reuse `catalog` for other resources on that origin.
+`baseUrl()` accepts an authorized HTTP or HTTPS origin, its optional port and an optional base path. For example, `baseUrl("https://catalog.example.com/v2").get("/products/42")` targets `/v2/products/42`. The prefix is appended to request paths; it does not restrict origin authorization to that prefix. Reuse `catalog` for other resources on that origin.
 
 ### Select a named integration
 
 ```python
-async def product_by_profile():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def product_by_profile() -> object:
+    """Read a product through its existing integration profile.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.client("catalog")
     result = await catalog.get("/products/42")
     return result.throw().json()
@@ -48,9 +84,21 @@ async def product_by_profile():
 ## Add parameters to the URL
 
 ```python
-async def list_products():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def list_products() -> object:
+    """Read one filtered page from the configured catalog.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     result = await Http.client("catalog").get(
-        "/products", params={"page": "2", "sort": "name"}
+        "/products", params={"page": "2", "sort": "name"},
     )
     return result.throw().json("data")
 ```
@@ -58,9 +106,21 @@ async def list_products():
 This sends `GET /products?page=2&sort=name`. For unique keys, pass a dictionary of strings in `params`. Convert numbers, dates and booleans to the text representation your provider expects.
 
 ```python
-async def filter_products():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def filter_products() -> object:
+    """Read products using repeated query parameters.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     result = await Http.client("catalog").get(
-        "/products?page=2", params=[("tag", "home office"), ("tag", "café")]
+        "/products?page=2", params=[("tag", "home office"), ("tag", "café")],
     )
     return result.throw().json("data")
 ```
@@ -70,10 +130,22 @@ The URL is `/products?page=2&tag=home+office&tag=caf%C3%A9`. Pairs preserve orde
 ## Send JSON
 
 ```python
-async def create_product():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def create_product() -> object:
+    """Create a catalog product using a JSON document.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.client("catalog").acceptJson()
     result = await catalog.post(
-        "/products", json={"sku": "NB-42", "name": "Notebook", "stock": 8}
+        "/products", json={"sku": "NB-42", "name": "Notebook", "stock": 8},
     )
     return result.throw().json("data.id")
 ```
@@ -81,7 +153,19 @@ async def create_product():
 `json=` serializes the object as UTF-8 and adds `Content-Type: application/json`. `acceptJson()` sends `Accept: application/json` to request JSON in the **response**. This example expects an object such as `{"data":{"id":42}}` from the API.
 
 ```python
-async def change_stock():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def change_stock() -> int:
+    """Change stock using the provider's JSON media type.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").patch(
         "/products/42",
         json={"stock": 4},
@@ -97,19 +181,45 @@ Supported values are dictionaries with string keys, lists, strings, finite numbe
 ## Omit the body, send JSON null or send zero bytes
 
 ```python
-async def trigger_refresh():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def trigger_refresh() -> int:
+    """Submit a refresh without a request body.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").post("/refresh")
     return result.throw().status()
 
 
-async def unset_preference():
+async def unset_preference() -> int:
+    """Send an explicit JSON null preference.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").put("/preferences/default", json=None)
     return result.throw().status()
 
 
-async def clear_note():
+async def clear_note() -> int:
+    """Replace the product note with zero bytes.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").put(
-        "/products/42/note", content=b"", headers={"Content-Type": "text/plain"}
+        "/products/42/note", content=b"", headers={"Content-Type": "text/plain"},
     )
     return result.throw().status()
 ```
@@ -119,9 +229,21 @@ The first function requests an action without supplying a body. The second sends
 ## Send a form
 
 ```python
-async def submit_form():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def submit_form() -> int:
+    """Submit a URL-encoded subscription form.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").post(
-        "/subscriptions", data={"email": "reader@example.com", "list": "stock alerts"}
+        "/subscriptions", data={"email": "reader@example.com", "list": "stock alerts"},
     )
     return result.throw().status()
 ```
@@ -129,7 +251,19 @@ async def submit_form():
 `data=` encodes the form as `application/x-www-form-urlencoded`. Here the body is `email=reader%40example.com&list=stock+alerts`. Both dictionary keys and values are strings.
 
 ```python
-async def replace_tags():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def replace_tags() -> int:
+    """Replace product tags using repeated form fields.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     form = Http.client("catalog").asForm()
     result = await form.put("/products/42/tags", data=[("tag", "new"), ("tag", "sale")])
     return result.throw().status()
@@ -140,7 +274,24 @@ async def replace_tags():
 ## Send text, upload bytes and download files
 
 ```python
-async def save_note(text: str):
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def save_note(text: str) -> int:
+    """Save a UTF-8 product note through the existing integration.
+
+    Parameters
+    ----------
+    text : str
+    Note text encoded as UTF-8 for the provider.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").put(
         "/products/42/note",
         content=text.encode("utf-8"),
@@ -152,34 +303,72 @@ async def save_note(text: str):
 `content=` sends a `bytes` object as supplied. For text, choose an encoding and declare that encoding to the service. For XML, for example, encode the document and use the provider’s required media type.
 
 ```python
-async def upload_label(pdf: bytes):
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+from http import HTTPStatus
+
+
+async def upload_label(pdf: bytes) -> int:
+    """Send the supplied PDF bytes as the entire request body.
+
+    Parameters
+    ----------
+    pdf : bytes
+    Complete PDF bytes within the existing request budget.
+
+    Returns
+    -------
+    int
+    HTTP status returned after rejecting error responses.
+    """
     result = await Http.client("catalog").put(
-        "/products/42/label", content=pdf, headers={"Content-Type": "application/pdf"}
+        "/products/42/label", content=pdf, headers={"Content-Type": "application/pdf"},
     )
     return result.throw().status()
 
 
 async def download_label() -> bytes:
+    """Read a bounded PDF after checking its media type.
+
+    Returns
+    -------
+    bytes
+    Complete PDF body within the configured response budget.
+    """
     result = await Http.client("catalog").get(
-        "/products/42/label", headers={"Accept": "application/pdf"}
+        "/products/42/label", headers={"Accept": "application/pdf"},
     )
     result.throw()
     media = (result.header("Content-Type") or "").split(";", 1)[0].strip().lower()
-    if result.status() != 200 or media != "application/pdf":
-        raise ValueError("Expected a PDF document")
+    if result.status() != HTTPStatus.OK or media != "application/pdf":
+        message = "Expected a PDF document"
+        raise ValueError(message)
     return result.body()
 ```
 
-If you have a PDF as bytes, `upload_label` sends it as the entire body. `download_label` checks the status and media type before returning the bytes. Keep uploads and downloads within the profile’s request and response budgets. Version 1.10.3 buffers the full body in memory. Its public API has no multipart encoder (`files=`) or streaming download iterator. For a size-limited read from disk, see [integration recipes](/en/http-client/recipes).
+If you have a PDF as bytes, `upload_label` sends it as the entire body. `download_label` checks the status and media type before returning the bytes. Keep uploads and downloads within the profile’s request and response budgets. Orionis 1.16.0 buffers the full body in memory. Its public API has no multipart encoder (`files=`) or streaming download iterator. For a size-limited read from disk, see [integration recipes](/en/http-client/recipes).
 
 ## Share headers and override them for one request
 
 ```python
-async def translated_products():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def translated_products() -> tuple[object, object]:
+    """Read translated and original names using independent headers.
+
+    Returns
+    -------
+    tuple[object, object]
+    Translated and original provider values, respectively.
+    """
     english = Http.client("catalog").acceptJson().withHeaders({"Accept-Language": "en"})
     spanish = await english.get("/products/42", headers={"accept-language": "es"})
     original = await english.get("/products/42")
-    return spanish.throw().json("data.name"), original.throw().json("data.name")
+    return (spanish.throw().json("data.name"), original.throw().json("data.name"))
 ```
 
 The first call sends `Accept-Language: es` and the second sends `Accept-Language: en`. Both request JSON and read the `data.name` field from the catalog response. Precedence runs from profile headers, to chain methods, to per-call `headers=`. Header names are case-insensitive. Each builder such as `withHeaders()` returns an independent chain, so you can reuse the original.
@@ -193,7 +382,24 @@ Select the profile or bind an origin with `baseUrl()` before attaching credentia
 ### Bearer token
 
 ```python
-async def private_product(token: str):
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def private_product(token: str) -> object:
+    """Read a private product with a runtime bearer credential.
+
+    Parameters
+    ----------
+    token : str
+    Raw bearer credential obtained for this integration.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.client("catalog").withToken(token)
     result = await catalog.get("/products/42")
     return result.throw().json()
@@ -204,7 +410,26 @@ async def private_product(token: str):
 ### Basic authentication
 
 ```python
-async def supplier_product(username: str, password: str):
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def supplier_product(username: str, password: str) -> object:
+    """Read a supplier product with Basic authentication.
+
+    Parameters
+    ----------
+    username : str
+    Basic-authentication username without a colon.
+    password : str
+    Runtime password obtained for this integration.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.client("catalog").withBasicAuth(username, password)
     result = await catalog.get("/products/42")
     return result.throw().json()
@@ -215,7 +440,24 @@ Orionis encodes `username:password` as UTF-8 and Base64 and builds `Authorizatio
 ### API key in a header
 
 ```python
-async def partner_product(api_key: str):
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def partner_product(api_key: str) -> object:
+    """Read a partner product using its API-key header.
+
+    Parameters
+    ----------
+    api_key : str
+    Runtime API-key value accepted by the provider.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.client("catalog").withHeaders({"X-API-Key": api_key})
     result = await catalog.get("/products/42")
     return result.throw().json()
@@ -226,7 +468,19 @@ Use the field name specified by the provider. The key belongs to the derived cha
 ## Set time limits for a request
 
 ```python
-async def check_stock():
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.support.facades import Http
+
+
+async def check_stock() -> object:
+    """Read stock within the selected profile's time ceilings.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     catalog = Http.client("catalog").timeout(2).connectTimeout(1).deadline(4)
     result = await catalog.get("/products/42/stock")
     return result.throw().json("stock")

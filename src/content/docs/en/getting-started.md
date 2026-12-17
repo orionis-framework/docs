@@ -1,13 +1,13 @@
 ---
 title: "Orionis foundations"
-description: "Install Orionis Framework 1.13.2, run your first HTTP endpoint and create a custom console command."
+description: "Explore Orionis Framework 1.16.0 and use the existing application, its bootstrap and uv run orionis for development and testing."
 editUrl: true
 lastUpdated: false
 ---
 
-The official skeleton supplies your application’s initial files. Choose a stack for your project or follow the Blank tutorial below. The generated `bootstrap/app.py` connects the application, kernel, and service container.
+Orionis is a Python framework that integrates web applications, APIs, WebSockets, MCP servers, data access, and console processes. The feature guides assume you already have a configured Orionis application; add their components to that project. Its `bootstrap/app.py` configures `Application`, registers routes, and exports the `app` object used by the server and console.
 
-The installation and quick start use **Orionis Framework 1.13.2** with Python 3.14 or newer. This release adds [native SQL defaults in migrations](/en/database/schema-modifiers#columndefinition-defaultraw) and updates the docstrings in [generated HTTP controllers](/en/http/controllers). Check the installed version from the application root.
+These getting-started guides cover **Orionis Framework 1.16.0** and **installer 1.3.0**. The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -15,36 +15,53 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 
 ## Your first development session
 
-1. [Create the Blank project for Orionis 1.13.2](/en/getting-started/installation#obtain-a-stack-manually). Pin both the skeleton revision and the framework, then run the two sample tests.
-2. [Start the application and return JSON](/en/getting-started/quick-start). Open `/up` on the local server to check its health, then add `/greeting` and verify that it returns `Hello`.
-3. [Configure the application](/en/application/configuration): use `.env` for deployment values and `config/` for typed settings.
-4. [Add route parameters or name a route](/en/http/routing). Use [templates](/en/views) to serve HTML alongside your JSON endpoint.
-5. [Write and run a test](/en/testing/writing-and-running-tests) before adding persistence, authentication, background jobs, Realtime, or MCP.
+1. Open your existing application root, containing `pyproject.toml` and `bootstrap/app.py`. Keep its `.env`, `APP_KEY`, dependency lock and bootstrap registrations. If you do not have an application yet, follow [Installation](/en/getting-started/installation) once before continuing.
+2. Continue using the application's running HTTP service and its actual origin. Check its configured health endpoint when useful; [Starting your application](/en/getting-started/quick-start) explains optional inspection and how to resume a stopped local runtime.
+3. Review the routes registered in `bootstrap/app.py` and configure the services you will use through `.env` and the typed files in `config/`. See [application configuration](/en/application/configuration).
+4. Implement a route, command, job, or MCP server according to your application's purpose. Start with [HTTP routing](/en/http/routing), [console](/en/console), [queues](/en/queues), or [MCP](/en/mcp).
+5. Add focused cases for the change. Running them is an optional verification step, using the current application's fixtures and service configuration; see [writing and running tests](/en/testing/writing-and-running-tests).
 
-Run the application commands below from the generated directory containing `reactor` and `pyproject.toml`. In the installation guide, that directory is `blog`.
+Use **`uv run orionis ...`** from the application root to run the framework CLI in the project's environment.
+
+```bash
+uv run orionis list
+uv run orionis tests
+```
+
+Project creation belongs to [Installation](/en/getting-started/installation). The remaining guides run inside your existing project. Skeletons also include `reactor` as a compatibility launcher through `uv run python reactor ...`; prefer the native CLI shown above.
 
 ## Overview
 
-`Application` extends the dependency-injection `Container` and is the object exported from `orionis`. It is simultaneously the bootstrap coordinator, ASGI/RSGI entry point, CLI dispatcher, configuration repository, path registry, provider loader, and lifecycle owner.
+`from orionis import Application` imports the class that extends the dependency-injection container. The instance configured in `bootstrap/app.py` coordinates configuration, services, routes, and lifecycle. The CLI loads this instance and dispatches the requested command. The HTTP server uses its ASGI or RSGI interfaces.
 
-Foundation also defines frozen configuration entities for every major subsystem, immutable core metadata, the `Directory` path service, runtime/lifespan enums, and startup/shutdown presentation. Most applications configure it in `bootstrap/app.py`, call `create()`, and let the HTTP server or Reactor drive runtime startup.
+The skeleton determines which capabilities are enabled through its bootstrap registrations. For example, an SSR application registers web, API, and console routes, while Slim Worker registers console routes. Optional drivers are installed through extras and require their own configuration and external services where applicable. [Architecture and lifecycle](/en/getting-started/architecture-and-lifecycle) explains how services are prepared and which runtime owns startup and shutdown.
 
-<a id="requirements"></a>
+| Application path | Purpose |
+| --- | --- |
+| `bootstrap/app.py` | Compose the application and export `app`. |
+| `app/` | Organize controllers, commands, jobs, providers, and other application code. |
+| `routes/` | Declare routes for the contexts registered in bootstrap. |
+| `config/` | Customize the framework's typed configuration. |
+| `.env` and `.env.reference` | Store private environment values and look up available settings. |
+| `tests/` | Maintain application tests. |
 
-## Project layout
+Each skeleton includes the directories it needs. CLI generators let you add components to the project.
 
-The generated project supplies the application root, bootstrap module and route files. Orionis builds its native configuration defaults and applies the frozen dataclasses it discovers under `config/`. Add your own dataclass there to [define a configuration section](/en/application/configuration#configuration-own).
+## Requirements
 
-A route file you register in `bootstrap/app.py` must exist. It may be empty. When you add routes, import the facade through `orionis.support.facades`, as shown in the [first controller example](/en/getting-started/quick-start).
+- An existing Orionis application with its uv environment and dependency lock.
+- Python 3.14 or later and uv available for that project.
+- Write access to the application files and resources used by the selected guide.
+- Configured external services and credentials only when the selected feature requires them.
+
+Keep `.env` private and version `uv.lock` with your application code to retain the resolved dependency versions.
 
 ## Module learning path
 
-- [API reference: classes, methods, and signatures](https://api.orionis-framework.com/) follows the current framework release. For the implementation used in these examples, see the [1.13.2 source](https://github.com/orionis-framework/framework/tree/v1.13.2/orionis).
+- [API reference: classes, methods, and signatures](https://api.orionis-framework.com/)
 - [Application architecture and lifecycle](/en/getting-started/architecture-and-lifecycle)
 - [Application lifecycle and resource ownership](/en/application/lifecycle)
 - [Typed configuration and runtime values](/en/application/configuration)
 - [Prepare a deployment](/en/deployment)
 - [Creating and starting an application](/en/getting-started/quick-start)
 - [Directories and bootstrap caching](/en/application/paths-and-caching)
-
-See also [environment variables](/en/environment), [dependency injection](/en/application/container), [HTTP](/en/http) and [console commands](/en/console).

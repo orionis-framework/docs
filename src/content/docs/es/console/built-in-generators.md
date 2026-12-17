@@ -5,13 +5,15 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los generadores crean archivos a partir de los stubs incluidos en Orionis. Se ejecutan desde la raíz de la aplicación y usan sus rutas efectivas; los directorios de esta guía son los valores predeterminados del framework. Cuando un ejemplo muestra la misma operación con `orionis` y `python -B reactor`, elige uno de los dos lanzadores.
+Los generadores crean archivos a partir de los stubs incluidos en Orionis. Se ejecutan desde la raíz de la aplicación y usan sus rutas efectivas; los directorios de esta guía son los valores predeterminados del framework.
 
 Todos reciben `name` como cadena posicional obligatoria y `-h` / `--help` para consultar ayuda. Solo los comandos que lo indican tienen opciones adicionales. **Ninguno ofrece sobrescritura ni `--force`**: se crea el archivo de manera exclusiva y un destino existente produce un error.
 
 El stub común acepta `/` y `\` como separadores, crea subdirectorios y normaliza los directorios/nombres de archivo a minúsculas. Las palabras separadas por `_` forman el nombre de clase y cada generador agrega su prefijo/sufijo cuando corresponde. Por ejemplo, `sales/report_export` con `make:console-command` produce `app/console/commands/sales/report_export_command.py` y `ReportExportCommand`. **No separa CamelCase en snake_case**: `ReportExport` produce `reportexport_command.py`. El generador de factories tiene su propia normalización, descrita más abajo.
 
 Los generadores rechazan los nombres absolutos, los segmentos vacíos, `.`, `..`, los guiones y los nombres de módulo inválidos. Informan los errores de nombre, tipo y acceso al sistema de archivos y devuelven el código `1`. La generación correcta devuelve `0`.
+
+Usa nombres libres en tu aplicación existente. Para completar el ciclo de generación, implementación, ejecución y pruebas, sigue [tu primer comando](/es/console#create-first-command). Cada apartado describe un generador independiente. Los comandos de consola se descubren al cargar su directorio en una nueva ejecución del CLI; generar un componente no ejecuta su lógica ni añade por sí mismo providers, rutas o calendarios.
 
 <a id="command-make-console-command"></a>
 
@@ -25,13 +27,12 @@ Crea un comando con firma única y descripción.
 | `--signature` / `-s` | str, obligatorio | — | Firma única de registro del comando. |
 | `--description` / `-d` | str, opcional | `A custom console command.` | Descripción breve incluida en la ayuda. |
 
-Reactor comprueba el formato de la firma y rechaza los nombres que ya figuran en su registro. La firma admite un espacio de nombres opcional y las palabras del nombre del comando pueden separarse con `_` o `-`, como en `reports:export_daily` o `export-daily`. La clase generada escribe `signature` y `description` como cadenas de Python con comillas dobles. Implementa su método `handle()` antes de ejecutar el comando. Consulta [Crear comandos](/es/console/creating-commands).
+`--signature` / `-s` es obligatorio y debe cumplir el formato de firma del CLI; también se comprueba que Reactor no tenga ya esa firma. `--description` / `-d` es opcional; al omitirlo se escribe `A custom console command.`. El archivo deriva de `console_command.stub`; su método `handle()` es el punto de entrada.
 
-**Destino predeterminado:** `app/console/commands`. El ejemplo crea `reports/export_daily_command.py` dentro de ese directorio con la clase `ExportDailyCommand`.
+**Destino predeterminado:** `app/console/commands`. Sufijo de clase/archivo: `Command`.
 
 ```shell
-orionis make:console-command reports/export_daily --signature reports:export_daily --description "Export daily reports"
-python -B reactor reports:export_daily --help
+uv run orionis make:console-command reports/export --signature reports:export --description "Export reports"
 ```
 
 <a id="command-make-console-listener"></a>
@@ -49,8 +50,7 @@ Genera la estructura de listener de eventos de ejecución de comandos. Su creaci
 **Destino predeterminado:** `app/console/listeners`. Sufijo de clase/archivo: `Listener`.
 
 ```shell
-orionis make:console-listener report_events
-python -B reactor make:console-listener report_events
+uv run orionis make:console-listener report_events
 ```
 
 <a id="command-make-contract"></a>
@@ -68,8 +68,7 @@ Aplica el prefijo `I` a la clase cuando todavía no empieza por él; no antepone
 **Destino predeterminado:** `app/contracts`. Sufijo de clase/archivo: ninguno.
 
 ```shell
-orionis make:contract report_store
-python -B reactor make:contract report_store
+uv run orionis make:contract report_store
 ```
 
 <a id="command-make-database-migration"></a>
@@ -87,8 +86,7 @@ Añade `mYYYYMMDDHHMMSS_` al archivo usando `DateTime.now()` y deriva la clase d
 **Destino predeterminado:** `database/migrations`. Sufijo de clase/archivo: ninguno.
 
 ```shell
-orionis make:database-migration create_products
-python -B reactor make:database-migration create_products
+uv run orionis make:database-migration create_products
 ```
 
 <a id="command-make-database-schema"></a>
@@ -101,13 +99,12 @@ Genera una definición de tabla reutilizable.
 |---|---|---|---|
 | `name` | str, obligatorio | — | Nombre del módulo; admite subdirectorios. |
 
-Usa `database_schema.stub` y añade el sufijo `Schema` al nombre del archivo. genera un módulo con `TABLE: Final[TableDefinition | None] = None`, sin clase contenedora. Sustituye `None` por la definición completa e importa `TABLE` desde una migración o desde la API de esquemas; crear el archivo no crea una tabla. Consulta [el stub y su uso](/es/database/schema#schema-generator).
+Usa `database_schema.stub` y añade el sufijo `Schema` al nombre del archivo. Genera un módulo con `TABLE: Final[TableDefinition | None] = None`, sin clase contenedora. Sustituye `None` por la definición completa e importa `TABLE` desde una migración o desde la API de esquemas; crear el archivo no crea una tabla. Consulta [el stub y su uso](/es/database/schema#schema-generator).
 
 **Destino predeterminado:** `database/schemas`. Sufijo del archivo: `Schema`; constante exportada: `TABLE`.
 
 ```shell
-orionis make:database-schema products
-python -B reactor make:database-schema products
+uv run orionis make:database-schema products
 ```
 
 <a id="command-make-database-seeder"></a>
@@ -120,13 +117,12 @@ Genera un seeder de base de datos.
 |---|---|---|---|
 | `name` | str, obligatorio | — | Nombre del archivo/clase; admite subdirectorios cuando se usa el generador. |
 
-Usa `database_seeder.stub` y el sufijo `Seeder`; no lo ejecuta. `seed` / `db:seed` operan sobre seeders pendientes.
+El generador usa `database_seeder.stub` y añade al archivo el prefijo `sYYYYMMDDHHMMSS_` con la hora de la aplicación. Por ejemplo, `catalog` genera la clase `CatalogSeeder`. Ejecuta los seeders pendientes con `seed` o `db:seed`.
 
 **Destino predeterminado:** `database/seeders`. Sufijo de clase/archivo: `Seeder`.
 
 ```shell
-orionis make:database-seeder catalog
-python -B reactor make:database-seeder catalog
+uv run orionis make:database-seeder catalog
 ```
 
 <a id="command-make-facade"></a>
@@ -141,28 +137,16 @@ Genera una fachada y su interfaz de tipos.
 | `--accessor` / `-a` | str, obligatorio | — | Identificador de servicio del contenedor. |
 | `--contract` | str, opcional | `None` | Clase cualificada del servicio que define la interfaz de tipos. |
 
-La fachada `.py` usa `getFacadeAccessor()` para devolver el identificador del contenedor como una cadena de Python con comillas dobles. Con `--accessor app.catalog`, el método generado contiene `return "app.catalog"`. Vincula ese identificador al servicio en tu proveedor. Al indicar `--contract modulo.Clase` o `--contract modulo:Clase`, el generador lee el código Python y escribe las firmas en un archivo `.pyi` del mismo nombre, incluidas las de métodos heredados y sobrecargas. Si omites la opción, la clase de la interfaz queda vacía. Si la escritura de la interfaz produce un error de archivo, tipo o valor, el generador elimina el archivo de implementación recién creado.
+La fachada `.py` resuelve el servicio identificado por `--accessor`. Vincula ese identificador en tu provider. Al indicar `--contract modulo.Clase` o `--contract modulo:Clase`, el generador lee el código Python y escribe las firmas en un archivo `.pyi` del mismo nombre, incluidas las de métodos heredados y sobrecargas. Si omites la opción, la clase de la interfaz queda vacía. Si la escritura de la interfaz produce un error de archivo, tipo o valor, el generador elimina el archivo de implementación recién creado.
 
 **Destino predeterminado:** `app/facades`. Sufijo de clase/archivo: ninguno.
 
-Para ejecutar el segundo comando, guarda primero este servicio en `app/services/catalog.py`.
-
-```python
-class Catalog:
-    @property
-    def currency(self) -> str:
-        return "USD"
-
-    def title(self, sku: str) -> str:
-        return f"Product {sku}"
-```
+El segundo ejemplo utiliza `InventoryCatalog`, definido en [el comando completo con servicios](/es/console/creating-commands#complete-command). El accessor sigue requiriendo un binding en el provider de la aplicación antes de usar la fachada.
 
 ```shell
-orionis make:facade reporting --accessor app.reporting
-python -B reactor make:facade catalog --accessor app.catalog --contract app.services.catalog.Catalog
+uv run orionis make:facade reporting --accessor app.reporting
+uv run orionis make:facade inventory --accessor docs.inventory --contract app.services.inventory_report_service.InventoryCatalog
 ```
-
-Abre `app/facades/catalog.pyi`. La fachada generada expone `currency` como atributo de clase de tipo `str` y `title(sku: str)` como método de clase. Su propio `resolve()` permite obtener el servicio tipado mediante `await`. Los nombres `resolve`, `pin`, `unpin` y `getFacadeAccessor` pertenecen a la fachada. Si el servicio también usa uno de esos nombres, llama al miembro sobre el servicio obtenido con `await Catalog.resolve()` después de registrar el identificador.
 
 <a id="command-make-factory"></a>
 
@@ -180,8 +164,7 @@ Genera una factory asociada a un modelo.
 **Destino predeterminado:** `database/factories`. Sufijo de clase/archivo: `Factory`.
 
 ```shell
-orionis make:factory sales/OrderFactory --model sales/Order
-python -B reactor make:factory sales/OrderFactory --model sales/Order
+uv run orionis make:factory sales/OrderFactory --model sales/Order
 ```
 
 <a id="command-make-http-controller"></a>
@@ -201,11 +184,8 @@ Por defecto genera `index`, `create`, `store`, `show`, `edit`, `update` y `destr
 **Destino predeterminado:** `app/http/controllers`. Sufijo de clase/archivo: `Controller`.
 
 ```shell
-orionis make:http-controller user --invoke --api
-python -B reactor make:http-controller user --invoke --api
+uv run orionis make:http-controller user --invoke --api
 ```
-
-[Consulta los archivos generados para las cuatro variantes del controlador](/es/http/controllers#resource-controllers).
 
 <a id="command-make-http-middleware"></a>
 
@@ -222,8 +202,7 @@ Usa `http_middleware.stub`, con `BaseMiddleware` y `handle(request, call_next)`.
 **Destino predeterminado:** `app/http/middleware`. Sufijo de clase/archivo: `Middleware`.
 
 ```shell
-orionis make:http-middleware measure_latency
-python -B reactor make:http-middleware measure_latency
+uv run orionis make:http-middleware measure_latency
 ```
 
 <a id="command-make-http-schema"></a>
@@ -241,8 +220,7 @@ Usa `http_schema.stub`. Completa sus campos y reglas antes de inyectarlo en una 
 **Destino predeterminado:** `app/http/schemas`. Sufijo de clase/archivo: `Schema`.
 
 ```shell
-orionis make:http-schema create_order
-python -B reactor make:http-schema create_order
+uv run orionis make:http-schema create_order
 ```
 
 <a id="command-make-http-schema-rule"></a>
@@ -260,8 +238,7 @@ Usa `http_schema_rule.stub` y el sufijo `Rule`. Implementa `async def enforce(se
 **Destino predeterminado:** `app/http/schemas/rules`. Sufijo de clase/archivo: `Rule`.
 
 ```shell
-orionis make:http-schema-rule valid_reference
-python -B reactor make:http-schema-rule valid_reference
+uv run orionis make:http-schema-rule valid_reference
 ```
 
 <a id="command-make-job"></a>
@@ -279,8 +256,7 @@ Usa `job.stub` y el sufijo `Job`. No despacha el job ni inicia un worker; comple
 **Destino predeterminado:** `app/jobs`. Sufijo de clase/archivo: `Job`.
 
 ```shell
-orionis make:job generate_report
-python -B reactor make:job generate_report
+uv run orionis make:job generate_report
 ```
 
 <a id="command-make-mail"></a>
@@ -298,8 +274,7 @@ Usa `mail.stub` bajo el directorio de notificaciones. No envía correos al gener
 **Destino predeterminado:** `app/notifications`. Sufijo de clase/archivo: `Mail`.
 
 ```shell
-orionis make:mail welcome
-python -B reactor make:mail welcome
+uv run orionis make:mail welcome
 ```
 
 <a id="command-make-mcp-prompt"></a>
@@ -317,8 +292,7 @@ Usa `mcp_prompt.stub` y el sufijo `Prompt`. Completa sus argumentos y mensajes y
 **Destino predeterminado:** `app/mcp/prompts`. Sufijo de clase/archivo: `Prompt`.
 
 ```shell
-orionis make:mcp-prompt summarize_catalog
-python -B reactor make:mcp-prompt summarize_catalog
+uv run orionis make:mcp-prompt summarize_catalog
 ```
 
 <a id="command-make-mcp-resource"></a>
@@ -336,8 +310,7 @@ Usa `mcp_resource.stub` y el sufijo `Resource`. El archivo no queda expuesto has
 **Destino predeterminado:** `app/mcp/resources`. Sufijo de clase/archivo: `Resource`.
 
 ```shell
-orionis make:mcp-resource catalog
-python -B reactor make:mcp-resource catalog
+uv run orionis make:mcp-resource catalog
 ```
 
 <a id="command-make-mcp-server"></a>
@@ -355,8 +328,7 @@ Usa `mcp_server.stub` y el sufijo `Server`. El servidor debe registrarse despué
 **Destino predeterminado:** `app/mcp/servers`. Sufijo de clase/archivo: `Server`.
 
 ```shell
-orionis make:mcp-server catalog
-python -B reactor make:mcp-server catalog
+uv run orionis make:mcp-server catalog
 ```
 
 <a id="command-make-mcp-tool"></a>
@@ -374,8 +346,7 @@ Usa `mcp_tool.stub` y el sufijo `Tool`. Completa la herramienta y añádela al s
 **Destino predeterminado:** `app/mcp/tools`. Sufijo de clase/archivo: `Tool`.
 
 ```shell
-orionis make:mcp-tool search_catalog
-python -B reactor make:mcp-tool search_catalog
+uv run orionis make:mcp-tool search_catalog
 ```
 
 <a id="command-make-model"></a>
@@ -393,8 +364,7 @@ Utiliza `model.stub`, sin agregar un sufijo a la clase. No crea migraciones, tab
 **Destino predeterminado:** `app/models`. Sufijo de clase/archivo: ninguno.
 
 ```shell
-orionis make:model product
-python -B reactor make:model product
+uv run orionis make:model product
 ```
 
 <a id="command-make-provider"></a>
@@ -413,8 +383,7 @@ Crea un provider eager o diferido.
 **Destino predeterminado:** `app/providers`. Sufijo de clase/archivo: `Provider`.
 
 ```shell
-orionis make:provider reporting --deferred
-python -B reactor make:provider reporting --deferred
+uv run orionis make:provider reporting --deferred
 ```
 
 <a id="command-make-realtime-hub"></a>
@@ -432,8 +401,7 @@ Usa `realtime_hub.stub` y el sufijo `Hub`. No inicia conexiones ni registra auto
 **Destino predeterminado:** `app/realtime/hubs`. Sufijo de clase/archivo: `Hub`.
 
 ```shell
-orionis make:realtime-hub chat
-python -B reactor make:realtime-hub chat
+uv run orionis make:realtime-hub chat
 ```
 
 <a id="command-make-realtime-socket"></a>
@@ -451,8 +419,7 @@ Usa `realtime_socket.stub` y el sufijo `Socket`. El handler todavía debe regist
 **Destino predeterminado:** `app/realtime/sockets`. Sufijo de clase/archivo: `Socket`.
 
 ```shell
-orionis make:realtime-socket chat
-python -B reactor make:realtime-socket chat
+uv run orionis make:realtime-socket chat
 ```
 
 <a id="command-make-service"></a>
@@ -470,8 +437,7 @@ Utiliza `service.stub`. El contenedor y el registro de un contrato dependen de l
 **Destino predeterminado:** `app/services`. Sufijo de clase/archivo: ninguno.
 
 ```shell
-orionis make:service report_service
-python -B reactor make:service report_service
+uv run orionis make:service report_service
 ```
 
 <a id="command-make-test"></a>
@@ -489,8 +455,7 @@ Añade `test_` al archivo si no lo tiene y permite subdirectorios: `services/rep
 **Destino predeterminado:** `tests`. Sufijo de clase/archivo: ninguno.
 
 ```shell
-orionis make:test services/report
-python -B reactor make:test services/report
+uv run orionis make:test services/report
 ```
 
 La generación prepara código: no registra providers, crea tablas, publica endpoints ni ejecuta jobs por sí misma. Consulta [Controladores](/es/http/controllers), [Middleware](/es/http/middleware), [Schemas](/es/validation), [ORM](/es/orm), [Mail](/es/mail), [Queues](/es/queues), [Realtime](/es/realtime) y [MCP](/es/mcp) para implementar cada componente.

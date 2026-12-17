@@ -5,40 +5,9 @@ editUrl: true
 lastUpdated: false
 ---
 
-## Generating and completing a model
+A model is a Python object mapped to one SQL table. Its declaration describes columns and behavior; a migration creates the actual table. Instantiating it changes memory, and `await model.save()` writes to the database. Apply these definitions to the [model already used by your application](/en/orm#query-the-existing-model-from-a-service). No installation, fixture or first migration is required when its model and table already exist; the command at the end is an optional assignment check.
 
-```bash
-orionis make:model Article
-python -B reactor make:model Article
-```
-
-These are alternatives. Required `name` determines file and class; the generator uses `app_models` (normally `app/models`), snake case for the filename and PascalCase for the class. Subdirectories are supported and created when missing; existing files are rejected and no overwrite flag is exposed. The template generates exactly:
-
-```python
-from typing import ClassVar
-from orionis.orm import Model
-from orionis.orm.schema import TableDefinition
-
-class Article(Model):
-    """
-    Represent a database record managed by the application.
-
-    Define the table mapping and model metadata when the database schema is
-    ready. Mass assignment, hidden fields, casts and appended values start
-    empty so each model can declare only its own behavior.
-    """
-
-    fillable: ClassVar[list[str]] = []
-    guarded: ClassVar[list[str]] = []
-    hidden: ClassVar[list[str]] = []
-    casts: ClassVar[dict[str, str]] = {}
-    appends: ClassVar[list[str]] = []
-
-    # Assign a TableDefinition when the model's schema is ready.
-    table_definition: ClassVar[TableDefinition | None] = None
-```
-
-This starting point does not discover columns from an existing table. Declare inline columns or assign a `TableDefinition` before persistence or mass assignment.
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
 
 ## Inline columns and conventional tables
 
@@ -48,6 +17,8 @@ from orionis.orm import Boolean, DateTime, Integer, Model, String
 
 
 class Article(Model):
+    """Map an article with explicit input and output policies."""
+
     id = Integer().primary().autoIncrement()
     title = String(180)
     status = String(30).default("draft")
@@ -61,11 +32,37 @@ class Article(Model):
     appends: ClassVar[list[str]] = ["label"]
 
     def setTitleAttribute(self, value: str) -> str:
+        """Trim the supplied title.
+
+        Parameters
+        ----------
+        value : str
+            Incoming title.
+
+        Returns
+        -------
+        str
+            Title without surrounding whitespace.
+        """
         return value.strip()
 
-    def getLabelAttribute(self, value=None) -> str:
+    def getLabelAttribute(self, value: object = None) -> str:
+        """Return a computed title label.
+
+        Parameters
+        ----------
+        value : object, optional
+            Stored value, unused for this computed attribute.
+
+        Returns
+        -------
+        str
+            Uppercase title.
+        """
         return (self.title or "").upper()
 ```
+
+This is a separate mapping from `DemoArticle` in the overview: save it as `app/models/article.py` for the reference snippets. It requires an `articles` table with **all** these columns before SQL execution; the native assignment command above does not. Use a migration or [a shared definition](/en/orm/schema-and-type-reference).
 
 `Article` resolves to `articles`. `Article.table` remains the declared setting (`None`); the resolved name is `Article.__meta__.table_name`. Column declarations are removed from the class and served through instance attributes. An unloaded declared column returns `None`; an unknown name raises `AttributeError`.
 
@@ -89,6 +86,8 @@ articles_v1 = TableDefinition(
 
 
 class SharedArticle(Model):
+    """Map the versioned article table without duplicating columns."""
+
     table_definition: ClassVar[TableDefinition] = articles_v1
     timestamps = False
     fillable: ClassVar[list[str]] = ["title"]
@@ -109,6 +108,8 @@ from orionis.orm.schema import TableDefinition
 
 
 class SalesProduct(Model):
+    """Map products belonging to the sales schema."""
+
     table_definition: ClassVar[TableDefinition] = TableDefinition(
         name="products",
         schema="sales",
@@ -123,7 +124,14 @@ class SalesProduct(Model):
     fillable: ClassVar[list[str]] = ["name", "active"]
 
 
-async def active_sales_products():
+async def active_sales_products() -> list[dict[str, object]]:
+    """Retrieve active products from the existing sales schema.
+
+    Returns
+    -------
+    list of dict
+        Visible product attributes.
+    """
     products = await SalesProduct.where("active", True).orderBy("id").get()
     return [product.toDict() for product in products]
 ```
@@ -236,59 +244,115 @@ Options are read when the class is created. Set them in the class body; changing
 
 ## How timestamp columns store an instant
 
-Here `from orionis.orm import DateTime` declares a database column. To create or format a date in application code, use Python’s `datetime` module or the [Orionis date and time facade](/en/utilities/extensions/runtime-utilities#date-and-time-api). Alias one import if a module uses both Orionis classes.
+The ORM uses `timezone` from `config/app.py` when reading and writing datetimes. This applies to automatic timestamps (`created_at`, `updated_at`, and `deleted_at`) and to business columns declared with `DateTime` or `StrictTimestamp`. The model converts offset-aware inputs to the configured zone and interprets offset-less values as local time in that zone.
 
-For declared `DateTime` and `StrictTimestamp` columns, the model distinguishes two uses.
+For example, with `timezone` set to `America/Bogota`, the instant `2026-11-24T02:00:00+00:00` is `2026-11-23T21:00:00-05:00`. Both a `created_at` column and an `appointment_at` column declared with `DateTime()` store `2026-11-23 21:00:00`. Reading either through the model returns the datetime with offset `-05:00`.
 
-| Column use | Value written | Value read through the model |
-| --- | --- | --- |
-| Managed creation or update timestamp, or the soft-deletion timestamp | Converted to UTC. A column declared with `timezone=False` receives UTC wall time without the offset. | Converted to the application timezone. An offset-less value already in storage is interpreted as UTC. |
-| Other column with a `"datetime"` cast | Converted to application time. A column declared with `timezone=False` receives local wall time without the offset. | The cast returns an application-zone datetime. An offset-less local column cannot distinguish both occurrences of a repeated hour. |
+An offset-less SQL column preserves only local wall time. In zones with a daylight saving transition, two instants can share that time. To distinguish them, use a type and backend that preserve the instant.
 
-For example, with application timezone `America/Bogota`, the instant `2026-11-24T02:00:00+00:00` appears on the model as `2026-11-23T21:00:00-05:00`. A timezone-less managed column stores `02:00`. A timezone-less appointment column with a datetime cast stores `21:00`.
+Model filters such as `where`, `whereIn`, and `whereBetween` use the same rule for model columns, including qualified names and aliases. `DB.table(name)` looks up physical temporal types on the executing connection. `DB.table(definition)` uses the supplied column types for bindings and results. On SQLite, text and untyped result columns keep their native representation. Handwritten SQL follows the database engine’s rules. [`DB.table()` parameters and example](/en/database/db-facade#table).
 
-Model filters such as `where`, `whereIn`, and `whereBetween` bind datetime values with the same column policy. This applies to unqualified model columns and columns qualified by the model table or its alias. With raw SQL or `DB.table()`, supply bindings in the representation used by the database.
+<a id="native-casts-all-seven-supported-names"></a>
 
-## Native casts: all seven supported names
+## Native casts
+
+The model infers `datetime` for `DateTime` and `StrictTimestamp`, `date` for `Date`, and `time` for `Time`. A cast declared in `casts` takes precedence. A calendar date or time of day retains its civil value. When you assign a `datetime` to a `Date` or `Time` column, the ORM first converts it to the configured zone and then extracts the date or time.
+
+Save this complete command as `app/console/commands/import_cast_demo_command.py`. Unlike the first assignment-only exercise, temporal casts need the booted application to resolve `app.timezone`. Run `uv run orionis orm:cast-demo`; it prints `Native casts: OK` and returns `0`.
 
 ```python
-from datetime import date, datetime
+"""Check native casts within an initialized application."""
+
+from datetime import date, datetime, time
 from uuid import UUID
+from typing import ClassVar
+
+from orionis.console.base import BaseCommand
 from orionis.orm import Integer, Model, String, Text
+
+EXPECTED_UNITS = 3
+EXPECTED_PRICE = 9.5
 
 
 class ImportRow(Model):
+    """Convert trusted imported values using the native cast registry."""
+
     id = Integer().primary().autoIncrement()
     quantity = Integer()
     price = String(30)
     active = String(10)
     occurred_at = String(60)
     day = String(30)
+    opens_at = String(30)
     metadata = Text()
     external_id = String(36)
     timestamps = False
-    casts = {
-        "quantity": "int", "price": "float", "active": "bool",
-        "occurred_at": "datetime", "day": "date", "metadata": "json",
+    casts: ClassVar[dict[str, str]] = {
+        "quantity": "int",
+        "price": "float",
+        "active": "bool",
+        "occurred_at": "datetime",
+        "day": "date",
+        "opens_at": "time",
+        "metadata": "json",
         "external_id": "uuid",
     }
 
 
-row = ImportRow({
-    "quantity": "3", "price": "9.5", "active": "yes",
-    "occurred_at": "2026-01-15T10:00:00+00:00", "day": "2026-01-15",
-    "metadata": '{"source":"import"}',
-    "external_id": "12345678-1234-5678-1234-567812345678",
-})
-assert row.quantity == 3 and row.price == 9.5 and row.active is True
-assert isinstance(row.occurred_at, datetime) and isinstance(row.day, date)
-assert row.metadata == {"source": "import"}
-assert isinstance(row.external_id, UUID)
+class ImportCastDemoCommand(BaseCommand):
+    """Verify every native cast using synthetic imported values."""
+
+    signature: str = "orm:cast-demo"
+    description: str = "Check attribute casts in the booted application."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Check the converted attributes against their Python types.
+
+        Returns
+        -------
+        int
+            Zero after all cast assertions pass.
+        """
+        row = ImportRow(
+            {
+                "quantity": "3",
+                "price": "9.5",
+                "active": "yes",
+                "occurred_at": "2026-01-15T10:00:00+00:00",
+                "day": "2026-01-15",
+                "opens_at": "09:30:00",
+                "metadata": '{"source":"import"}',
+                "external_id": "12345678-1234-5678-1234-567812345678",
+            },
+        )
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert row.quantity == EXPECTED_UNITS  # noqa: S101
+        assert row.price == EXPECTED_PRICE  # noqa: S101
+        assert row.active is True  # noqa: S101
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert isinstance(row.occurred_at, datetime)  # noqa: S101
+        assert isinstance(row.day, date)  # noqa: S101
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert row.opens_at == time(9, 30)  # noqa: S101
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert row.metadata == {"source": "import"}  # noqa: S101
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert isinstance(row.external_id, UUID)  # noqa: S101
+        self.writeLine("Native casts: OK")
+        return 0
 ```
 
-`int` and `float` call Python conversions. `bool` treats strings `1`, `true`, `yes`, `on` as true, ignoring whitespace and case; other strings are false. `datetime` accepts datetime, ISO or POSIX timestamps; `date` accepts date, datetime or ISO. `json` decodes str/bytes/bytearray and preserves already decoded structures. `uuid` keeps UUID instances or converts text. `None` always stays `None`. Invalid input propagates conversion errors (`ValueError`, `TypeError` or JSON errors); this does not replace [validation](/en/validation).
+`int` and `float` call Python conversions. `bool` treats strings `1`, `true`, `yes`, `on` as true, ignoring whitespace and case; other strings are false. `datetime` accepts a datetime, ISO text, or a POSIX timestamp. `date` and `time` accept their corresponding Python type, its ISO representation, or a datetime. `json` decodes str/bytes/bytearray and preserves already decoded structures. `uuid` keeps UUID instances or converts text. `None` always stays `None`. Invalid input propagates conversion errors (`ValueError`, `TypeError` or JSON errors); this does not replace [validation](/en/validation).
 
 On persistence, dict/list in non-JSON/Pickle columns are encoded as JSON text; UUID values in other columns become text. SQL serialization does not arbitrarily convert every type. Mass builder writes do not run mutators or the instance assignment lifecycle.
+
+For text columns with a `date`, `time`, or `datetime` cast, the model stores the ISO representation. A `datetime` includes the application timezone offset, for example `2026-11-23T21:00:00-05:00`.
 
 ## Accessors, mutators and inheritance
 
@@ -299,3 +363,164 @@ A base with `__abstract__ = True` defers columns and metadata to concrete descen
 See the [attribute and serialization API](/en/orm/model-api) for `fill`, `getAttribute`, `only`, `exclude` and original state.
 
 A model hydrated through a selected connection retains that exact connection for later instance writes. New instances use their model connection policy. Reusing one inline column declaration across attributes or models is safe: class creation copies the definition before assigning its column name. Explicit `TableDefinition` objects still contain mutable builders; keep compiled definitions stable.
+
+A failed `fill()` is not atomic: keys assigned before a later invalid key remain changed. Validate the complete input before filling it. Class options are compiled when the class is defined; there is no per-request reconfiguration API. Never use `hidden` as authorization or accept a user-supplied column name without an allowlist.
+
+Hydration is a database read: it casts loaded values, captures the original snapshot and fires `retrieved`; it does not call your constructor or assignment mutators. A partial `select()` leaves other declared columns unloaded (`None` when accessed), rather than fetching them lazily. Query again with the required columns before depending on a complete record. Accessors and mutators are synchronous transformations, not places for database I/O.
+
+`StrictTimestamp` preserves byte values such as a SQL Server rowversion. It is not an automatic optimistic-lock field: instance writes still filter by the original primary key. The ORM does not add a version comparison or retry concurrent edits.
+
+## Check assignment before connecting
+
+**Optional CLI verification.** The module checks the described operations using its own reference data. Running it is unnecessary to use the existing model or schema. Keep its helper and ownership rules only when choosing this exact check.
+
+Save this complete module as `app/console/commands/attribute_demo_command.py` and run `uv run orionis orm:attribute-demo` from the existing application root. The native CLI owns startup and execution; the checks construct an unsaved model without creating a table or issuing SQL.
+
+```python
+"""Check model input and output without opening a database connection."""
+
+from typing import ClassVar
+
+from orionis.console.base import BaseCommand
+
+from orionis.orm import Boolean, Integer, MassAssignmentException, Model, String
+
+
+class DraftArticle(Model):
+    """Describe an article whose public fields are explicitly allowlisted."""
+
+    id = Integer().primary().autoIncrement()
+    title = String(120)
+    published = Boolean().default(value=False)
+    internal_token = String(80).nullable()
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["title", "published"]
+    guarded: ClassVar[list[str]] = ["*"]
+    hidden: ClassVar[list[str]] = ["internal_token"]
+    casts: ClassVar[dict[str, str]] = {"published": "bool"}
+    appends: ClassVar[list[str]] = ["label"]
+
+    def setTitleAttribute(self, value: str) -> str:
+        """Trim the supplied title before storing it.
+
+        Parameters
+        ----------
+        value : str
+            Incoming title.
+
+        Returns
+        -------
+        str
+            Title without surrounding whitespace.
+        """
+        return value.strip()
+
+    # Retain the parameter names required by the native hook or accessor contract.
+    def getLabelAttribute(self, value: object = None) -> str:  # noqa: ARG002
+        """Return a label derived from the current title.
+
+        Parameters
+        ----------
+        value : object, optional
+            Stored label, unused for this computed attribute.
+
+        Returns
+        -------
+        str
+            Uppercase title.
+        """
+        return (self.title or "").upper()
+
+
+class AttributeDemoCommand(BaseCommand):
+    """Verify assignment and serialization inside the current application."""
+
+    signature: str = "orm:attribute-demo"
+    description: str = "Check model assignment and public serialization."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Check model input and output without issuing SQL.
+
+        Returns
+        -------
+        int
+            Zero after every assignment and serialization check passes.
+        """
+        article = DraftArticle({"title": " Orionis "})
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert article.id is None  # noqa: S101
+        assert article.published is None  # noqa: S101
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert article.title == "Orionis"  # noqa: S101
+        assert article.isDirty("title")  # noqa: S101
+        article.fill({"published": "yes"})
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert article.published is True  # noqa: S101
+        try:
+            article.fill({"internal_token": "synthetic-secret"})
+        except MassAssignmentException:
+            # Print only synthetic demonstration results through the CLI output stream.
+            print("Mass assignment blocked: OK")  # noqa: T201
+        else:
+            message = "The hidden field must not be mass assignable."
+            raise AssertionError(message)
+        article.setAttribute("internal_token", "synthetic-secret")
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert article.toDict() == {  # noqa: S101
+            "title": "Orionis",
+            "published": True,
+            "label": "ORIONIS",
+        }
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert article.only("internal_token") == {"internal_token": "synthetic-secret"}  # noqa: S101
+        # Assert verification outcomes; these checks do not enforce runtime
+        # authorization.
+        assert article.getOriginal() == {}  # noqa: S101
+        # Print only synthetic demonstration results through the CLI output stream.
+        print("Input, casts and visible output: OK")  # noqa: T201
+        return 0
+```
+
+Expected output: `Mass assignment blocked: OK` and `Input, casts and visible output: OK`. `fillable` wins over `guarded=["*"]`, while `hidden` controls public serialization separately. The storage default is still absent in memory. Direct `setAttribute()` is a trusted internal write and bypasses the allowlist; `only()` exposes the hidden value, so it is unsuitable for building a public response.
+
+## Generating and completing a model
+
+**Optional generation.** Create a file only when the model for a new domain entity is missing. If `Article` already exists, retain its definition and use its current attributes; do not overwrite it to follow the reference.
+
+```bash
+uv run orionis make:model Article
+```
+
+The required `name` determines file and class; the generator uses `app_models` (normally `app/models`), snake case for the filename and PascalCase for the class. Subdirectories are supported and created when missing; existing files are rejected and no overwrite flag is exposed. The template generates exactly:
+
+```python
+from typing import ClassVar
+from orionis.orm import Model
+from orionis.orm.schema import TableDefinition
+
+class Article(Model):
+    """
+    Represent a database record managed by the application.
+
+    Define the table mapping and model metadata when the database schema is
+    ready. Mass assignment, hidden fields, casts and appended values start
+    empty so each model can declare only its own behavior.
+    """
+
+    fillable: ClassVar[list[str]] = []
+    guarded: ClassVar[list[str]] = []
+    hidden: ClassVar[list[str]] = []
+    casts: ClassVar[dict[str, str]] = {}
+    appends: ClassVar[list[str]] = []
+
+    # Assign a TableDefinition when the model's schema is ready.
+    table_definition: ClassVar[TableDefinition | None] = None
+```
+
+This starting point does not discover columns from an existing table. Declare inline columns or assign a `TableDefinition` before persistence or mass assignment.

@@ -9,15 +9,33 @@ An awaited send returns a `ClientResponse` when Orionis receives a complete, bou
 
 ## Return a product or handle an expected 404
 
-Use the [catalog profile](/en/http-client/configuration). Suppose its product endpoint returns `{"data": {"id": 42, "name": "Notebook"}}` and uses 404 for a missing product. Handle that outcome explicitly, then let the other error statuses reach the caller.
+Use your application's [existing integration profile](/en/http-client/configuration); `catalog` is its illustrative name here. Suppose its product endpoint returns `{"data": {"id": 42, "name": "Notebook"}}` and uses 404 for a missing product. Handle that outcome explicitly, then let the other error statuses reach the caller.
 
 ```python
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
+from http import HTTPStatus
 from orionis.http.client import IHttpManager
 
 
-async def product_or_none(http: IHttpManager, product_id: int) -> dict | None:
+async def product_or_none(http: IHttpManager, product_id: int) -> object:
+    """Read a product or handle its expected missing status.
+
+    Parameters
+    ----------
+    http : IHttpManager
+    Application-managed outbound client supplied by the container.
+    product_id : int
+    Identifier accepted by the catalog endpoint.
+
+    Returns
+    -------
+    object
+    Decoded provider value; preserve the integration's response contract.
+    """
     result = await http.client("catalog").get(f"/products/{product_id}")
-    if result.status() == 404:
+    if result.status() == HTTPStatus.NOT_FOUND:
         return None
     return result.throw().json("data")
 ```
@@ -45,26 +63,39 @@ A dot in a path separates keys. For a literal key such as `"build.id"`, decode t
 
 `headers()` returns the ordered tuple of all name/value pairs. `header(name, default=None)` returns the first matching value, and `headerValues(name)` returns every matching value in order, or an empty tuple. Both lookups ignore letter case. Use `headerValues("Set-Cookie")` for repeated cookies; converting the pairs to a dictionary would lose duplicates. Received cookies are not stored for later requests.
 
-This example supplies a response locally so you can inspect the result after leaving the fake scope. Run it in a booted application with the catalog profile.
+This optional native test supplies a response locally and inspects it after leaving the fake scope. Add it at an unused test-module path in the existing application and run `uv run orionis tests`. Align its fixture URL with the current integration profile.
 
 ```python
+# ruff: noqa: PT009
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
+from orionis.test import TestCase
 from orionis.support.facades import Http
 
 
-async def inspect_product() -> None:
-    url = "https://catalog.example.com/products/42"
-    payload = {"data": {"name": "Notebook", "tags": ["paper"], "owner": None}}
-    fixture = Http.response(payload, headers=[("X-Tag", "new"), ("X-Tag", "sale")])
+class TestResponseDetails(TestCase):
+    """Verify the existing application's controlled HTTP integration."""
 
-    async with Http.fake({("GET", url): fixture}):
-        result = await Http.client("catalog").get("/products/42")
+    async def testResponseDetails(self) -> None:
+        """Inspect a detached response after its fake scope closes.
 
-    assert result.ok() and result.successful()
-    assert result.json("data.tags")[0] == "paper"
-    assert result.json("data.owner", default="guest") is None
-    assert result.json("data.currency", default="USD") == "USD"
-    assert result.header("x-tag") == "new"
-    assert result.headerValues("X-Tag") == ("new", "sale")
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
+        url = "https://catalog.example.com/products/42"
+        payload = {"data": {"name": "Notebook", "tags": ["paper"], "owner": None}}
+        fixture = Http.response(payload, headers=[("X-Tag", "new"), ("X-Tag", "sale")])
+        async with Http.fake({("GET", url): fixture}):
+            result = await Http.client("catalog").get("/products/42")
+        self.assertTrue(result.ok() and result.successful())
+        self.assertEqual(result.json("data.tags")[0], "paper")
+        self.assertIs(result.json("data.owner", default="guest"), None)
+        self.assertEqual(result.json("data.currency", default="USD"), "USD")
+        self.assertEqual(result.header("x-tag"), "new")
+        self.assertEqual(result.headerValues("X-Tag"), ("new", "sale"))
 ```
 
 ## Diagnose failures by exception
@@ -75,7 +106,7 @@ Import the following exceptions from `orionis.http.client.exceptions`. They all 
 | --- | --- | --- |
 | `HttpConfigurationException` | Invalid outbound configuration or unknown named client. | Check the profile spelling, its allowed origin and its ceilings. |
 | `HttpRequestException` | Invalid request arguments, headers, credentials, body combination or time budget. | Correct the builder or send options before trying again. |
-| `HttpDestinationException` | Invalid HTTPS destination or attempted use of a different, unapproved origin. Subclass of `HttpRequestException`. | Check the configured origin and whether the endpoint is a relative path. |
+| `HttpDestinationException` | Invalid HTTP or HTTPS destination or attempted use of a different, unapproved origin. Subclass of `HttpRequestException`. | Check the configured origin and whether the endpoint is a relative path. |
 | `HttpStatusException` | You called `throw()` on 4xx/5xx. | Read `error.response.status()` and handle statuses meaningful to the integration. |
 | `HttpTimeoutException` | A time budget expired. Subclass of `HttpTransportException`. | Read `error.phase` to distinguish `connect`, `read`, `write`, `pool` or `deadline`. Catch this before the broader transport type. |
 | `HttpTransportException` | Connection, TLS, read, write or HTTP protocol failure. | `error.category` identifies `connect`, `read`, `write` or `protocol`; a timeout has category `timeout`. A write failure can leave the remote outcome unknown. |

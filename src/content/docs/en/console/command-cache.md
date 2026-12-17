@@ -11,13 +11,15 @@ The CLI cache stores **command metadata**, not execution results, container inst
 
 ## Enable and configure compilation
 
-The distributed application calls `app.compile()` in `bootstrap/app.py`, before configuration and `app.create()`:
+Inspect the `app.compile(...)` call already present in your `bootstrap/app.py`. Keep its existing path and invalidation list; add your command/service/route directories if they are outside the monitored application paths. Configure it before `app.create()`. The following is an illustration of that existing call, using directories that must already exist:
 
 ```python
+"""Illustrate the application's existing compile configuration."""
+
 app.compile(
     path="storage/framework/bootstrap",
     invalidation_paths=[
-        "app", "bootstrap", "config", "database", "resources", "routes", ".env",
+        "app", "bootstrap", "config", "resources", "routes", ".env",
     ],
 )
 ```
@@ -36,7 +38,7 @@ The `FileBasedCache` wrapper adds a format version and source hash. Values are s
 
 For `type_` converters, the loader stores `__module__` and `__qualname__`, resolving them through imports. Define converters in importable modules with stable names; a lambda or local function is not a portable definition for this process. Metadata conversion also occurs when persistence is disabled.
 
-Do not use the reserved text `"__MISSING__"` as a business default or constant: the loader uses it to reconstruct the `MISSING` sentinel. Defaults and choices must also be serializable by the cache mechanism when compilation is enabled.
+Current metadata stores `default_missing` and `const_missing` boolean fields separately from the `"__MISSING__"` marker. A literal `"__MISSING__"` business default or constant therefore remains a string. Older metadata without those fields interprets that marker as the sentinel. Defaults, constants, choices and `extra` values must be compatible with the cache serializer; prefer simple JSON-compatible values.
 
 ## Discovery and invalidation
 
@@ -56,7 +58,7 @@ flowchart TD
 
 The cache tracks the application invalidation paths, the built-in command catalog and the framework version metadata. A release that changes built-in options can therefore invalidate cached command metadata. `FileBasedCache` compares a hash; it reuses its calculated hash for half a second to avoid recomputing it on every query of that object.
 
-A missing cache, invalid format or different hash causes reconstruction. This is not a TTL for results. Once a loader has loaded metadata, it retains its flags and objects in memory: disk changes do not automatically reload that running service.
+An absent cache, an unsupported cache version or a different source hash causes reconstruction; a malformed serialized file may raise rather than recover automatically. The source hash uses monitored paths, modification times and sizes, rather than hashing every file's contents. This is not a TTL for results. Once a loader has loaded metadata, it retains its flags and objects in memory: disk changes do not automatically reload that running service.
 
 `Reactor.info()` adds another in-memory cache of the sorted metadata list and returns that same list. Do not mutate it as a registration mechanism. Declare routes and builders before loading commands.
 
@@ -67,18 +69,13 @@ A missing cache, invalid format or different hash causes reconstruction. This is
 After changing signatures, options or routes, clear optimization artifacts from a fresh terminal:
 
 ```shell
-orionis optimize:clear
-```
-
-```shell
-python -B reactor optimize:clear
+uv run orionis optimize:clear
 ```
 
 This clears application optimization rather than a single command entry. To validate application Python sources in memory:
 
 ```shell
-orionis optimize
-python -B reactor optimize
+uv run orionis optimize
 ```
 
 `optimize` validates sources without writing bytecode or preloading commands; metadata is reconstructed when needed. See [maintenance](/en/console/built-in-application) for exact operations and results. Run the next operation in a new process; deleting files does not clear dictionaries in an already running loader.
@@ -99,17 +96,52 @@ python -B reactor optimize
 | `async load() -> None` | Materializes the complete registry without executing handlers. |
 | `addFluentCommand(signature: str, handler: list[type[Any], str \| None]) -> ICommand` | Adds the class/method builder. Does not invalidate an already materialized registry. |
 
-`ILoader` declares these four methods. The handler list must contain at least a callable reference with `__name__`; omitting the method selects `__call__`. Builder construction validates method existence. Import, definition and persistence errors can propagate from the loader; Reactor handles them within its normal error flow.
+`ILoader` declares these four methods. The handler list must contain at least an importable class reference with `__name__`; omitting the method selects `__call__`. Builder construction validates method existence. Import, definition and persistence errors can propagate from the loader; Reactor handles them within its normal error flow.
 
 ```python
+"""Inspect command signatures in a booted application."""
+
 from orionis.console.core.loader import Loader
 
 
 class CommandInspector:
+    """Read the loader's command registry."""
+
     async def inspect(self, loader: Loader) -> list[str]:
+        """Return sorted command signatures.
+
+        Parameters
+        ----------
+        loader : Loader
+            Concrete loader resolved by the application container.
+
+        Returns
+        -------
+        list[str]
+            Registered command signatures in sorted order.
+        """
         await loader.load()
         commands = await loader.all()
         return sorted(commands)
 ```
 
-Reactor receives the concrete `Loader` in its constructor. `ILoader` describes that implementation internally. Register application commands through command classes and Reactor’s fluent API. A binding for `ILoader` in an application provider affects only consumers that request that interface. See the [console service reference](/en/console/api-reference).
+The Reactor provider resolves the concrete `Loader` class; it does not itself register an `ILoader -> Loader` binding. To inject that contract into your component, declare the binding in a provider or receive `Loader` directly. The [reference](/en/console/api-reference) details native services and their contracts.
+
+## Check a changed command
+
+For the [inventory example](/en/console/creating-commands), use a fresh CLI process for each step:
+
+```shell
+uv run orionis optimize:clear
+uv run orionis docs:inventory-report --help
+uv run orionis docs:inventory-report north --format json
+```
+
+The clear command affects application optimization artifacts beyond commands. The next lookup rebuilds command metadata and the JSON invocation validates actual execution. A second fresh invocation can reuse the persisted metadata. `optimize` checks Python syntax in memory; it does not eagerly warm the command registry. A new signature, changed option or renamed handler must also be picked up by a restarted worker/scheduler process.
+
+| Symptom | Check |
+| --- | --- |
+| Class does not appear | Correct `app_console_commands` path, importable module, locally defined `BaseCommand` subclass and valid signature. |
+| Fluent route does not appear | The file exists and is registered under `console` in the existing bootstrap; registration runs at module scope. |
+| Old help survives a deployment | Monitored paths include the changed files; clear compiled metadata and restart existing processes. |
+| Converter fails to import | Keep a stable module-level callable and deploy its module with the command. Do not replace an import failure with untyped parsing. |

@@ -5,51 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
-Joins relate SQL sources and return rows from one query. [ORM relationships](/en/orm/relationships) describe model associations and loading; they are distinct APIs.
+A join combines rows; a subquery supplies another query as a filter, projection or derived table. They execute as part of the composed SQL statement, not as separate Python loops. Use qualified columns and distinct output aliases when joining tables with equal column names.
 
-Use aliases and qualified names for unambiguous resolution. A subquery accepts a builder, `SelectPlan` or synchronous callback configuring a fresh builder. `selectSub`, `whereExists`, `whereIn`, `joinSub` and `union` share normalization. Raw `SelectPlan` values are incorporated by reference. Model builders prepare scopes and soft-delete visibility on a clone; explicit exclusions are preserved. Finish configuring raw plans before reuse.
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
-```python
-from orionis.support.facades import DB
+## Read the result correctly
 
-async def product_categories():
-    return await (
-        DB.table("products", alias="p")
-        .leftJoin("categories", "p.category_id", "=", "c.id", alias="c")
-        .select("p.id", "p.name")
-        .selectRaw("c.name", alias="category_name")
-        .orderBy("p.id")
-        .get()
-    )
-```
+INNER omits product 4 because it has no matching category; LEFT retains it with NULL category data. A category with no products can appear in RIGHT/FULL joins when supported by the engine. CROSS multiplies row sets; here four products and three categories produce twelve pairs. Alias equal-named projected columns explicitly to avoid ambiguous or overwritten dictionary keys.
 
-The example avoids two `name` columns with the same result key. Selecting identically named columns without aliases may produce ambiguous mapping keys. Retain necessary keys for models that will later save changes or load relationships.
+`selectSub(query, alias)` expects a scalar projection; ensure it returns one column and a scalar-compatible row set. `whereExists` checks whether a correlated subquery has a row; use `whereColumn` to correlate outer and inner identifiers. `joinSub` aliases a derived query and joins its selected columns. Subqueries must be usable by the statement's executing connection; selecting another connection on the inner builder does not create a cross-server join.
 
-RIGHT/FULL JOIN availability depends on the server. Unsupported joins are not emulated or sent to another engine. Each terminal uses one connection: subqueries compile on the outer query’s engine even if the embedded builder selected another connection.
+`union()` removes duplicate projected rows; `unionAll()` retains them. Branches need compatible column counts/types and aligned projection meanings. Model subqueries apply their scopes and soft-delete policy on a prepared clone; raw-table queries have no model policy to apply.
 
 <a id="schema-joins"></a>
 
 ## Joining tables across schemas
 
-`join()` and `leftJoin()` also accept `schema.table` names. This example requires `sales.products` and `catalog.categories`, accessible through the same connection and containing the referenced columns:
+Pass names such as `"sales.products"` and `"catalog.categories"`, then use explicit aliases. The selected database engine must support and grant access to those existing schemas. Schema qualification does not choose a second Orionis connection or coordinate different servers. SQLite attached databases are a separate engine feature, not a portable schema-creation mechanism.
 
-```python
-from orionis.support.facades import DB
+RIGHT/FULL and row-lock capabilities vary across databases. The runnable example uses INNER/LEFT and subqueries on real SQLite; it does not prove every join variant against Oracle, SQL Server or other services. SQL Server and Oracle SQL generation is discussed in [dialects](/en/database/dialects-and-production).
 
-
-async def schema_product_categories():
-    return await (
-        DB.table("sales.products", alias="p")
-        .leftJoin("catalog.categories", "p.category_id", "=", "c.id", alias="c")
-        .select("p.id", "p.name")
-        .selectRaw("c.name", alias="category_name")
-        .where("p.active", True)
-        .orderBy("p.id")
-        .get()
-    )
-```
-
-Declare `p` and `c` through `alias=` and use them in selection, filters and the ON condition. Do not pass `"sales.products as p"` as the table name. When two schemas contain identically named tables, assign distinct aliases to resolve their columns. The JOIN executes on one connection; naming another schema does not join independent servers.
+The following expressions use `db` inside the demonstrated command, after its fixture has been prepared. They are API reference expressions, not extra application files.
 
 ## Operation reference
 
@@ -70,11 +46,8 @@ Appends an aliased scalar subquery. The database requires one column and scalar 
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("id").selectSub(db.table("products").selectRaw("MAX(price)").toPlan(), "highest_price")`
 
-query = DB.table("products").select("id").selectSub(DB.table("products").selectRaw("MAX(price)").toPlan(), "highest_price")
-```
 
 <a id="api-whereexists"></a>
 
@@ -84,7 +57,7 @@ query = DB.table("products").select("id").selectSub(DB.table("products").selectR
 whereExists(query: Any) -> Self
 ```
 
-Adds AND EXISTS. Filter by related-row existence without hydrating models. The outer query selects `p.category_id` so the compiler can resolve the reference inside the subquery when using a table name without model metadata.
+Adds AND EXISTS. Filter by related-row existence without hydrating models.
 
 | Parameter | Use |
 | --- | --- |
@@ -92,11 +65,8 @@ Adds AND EXISTS. Filter by related-row existence without hydrating models. The o
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").whereExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
 
-query = DB.table("products", alias="p").select("p.id", "p.category_id").whereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
-```
 
 <a id="api-orwhereexists"></a>
 
@@ -106,7 +76,7 @@ query = DB.table("products", alias="p").select("p.id", "p.category_id").whereExi
 orWhereExists(query: Any) -> Self
 ```
 
-Returns product 4 and every product with a matching category.
+Adds OR EXISTS. Filter by related-row existence without hydrating models.
 
 | Parameter | Use |
 | --- | --- |
@@ -114,11 +84,8 @@ Returns product 4 and every product with a matching category.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").orWhereExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
 
-query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p.id", 4).orWhereExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
-```
 
 <a id="api-wherenotexists"></a>
 
@@ -128,7 +95,7 @@ query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p
 whereNotExists(query: Any) -> Self
 ```
 
-Returns the identifiers and category keys of products with no matching category.
+Adds AND NOT EXISTS. Filter by related-row existence without hydrating models.
 
 | Parameter | Use |
 | --- | --- |
@@ -136,11 +103,8 @@ Returns the identifiers and category keys of products with no matching category.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").whereNotExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
 
-query = DB.table("products", alias="p").select("p.id", "p.category_id").whereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
-```
 
 <a id="api-orwherenotexists"></a>
 
@@ -150,7 +114,7 @@ query = DB.table("products", alias="p").select("p.id", "p.category_id").whereNot
 orWhereNotExists(query: Any) -> Self
 ```
 
-Returns product 1 and every product with no matching category.
+Adds OR NOT EXISTS. Filter by related-row existence without hydrating models.
 
 | Parameter | Use |
 | --- | --- |
@@ -158,18 +122,15 @@ Returns product 1 and every product with no matching category.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").orWhereNotExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
 
-query = DB.table("products", alias="p").select("p.id", "p.category_id").where("p.id", 1).orWhereNotExists(DB.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))
-```
 
 <a id="api-join"></a>
 
 ### `join()`
 
 ```text
-join(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+join(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a INNER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -186,18 +147,15 @@ Adds a INNER JOIN. Accepts a column condition or a JoinClause callback combining
 
 An incomplete condition raises InvalidQueryException. Both ON operands must be columns; JOIN-type support depends on the engine.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").join("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").join("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")
-```
 
 <a id="api-leftjoin"></a>
 
 ### `leftJoin()`
 
 ```text
-leftJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+leftJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a LEFT OUTER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -214,18 +172,15 @@ Adds a LEFT OUTER JOIN. Accepts a column condition or a JoinClause callback comb
 
 An incomplete condition raises InvalidQueryException. Both ON operands must be columns; JOIN-type support depends on the engine.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").leftJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").leftJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")
-```
 
 <a id="api-rightjoin"></a>
 
 ### `rightJoin()`
 
 ```text
-rightJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+rightJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a RIGHT OUTER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -242,18 +197,15 @@ Adds a RIGHT OUTER JOIN. Accepts a column condition or a JoinClause callback com
 
 An incomplete condition raises InvalidQueryException. Both ON operands must be columns; JOIN-type support depends on the engine.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").rightJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").rightJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")
-```
 
 <a id="api-fulljoin"></a>
 
 ### `fullJoin()`
 
 ```text
-fullJoin(table: str | TableDefinition, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
+fullJoin(table: str | TableDefinition, first: Any=None, operator: str | None=None, second: str | None=None, *, alias: str | None=None) -> Self
 ```
 
 Adds a FULL OUTER JOIN. Accepts a column condition or a JoinClause callback combining conditions.
@@ -270,11 +222,8 @@ Adds a FULL OUTER JOIN. Accepts a column condition or a JoinClause callback comb
 
 An incomplete condition raises InvalidQueryException. Both ON operands must be columns; JOIN-type support depends on the engine.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").fullJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").fullJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")
-```
 
 <a id="api-crossjoin"></a>
 
@@ -293,18 +242,15 @@ Adds a Cartesian product without ON. The number of combinations can grow as left
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").crossJoin("categories", alias="c").select("p.id", "c.id")`
 
-query = DB.table("products", alias="p").crossJoin("categories", alias="c").select("p.id", "c.id")
-```
 
 <a id="api-joinsub"></a>
 
 ### `joinSub()`
 
 ```text
-joinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
+joinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Adds a derived table with INNER JOIN; alias is required and projected columns must be addressable.
@@ -321,18 +267,15 @@ Adds a derived table with INNER JOIN; alias is required and projected columns mu
 
 Accepts a builder, SelectPlan or synchronous callback. This API has no fullJoinSub.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").joinSub(db.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").joinSub(DB.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")
-```
 
 <a id="api-leftjoinsub"></a>
 
 ### `leftJoinSub()`
 
 ```text
-leftJoinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
+leftJoinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Adds a derived table with LEFT OUTER JOIN; alias is required and projected columns must be addressable.
@@ -349,18 +292,15 @@ Adds a derived table with LEFT OUTER JOIN; alias is required and projected colum
 
 Accepts a builder, SelectPlan or synchronous callback. This API has no fullJoinSub.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").leftJoinSub(db.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").leftJoinSub(DB.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")
-```
 
 <a id="api-rightjoinsub"></a>
 
 ### `rightJoinSub()`
 
 ```text
-rightJoinSub(query: Any, alias: str, first: str | Callable[[JoinClause], object] | None=None, operator: str | None=None, second: str | None=None) -> Self
+rightJoinSub(query: Any, alias: str, first: Any=None, operator: str | None=None, second: str | None=None) -> Self
 ```
 
 Adds a derived table with RIGHT OUTER JOIN; alias is required and projected columns must be addressable.
@@ -377,11 +317,8 @@ Adds a derived table with RIGHT OUTER JOIN; alias is required and projected colu
 
 Accepts a builder, SelectPlan or synchronous callback. This API has no fullJoinSub.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products", alias="p").rightJoinSub(db.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")`
 
-query = DB.table("products", alias="p").rightJoinSub(DB.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")
-```
 
 <a id="api-union"></a>
 
@@ -401,11 +338,8 @@ Combines results with UNION removing duplicates.
 
 Both queries must have projections compatible in count and type; final validation belongs to the engine.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("name").union(db.table("categories").select("name"))`
 
-query = DB.table("products").select("name").union(DB.table("categories").select("name"))
-```
 
 <a id="api-unionall"></a>
 
@@ -425,11 +359,8 @@ Combines results with UNION ALL preserving duplicates.
 
 Both queries must have projections compatible in count and type; final validation belongs to the engine.
 
-```python
-from orionis.support.facades import DB
+Expression inside the prepared command: `db.table("products").select("name").unionAll(db.table("categories").select("name"))`
 
-query = DB.table("products").select("name").unionAll(DB.table("categories").select("name"))
-```
 
 <a id="api-join-on"></a>
 
@@ -451,11 +382,8 @@ Appends an AND-combined column comparison.
 
 The first/second arguments are column references. For a bound value use a filter outside ON; JoinClause has no where().
 
-```python
-from orionis.orm.query.join_clause import JoinClause
+Expression inside the prepared command: `JoinClause().on("p.category_id", "=", "c.id")`
 
-query = JoinClause().on("p.category_id", "=", "c.id")
-```
 
 <a id="api-join-oron"></a>
 
@@ -477,11 +405,8 @@ Appends an OR-combined column comparison.
 
 The first/second arguments are column references. For a bound value use a filter outside ON; JoinClause has no where().
 
-```python
-from orionis.orm.query.join_clause import JoinClause
+Expression inside the prepared command: `JoinClause().on("p.category_id", "=", "c.id").orOn("p.category_id", "=", "c.parent_id")`
 
-query = JoinClause().on("p.category_id", "=", "c.id").orOn("p.category_id", "=", "c.parent_id")
-```
 
 <a id="api-join-conditions"></a>
 
@@ -497,10 +422,110 @@ Returns the live ON-condition list in order. Does not execute SQL or copy the li
 
 The first/second arguments are column references. For a bound value use a filter outside ON; JoinClause has no where().
 
-```python
-from orionis.orm.query.join_clause import JoinClause
+Expression inside the prepared command: `JoinClause().on("p.category_id", "=", "c.id").conditions()`
 
-query = JoinClause().on("p.category_id", "=", "c.id").conditions()
-```
 
 [DB facade](/en/database/db-facade) · [ORM queries](/en/orm/querying) · [Testing scenario](/en/orm/testing)
+
+## Join the prepared products and categories
+
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
+
+Prepare the [temporary products and categories](/en/database/db-facade#query-demo-data). They include a product without a category and a category without products, so the difference between an inner and outer join is observable. Save this complete command module.
+Save `app/console/commands/joins_and_subqueries_demo_command.py`:
+
+```python
+"""Check db:join-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.orm.query.join_clause import JoinClause
+
+
+class DbJoinDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:join-demo"
+    description: str = "Run the isolated db:join-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            joined = (
+                await db.table("products", alias="p")
+                .join("categories", "p.category_id", "=", "c.id", alias="c")
+                .select("p.id")
+                .selectRaw("c.name", alias="category")
+                .orderBy("p.id")
+                .get()
+            )
+            self.writeLine(f"inner={joined.all()}")
+            left = (
+                await db.table("products", alias="p")
+                .leftJoin("categories", "p.category_id", "=", "c.id", alias="c")
+                .select("p.id")
+                .selectRaw("c.name", alias="category")
+                .orderBy("p.id")
+                .get()
+            )
+            self.writeLine(f"left_ids={[row['id'] for row in left]}")
+            sub = (
+                db.table("categories", alias="c")
+                .select("c.id")
+                .whereColumn("c.id", "=", "p.category_id")
+            )
+            existing = (
+                await db.table("products", alias="p")
+                .whereExists(sub)
+                .select("p.id")
+                .orderBy("p.id")
+                .get()
+            )
+            self.writeLine(f"exists_ids={[row['id'] for row in existing]}")
+            highest = (
+                await db.table("products")
+                .select("id")
+                .selectSub(db.table("products").selectRaw("MAX(price)"), "highest")
+                .where("id", 1)
+                .first()
+            )
+            self.writeLine(f"scalar_subquery={highest['highest']}")
+            names = (
+                await db.table("products")
+                .select("name")
+                .unionAll(db.table("categories").select("name"))
+                .get()
+            )
+            self.writeLine(f"union_all_count={len(names)}")
+            conditions = JoinClause().on("p.category_id", "=", "c.id").conditions()
+            self.writeLine(f"join_conditions={len(conditions)}")
+        return 0
+```
+
+```shell
+uv run orionis db:join-demo
+```
+
+Expected output:
+
+```text
+inner=[{'id': 1, 'category': 'Books'}, {'id': 2, 'category': 'Books'}, {'id': 3, 'category': 'Accessories'}]
+left_ids=[1, 2, 3, 4]
+exists_ids=[1, 2, 3]
+scalar_subquery=100
+union_all_count=7
+join_conditions=1
+```

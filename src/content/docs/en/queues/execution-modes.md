@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Choose the execution mode from the queue connections the application already has. The literal `queues_demo` examples are the [optional isolated SQL check](/en/queues#queues-demo), not a replacement for its default. To reproduce those commands exactly, use its owned job/profile; otherwise select the existing connection and compatible job policy. A sync connection must have `retry_after` above the submitted job timeout.
+
 ## Choose where work executes
 
 The API is async for every driver. This does not mean every submission uses another process: the backend determines when `handle()` executes.
@@ -19,17 +21,10 @@ Database durability depends on the configured database; an in-memory SQLite data
 
 ## Execute immediately with sync
 
-With `QUEUE_CONNECTION=sync`, or by selecting it explicitly:
+Select the existing sync connection explicitly:
 
-```python
-from app.jobs.process_record_job import ProcessRecordJob
-from orionis.support.facades import Queue
-
-
-async def process_now(record_id: int) -> str:
-    return await (
-        Queue.dispatch(ProcessRecordJob(record_id)).onConnection("sync")
-    )
+```shell
+uv run --no-sync orionis queues:demo sync
 ```
 
 The driver serializes state, prepares a one-attempt reservation, and invokes `Worker.execute(raise_errors=True)`: the scope, `handle()` injection, and timeout apply. Successful completion returns the ID; an execution exception is recorded as a failure when possible and propagates to the producer. It does not use the normal automatic retry budget or keep a pending queue, and rejects nonzero `delay()` or `JobContext.release()`.
@@ -40,18 +35,8 @@ Use it when the operation must finish before continuing, while retaining a job's
 
 With `database` or `redis`, producer and consumer must share configuration, channel, and importable job classes. For example:
 
-```python
-from app.jobs.process_record_job import ProcessRecordJob
-from orionis.support.facades import Queue
-
-
-async def process_later(record_id: int) -> str:
-    return await (
-        Queue.dispatch(ProcessRecordJob(record_id))
-        .onConnection("database")
-        .onQueue("records")
-        .delay(10.0)
-    )
+```shell
+uv run --no-sync orionis queues:demo dispatch
 ```
 
 Successful submission returns the ID before `handle()` executes. Delay only establishes when the message becomes reservable; it does not guarantee its exact execution time. Without a worker, the message remains pending.
@@ -77,14 +62,9 @@ sequenceDiagram
 From the project root, in another process:
 
 ```shell
-orionis queue:work database --queue records --concurrency 2
+uv run --no-sync orionis queue:work queues_demo --queue queues_demo --concurrency 2
 ```
 
-The local equivalent is:
-
-```shell
-python -B reactor queue:work database --queue records --concurrency 2
-```
 
 The command remains active waiting for messages. Concurrency is a number of async consumers within the process; it does not create that many processes or turn blocking Python operations into parallel CPU work. The [worker manual](/en/queues/workers#command-work) explains all arguments, signals, and defaults.
 
@@ -93,55 +73,63 @@ The command remains active waiting for messages. Concurrency is a number of asyn
 To process available messages and exit when none are ready:
 
 ```shell
-python -B reactor queue:work database --queue records --stop-when-empty
+uv run --no-sync orionis queue:work queues_demo --queue queues_demo --stop-when-empty
 ```
+
 
 To limit the number of processed reservations:
 
 ```shell
-orionis queue:work database --queue records --max-jobs 100 --stop-when-empty
+uv run --no-sync orionis queue:work queues_demo --queue queues_demo --max-jobs 100 --stop-when-empty
 ```
 
 `--stop-when-empty` can exit while messages remain delayed or reserved by another consumer. `--max-jobs` counts reserved attempts, not unique jobs or successes. A successful command exit does not prove every business operation succeeded: inspect [terminal failures](/en/queues/failures-and-retries).
 
 ## Control a worker from an async component
 
-`worker()` lets you integrate consumption into a custom command or a service with a managed lifecycle:
+Save this complete command as `app/console/commands/queues_drain_demo_command.py`. The CLI starts the application and injects its manager; the connection and resources retain their existing lifecycle.
 
 ```python
+"""Consume the demonstration channel using the native application manager."""
+
+from orionis.console.base.command import BaseCommand
 from orionis.queues.contracts.manager import IQueueManager
 
 
-async def drain_records(queue: IQueueManager) -> int:
-    worker = await queue.worker(
-        "database", queues=("urgent", "records"), concurrency=2,
-    )
-    return await worker.run(stop_when_empty=True, max_jobs=100)
-```
+class QueuesDrainDemoCommand(BaseCommand):
+    """Drain ready demonstration attempts through a bounded worker."""
 
-For a continuous consumer whose shutdown is controlled by another component:
+    signature: str = "queues:drain-demo"
+    description: str = "Consume up to ten ready demonstration reservations."
 
-```python
-import asyncio
-from orionis.queues.contracts.manager import IQueueManager
+    async def handle(self, manager: IQueueManager) -> int:
+        """Create and await a worker without taking over application shutdown.
 
+        Parameters
+        ----------
+        manager : IQueueManager
+            Native queue manager injected by the command runtime.
 
-async def consume_until_stop(queue: IQueueManager, shutdown: asyncio.Event) -> int:
-    worker = await queue.worker("database", queues=("records",))
-    if shutdown.is_set():
+        Returns
+        -------
+        int
+            Zero after a clean bounded run.
+        """
+        worker = await manager.worker(
+            "queues_demo", queues=("queues_demo",), concurrency=1,
+        )
+        processed = await worker.run(stop_when_empty=True, max_jobs=10)
+        self.info(f"Processed {processed} attempt(s).", timestamp=False)
         return 0
-    task = asyncio.create_task(worker.run())
-    try:
-        await shutdown.wait()
-    finally:
-        worker.stop()
-        processed = await task
-    return processed
 ```
 
-This example assumes the owning component sets `shutdown` when stopping and the worker does not fail beforehand. A complete integration must also supervise `task` and react to its exceptions; the [native CLI](/en/queues/workers) already coordinates supported signals. `stop()` requests shutdown: it lets active attempts finish and does not drain every pending message.
+```shell
+uv run --no-sync orionis queues:drain-demo
+```
 
-`Worker.execute(reserved)` is a low-level operation for an already acquired reservation. It neither reserves messages nor starts a loop. Use `run()` or the CLI unless you are implementing and verifying a custom consumer; see [the worker API](/en/queues/workers#worker-execute).
+`worker()` creates the runtime and `run()` executes it. A component running `run()` continuously must supervise its task, call synchronous `worker.stop()` when appropriate, and await the task before shutdown. Native CLI signals already coordinate that stop; see [workers](/en/queues/workers#worker-stop). Stopping lets active attempts complete and does not undo effects.
+
+`Worker.execute(reserved)` requires a real driver claim: it neither reserves nor starts a loop. The [isolated transition test](/en/queues/failures-and-retries#isolated-transitions) shows a complete call with its own reservation and cleanup.
 
 ## Response tasks and scheduling
 

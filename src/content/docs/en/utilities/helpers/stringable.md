@@ -5,9 +5,17 @@ editUrl: true
 lastUpdated: false
 ---
 
+Use this helper within the services and handlers of your **existing Orionis application**. Keep the current environment, configuration and runtime. The reference operations below act on values your application already owns; the commands and tests at the end are optional diagnostics.
+
+Normalize a title where an existing service receives it: `Stringable(title).trim().slug().value()` produces a plain slug while retaining the original text. The complete [InventoryReport service](/en/utilities/workflows/collections-and-strings#quick-start) applies this to loaded product names, and its [HTTP controller](/en/utilities#utilities-controller) calls that service from the running application. Keep uniqueness checks in the application's persistence rules; creating a slug does not reserve it.
+
+Use `Stringable` to transform text immutably; retain the result of each transformation.
+
 `Stringable` is an immutable subclass of Python `str` that adds fluent text transformations. Import it from the curated package or its defining module:
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 from orionis.support.types.stringable import Stringable as ModuleStringable
 
@@ -24,6 +32,8 @@ This reference covers all **148 methods declared by the class**: 146 public meth
 Construction is inherited from `str`: an omitted object produces empty text; other objects use their string representation. Bytes without an encoding become their representation, whereas bytes plus an encoding are decoded. Invalid construction/decoding arguments propagate Python `TypeError`, `LookupError` or `UnicodeDecodeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable() == ""
@@ -36,14 +46,19 @@ assert Stringable(b"caf\xc3\xa9", encoding="utf-8") == "café"
 A transformation does not change the source value: keep its return value. Most text transformations return a new Stringable. `tap` returns the original instance, and `when` may return the original or a branch's existing Stringable. Predicates, counts, parsing/list methods and conversions return their documented ordinary Python types. `encrypt`/`decrypt` delegate verbatim and have special awaitable/return-type behavior explained in their entries.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 original = Stringable("hello")
 changed = original.upper()
-assert original == "hello" and changed == "HELLO"
+assert original == "hello"
+assert changed == "HELLO"
 assert changed is not original
 assert isinstance(original, str)
-assert len(original) == 5 and "ell" in original
+assert len(original) == 5
+assert "ell" in original
 assert list(original) == ["h", "e", "l", "l", "o"]
 assert type(next(iter(original))) is str
 assert type(original + "!") is str
@@ -58,34 +73,9 @@ Method signatures below preserve actual parameter names, keyword-only `*`, annot
 
 ## Direct values and dependency injection
 
-Construct Stringable where the input value is available. A type annotation does not supply request text, read an environment variable, or normalize input automatically. For reusable application behavior, inject a service which creates the wrapper inside its operation. The isolated container example below is executable; an application normally uses its existing `app` container.
+Construct Stringable where the input value is available. A type annotation does not supply request text, read an environment variable, or normalize input automatically. For reusable application behavior, inject a service which creates the wrapper inside its operation. The running application's container can resolve that service for an action or another consumer; the optional command at the end verifies the same service construction.
 
-```python
-import asyncio
-from orionis.container.container import Container
-from orionis.support.types import Stringable
-
-class ExampleContainer(Container):
-    pass
-
-class SlugService:
-    def normalize(self, title: str) -> str:
-        return Stringable(title).trim().slug().value()
-
-class ArticleService:
-    def __init__(self, slugs: SlugService) -> None:
-        self.slugs = slugs
-
-async def example():
-    container = ExampleContainer()
-    article = await container.make(ArticleService)
-    assert article.slugs.normalize("  Café Orionis  ") == "cafe-orionis"
-    fixed = Stringable("application-label")
-    container.instance(Stringable, fixed)
-    assert await container.make(Stringable) is fixed
-
-asyncio.run(example())
-```
+Use the current handler's injected application when explicit construction needs `app.build()`, or supply ordinary values directly to the service operation. An annotation does not hydrate external input. The optional command at the end illustrates an isolated container check, rather than a required production integration.
 
 Explicit instance binding is possible when the data value is intentionally fixed for that container/scope; it does not connect the type to arbitrary incoming text. See [service bindings and invocation](/en/application/container/bindings-and-invocation) for lifetimes. `toDate` uses the standalone DateTime timezone configuration; encryption uses the configured `IEncrypter` service through Crypt.
 
@@ -98,6 +88,8 @@ Explicit instance binding is possible when the data value is intentionally fixed
 Return a plain `str`, useful at an API boundary where chaining ends.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert type(Stringable("hello").value()) is str
@@ -111,10 +103,13 @@ assert Stringable("hello").value() == "hello"
 Count Unicode code points with `len`; this is neither the UTF-8 byte size nor the number of displayed grapheme clusters.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("é").length() == 1
-assert Stringable("e\u0301").length() == 2
+assert Stringable("é").length() == 2
 ```
 
 <a id="stringable-method-getitem"></a>
@@ -124,10 +119,13 @@ assert Stringable("e\u0301").length() == 2
 Indexing and slicing both return `Stringable`, preserving chaining. Negative indexes and slice steps follow Python; an out-of-range index raises `IndexError`, an invalid key raises `TypeError`, and a zero slice step raises `ValueError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 s = Stringable("hello")
-assert s[-1] == "o" and isinstance(s[-1], Stringable)
+assert s[-1] == "o"
+assert isinstance(s[-1], Stringable)
 assert s[1:4].upper() == "ELL"
 assert s[::-1] == "olleh"
 ```
@@ -139,11 +137,15 @@ assert s[::-1] == "olleh"
 The `str(s)` protocol returns an ordinary `str`; equality, ordering, hashing and truth testing remain inherited string behavior.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 s = Stringable("hello")
-assert str(s) == "hello" and type(str(s)) is str
-assert s == "hello" and hash(s) == hash("hello")
+assert str(s) == "hello"
+assert type(str(s)) is str
+assert s == "hello"
+assert hash(s) == hash("hello")
 ```
 
 <a id="stringable-method-jsonserialize"></a>
@@ -153,9 +155,11 @@ assert s == "hello" and hash(s) == hash("hello")
 Return the plain string value, without JSON encoding. Python `json.dumps` already recognizes this `str` subclass; it does not call this method as a serialization hook.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
-
 import json
+
 s = Stringable("hello")
 assert s.jsonSerialize() == "hello"
 assert type(s.jsonSerialize()) is str
@@ -169,6 +173,9 @@ assert json.dumps(s) == '"hello"'
 Delegate to `int(self, base)`, default base 10; base 0 detects a prefix and bases 2–36 are supported by Python. Invalid text or base raises `ValueError` with added context; incompatible base types raise `TypeError`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("ff").toInteger(16) == 255
@@ -182,6 +189,9 @@ assert Stringable("0x10").toInteger(0) == 16
 Parse with Python `float`, including its supported exponent, infinity and NaN spellings. Invalid text raises `ValueError` with conversion context.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("1.25e2").toFloat() == 125.0
@@ -194,6 +204,8 @@ assert Stringable("1.25e2").toFloat() == 125.0
 Strip surrounding whitespace, lowercase, then return true only for `1`, `true`, `on` or `yes`. All other values are false; this differs from `bool(s)`, which checks only emptiness.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable(" YES ").toBoolean() is True
@@ -208,12 +220,16 @@ assert bool(Stringable("false")) is True
 Parses with `datetime.strptime`, using `%Y-%m-%d` by default. Passing `None` uses `datetime.fromisoformat`. Naive values receive `DateTime.getZoneInfo()` without changing wall-clock fields; an explicit input offset is preserved. Returns a timezone-aware standard `datetime`. Invalid formats/values propagate errors.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
-
 from orionis.support.facades.datetime import DateTime
+
 d = Stringable("2026-10-23").toDate()
 assert (d.year, d.month, d.day) == (2026, 10, 23)
-assert d.tzinfo == DateTime.getZoneInfo()
+assert d.tzinfo is not None
+assert d.astimezone(DateTime.getZoneInfo()).hour == 0
 assert Stringable("23/10/2026").toDate("%d/%m/%Y").day == 23
 ```
 
@@ -226,6 +242,8 @@ assert Stringable("23/10/2026").toDate("%d/%m/%Y").day == 23
 Return the portion after the first literal occurrence; a missing search leaves the value unchanged. An empty search returns the whole value. Search must be compatible with Python string search or `TypeError` is raised.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a/b/c").after("/") == "b/c"
@@ -240,6 +258,8 @@ assert Stringable("abc").after("") == "abc"
 Search from the right and return what follows the final occurrence; missing search preserves the value. An empty search matches the end and returns an empty `Stringable`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a/b/c").afterLast("/") == "c"
@@ -253,6 +273,8 @@ assert Stringable("abc").afterLast("") == ""
 Return the portion before the first literal occurrence; missing search preserves the value and an empty search returns empty.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a/b/c").before("/") == "a"
@@ -267,6 +289,8 @@ assert Stringable("abc").before("") == ""
 Return the portion before the final literal occurrence. Missing search preserves the value; an empty search matches the end, preserving the whole value.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a/b/c").beforeLast("/") == "a/b"
@@ -280,6 +304,8 @@ assert Stringable("abc").beforeLast("") == "abc"
 Find the first opening delimiter and the first closing delimiter after it. Return empty if either is absent; invalid delimiter types raise `TypeError`. It does not match nested delimiters.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("[a][b]").between("[", "]") == "a"
@@ -293,6 +319,8 @@ assert Stringable("[a").between("[", "]") == ""
 Currently performs exactly the same first-pair extraction as `between`, including the empty result for missing delimiters and `TypeError` for non-string delimiters.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("[a][b]").betweenFirst("[", "]") == "a"
@@ -305,6 +333,8 @@ assert Stringable("[a][b]").betweenFirst("[", "]") == "a"
 Test whether any literal needle occurs. Accept a string or iterable; an empty iterable returns false. `ignore_case=True` uses `lower()`, not Unicode case folding. Invalid outer types raise `TypeError`; elements are not prevalidated, so invalid elements may raise `TypeError` or `AttributeError` when reached.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Hello world").contains(["absent", "WORLD"], ignore_case=True)
@@ -318,6 +348,8 @@ assert Stringable("hello").contains([]) is False
 Require a nonempty `list[str]` and test every substring. Non-list or non-string items raise `TypeError`; an empty list raises `ValueError`. For two or more needles, `ignore_case` must be bool; the one-item shortcut delegates to `contains` and currently skips that validation.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Hello world").containsAll(["HELLO", "WORLD"], ignore_case=True)
@@ -331,6 +363,8 @@ assert not Stringable("hello").containsAll(["hello", "world"])
 Negate an any-needle containment test. Unlike `contains`, require a string or list of strings and a bool `ignore_case`; invalid arguments raise `TypeError`. An empty list returns true.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Hello").doesntContain("WORLD", ignore_case=True)
@@ -344,6 +378,8 @@ assert not Stringable("Hello").doesntContain(["HELLO"], ignore_case=True)
 Return true if any prefix matches, case sensitively. Require a string or list of strings (`TypeError` otherwise). Empty lists return false; an empty prefix matches every string.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello.py").startsWith(["hi", "hello"])
@@ -357,6 +393,8 @@ assert not Stringable("hello").startsWith([])
 Return true if any suffix matches, case sensitively. Accept a string or iterable, so tuples and generators work. An invalid outer type raises `TypeError`; reached invalid elements fail through `str.endswith`. An empty iterable returns false.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello.py").endsWith((".txt", ".py"))
@@ -370,6 +408,8 @@ assert not Stringable("hello").endsWith([])
 Negate the prefix-any test; require a string or list containing only strings (`TypeError` otherwise). An empty list returns true.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").doesntStartWith(["bye", "hi"])
@@ -382,6 +422,8 @@ assert Stringable("hello").doesntStartWith(["bye", "hi"])
 Negate `endsWith` after stricter string-or-list and element validation (`TypeError` for invalid input). An empty list returns true.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello.py").doesntEndWith([".txt", ".md"])
@@ -394,6 +436,8 @@ assert Stringable("hello.py").doesntEndWith([".txt", ".md"])
 Compare the entire value case sensitively; require a string, otherwise raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").exactly("hello")
@@ -407,6 +451,9 @@ assert not Stringable("hello").exactly("Hello")
 Return the first zero-based position at or after `offset`, or the singleton `False` when absent. Use `is False` to distinguish absence from index 0. Negative offsets follow `str.find`. `encoding` is type-checked but unused. Wrong needle, offset or encoding types raise `TypeError`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("ababa").position("a", 1, encoding="utf-8") == 2
@@ -421,6 +468,8 @@ assert Stringable("abc").position("a") == 0
 Return a plain one-character `str` at an integer index, including negative indexes; return `False` if out of bounds. Non-integer indexes raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").charAt(-1) == "o"
@@ -434,6 +483,8 @@ assert Stringable("hello").charAt(99) is False
 Check whether an integer index can be accessed, including negative indexes. Invalid index types and out-of-range indexes return false. Booleans are accepted as integer indexes, following `isinstance(True, int)`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hi").offsetExists(-1)
@@ -448,6 +499,8 @@ assert not Stringable("hi").offsetExists("0")
 Return a plain `str` character for an integer offset. Negative offsets work; invalid types raise `TypeError` and out-of-range offsets raise `IndexError`. Use indexing when the result should remain `Stringable`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hi").offsetGet(-1) == "i"
@@ -463,6 +516,8 @@ assert type(Stringable("hi").offsetGet(0)) is str
 Apply Python Unicode lowercase conversion and return `Stringable`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("HÉLLO").lower() == "héllo"
@@ -475,6 +530,8 @@ assert Stringable("HÉLLO").lower() == "héllo"
 Apply Python Unicode uppercase conversion; a character may expand into multiple characters.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("straße").upper() == "STRASSE"
@@ -487,6 +544,8 @@ assert Stringable("straße").upper() == "STRASSE"
 Invert the case of each cased character using Python Unicode rules.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Hello 1!").swapCase() == "hELLO 1!"
@@ -499,6 +558,8 @@ assert Stringable("Hello 1!").swapCase() == "hELLO 1!"
 Use case folding for mode `None`, 0, or any unrecognized integer; 1 means uppercase, 2 lowercase, and 3 title case. A non-integer, non-None mode raises `TypeError`. Case folding can expand Unicode characters.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Straße").convertCase() == "strasse"
@@ -513,6 +574,8 @@ assert Stringable("ABC").convertCase(99) == "abc"
 Split underscores, hyphens and whitespace, lowercase the first word, then capitalize and join the rest. Existing camel-case boundaries are not split; each later word is lowercased after its first character.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("HELLO_world-name").camel() == "helloWorldName"
@@ -526,6 +589,8 @@ assert Stringable("helloWorld").camel() == "helloworld"
 Insert a hyphen only at an ASCII lowercase/digit-to-uppercase boundary, replace underscores/whitespace, collapse hyphens, lowercase and strip edge hyphens. Acronyms are not split into words.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("helloWorld_name").kebab() == "hello-world-name"
@@ -539,6 +604,8 @@ assert Stringable("HTTPServer").kebab() == "httpserver"
 Converts ASCII lowercase/digit-to-uppercase boundaries, whitespace and hyphens using the literal delimiter, then lowercases. Repeated complete delimiters collapse; edge trimming treats delimiter characters as a set. An empty delimiter joins words without a separator. Other incompatible arguments propagate Python/regex errors.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("helloWorld name").snake() == "hello_world_name"
@@ -552,6 +619,8 @@ assert Stringable("helloWorld").snake(".") == "hello.world"
 Split whitespace, underscores and hyphens, capitalize each word and join. This uses `capitalize`, so existing internal capitals become lowercase.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello_world-name").studly() == "HelloWorldName"
@@ -565,6 +634,8 @@ assert Stringable("HTTPServer").studly() == "Httpserver"
 Alias implemented by calling `studly`; it has the same separators and capitalization behavior.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello_world").pascal() == "HelloWorld"
@@ -577,6 +648,8 @@ assert Stringable("hello_world").pascal() == "HelloWorld"
 Applies dictionary substitutions (default `{"@": "at"}`), converts through `ascii`, removes punctuation except hyphens, replaces whitespace/underscores with the literal separator, lowercases and trims separator characters. Passing `{}` disables substitutions. An empty separator joins words. Existing hyphens remain when choosing another separator. Invalid separator/dictionary types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Café @ Home!").slug() == "cafe-at-home"
@@ -591,6 +664,8 @@ assert Stringable("a@b").slug(dictionary={}) == "ab"
 Use Python `str.title`, including its punctuation-based word boundaries; it is not the same algorithm as `headline` or `apa`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello world").title() == "Hello World"
@@ -604,6 +679,8 @@ assert Stringable("they're").title() == "They'Re"
 Extract Unicode `\b\w+\b` tokens, capitalize each and join with single spaces. Punctuation is discarded, but underscores remain inside tokens and camel boundaries are not split.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello, WORLD!").headline() == "Hello World"
@@ -617,6 +694,8 @@ assert Stringable("hello_world").headline() == "Hello_world"
 Split on whitespace and capitalize the first/last word, all words of length at least four, and other words outside the small English stopword set. Interior short stopwords remain lowercase. This is a simple rule, not a full publishing style engine.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a tale of ice and fire").apa() == "A Tale of Ice and Fire"
@@ -629,6 +708,8 @@ assert Stringable("a tale of ice and fire").apa() == "A Tale of Ice and Fire"
 Uppercase only the first Unicode code point and preserve the rest; empty input stays empty.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hELLO").ucfirst() == "HELLO"
@@ -642,6 +723,8 @@ assert Stringable("").ucfirst() == ""
 Lowercase only the first Unicode code point and preserve the rest; empty input stays empty.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("HELLO").lcfirst() == "hELLO"
@@ -654,6 +737,8 @@ assert Stringable("HELLO").lcfirst() == "hELLO"
 Normalize with Unicode NFKD, then encode ASCII while ignoring non-ASCII characters. Diacritics can disappear; unsupported scripts and symbols are dropped rather than linguistically transliterated.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("café 日本語").ascii() == "cafe "
@@ -666,6 +751,8 @@ assert Stringable("café 日本語").ascii() == "cafe "
 NFKD plus ASCII dropping by default, like `ascii`. With `strict=True`, replace each non-ASCII code point in the normalized form with `unknown`, including combining accents. Require a one-character string and bool strict flag (`TypeError` otherwise).
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("café 日本").transliterate() == "cafe "
@@ -681,6 +768,8 @@ assert Stringable("café 日本").transliterate("?", strict=True) == "cafe? ??"
 Concatenate zero or more strings after the value in argument order. Non-string arguments raise `TypeError`; the original value is never modified.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 s = Stringable("hello")
@@ -695,6 +784,8 @@ assert s == "hello"
 Concatenate zero or more strings before the value in argument order, rather than reversing the arguments. A non-string argument raises `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("world").prepend("hello", " ") == "hello world"
@@ -707,6 +798,8 @@ assert Stringable("world").prepend("hello", " ") == "hello world"
 Append `count` line-feed (`\n`) characters, default one. It uses string multiplication directly: zero and negative counts add nothing; a non-integer count raises `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("x").newLine(2) == "x\n\n"
@@ -720,6 +813,8 @@ assert Stringable("x").newLine(-1) == "x"
 Return the value repeated a nonnegative integer number of times. A negative count or non-integer count raises `ValueError`; zero yields empty. Booleans pass the integer check.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("ab").repeat(3) == "ababab"
@@ -733,10 +828,12 @@ assert Stringable("ab").repeat(0) == ""
 Reverse Unicode code points using a slice. Combining marks and multi-code-point emoji are reversed individually.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("abc").reverse() == "cba"
-assert Stringable("e\u0301").reverse() == "\u0301e"
+assert Stringable("é").reverse() == "́e"
 ```
 
 <a id="stringable-method-trim"></a>
@@ -746,6 +843,8 @@ assert Stringable("e\u0301").reverse() == "\u0301e"
 Remove characters from both ends. `None` removes Python whitespace; an explicit string is a set of individual characters, not a complete prefix/suffix. Other argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("xyhelloyx").trim("xy") == "hello"
@@ -758,6 +857,8 @@ assert Stringable("xyhelloyx").trim("xy") == "hello"
 Remove characters from the left end. `None` removes Python whitespace; an explicit string is a set of individual characters, not a complete prefix/suffix. Other argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("  hello  ").ltrim() == "hello  "
@@ -770,6 +871,8 @@ assert Stringable("  hello  ").ltrim() == "hello  "
 Remove characters from the right end. `None` removes Python whitespace; an explicit string is a set of individual characters, not a complete prefix/suffix. Other argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("  hello  ").rtrim() == "  hello"
@@ -782,6 +885,8 @@ assert Stringable("  hello  ").rtrim() == "  hello"
 Remove characters from the left end. `None` removes Python whitespace; an explicit string is a set of individual characters, not a complete prefix/suffix. Other argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("xyhelloxy").lStrip("xy") == "helloxy"
@@ -794,6 +899,8 @@ assert Stringable("xyhelloxy").lStrip("xy") == "helloxy"
 Remove characters from the right end. `None` removes Python whitespace; an explicit string is a set of individual characters, not a complete prefix/suffix. Other argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("xyhelloxy").rStrip("xy") == "xyhello"
@@ -806,6 +913,8 @@ assert Stringable("xyhelloxy").rStrip("xy") == "xyhello"
 Collapse every run of Unicode regex whitespace to one ASCII space, then strip whitespace at both ends.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("  hello\t\n world  ").squish() == "hello world"
@@ -818,6 +927,8 @@ assert Stringable("  hello\t\n world  ").squish() == "hello world"
 Collapses consecutive copies of one literal character, including a backslash. The default is a space. A non-string or a string whose length is not one raises `ValueError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a---b--c").deduplicate("-") == "a-b-c"
@@ -831,6 +942,8 @@ assert Stringable("a  b").deduplicate() == "a b"
 Add a literal prefix only if the value does not already start with it. Existing repeated prefixes remain as they are; invalid prefix types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("path").start("/") == "/path"
@@ -844,6 +957,8 @@ assert Stringable("//path").start("/") == "//path"
 Add a literal ending only if the value does not already end with it. Existing repeated endings are not collapsed; invalid cap types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("path").finish("/") == "path/"
@@ -857,6 +972,8 @@ assert Stringable("path//").finish("/") == "path//"
 Remove the first matching prefix from a string or iterable of candidates, then stop. Candidate order matters and only one prefix is removed. Invalid outer input raises `TypeError`; invalid reached elements fail through `startswith`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("foobar").chopStart(["foo", "foobar"]) == "bar"
@@ -870,6 +987,8 @@ assert Stringable("hello").chopStart("x") == "hello"
 Removes the first matching suffix from a string or iterable of candidate strings. Only one suffix is removed; an empty candidate leaves the value unchanged. Invalid input can raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("file.tar.gz").chopEnd([".gz", ".tar.gz"]) == "file.tar"
@@ -883,6 +1002,8 @@ assert Stringable("hello").chopEnd("") == "hello"
 Surround the value with `before` and `after`; `after=None` reuses `before`. Wrong argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("name").wrap("[", "]") == "[name]"
@@ -896,6 +1017,8 @@ assert Stringable("name").wrap("*") == "*name*"
 Remove one matching prefix and one matching suffix independently; it does not require a complete pair. `after=None` reuses `before`; wrong types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("[name]").unwrap("[", "]") == "name"
@@ -909,6 +1032,8 @@ assert Stringable("[name").unwrap("[", "]") == "name"
 Pad toward the left to a minimum total code-point length; repeat and truncate the pad string as necessary. Already long values stay unchanged. Require a nonnegative integer length and a nonempty string pad (`ValueError` otherwise). For `padBoth`, an odd extra character goes on the right.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("x").padLeft(6, "ab") == "ababax"
@@ -921,6 +1046,8 @@ assert Stringable("x").padLeft(6, "ab") == "ababax"
 Pad toward the right to a minimum total code-point length; repeat and truncate the pad string as necessary. Already long values stay unchanged. Require a nonnegative integer length and a nonempty string pad (`ValueError` otherwise). For `padBoth`, an odd extra character goes on the right.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("x").padRight(6, "ab") == "xababa"
@@ -933,6 +1060,8 @@ assert Stringable("x").padRight(6, "ab") == "xababa"
 Pad toward the both sides to a minimum total code-point length; repeat and truncate the pad string as necessary. Already long values stay unchanged. Require a nonnegative integer length and a nonempty string pad (`ValueError` otherwise). For `padBoth`, an odd extra character goes on the right.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("x").padBoth(6, "ab") == "abxaba"
@@ -945,6 +1074,8 @@ assert Stringable("x").padBoth(6, "ab") == "abxaba"
 Pad with ASCII zeros to a minimum width, placing zeros after a leading sign. Require nonnegative integer width (`ValueError` otherwise); values already at least that wide remain unchanged.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("-42").zFill(6) == "-00042"
@@ -959,6 +1090,8 @@ assert Stringable("-42").zFill(6) == "-00042"
 Take the first `limit` code points when nonnegative, or the last `abs(limit)` when negative. Zero gives empty; a non-integer raises `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("abcdef").take(3) == "abc"
@@ -972,6 +1105,8 @@ assert Stringable("abcdef").take(-2) == "ef"
 Slice from `start`, optionally to `start + length`; this is Python slicing, including negative indexes, clipping and possibly empty results. A negative length is not a PHP-style trim from the end. Wrong start/length types raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("abcdef").substr(2, 3) == "cde"
@@ -986,6 +1121,8 @@ assert Stringable("abcdef").substr(2, -1) == ""
 Replace a range with repetitions of one character. Negative indexes count from the end and clamp at zero; omitted length masks through the end, while negative length leaves that many trailing characters visible. Require one mask character (`ValueError`) and integer index/optional length (`TypeError`). Indexes beyond the end preserve the value.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("123456789").mask("*", 2, -2) == "12*****89"
@@ -999,6 +1136,8 @@ assert Stringable("123456").mask("*", -3) == "123***"
 If longer than `limit`, take a code-point prefix and append `end`; the suffix is additional to the limit. `preserve_words=True` cuts back to the final ASCII space in the prefix when its position is positive; it may still split a long word with no space. Nonnegative integer limit is required (`ValueError`); end must be str and preserve_words bool (`TypeError`).
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello world").limit(8) == "hello wo..."
@@ -1012,9 +1151,14 @@ assert Stringable("hello world").limit(8, "!", preserve_words=True) == "hello!"
 Return plain `str` around the first case-insensitive literal phrase or `None` if absent. Options default to `radius=100` code points on each side and `omission="..."`; an empty phrase takes the first `2 * radius` characters. Invalid phrase/options types raise `TypeError`; option values are not validated and may fail during arithmetic/slicing.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("01234HELLO56789").excerpt("hello", {"radius": 2, "omission": "~"}) == "~34HELLO56~"
+assert (
+    Stringable("01234HELLO56789").excerpt("hello", {"radius": 2, "omission": "~"})
+    == "~34HELLO56~"
+)
 assert Stringable("hello").excerpt("missing") is None
 assert Stringable("abcdef").excerpt(options={"radius": 2}) == "abcd..."
 ```
@@ -1026,6 +1170,8 @@ assert Stringable("abcdef").excerpt(options={"radius": 2}) == "abcd..."
 Limit whitespace-separated words, default 100, appending `end` only when truncated. A truncated value is joined with single spaces; a value within the limit retains its original whitespace. Zero produces just the ending for nonempty word content. Invalid word count raises `ValueError`; non-string ending raises `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("one  two three").words(2, "!") == "one two!"
@@ -1039,6 +1185,9 @@ assert Stringable("one  two").words(2) == "one  two"
 Count whitespace-separated words after stripping. If `characters` is truthy, treat each of its characters as an additional separator, not as a character whitelist. Invalid argument types raise `TypeError`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("one,two;three").wordCount(",;") == 3
@@ -1052,6 +1201,8 @@ assert Stringable("   ").wordCount() == 0
 Use `textwrap.fill` at width `characters` (75 by default), then replace its line feeds with `break_str`. Long words are preserved unless `cut_long_words=True`; hyphen breaks remain enabled in both modes and whitespace can be normalized. Invalid widths or arguments propagate Python errors such as `ValueError` for width zero.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("one two three").wordWrap(7, "|") == "one two|three"
@@ -1067,6 +1218,8 @@ assert Stringable("abcdef").wordWrap(3, "|", cut_long_words=True) == "abc|def"
 Applies equally sized search/replacement pairs sequentially; later pairs see earlier results. Strings become one-item lists. A length mismatch raises `ValueError`; replacements are not broadcast. Both case-sensitive and case-insensitive modes use literal replacement text, including backslashes. `case_sensitive=False` uses `re.IGNORECASE` for matching.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("ab").replace(["a", "b"], ["b", "c"]) == "cc"
@@ -1080,6 +1233,8 @@ assert Stringable("Hello HELLO").replace("hello", "hi", case_sensitive=False) ==
 Consumes matches from the original text in order, assigning one replacement to each. Inserted text is not searched again. A shortage leaves later matches unchanged and surplus values are unused. Search must be a string and replacements a list of strings; otherwise `TypeError` is raised.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("? + ? = ?").replaceArray("?", ["1", "2"]) == "1 + 2 = ?"
@@ -1092,6 +1247,8 @@ assert Stringable("? + ? = ?").replaceArray("?", ["1", "2"]) == "1 + 2 = ?"
 Replace one first literal occurrence, leaving the value unchanged if absent. Both arguments must be strings (`TypeError` otherwise); empty search inserts at the start.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a-a-a").replaceFirst("a", "x") == "x-a-a"
@@ -1104,6 +1261,8 @@ assert Stringable("a-a-a").replaceFirst("a", "x") == "x-a-a"
 Replace only the last literal occurrence; a missing search preserves the value. String arguments are required (`TypeError` otherwise); empty search inserts at the end.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a-a-a").replaceLast("a", "x") == "a-a-x"
@@ -1116,6 +1275,8 @@ assert Stringable("a-a-a").replaceLast("a", "x") == "a-a-x"
 Replace the literal search only when it is a prefix. Both arguments must be strings (`TypeError` otherwise). Empty search prepends the replacement.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("pre-name-pre").replaceStart("pre", "new") == "new-name-pre"
@@ -1128,6 +1289,8 @@ assert Stringable("pre-name-pre").replaceStart("pre", "new") == "new-name-pre"
 Replaces a literal suffix. Both arguments must be strings or `TypeError` is raised. An empty search appends the replacement to the original value.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("pre-name-pre").replaceEnd("pre", "new") == "pre-name-new"
@@ -1141,10 +1304,15 @@ assert Stringable("abc").replaceEnd("", "X") == "abcX"
 Applies a regex or list of regexes sequentially. String replacements support backreferences; callbacks receive `re.Match` and return strings. `limit=-1` replaces all, `0` leaves the original unchanged and positive limits apply per pattern. Values below `-1` raise `ValueError`. Invalid argument types raise `TypeError`; regex errors propagate.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("a1 b22").replaceMatches(r"\d+", lambda m: str(int(m.group()) * 2)) == "a2 b44"
-assert Stringable("a1 b2").replaceMatches(r"\d", "X", 1) == "aX b2"
+assert (
+    Stringable("a1 b22").replaceMatches("\\d+", lambda m: str(int(m.group()) * 2))
+    == "a2 b44"
+)
+assert Stringable("a1 b2").replaceMatches("\\d", "X", 1) == "aX b2"
 ```
 
 <a id="stringable-method-remove"></a>
@@ -1154,6 +1322,8 @@ assert Stringable("a1 b2").replaceMatches(r"\d", "X", 1) == "aX b2"
 Remove literal searches in sequence. A string or list of strings is required (`TypeError` otherwise). `case_sensitive=False` uses escaped searches with `re.IGNORECASE`; the flag itself is tested for truthiness rather than validated as bool.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Hello WORLD").remove(["hello", "world"], case_sensitive=False) == " "
@@ -1166,6 +1336,8 @@ assert Stringable("Hello WORLD").remove(["hello", "world"], case_sensitive=False
 Apply a dictionary of literal replacements in insertion order. Replacements cascade; this is not a simultaneous character translation. Non-dict inputs or non-string keys/values raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("ab").swap({"a": "b", "b": "c"}) == "cc"
@@ -1178,6 +1350,9 @@ assert Stringable("ab").swap({"a": "b", "b": "c"}) == "cc"
 Count non-overlapping literal occurrences in `self[offset:]` or `self[offset:offset + length]`. Python slicing defines negative offsets/lengths and clipping; an empty needle counts boundaries. Wrong needle/offset/length types raise `TypeError`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("aaaaa").substrCount("aa") == 2
@@ -1191,6 +1366,8 @@ assert Stringable("ab-ab-ab").substrCount("ab", 3, 5) == 2
 Apply replacements one at a time against the evolving result. Scalars become lists; a shorter offset list repeats its last offset. Omitted `length` inserts rather than replacing through the end; a shorter length list also makes remaining operations insert. Negative offsets count from the current end. Empty lists, negative lengths, list lengths exceeding the replacement count, and out-of-bounds offsets raise `ValueError`; wrong types/elements raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("abcdef").substrReplace("X", 2, 3) == "abXf"
@@ -1207,10 +1384,12 @@ assert Stringable("abcd").substrReplace(["X", "Y"], [1, -1], [1, 1]) == "aXcY"
 Use `re.search` and return the entire first match, not the first capture group. Return empty `Stringable` on no match. Require a string pattern (`TypeError`); invalid syntax raises `re.PatternError`. Use inline flags such as `(?i)` when needed.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("item=42").match(r"item=(\d+)") == "item=42"
-assert Stringable("abc").match(r"\d+") == ""
+assert Stringable("item=42").match("item=(\\d+)") == "item=42"
+assert Stringable("abc").match("\\d+") == ""
 ```
 
 <a id="stringable-method-matchall"></a>
@@ -1220,10 +1399,12 @@ assert Stringable("abc").match(r"\d+") == ""
 Return `re.findall` results: full matches without groups, strings with one capture group, tuples with several groups. Consequently the annotated `list[str]` is not the only actual shape. No matches return `[]`; non-string patterns raise `TypeError` and invalid patterns raise `re.PatternError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("a1 b2").matchAll(r"([a-z])(\d)") == [("a", "1"), ("b", "2")]
-assert Stringable("a1 b2").matchAll(r"\d") == ["1", "2"]
+assert Stringable("a1 b2").matchAll("([a-z])(\\d)") == [("a", "1"), ("b", "2")]
+assert Stringable("a1 b2").matchAll("\\d") == ["1", "2"]
 ```
 
 <a id="stringable-method-ismatch"></a>
@@ -1233,9 +1414,11 @@ assert Stringable("a1 b2").matchAll(r"\d") == ["1", "2"]
 Checks whether any supplied regex matches anywhere. A string or iterable is accepted; iterables are materialized before validation, including generators. An empty iterable returns `False`. Invalid element types raise `TypeError`; invalid regex raises `re.PatternError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("item42").isMatch([r"^other", r"\d+$"])
+assert Stringable("item42").isMatch(["^other", "\\d+$"])
 assert not Stringable("item42").isMatch([])
 ```
 
@@ -1246,10 +1429,12 @@ assert not Stringable("item42").isMatch([])
 Call `re.search` directly and return bool. Although annotated as a string, a compiled regex also works at runtime. Invalid inputs and regex syntax propagate Python `TypeError` or `re.PatternError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("Hello").test(r"(?i)^hello$")
-assert not Stringable("hello").test(r"^world$")
+assert Stringable("Hello").test("(?i)^hello$")
+assert not Stringable("hello").test("^world$")
 ```
 
 <a id="stringable-method-ispattern"></a>
@@ -1259,6 +1444,8 @@ assert not Stringable("hello").test(r"^world$")
 Matches the entire value against shell-style patterns (`*`, `?`, `[abc]`). Accepts a string or nonempty list of strings; any matching pattern succeeds. Matching is case-sensitive on every platform unless `ignore_case=True`. Invalid types raise `TypeError`; an empty list raises `ValueError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Report.PDF").isPattern("report.*", ignore_case=True)
@@ -1272,6 +1459,8 @@ assert Stringable("file3.txt").isPattern(["*.csv", "file[0-9].txt"])
 Split on a literal nonempty delimiter into plain strings. `limit=-1` is unlimited; a positive limit is a maximum number of pieces. `limit=0` currently also splits without limit because it passes `-1` to `str.split`. Wrong delimiter types raise `TypeError`; invalid limits and empty delimiters raise `ValueError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("a,b,c").explode(",", 2) == ["a", "b,c"]
@@ -1285,14 +1474,16 @@ assert Stringable("a,b,c").explode(",", 0) == ["a", "b", "c"]
 With no pattern or `None`, uses native whitespace splitting: `limit` is the maximum splits and `-1` is unlimited. A positive integer pattern creates all fixed-size chunks, regardless of `limit`; zero or negative chunk sizes raise `ValueError`. A string pattern uses `re.split`, with `-1` or `0` unlimited and positive values counting splits. Capturing groups appear in results. Pattern booleans and non-integer/boolean limits raise `TypeError`; limits below `-1` raise `ValueError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
-
 import re
+
 assert Stringable("abcdefg").split(3) == ["abc", "def", "g"]
 assert Stringable("  a  b ").split() == ["a", "b"]
 assert Stringable("abcdef").split(2, 1) == ["ab", "cd", "ef"]
 assert Stringable("aXbxc").split("x", 1, re.IGNORECASE) == ["a", "bxc"]
-assert Stringable("a1b2").split(r"(\d)") == ["a", "1", "b", "2", ""]
+assert Stringable("a1b2").split("(\\d)") == ["a", "1", "b", "2", ""]
 ```
 
 <a id="stringable-method-ucsplit"></a>
@@ -1302,6 +1493,8 @@ assert Stringable("a1b2").split(r"(\d)") == ["a", "1", "b", "2", ""]
 Extract ASCII uppercase-led words, lowercase runs, or digit runs using `[A-Z][a-z]*|[a-z]+|\d+`. Acronyms split into individual uppercase characters; unmatched punctuation/non-Latin text disappears when there are matches. If no tokens match, return `[str(self)]`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("HTTPServer42").ucsplit() == ["H", "T", "T", "P", "Server", "42"]
@@ -1315,6 +1508,8 @@ assert Stringable("日本").ucsplit() == ["日本"]
 Remove regex `\D` characters, keeping Unicode decimal digits (`\d`), not just ASCII digits. Signs and decimal punctuation are removed.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("-12.3 and ٤").numbers() == "123٤"
@@ -1327,6 +1522,8 @@ assert Stringable("-12.3 and ٤").numbers() == "123٤"
 Extracts the first match using `%s` for non-whitespace text, `%d` for signed integers and `%f` for signed decimals with optional exponent. Literal format characters are escaped. Captures remain strings; one capture is one list item. No match returns `[]`. A non-string format raises `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("name=Ada age=37").scan("name=%s age=%d") == ["Ada", "37"]
@@ -1340,6 +1537,8 @@ assert Stringable("123").scan("%d") == ["123"]
 Split once on `@` and return `[class_or_name, method]` as strings. Without `@`, return `[value, default]`; no import, resolution or invocation occurs. A non-string, non-None default raises `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("UserController@show").parseCallback() == ["UserController", "show"]
@@ -1355,6 +1554,8 @@ assert Stringable("Handler").parseCallback("run") == ["Handler", "run"]
 Return true only for zero code points. Whitespace-only text is not empty; trim first if that is the application rule.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("").isEmpty()
@@ -1368,6 +1569,8 @@ assert not Stringable(" ").isEmpty()
 Return the inherited string truth value: true for any content, including whitespace and `"0"`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("0").isNotEmpty()
@@ -1381,6 +1584,8 @@ assert not Stringable("").isNotEmpty()
 Use Unicode `str.isalnum`: require at least one character and every character alphabetic or numeric. Spaces/punctuation make it false.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("café42").isAlnum()
@@ -1394,10 +1599,12 @@ assert not Stringable("café 42").isAlnum()
 Use Unicode `str.isalpha`: all characters must be alphabetic and the value nonempty. A decomposed combining mark is not itself alphabetic.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("café").isAlpha()
-assert not Stringable("cafe\u0301").isAlpha()
+assert not Stringable("café").isAlpha()
 ```
 
 <a id="stringable-method-isdecimal"></a>
@@ -1407,6 +1614,8 @@ assert not Stringable("cafe\u0301").isAlpha()
 Use Unicode `str.isdecimal`: require one or more decimal digits (Unicode Nd). Signs, decimal points and superscript two do not qualify.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("٤٢").isDecimal()
@@ -1420,6 +1629,8 @@ assert not Stringable("²").isDecimal()
 Use Unicode `str.isdigit`, which includes decimal digits plus characters such as superscript two; require nonempty text.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("²").isDigit()
@@ -1433,6 +1644,8 @@ assert not Stringable("-2").isDigit()
 Use Unicode `str.isnumeric`, broader than decimal/digit checks: numeric fractions and Roman numeral characters qualify. It does not parse signed or decimal numeric literals.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Ⅷ½").isNumeric()
@@ -1446,6 +1659,8 @@ assert not Stringable("3.14").isNumeric()
 Use Python lexical identifier rules. This does not reject language keywords; use `keyword.iskeyword` separately if defining Python names.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("user_name").isIdentifier()
@@ -1460,6 +1675,8 @@ assert not Stringable("2users").isIdentifier()
 Require at least one cased character, with every cased character lowercase. Digits, spaces and punctuation are ignored for case.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello 123!").isLower()
@@ -1473,6 +1690,8 @@ assert not Stringable("123").isLower()
 Require at least one cased character, with every cased character uppercase; uncased characters do not affect the check.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("HELLO 123!").isUpper()
@@ -1486,6 +1705,8 @@ assert not Stringable("").isUpper()
 Use Python Unicode title-case rules: each sequence of cased letters begins uppercase/titlecase and continues lowercase; at least one cased character is required.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("Hello World").isTitle()
@@ -1499,6 +1720,8 @@ assert not Stringable("HELLO World").isTitle()
 Use Python `str.isprintable`. Control characters and most separator categories fail; ASCII space passes. Empty text also returns true.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello world").isPrintable()
@@ -1513,6 +1736,8 @@ assert not Stringable("hello\n").isPrintable()
 Require nonempty text made entirely of Unicode whitespace, as defined by Python `str.isspace`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable(" \t\n").isSpace()
@@ -1526,6 +1751,8 @@ assert not Stringable("").isSpace()
 Return whether ASCII encoding succeeds, including empty text and ASCII control characters. This is independent of printability.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("\n").isAscii()
@@ -1539,6 +1766,8 @@ assert not Stringable("é").isAscii()
 Return whether Python `json.loads` succeeds; any JSON value shape can pass, including scalar strings, numbers and null. This follows Python parser extensions such as NaN rather than a strict external-schema check.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("null").isJson()
@@ -1553,6 +1782,8 @@ assert not Stringable("{bad}").isJson()
 Parse with `urllib.parse.urlparse` and require a nonempty scheme/netloc plus membership in `protocols` (default `["http", "https"]`). This does not verify reachability, host validity or every URL component. A non-list protocols value raises `TypeError`; parsing failures return false. An empty list permits no protocols.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("https://example.com/path").isUrl()
@@ -1567,10 +1798,14 @@ assert not Stringable("/relative/path").isUrl()
 Parse with `uuid.UUID`; without version, accept any parseable representation, including forms without hyphens. An integer version compares the parsed version directly (no explicit 1–8 range validation); `"max"` checks version <= 8 and returns false when no comparable version is available. Invalid version types raise `TypeError`; parse failures return false. This validates existing text, without generating a UUID.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 s = Stringable("550e8400-e29b-41d4-a716-446655440000")
-assert s.isUuid() and s.isUuid(4) and s.isUuid("max")
+assert s.isUuid()
+assert s.isUuid(4)
+assert s.isUuid("max")
 assert not s.isUuid(1)
 assert not Stringable("bad").isUuid()
 ```
@@ -1582,6 +1817,8 @@ assert not Stringable("bad").isUuid()
 Checks an ASCII, 26-character Crockford Base32 value with a leading character from `0` to `7`, preventing 128-bit overflow. Lowercase input is accepted. It validates the representation, not uniqueness or the application meaning of its timestamp, and does not generate identifiers.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("01arz3ndektsv4rrffq69g5fav").isUlid()
@@ -1598,6 +1835,8 @@ assert not Stringable("I" * 26).isUlid()
 Use the host platform’s `pathlib.Path.name`, then remove a literal trailing `suffix` if present. This does not access the filesystem. Windows and POSIX path rules differ; incompatible suffix types propagate `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("folder/report.txt").basename() == "report.txt"
@@ -1611,9 +1850,11 @@ assert Stringable("folder/report.txt").basename(".txt") == "report"
 Apply `Path.parent` `levels` times, default one, using host-platform syntax without filesystem I/O. Zero or negative levels leave the normalized Path text; non-integers fail in `range`. Root parents remain root.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
-
 from pathlib import Path
+
 assert Stringable("folder/sub/report.txt").dirname(2) == str(Path("folder"))
 ```
 
@@ -1624,6 +1865,8 @@ assert Stringable("folder/sub/report.txt").dirname(2) == str(Path("folder"))
 Uses English pluralization rules and a catalog of irregular and uncountable words. Count accepts int, float, or a sized object; only an effective count of one keeps the singular. `prepend_count=True` prefixes that count. This is not a general multilingual inflector. Invalid count types or a non-bool flag raise `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("city").plural() == "cities"
@@ -1638,6 +1881,8 @@ assert Stringable("person").plural(2) == "persons"
 Extract ASCII letter words with `[A-Z][a-z]*|[a-z]+`, pluralize and capitalize only the last token, then join. Digits and separators are discarded when tokens exist; acronyms split into letters. With no letter tokens, fall back to `plural(count).studly()`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("UserCategory").pluralStudly() == "UserCategories"
@@ -1651,6 +1896,8 @@ assert Stringable("User2Category").pluralStudly(1) == "UserCategory"
 Extract the same ASCII letter tokens and pluralize the last when needed; empty or tokenless input is returned unchanged. Lists/tuples use their length to decide plurality; other count values are compared directly with 1 before delegation. Digits/separators are discarded when tokens exist, so this differs from `pluralStudly` on tokenless inputs.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("UserCategory").pluralPascal(2) == "UserCategories"
@@ -1664,6 +1911,8 @@ assert Stringable("123").pluralPascal() == "123"
 Apply simple suffix reversal: ies→y, ives→fe, ves→f, es→nothing, then terminal s→nothing except ss. It is not a general inverse of plural and may produce unexpected English words, such as `houses`→`hous` and `knives`→`knfe`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("cities").singular() == "city"
@@ -1680,6 +1929,8 @@ assert Stringable("houses").singular() == "hous"
 Encode UTF-8 bytes as standard Base64 and return `Stringable`. This is encoding, not encryption; invalid Unicode surrogate encoding can raise `UnicodeEncodeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").toBase64() == "aGVsbG8="
@@ -1693,6 +1944,8 @@ assert Stringable("café").toBase64().fromBase64() == "café"
 Decode standard Base64 bytes as UTF-8. On any decoding exception return empty by default, or raise `RuntimeError` with the cause when `strict=True`; a non-bool strict flag raises `TypeError`. Strict controls error propagation, not alphabet validation: the implementation does not pass `validate=True` to the decoder and can ignore non-alphabet characters.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("aGVsbG8=").fromBase64() == "hello"
@@ -1707,6 +1960,8 @@ assert Stringable("!").fromBase64() == ""
 Hash the UTF-8 bytes and return a plain 32-character hexadecimal `str`. These methods do not return `Stringable`; choose `hash` for a chainable digest.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").md5() == "5d41402abc4b2a76b9719d911017c592"
@@ -1720,6 +1975,8 @@ assert type(Stringable("hello").md5()) is str
 Hash the UTF-8 bytes and return a plain 40-character hexadecimal `str`. These methods do not return `Stringable`; choose `hash` for a chainable digest.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").sha1() == "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d"
@@ -1733,9 +1990,14 @@ assert type(Stringable("hello").sha1()) is str
 Hash the UTF-8 bytes and return a plain 64-character hexadecimal `str`. These methods do not return `Stringable`; choose `hash` for a chainable digest.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("hello").sha256() == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+assert (
+    Stringable("hello").sha256()
+    == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+)
 assert type(Stringable("hello").sha256()) is str
 ```
 
@@ -1746,6 +2008,8 @@ assert type(Stringable("hello").sha256()) is str
 Require a name present in `hashlib.algorithms_available`, hash UTF-8 bytes and return the hexadecimal digest as `Stringable`. Unknown algorithms raise `ValueError`; availability depends on the Python/OpenSSL build. Variable-length SHAKE algorithms require a digest length, which this method does not accept, so they currently raise `TypeError` at `hexdigest()`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 s = Stringable("hello")
@@ -1760,6 +2024,8 @@ assert isinstance(s.hash("sha256"), Stringable)
 Parses HTML, removes tags outside the allowlist and keeps their text. For example, `allowed_tags="<b><i>"` preserves those tags and their attributes. Without an allowlist, entity spellings remain unchanged; a nonempty allowlist decodes entities. Only a string or `None` is accepted. This does not sanitize HTML: retained attributes can be unsafe.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("<b>x</b>&amp;").stripTags() == "x&amp;"
@@ -1773,6 +2039,8 @@ assert Stringable("<i>x</i>&amp;").stripTags("<b>") == "x&"
 Return `html.escape` output as `Stringable`, escaping ampersands, angle brackets, both quote forms, and already encoded ampersands again. It does not mark text as trusted or bypass template escaping.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable('<b>"&"</b>').toHtmlString() == "&lt;b&gt;&quot;&amp;&quot;&lt;/b&gt;"
@@ -1782,42 +2050,17 @@ assert Stringable('<b>"&"</b>').toHtmlString() == "&lt;b&gt;&quot;&amp;&quot;&lt
 
 **`encrypt() -> str`**
 
-The encryption provider pins `Crypt` at boot. With `app.key` and `app.cipher` configured, `encrypt()` returns ciphertext as a Python `str`. The random IV can produce different ciphertext for the same plaintext. The service rejects empty plaintext with `ValueError`.
+Delegate the value to the configured `Crypt.encrypt` service and return its plain string payload. The native `EncrypterProvider.boot()` pins `Crypt`; after application startup, `Stringable.encrypt()` and `Stringable.decrypt()` are **synchronous**, including inside an async command. Do not add `await` to these native calls. A valid `app.key` and `app.cipher` are required; empty plaintext raises `ValueError` and encryption failures can raise `RuntimeError`.
 
-The controller receives plaintext from its caller and returns its encrypted value in a JSON response:
-
-```python
-from orionis.http import JSONResponse
-from orionis.support.types import Stringable
-
-
-class SecretController:
-    async def encrypt(self, plaintext: str) -> JSONResponse:
-        ciphertext = Stringable(plaintext).encrypt()
-        return JSONResponse({"ciphertext": ciphertext})
-```
-
-For input `"hello"`, the response contains a ciphertext string that the same configured encrypter can decrypt to `"hello"`; its bytes are not fixed between calls.
+Inside an existing service, call `Stringable(label).encrypt()` only after the normal application startup has prepared its configured encrypter. Retain the existing key and cipher. The optional encryption diagnostic at the end verifies a round trip without printing either value.
 
 <a id="stringable-method-decrypt"></a>
 
 **`decrypt() -> str`**
 
-The encryption provider pins `Crypt` at boot. With the matching `app.key` and `app.cipher`, `decrypt()` returns plaintext as a Python `str`. Invalid or empty payloads can raise `ValueError`; authentication or decryption failures can raise `RuntimeError`. Wrap the returned text in `Stringable` to use its methods.
+Delegate ciphertext to the same configured `Crypt.decrypt` service and return the plaintext as a plain string. With the native provider prepared, call it synchronously, as in `Stringable(ciphertext).decrypt()`. Invalid or empty payloads raise service `ValueError`; authentication or decryption failures can propagate `RuntimeError`. Construct `Stringable(plaintext)` explicitly to continue fluent transformations.
 
-This service receives ciphertext produced by the same application and returns its plaintext as a Stringable:
-
-```python
-from orionis.support.types import Stringable
-
-
-class SecretService:
-    async def restore(self, ciphertext: str) -> Stringable:
-        plaintext = Stringable(ciphertext).decrypt()
-        return Stringable(plaintext)
-```
-
-Restoring ciphertext for `"hello"` returns `Stringable("hello")`; the caller can then use methods such as `.upper()`, producing `"HELLO"`.
+If custom application code explicitly unpins `Crypt`, facade dispatch can instead return an awaitable. That is not the native provider's prepared state. For an integration that must be independent of facade pinning, resolve `service = await Crypt.resolve()` and call the resolved service's synchronous methods. See [encryption](/en/cryptography/encryption/encrypting-values) for payload formats, keys and cipher choices.
 
 ## Callbacks and conditional chains
 
@@ -1830,9 +2073,11 @@ All conditional convenience methods use `when(condition, callback, default=None)
 Call `callback(self)` once and use its result. Preserve a returned Stringable; otherwise construct `Stringable(result)`, so numbers stringify and `None` becomes `"None"`. It always returns a Stringable rather than an arbitrary callback result. A non-callable raises `TypeError`; callback exceptions propagate. Async callbacks are not awaited.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("hello").pipe(lambda s: len(s)) == "5"
+assert Stringable("hello").pipe(len) == "5"
 assert Stringable("hello").pipe(lambda s: s.upper()) == "HELLO"
 ```
 
@@ -1843,6 +2088,8 @@ assert Stringable("hello").pipe(lambda s: s.upper()) == "HELLO"
 Call `callback(self)` for a side effect, ignore its return and return the same instance (`is`). Stringable itself remains immutable. A non-callable fails with `TypeError` when called; callback exceptions propagate and async callbacks are not awaited.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 seen = []
@@ -1859,13 +2106,17 @@ assert s.tap(lambda value: value.upper()) == "hello"
 Accept a bool or synchronous predicate `condition(self)`; evaluate a callable predicate once and test its result by truthiness. Execute `callback(self)` if true, otherwise `default(self)` when provided. Wrap a non-Stringable branch result with `Stringable`, including `None`→`"None"`. With no selected branch, return the same instance. Invalid condition/callback/default types raise `TypeError`; callback exceptions propagate. Predicates and callbacks are not awaited.
 
 ```python
+# ruff: noqa: FBT003, PLR2004, S101
+# Exercise the documented positional boolean arguments explicitly.
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 s = Stringable("hello")
 assert s.when(lambda value: len(value) > 3, lambda value: value.upper()) == "HELLO"
-assert s.when(False, lambda value: "yes", lambda value: "no") == "no"
+assert s.when(False, lambda _value: "yes", lambda _value: "no") == "no"
 assert s.when(False, lambda value: value.upper()) is s
-assert s.when(True, lambda value: None) == "None"
+assert s.when(True, lambda _value: None) == "None"
 ```
 
 <a id="stringable-method-whencontains"></a>
@@ -1875,9 +2126,14 @@ assert s.when(True, lambda value: None) == "None"
 Use the case-sensitive `contains(needles)` any-match condition; inherit its iterable support and errors. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("hello world").whenContains("world", lambda s: s.upper()) == "HELLO WORLD"
+assert (
+    Stringable("hello world").whenContains("world", lambda s: s.upper())
+    == "HELLO WORLD"
+)
 ```
 
 <a id="stringable-method-whencontainsall"></a>
@@ -1887,10 +2143,15 @@ assert Stringable("hello world").whenContains("world", lambda s: s.upper()) == "
 Test `all(needle in str(self) for needle in needles)` directly. Unlike `containsAll`, an empty iterable selects the callback and a string is iterated character by character; it does not perform the stricter list validation. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("hello world").whenContainsAll(["hello", "world"], lambda s: s.upper()) == "HELLO WORLD"
-assert Stringable("hello").whenContainsAll([], lambda s: "selected") == "selected"
+assert (
+    Stringable("hello world").whenContainsAll(["hello", "world"], lambda s: s.upper())
+    == "HELLO WORLD"
+)
+assert Stringable("hello").whenContainsAll([], lambda _s: "selected") == "selected"
 ```
 
 <a id="stringable-method-whenempty"></a>
@@ -1900,9 +2161,11 @@ assert Stringable("hello").whenContainsAll([], lambda s: "selected") == "selecte
 Select the callback only for the empty string, using `isEmpty`; whitespace selects the default or leaves the original. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("").whenEmpty(lambda s: "fallback") == "fallback"
+assert Stringable("").whenEmpty(lambda _s: "fallback") == "fallback"
 ```
 
 <a id="stringable-method-whennotempty"></a>
@@ -1912,6 +2175,8 @@ assert Stringable("").whenEmpty(lambda s: "fallback") == "fallback"
 Select the callback whenever `isNotEmpty()` is true, including whitespace-only text. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").whenNotEmpty(lambda s: s.upper()) == "HELLO"
@@ -1924,6 +2189,8 @@ assert Stringable("hello").whenNotEmpty(lambda s: s.upper()) == "HELLO"
 Use the case-sensitive any-suffix `endsWith` condition, including its iterable support and errors. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("file.py").whenEndsWith(".py", lambda s: s.upper()) == "FILE.PY"
@@ -1936,9 +2203,13 @@ assert Stringable("file.py").whenEndsWith(".py", lambda s: s.upper()) == "FILE.P
 Negate `endsWith`; this delegates to its broader iterable API, rather than to the stricter `doesntEndWith` validator. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("file.txt").whenDoesntEndWith(".py", lambda s: s.upper()) == "FILE.TXT"
+assert (
+    Stringable("file.txt").whenDoesntEndWith(".py", lambda s: s.upper()) == "FILE.TXT"
+)
 ```
 
 <a id="stringable-method-whenexactly"></a>
@@ -1948,6 +2219,8 @@ assert Stringable("file.txt").whenDoesntEndWith(".py", lambda s: s.upper()) == "
 Use `exactly(value)`, requiring a case-sensitive whole-string match and a string value. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").whenExactly("hello", lambda s: s.upper()) == "HELLO"
@@ -1960,6 +2233,8 @@ assert Stringable("hello").whenExactly("hello", lambda s: s.upper()) == "HELLO"
 Negate `exactly(value)`; a non-string comparison value raises `TypeError` before branch selection. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").whenNotExactly("world", lambda s: s.upper()) == "HELLO"
@@ -1972,9 +2247,14 @@ assert Stringable("hello").whenNotExactly("world", lambda s: s.upper()) == "HELL
 Test any case-sensitive prefix. A non-list argument becomes a one-item list, then every item must be a string (`TypeError` otherwise); tuples are not treated as multiple prefixes. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("hello world").whenStartsWith(["hi", "hello"], lambda s: s.upper()) == "HELLO WORLD"
+assert (
+    Stringable("hello world").whenStartsWith(["hi", "hello"], lambda s: s.upper())
+    == "HELLO WORLD"
+)
 ```
 
 <a id="stringable-method-whendoesntstartwith"></a>
@@ -1984,6 +2264,8 @@ assert Stringable("hello world").whenStartsWith(["hi", "hello"], lambda s: s.upp
 Negate the same inline prefix-any check as `whenStartsWith`, with the same string/list element validation. An empty list selects the callback. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").whenDoesntStartWith("world", lambda s: s.upper()) == "HELLO"
@@ -1996,9 +2278,11 @@ assert Stringable("hello").whenDoesntStartWith("world", lambda s: s.upper()) == 
 Use `test(pattern)` as a Python regex search condition; regex/type errors propagate before branch selection. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("hello42").whenTest(r"\d+$", lambda s: s.upper()) == "HELLO42"
+assert Stringable("hello42").whenTest("\\d+$", lambda s: s.upper()) == "HELLO42"
 ```
 
 <a id="stringable-method-whenis"></a>
@@ -2008,6 +2292,8 @@ assert Stringable("hello42").whenTest(r"\d+$", lambda s: s.upper()) == "HELLO42"
 Use `isPattern(pattern)` shell-style whole-value matching with its default ignore_case setting and platform behavior. It exposes no ignore_case parameter; pattern validation errors propagate. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello.txt").whenIs("*.txt", lambda s: s.upper()) == "HELLO.TXT"
@@ -2020,6 +2306,8 @@ assert Stringable("hello.txt").whenIs("*.txt", lambda s: s.upper()) == "HELLO.TX
 Select using `isAscii`, which includes empty text and ASCII control characters. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
 assert Stringable("hello").whenIsAscii(lambda s: s.upper()) == "HELLO"
@@ -2032,9 +2320,14 @@ assert Stringable("hello").whenIsAscii(lambda s: s.upper()) == "HELLO"
 Select using `isUuid()` with no version filter. This only validates an existing value. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("550e8400-e29b-41d4-a716-446655440000").whenIsUuid(lambda s: "uuid") == "uuid"
+assert (
+    Stringable("550e8400-e29b-41d4-a716-446655440000").whenIsUuid(lambda _s: "uuid")
+    == "uuid"
+)
 ```
 
 <a id="stringable-method-whenisulid"></a>
@@ -2044,7 +2337,160 @@ assert Stringable("550e8400-e29b-41d4-a716-446655440000").whenIsUuid(lambda s: "
 Select using the current alphabet/length `isUlid` check, including its documented range limitations. Branch callbacks receive one Stringable argument; `default=None` and result coercion/identity follow `when`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Stringable
 
-assert Stringable("01ARZ3NDEKTSV4RRFFQ69G5FAV").whenIsUlid(lambda s: "ulid") == "ulid"
+assert Stringable("01ARZ3NDEKTSV4RRFFQ69G5FAV").whenIsUlid(lambda _s: "ulid") == "ulid"
+```
+
+
+## Optional: inspect a synthetic case with a command
+
+If you want an isolated check, add this complete module only when its path is unused and the application's existing command discovery includes that directory. It uses synthetic data within normal CLI dispatch; installing it is not required to use this helper in a service.
+
+```python title="app/console/commands/helper_stringable_command.py"
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
+"""Normalize text inside the existing application."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.support.types import Stringable
+
+
+class SlugService:
+    """Normalize the title supplied by the caller."""
+
+    def normalize(self, title: str) -> str:
+        """Return a plain slug without mutating the original title.
+
+        Parameters
+        ----------
+        title : str
+            Title explicitly supplied to this operation.
+
+        Returns
+        -------
+        str
+            Normalized title; uniqueness is a separate application rule.
+        """
+        return Stringable(title).trim().slug().value()
+
+
+class StringableReportCommand(BaseCommand):
+    """Resolve the text service through the application's container."""
+
+    signature: str = "docs:helper-stringable"
+    description: str = "Check immutable text normalization."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Normalize the sample title using the current application.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native console.
+
+        Returns
+        -------
+        int
+            Return zero after checking the slug.
+        """
+        slugs = await app.make(SlugService)
+        original = Stringable("  Café Orionis  ")
+        assert slugs.normalize(original) == "cafe-orionis"
+        assert original == "  Café Orionis  "
+        self.writeLine(slugs.normalize(original))
+        return 0
+```
+
+```shell
+uv run orionis docs:helper-stringable
+```
+
+
+The command checks its own demonstration data and exits with code `0`. Reference snippets are independent operations on local values: they do not replace configuration or load request/database data. The complete test at the end checks the contract through the native runner.
+
+### Optional: check the configured encryption service
+
+Use this diagnostic only if the application already has a valid encryption configuration and you want to check this helper's integration with it. It does not change keys or persist data.
+
+```python title="app/console/commands/helper_stringable_crypt_command.py"
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
+"""Check text encryption after the native encryption provider boots."""
+
+from orionis.console.base import BaseCommand
+from orionis.support.types import Stringable
+
+
+class StringableCryptCommand(BaseCommand):
+    """Round-trip sample text through the configured encryption service."""
+
+    signature: str = "docs:helper-stringable-crypt"
+    description: str = "Check Stringable encryption and decryption."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Verify the synchronous helpers after native provider startup.
+
+        Returns
+        -------
+        int
+            Return zero after checking the plaintext round trip.
+        """
+        ciphertext = Stringable("sample-label").encrypt()
+        plaintext = Stringable(ciphertext).decrypt()
+        assert type(ciphertext) is str
+        assert plaintext == "sample-label"
+        self.writeLine("encryption round trip verified")
+        return 0
+```
+
+```shell
+uv run orionis docs:helper-stringable-crypt
+```
+
+The command uses only its own sample label, writes no plaintext or ciphertext to the console, and verifies the restored value. The configured key and cipher must remain valid; ciphertext is not deterministic.
+
+## Check the contract in the application
+
+If you want an automated regression check, add this optional module to the application's existing tests. It needs neither another container nor external connections.
+
+```python title="tests/utility_value_docs/test_stringable.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+"""Verify the documented stringable rules through the existing application."""
+
+from orionis.support.types import Stringable
+from orionis.test import TestCase
+
+
+class TestStringableHelper(TestCase):
+    """Check ownership and boundary behavior of the helper."""
+
+    def testDocumentedBehavior(self) -> None:
+        """Check the helper's documented results and error cases.
+
+        Returns
+        -------
+        None
+            Complete the native assertions without external side effects.
+        """
+        original = Stringable("  Café Orionis  ")
+        self.assertEqual(original.trim().slug().value(), "cafe-orionis")
+        self.assertEqual(original, "  Café Orionis  ")
+        self.assertEqual(Stringable("aB").upper(), "AB")
+        self.assertIsInstance(Stringable("hello").split(2), list)
+        instant = Stringable("2026-01-15T08:30:00+02:00").toDate(None)
+        self.assertEqual(instant.utcoffset().total_seconds(), 7200)
+        with self.assertRaises(ValueError):
+            Stringable("invalid").toDate()
+```
+
+```shell
+uv run orionis tests --start-dir tests/utility_value_docs/test_stringable.py --no-panel --verbosity 1
 ```

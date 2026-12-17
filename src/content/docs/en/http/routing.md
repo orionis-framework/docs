@@ -14,7 +14,7 @@ In `bootstrap/app.py`, the `api` and `web` arguments of `app.withRouting(...)` i
 | Context | Automatic behavior | Typical use |
 | --- | --- | --- |
 | WEB, stateful | Starts the session, applies CSRF and resolves the session identity, in that order. | Navigation and forms that need continuity between requests through a session cookie. |
-| API, without automatic session state | Resolves identity through a Bearer token; does not include automatic session or CSRF layers. | Clients that send the required credentials with each request. |
+| API, without automatic session state | Resolves Bearer identity through `auth.api_guard` or the route's selected `token` or `jwt` guard, without automatic session or CSRF layers. | Clients that send the required credentials with each request. |
 
 Separating them avoids loading browser session processing for endpoints that do not need it, while retaining it for forms and pages that do. Stateless does not mean an API cannot store data in a database: it describes its HTTP session processing.
 
@@ -39,7 +39,7 @@ flowchart TD
     end
     L --> R["Resolve route and create Request"]
     subgraph api["API context"]
-        T["ResolveTokenIdentityMiddleware"]
+        T["Bearer identity: token or JWT"]
     end
     R --> T
     T --> E["Explicit middleware: application, groups and route"]
@@ -48,7 +48,7 @@ flowchart TD
     U --> O["CORSMiddleware.after and send"]
 ```
 
-API resolves identity through a Bearer token and allows guests; it does not start a session or add the WEB CSRF check. Shared security, CORS and rate limiting checks also apply to API according to their configuration.
+API selects `ResolveTokenIdentityMiddleware` or `ResolveJwtIdentityMiddleware` through its guard and permits guests. Shared security, CORS and rate limiting apply according to their configuration. JWT is optional and requires its extra and settings before use.
 
 ### Automatic WEB layers
 
@@ -97,10 +97,17 @@ from orionis.support.facades import Route
 This complete example can go in the file registered as API:
 
 ```python
-from orionis.http import response
+from orionis.http import JSONResponse, response
 from orionis.support.facades import Route
 
-async def list_products():
+async def list_products() -> JSONResponse:
+    """Return the example product collection.
+
+    Returns
+    -------
+    JSONResponse
+        Response containing the product collection.
+    """
     return response.json({"products": []})
 
 Route.get("/products", list_products).name("products.index")
@@ -108,11 +115,11 @@ Route.get("/products", list_products).name("products.index")
 
 `GET /products` returns `{"products": []}`. The declaration registers the handler; the function executes when a matching request arrives.
 
-HTTP registration methods accept `path` and `action`. An action can be a synchronous or asynchronous Python function, a class with `__call__`, or a `[ProductController, "show"]` pair referencing an imported controller. Keep functions and classes in importable modules. If you omit `action`, complete the route with `.action(ProductController, "show")` before exporting or compiling routes. Controller implementation is covered in [Controllers](/en/http/controllers).
+HTTP registration methods accept `path` and `action`. An action can be a synchronous or asynchronous Python function, a class with `__call__`, or a `[ProductController, "show"]` pair referencing an imported controller. Keep functions and classes in importable modules. The parser accepts non-lambda Python functions, concrete invokable classes and two-element class/method lists or tuples. Callable instances, bound methods, builtins and locally defined handlers are unsupported. If you omit `action`, complete the route with `.action(ProductController, "show")` before exporting or compiling routes. Controller implementation is covered in [Controllers](/en/http/controllers).
 
 ### Routes to controller methods
 
-The function and controller examples are alternatives: register only one action for each HTTP method and path combination. When trying this variant, replace any equivalent declarations you already have.
+The function and controller examples are alternatives for the same sample method/path. Select one when integrating the action, or use another free path and name; retain unrelated application routes and their policies.
 
 Save this controller in `app/http/controllers/product_controller.py`:
 
@@ -121,10 +128,31 @@ from orionis.http import JSONResponse, response
 from orionis.http.base import BaseController
 
 class ProductController(BaseController):
+    """Handle product read endpoints."""
+
     async def index(self) -> JSONResponse:
+        """Return the example product collection.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the collection.
+        """
         return response.json({"products": []})
 
     async def show(self, product_id: int) -> JSONResponse:
+        """Return the requested product identifier.
+
+        Parameters
+        ----------
+        product_id : int
+            Identifier converted from the route path.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the identifier.
+        """
         return response.json({"id": product_id})
 ```
 
@@ -151,7 +179,21 @@ from orionis.http import JSONResponse, response
 from orionis.http.base import BaseController
 
 class ShowProductController(BaseController):
+    """Handle a single product read operation."""
+
     async def __call__(self, product_id: int) -> JSONResponse:
+        """Return the requested product identifier.
+
+        Parameters
+        ----------
+        product_id : int
+            Identifier converted from the route path.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the identifier.
+        """
         return response.json({"id": product_id})
 ```
 
@@ -215,10 +257,22 @@ Write parameters as `{name:type}`. Only these four types are registered natively
 The placeholder determines conversion. A handler annotation does not, by itself, change a route's pattern.
 
 ```python
-from orionis.http import response
+from orionis.http import JSONResponse, response
 from orionis.support.facades import Route
 
-async def show_product(product_id: int):
+async def show_product(product_id: int) -> JSONResponse:
+    """Return the product selected by the route.
+
+    Parameters
+    ----------
+    product_id : int
+        Identifier converted from the URL.
+
+    Returns
+    -------
+    JSONResponse
+        Response containing the identifier.
+    """
     return response.json({"id": product_id})
 
 Route.get("/products/{product_id:int}", show_product)
@@ -276,7 +330,8 @@ These `group()` options are passed by name:
 | `prefix` | `str \| None` | `None` | Prepend a path to every descendant. Surrounding whitespace and slashes are normalized; `None`, `""` or `"/"` add no segments. |
 | `middleware` | `MiddlewareInput \| None` | `None` | Add middleware classes before those of inner groups and routes. |
 | `without_middleware` | `MiddlewareInput \| None` | `None` | Exclude classes from the final set of explicit middleware. Exclusions accumulate. |
-| `routes` | `Sequence[FluentRoute \| RouteGroup] \| None` | `None` in the signature | Group members. You must supply a nonempty sequence of routes or groups; omitting it or passing `[]` causes an error. |
+| `routes` | `Sequence[FluentRoute \| RouteGroup] \| None` | `None` in the signature | Group members. Supply a nonempty sequence of routes or groups. |
+| `public` | `bool \| None` | `None` | Pass a public or normal context profile to descendants unless they explicitly choose their own. |
 
 For `routes`, use a list or tuple of results from `Route.get(...)`, other HTTP methods or `Route.group(...)`. It does not accept generators, sets, strings or functions that declare routes. Do not reuse the same route instance in different branches expecting copies: groups modify that route, and repeating a member within a group is rejected.
 
@@ -285,6 +340,55 @@ For `routes`, use a list or tuple of results from `Route.get(...)`, other HTTP m
 ### Middleware inheritance
 
 The explicit middleware order is: **application → outer group → inner group → route**. The compiler removes duplicates and applies exclusions by exact class; a parent's exclusion also affects its descendants. These exclusions do not remove the internal session, CSRF or identity layers.
+
+### Public route profiles
+
+Use `.public()` for an HTTP endpoint that works without the automatic session, CSRF and identity layers. This profile retains applicable kernel policies and all explicitly configured middleware. Choose it for endpoints that use independent credentials or require no identity. Cookie-authenticated endpoints need their web session and CSRF context.
+
+The `public=True` group option passes this choice to descendants. An explicit route-level `.public(enabled=False)` restores its normal web or API context. An explicit inner-group choice takes precedence over an ancestor's choice. This example reuses `ProductController` from the earlier section in an API route file.
+
+```python
+from app.http.controllers.product_controller import ProductController
+from orionis.support.facades import Route
+
+Route.group(
+    prefix="/catalog",
+    public=True,
+    routes=[
+        Route.get("/products", [ProductController, "index"]),
+        Route.get("/account", [ProductController, "index"]).public(enabled=False),
+    ],
+)
+```
+
+`/catalog/products` skips automatic identity resolution. `/catalog/account` retains the API identity resolver, which still accepts guests until authentication middleware requires credentials. A public route with explicit authentication middleware can still reject a request.
+
+### Selecting the API bearer guard
+
+Normal API routes inherit `auth.api_guard`, initially `token`. `.authGuard("token")` or `.authGuard("jwt")` selects the resolver for an individual API route. Add the corresponding authentication middleware when an identity is required.
+
+The following example requires JWT to be enabled and configured first, including the optional `orionis[jwt]` extra and signing settings. Place it in a registered API file.
+
+```python
+from app.http.controllers.product_controller import ProductController
+from orionis.auth.middleware import AuthenticateJwtMiddleware, AuthenticateTokenMiddleware
+from orionis.support.facades import Route
+
+Route.get("/private/products", [ProductController, "index"]).authGuard("token").middleware(
+    AuthenticateTokenMiddleware,
+)
+Route.get("/jwt/products", [ProductController, "index"]).authGuard("jwt").middleware(
+    AuthenticateJwtMiddleware,
+)
+```
+
+The selected guard applies to non-public HTTP API routes. Keep its explicit identity middleware consistent with that selection. The HTTP kernel validates the configuration during startup and rejects a required JWT pipeline while `auth.jwt.enabled` is false. Review [Authentication configuration](/en/authentication/configuration-and-guards) before enabling these routes.
+
+### Other registration helpers
+
+`Route.view(path, template)` declares a GET route that renders a template through the view engine. `Route.auth(...)` registers the built-in web authentication routes and accepts login, registration and password-recovery controller overrides. Call the authentication helper once from a registered web route file. See [Views](/en/views) and [Authentication](/en/authentication).
+
+`Route.websocket(...)` and `Route.hub(...)` use their own dispatch table and connection middleware. Their signatures and lifecycle are covered by [WebSockets](/en/realtime/websocket) and [Realtime](/en/realtime).
 
 ## Fallback for missing routes
 
@@ -295,6 +399,13 @@ from orionis.http import Response, response
 from orionis.support.facades import Route
 
 async def not_found() -> Response:
+    """Return the API's missing-endpoint response.
+
+    Returns
+    -------
+    Response
+        JSON response with HTTP status 404.
+    """
     return response.json({"message": "Endpoint not found"}, status_code=404)
 
 Route.fallback(not_found)
@@ -310,19 +421,13 @@ The fallback is not a general exception handler and does not handle an incorrect
 
 ## Listing registered routes
 
-From the project root, with its Python environment active, use either of these alternatives:
+From the application root, inspect the registered routes with the project's CLI.
 
 ```bash
-python -B reactor route:list
+uv run orionis route:list
 ```
 
-Or the framework's direct command installed in that environment:
-
-```bash
-orionis route:list
-```
-
-Both list registered HTTP and WebSocket routes in URI order and report the total. The `Method` column shows an HTTP verb or `WEBSOCKET`. The remaining columns are `URI`, `Name`, `Action` and `Middleware`. Use it to check prefixes, parameters, actions and middleware inherited from groups.
+The table shows HTTP and WebSocket declarations sorted by URI and their total. Its columns include `Method`, `URI`, `Name`, `Action` and `Middleware`. Inspect prefixes, converted parameters, handlers and inherited middleware. For further CLI options, use `uv run orionis route:list --help`.
 
 :::note
 The `Middleware` column shows explicit application, group and route middleware. The automatic API and WEB layers shown in the diagrams do not appear in this column.
@@ -337,3 +442,5 @@ Static routes are checked before dynamic routes. Dynamic routes are sorted by se
 Duplicate method/path declarations, structurally equivalent dynamic patterns and incompatible route names cause compilation errors. A group does not provide numeric priority or change its members' API/WEB context.
 
 After adding or changing declarations, restart the process and check cache invalidation if the application uses compiled routes. See [Directories and bootstrap caching](/en/application/paths-and-caching).
+
+Route declarations normalize surrounding whitespace, repeated slashes and a trailing slash. Incoming paths receive leading/trailing-slash normalization. Keep literal URL casing consistent. The packaged GET routes `/favicon.ico`, `/robots.txt` and `/sitemap.xml` can be replaced by explicit registrations at the same paths.

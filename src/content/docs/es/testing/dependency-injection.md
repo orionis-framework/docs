@@ -5,120 +5,352 @@ editUrl: true
 lastUpdated: false
 ---
 
+Empieza en la raíz de tu **aplicación Orionis existente**, con su entorno y bootstrap habituales. Los ejemplos agregan un servicio y tres archivos de prueba; no crean otra aplicación ni cambian proveedores, conexiones o configuración. Utiliza nombres distintos si alguno de estos archivos ya existe.
+
 ## Inyección de dependencias
 
-Orionis envuelve el método de prueba seleccionado y lo llama con `Application.invoke()`. Sus parámetros anotados reciben servicios registrados o clases que el contenedor puede construir. Funciona en métodos síncronos y asíncronos; no implica que un método síncrono pueda utilizar servicios asíncronos sin `await`.
+Un parámetro como `calculator: PriceCalculator` solicita un servicio al contenedor de la aplicación. Orionis envuelve **el método de prueba seleccionado** y lo ejecuta mediante `Application.invoke()`. Esto funciona para métodos síncronos y asíncronos; la inyección no convierte una operación asíncrona en síncrona.
 
-Este ejemplo es autocontenido: la prueba recibe `PriceCalculator`, cuyo constructor recibe otra dependencia resoluble:
+### Agregar el servicio que se va a probar
 
-```python
+Crea `app/services/testing_prices.py` dentro de la aplicación:
+
+```python title="app/services/testing_prices.py"
+"""Calculate example prices with an injectable tax policy."""
+
 from decimal import Decimal
-
-from orionis.test import TestCase
 
 
 class TaxPolicy:
+    """Provide the example application's standard tax rate."""
+
     def rate(self) -> Decimal:
+        """
+        Return the standard tax rate.
+
+        Returns
+        -------
+        Decimal
+            Rate applied to the net price.
+        """
         return Decimal("0.20")
 
 
 class PriceCalculator:
+    """Calculate final prices using the supplied tax policy."""
+
     def __init__(self, policy: TaxPolicy) -> None:
+        """
+        Store the tax policy used for calculations.
+
+        Parameters
+        ----------
+        policy : TaxPolicy
+            Policy resolved by the application container.
+
+        Returns
+        -------
+        None
+            Keep the policy for later calculations.
+        """
         self.policy = policy
 
     def total(self, net: Decimal) -> Decimal:
-        return net * (Decimal("1") + self.policy.rate())
+        """
+        Add tax to a nonnegative net price.
 
+        Parameters
+        ----------
+        net : Decimal
+            Price before tax.
 
-class TestPrices(TestCase):
-    def testTaxIncluded(self, calculator: PriceCalculator) -> None:
-        self.assertEqual(calculator.total(Decimal("10")), Decimal("12.00"))
+        Returns
+        -------
+        Decimal
+            Final price rounded to two decimal places.
+
+        Raises
+        ------
+        ValueError
+            If the supplied price is negative.
+        """
+        if net < 0:
+            message = "Price cannot be negative."
+            raise ValueError(message)
+        return (net * (Decimal(1) + self.policy.rate())).quantize(
+            Decimal("0.01"),
+        )
 ```
 
-Para contratos abstractos, registra su implementación en un [proveedor del contenedor](/es/application/container/providers). También puedes recibir `IApplication` y acceder a `app.config(...)`, `await app.make(...)` o `await app.invoke(...)`. Los helpers llamados directamente por tu código reciben los argumentos que tú les pases; no se inyectan por el mero hecho de pertenecer al caso.
+La regla aplica un impuesto de ejemplo del 20 %, devuelve dos decimales y rechaza precios negativos. `PriceCalculator` recibe `TaxPolicy` en su constructor. Son clases concretas que el contenedor puede construir sin un registro adicional. Para un contrato abstracto debes registrar una implementación en el [proveedor correspondiente](/es/application/container/providers) y conservar ese registro en el bootstrap existente.
 
-### Resolver servicios scoped
+### Recibir el servicio en el método de prueba
 
-El runner no crea un scope del contenedor por cada método. Un loop aislado tampoco vacía singletons, cachés ni bases de datos. Para probar la vida de un servicio scoped, abre el ámbito antes de resolverlo:
+Guarda el siguiente módulo en `tests/testing_docs/test_dependency_injection.py`:
 
-```python
+```python title="tests/testing_docs/test_dependency_injection.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+"""Verify services resolved by the existing application's test runner."""
+
+from decimal import Decimal
+
 from orionis.foundation.contracts.application import IApplication
 from orionis.test import TestCase
 
-
-class TestScopeState:
-    def __init__(self) -> None:
-        self.values: list[str] = []
+from app.services.testing_prices import PriceCalculator
 
 
-class TestScopedServices(TestCase):
-    async def testFreshState(self, app: IApplication) -> None:
-        app.scoped(None, TestScopeState, override=True)
+class TestPriceDependencies(TestCase):
+    """Exercise constructor and test-method injection."""
 
-        async with app.beginScope():
-            first = await app.make(TestScopeState)
-            first.values.append("created")
-            self.assertIs(await app.make(TestScopeState), first)
+    def testConstructorInjection(self, calculator: PriceCalculator) -> None:
+        """
+        Resolve the calculator and its constructor dependency.
 
-        async with app.beginScope():
-            second = await app.make(TestScopeState)
-            self.assertIsNot(first, second)
-            self.assertEqual(second.values, [])
+        Parameters
+        ----------
+        calculator : PriceCalculator
+            Calculator constructed by the current application.
+
+        Returns
+        -------
+        None
+            Assert the price produced by the standard policy.
+        """
+        self.assertEqual(calculator.total(Decimal(10)), Decimal("12.00"))
+
+    async def testApplicationResolution(self, app: IApplication) -> None:
+        """
+        Resolve a service explicitly inside an asynchronous test.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the test runner.
+
+        Returns
+        -------
+        None
+            Assert successful calculation and invalid-input rejection.
+        """
+        calculator = await app.make(PriceCalculator)
+        self.assertEqual(calculator.total(Decimal(10)), Decimal("12.00"))
+        with self.assertRaisesRegex(ValueError, "cannot be negative"):
+            calculator.total(Decimal(-1))
 ```
 
-El ejemplo registra una clase exclusiva de la prueba. En una aplicación normalmente el binding vive en un proveedor. No solicites `state: TestScopeState` como parámetro del método antes de abrir el ámbito: la inyección ocurre antes de entrar en su cuerpo. Al salir se elimina el estado del scope; los recursos que la instancia haya abierto siguen necesitando su cierre explícito.
+Ejecuta desde la raíz de la misma aplicación:
 
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_dependency_injection.py --no-panel --verbosity 1
+```
+
+Se ejecutan **dos métodos**. En el primero el runner resuelve el calculador y, recursivamente, su política. En el segundo inyecta `IApplication` y el propio método espera `app.make(...)`. No necesitas crear `Application`, arrancarla manualmente ni llamar a `asyncio.run()`.
+
+Mantén los tipos inyectables importados y disponibles en tiempo de ejecución; no los ocultes bajo `TYPE_CHECKING`. Usa una anotación directa de clase para la resolución automática. Uniones y metadatos de `Annotated` no seleccionan implementaciones. Los datos de negocio, como el precio, se pasan explícitamente. Para un alias utiliza `await app.make("alias-registrado")` y entrega el resultado a tu colaborador.
+
+El contrato que registra el bootstrap para la aplicación es `IApplication`; no asumas que también registra `IContainer`. El objeto `app` ya expone los métodos públicos del contenedor. Las [reglas de invocación](/es/application/container/bindings-and-invocation) explican cómo se resuelven anotaciones, valores explícitos y parámetros con valores predeterminados.
+
+### Resolver servicios scoped
+
+El runner no abre un scope nuevo por cada método. Si tu servicio se registra con `app.scoped(...)`, entra primero en `async with app.beginScope()` y resuélvelo dentro. No lo solicites como parámetro del método que todavía debe abrir su ámbito: la inyección ocurre antes de entrar en el cuerpo.
+
+También puedes sustituir un colaborador **solo dentro de un scope**. El siguiente archivo utiliza las clases concretas anteriores sin registrar ni reemplazar bindings globales. Guarda `tests/testing_docs/test_scoped_dependencies.py`:
+
+```python title="tests/testing_docs/test_scoped_dependencies.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Replace a collaborator within an explicitly owned test scope."""
+
+from decimal import Decimal
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+from app.services.testing_prices import PriceCalculator, TaxPolicy
+
+
+class NoTaxPolicy(TaxPolicy):
+    """Supply a deterministic tax-free policy for this test."""
+
+    def rate(self) -> Decimal:
+        """
+        Return a zero tax rate.
+
+        Returns
+        -------
+        Decimal
+            Rate used only inside the test scope.
+        """
+        return Decimal(0)
+
+
+class TestScopedDependencies(TestCase):
+    """Verify scoped replacement without changing global registrations."""
+
+    async def testLocalReplacement(self, app: IApplication) -> None:
+        """
+        Resolve a temporary collaborator only within its scope.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application that owns the service container.
+
+        Returns
+        -------
+        None
+            Assert replacement, scope restoration and original behavior.
+        """
+        original_scope = app.getCurrentScope()
+        standard = await app.make(PriceCalculator)
+        self.assertEqual(standard.total(Decimal(10)), Decimal("12.00"))
+
+        async with app.beginScope():
+            policy = NoTaxPolicy()
+            app.instance(TaxPolicy, policy)
+            local = await app.make(PriceCalculator)
+            self.assertIs(await app.make(TaxPolicy), policy)
+            self.assertIs(local.policy, policy)
+            self.assertEqual(local.total(Decimal(10)), Decimal("10.00"))
+
+        self.assertIs(app.getCurrentScope(), original_scope)
+        restored = await app.make(PriceCalculator)
+        self.assertEqual(restored.total(Decimal(10)), Decimal("12.00"))
+```
+
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_scoped_dependencies.py --no-panel --verbosity 1
+```
+
+Se ejecuta **un método**. `app.instance(TaxPolicy, policy)` escribe en el scope activo; el calculador resuelto después recibe esa instancia. Al salir se restaura el scope anterior y la resolución vuelve a la política estándar. No hace falta `override=True` porque este scope nuevo todavía no contiene una entrada para `TaxPolicy`.
+
+Este patrón no sustituye dependencias ya guardadas dentro de un singleton construido antes del bloque. Resuelve al consumidor dentro del scope y elige una vida compatible con la de sus colaboradores. `transient(...)`, `singleton(...)` y `scoped(...)` modifican registros globales incluso dentro de un scope; utilizarlos con `override=True` no es una sustitución local que se revierta al salir.
+
+Salir del scope elimina sus referencias, pero no cierra automáticamente archivos, conexiones ni clientes que almacenes allí. Mantén su limpieza explícita y termina las tareas hijas antes de cerrar el ámbito. Consulta [scopes y concurrencia](/es/application/container/scopes-and-concurrency).
 
 ## Resolver dependencias desde los hooks y helpers
 
-Los hooks no aceptan parámetros de servicios. Cuando necesites la aplicación desde `asyncSetUp`, resuelve explícitamente su fachada y guarda los recursos de esa prueba. Este módulo es completo:
+`setUp`, `asyncSetUp`, `tearDown`, `asyncTearDown` y sus variantes de clase conservan las firmas de `unittest`: **no reciben parámetros de servicios**. El loader también construye el propio `TestCase`; no agregues dependencias a su constructor.
 
-```python
+En `asyncSetUp` puedes recuperar la aplicación existente con `await Application.resolve()` y luego llamar a `await app.make(...)`. Registra la limpieza en cuanto adquieras un recurso. Este módulo resuelve la aplicación desde un hook, invoca un helper con inyección y utiliza un directorio temporal exclusivo. Guarda `tests/testing_docs/test_dependency_fixtures.py`:
+
+```python title="tests/testing_docs/test_dependency_fixtures.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Resolve application services from hooks and clean owned files."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from orionis.foundation.contracts.application import IApplication
 from orionis.support.facades import Application
 from orionis.test import TestCase
 
 
-class TestConfiguration(TestCase):
+class TestDependencyFixtures(TestCase):
+    """Keep fixture acquisition and cleanup local to each test."""
+
     async def asyncSetUp(self) -> None:
-        self.app = await Application.resolve()
+        """
+        Resolve the existing application and allocate a temporary directory.
 
-    async def _readName(self, app: IApplication) -> str:
-        return app.config("app.name")
+        Returns
+        -------
+        None
+            Register directory cleanup before preparing further resources.
+        """
+        self.app: IApplication = await Application.resolve()
+        directory = TemporaryDirectory(prefix="orionis-test-di-")
+        self.addCleanup(directory.cleanup)
+        self.report = Path(directory.name) / "report.txt"
 
-    async def testName(self) -> None:
+    def _readName(self, app: IApplication) -> str:
+        """
+        Read the current application's configured display name.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application explicitly supplied or resolved by invocation.
+
+        Returns
+        -------
+        str
+            Display name represented as text.
+        """
+        return str(app.config("app.name"))
+
+    async def testHelperInvocation(self, app: IApplication) -> None:
+        """
+        Invoke a helper with automatic application injection.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied to the selected test method.
+
+        Returns
+        -------
+        None
+            Assert identical application and helper results.
+        """
+        self.assertIs(self.app, app)
         name = await self.app.invoke(self._readName)
-        self.assertEqual(name, self.app.config("app.name"))
+        self.assertEqual(name, self._readName(self.app))
+
+    def testOwnedFile(self) -> None:
+        """
+        Write and read a file owned by this fixture.
+
+        Returns
+        -------
+        None
+            Assert file contents before registered cleanup removes them.
+        """
+        self.report.write_text("ready", encoding="utf-8")
+        self.assertEqual(self.report.read_text(encoding="utf-8"), "ready")
 ```
 
-`_readName` es un helper, no un caso descubierto. `await self.app.invoke(...)` solicita la resolución de su parámetro; `await self._readName(self.app)` sería la llamada explícita equivalente. Añadir una anotación a un helper no hace que una llamada ordinaria reciba argumentos automáticamente.
+```shell
+uv run orionis tests --start-dir tests/testing_docs/test_dependency_fixtures.py --no-panel --verbosity 1
+```
 
-Para obtener un servicio directamente utiliza `await self.app.make(ContratoOClase)`. Si tu fixture abre conexiones o recursos, registra su limpieza al adquirirlos con `addCleanup` o `addAsyncCleanup`; consulta [fixtures y limpieza](/es/testing/cases-and-decorators). No añadas parámetros inyectados al constructor de `TestCase`, `setUp`, `asyncSetUp` ni a los hooks de cierre.
+Se ejecutan **dos métodos**. Cada uno dispone de una ruta de archivo dentro de su propio directorio temporal y `addCleanup(directory.cleanup)` elimina ese directorio al terminar, también si falla la preparación después del registro. No se escriben archivos en los discos configurados de la aplicación.
+
+`_readName` es un helper, no un caso descubierto por el patrón predeterminado. `await self.app.invoke(self._readName)` resuelve su parámetro; `self._readName(self.app)` lo recibe explícitamente. Una llamada directa al helper nunca obtiene inyección solo por estar anotado. Si el recurso requiere cierre asíncrono, registra su función con `addAsyncCleanup(...)`; consulta [fixtures y limpieza](/es/testing/cases-and-decorators).
 
 ## Qué aísla el runner
 
 | Elemento | Alcance real |
 | --- | --- |
-| Instancia de `TestCase` y event loop | Se crean para el método seleccionado. |
-| Aplicación y bindings singleton | Pueden reutilizarse durante la suite; no se reinician por caso. |
-| Servicios scoped | Requieren un scope activo en el contexto que los resuelve. |
-| Bases de datos, archivos, colas y caché | Conservan los cambios salvo la limpieza que programe la prueba. |
+| Instancia de `TestCase` y event loop | Son propios del método seleccionado. |
+| Aplicación, proveedores, bindings y singletons | Pueden compartirse durante la suite; no se reinician por caso. |
+| Scope del contenedor | No se crea uno por método; abre un ámbito explícito para estado independiente. |
+| Bases de datos, archivos, colas y caché | Conservan cambios salvo la limpieza que programe la prueba. |
+| Tareas y recursos ligados a un loop | Deben terminar y cerrarse en el loop que los utiliza. |
 
-El motor ejecuta la suite síncrona mediante `asyncio.to_thread()`, copiando las variables de contexto del llamador. Cada `TestCase` conserva su contexto y event loop, pero los objetos scoped heredados no se recrean automáticamente. Abre un scope explícito en el método para probar un ciclo de vida independiente; no compartas recursos ligados a un loop entre loops. El contenedor construye los **servicios** inyectados; el loader construye la instancia de `TestCase`.
+El motor descubre e importa los módulos antes de ejecutar la suite síncrona en un hilo mediante `asyncio.to_thread()`. Esa ejecución copia el contexto del llamador; un objeto de scope heredado sigue siendo el mismo objeto, aunque el caso tenga su propio loop. No supongas que el scope del comando es un ámbito exclusivo de la prueba. El ejemplo anterior recuerda y restaura el ámbito anterior sin depender de que sea `None`.
 
-Una prueba de reglas puras no necesita sustituir la aplicación completa. Para integraciones utiliza datos exclusivos, almacenes destinados a pruebas y limpieza explícita. No hay rollback automático de base de datos por heredar de `TestCase`; la guía de [pruebas de Database y ORM](/es/orm/testing) explica sus mecanismos específicos.
+Un fallo al resolver un argumento ocurre antes de entrar en el cuerpo del método. Un error de importación puede impedir incluso el descubrimiento. Mantén los módulos sin operaciones de red, migraciones ni escrituras al importarlos; prepara recursos en los hooks o en el método y registra su cierre.
+
+Para ejecutar los cinco métodos de esta guía juntos:
+
+```shell
+uv run orionis tests --start-dir tests/testing_docs --file-pattern "test_*dependenc*.py" --no-panel --verbosity 1
+```
+
+El patrón selecciona los tres archivos de esta guía y debe ejecutar cinco métodos. Los patrones filtran nombres reales de archivos y métodos, no etiquetas como «unit» o «integration».
 
 ## Elegir el entorno antes de ejecutar
 
-`reactor test` no cambia por sí mismo `APP_ENV`, no reemplaza conexiones y no activa otro archivo `.env` por el nombre del comando. Configura los servicios de prueba antes de que se cree la aplicación; por ejemplo, en el `.env` que uses para esa ejecución:
+`uv run orionis tests` no cambia `APP_ENV`, no selecciona otra base de datos ni carga automáticamente un `.env.testing`. Prepara los servicios de prueba antes del bootstrap de la aplicación. `APP_ENV=testing` solo cambia el valor de entorno que consume la configuración; no convierte conexiones, discos o colas de producción en recursos de prueba.
 
-```dotenv
-APP_ENV=testing
-APP_DEBUG=bool:false
-```
+Esta guía no necesita modificar tu `.env`: sus cálculos son locales y sus archivos se crean en directorios temporales. Para integraciones reales utiliza una configuración de pruebas explícita, datos exclusivos y limpieza que la prueba pueda garantizar. No hay rollback automático por heredar de `TestCase`; consulta [pruebas de Database y ORM](/es/orm/testing).
 
-Esto selecciona el entorno de aplicación; no convierte automáticamente una base de datos de producción en una base de pruebas. Configura sus conexiones, discos y servicios de acuerdo con tu proyecto. Las variables se leen en `config/`; desde la prueba recibe `IApplication` y utiliza `app.config(...)`.
+Si mantienes caché compilada de bootstrap entre ejecuciones, revisa sus [rutas e invalidación](/es/application/paths-and-caching) cuando cambie la configuración. Evita reutilizar la caché de otro entorno sin comprobarla. Para otros colaboradores puedes utilizar `unittest.mock` y contextos de parcheo; consulta [dobles de prueba](/es/testing/cases-and-decorators#dobles-de-prueba).
 
-Si mantienes caché compilada de bootstrap entre ejecuciones, revisa sus [rutas e invalidación](/es/application/paths-and-caching) al cambiar configuración. Evita reutilizar sin revisión la caché de otro entorno. Para sustituir colaboradores durante una prueba puedes utilizar `unittest.mock` y contextos de parcheo; consulta [dobles de prueba](/es/testing/cases-and-decorators#dobles-de-prueba).
+El runner no crea una petición HTTP ni proporciona automáticamente un payload para los parámetros del caso. Pasa los datos explícitamente al probar reglas o schemas. Para MCP utiliza [el cliente de pruebas](/es/mcp/testing), cuyas peticiones sí tienen el scope definido por esa integración. Resolver un servicio de aplicación puede ejecutar I/O real: verifica la configuración antes de invocarlo.
 
-El runner no crea una petición HTTP ni carga un payload para los parámetros del caso. Para probar una regla o schema invócalo con los datos de tu fixture; para peticiones MCP utiliza [el cliente MCP de pruebas](/es/mcp/testing), cuyo scope por petición pertenece a esa integración.
+Continúa con [resultados y configuración](/es/testing/results-and-reference).

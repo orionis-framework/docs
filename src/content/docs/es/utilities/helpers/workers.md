@@ -5,19 +5,13 @@ editUrl: true
 lastUpdated: false
 ---
 
-`Workers` calcula una cantidad orientativa de procesos a partir de la CPU disponible para el proceso y la memoria total detectadas al importar el módulo. Sirve para obtener un valor inicial de concurrencia; no crea workers, no ejecuta trabajos y no supervisa procesos.
+Utiliza este helper dentro de los servicios y handlers de tu **aplicación Orionis existente**. Conserva el entorno, la configuración y el runtime actuales. Las operaciones de referencia siguientes actúan sobre valores que tu aplicación ya posee; los comandos y las pruebas del final son diagnósticos opcionales.
+
+Utiliza `Workers.calculate()` cuando un servicio existente de capacidad necesite una estimación del host y devuelve el entero por su interfaz administrativa actual. Trátalo como información de planificación, no como una instrucción para reiniciar la aplicación o cambiar los workers desplegados. Si una carga de importación necesita otro presupuesto de RAM, aísla esa política en una subclase de `Workers` y establécela deliberadamente en el servicio propietario; el diagnóstico opcional del final demuestra ese aislamiento sin arrancar workers.
 
 ## Importación y uso directo
 
-```python
-from orionis.support.system import Workers
-
-recommended = Workers.calculate()
-assert isinstance(recommended, int)
-assert recommended >= 1
-```
-
-También es válida la importación desde `orionis.support.system.workers`. Los dos métodos públicos son métodos de clase: no necesitas construir una instancia.
+Importa `Workers` desde `orionis.support.system` o su módulo de definición `orionis.support.system.workers`. Estima procesos; no crea workers, ejecuta jobs ni supervisa un servidor.
 
 ## Presupuesto de memoria
 
@@ -25,40 +19,13 @@ También es válida la importación desde `orionis.support.system.workers`. Los 
 
 ### `setRamPerWorker`
 
-```python
-@classmethod
-def setRamPerWorker(cls, ram_per_worker: float) -> None: ...
+```text
+Workers.setRamPerWorker(ram_per_worker: float) -> None
 ```
 
-`ram_per_worker` es obligatorio. Indica cuánta memoria presupuestar para cada proceso. Aunque el argumento se describe como GB en el código, la conversión usa `1024 ** 3` bytes: su unidad efectiva es **GiB**. El valor predeterminado es **0,5 GiB**. El presupuesto se convierte a un número entero de bytes.
+El presupuesto obligatorio usa **GiB** (`1024 ** 3` bytes), aunque la documentación de implementación lo llama GB. Su valor predeterminado es **0.5 GiB**. La conversión utiliza la razón entera del número y descarta fracciones de byte. El método cambia el estado de clase utilizado por cálculos posteriores; otra instancia no aísla ese ajuste. Una subclase puede mantener su presupuesto, como muestra el diagnóstico opcional, compartiendo los datos de hardware almacenados por el módulo.
 
-Devuelve `None` y modifica la configuración de la clase para las llamadas posteriores a `calculate()`. El cambio afecta a todos los consumidores de esa misma clase dentro del proceso; crear otra instancia no lo aísla.
-
-```python
-from orionis.support.system import Workers
-
-# Presupuestar 1 GiB por proceso antes de obtener la recomendación.
-Workers.setRamPerWorker(1.0)
-recommended = Workers.calculate()
-assert recommended >= 1
-
-# Restaurar el presupuesto predeterminado del helper.
-Workers.setRamPerWorker(0.5)
-```
-
-Lanza `ValueError` si el número no es finito, no es positivo o representa menos de un byte después de la conversión. Los valores no numéricos pueden producir `TypeError`; el método no convierte cadenas como `"0.5"`.
-
-```python
-from orionis.support.system import Workers
-
-for invalid in (0, -1, float("inf"), float("nan"), 1e-12):
-    try:
-        Workers.setRamPerWorker(invalid)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("El presupuesto debía ser rechazado")
-```
+Cero, negativos, valores no finitos y presupuestos inferiores a un byte producen `ValueError`. Las cadenas no se convierten; entradas incompatibles pueden producir `TypeError` o no ofrecer el protocolo numérico requerido. No es la validación estricta de contadores de `BoundedExecutor`: utiliza un número finito y positivo.
 
 ## Cálculo y límites
 
@@ -66,66 +33,114 @@ for invalid in (0, -1, float("inf"), float("nan"), 1e-12):
 
 ### `calculate`
 
-```python
-@classmethod
-def calculate(cls) -> int: ...
-```
-
-No recibe argumentos y devuelve un entero de al menos uno. La operación equivale a:
-
 ```text
-CPU = process_cpu_count() o cpu_count() o 1
-RAM = memoria total detectada al importar el módulo
-presupuesto_bytes = int(presupuesto_GiB * 1024 ** 3)
-recomendación = min(CPU, RAM // presupuesto_bytes) o 1
+Workers.calculate() -> int
+
+CPU = os.process_cpu_count() or os.cpu_count() or 1
+RAM = psutil.virtual_memory().total  # cached at module import
+recommendation = min(CPU, RAM // budget_bytes) or 1
 ```
 
-La CPU y la RAM quedan en caché al importar el módulo. Cambiar el presupuesto no vuelve a consultar el hardware. La memoria corresponde al total informado por el sistema, no a la memoria libre en ese instante. Tampoco existe un ajuste adicional de cuotas de contenedor en este helper.
+CPU y RAM **total**, no la memoria libre actual, se capturan al cargar el módulo. Cambiar el presupuesto no los actualiza. No se aplica una corrección adicional por cuotas de memoria de contenedores. El mínimo de uno se mantiene aunque la RAM no alcance para un presupuesto: esta heurística no garantiza que la carga quepa en memoria. Mide el consumo real y comprueba los límites del despliegue.
 
-El mínimo de uno se mantiene incluso cuando la memoria estimada no alcanza para un worker. Por ello, el resultado es una **heurística de capacidad**, no una garantía de que la carga de trabajo quepa en memoria. Contrástalo con el consumo real de tu aplicación y los límites de su entorno de ejecución.
-
-Una subclase puede separar su presupuesto sin modificar el de `Workers`; sigue utilizando las mismas mediciones de CPU y RAM del módulo:
-
-```python
-from orionis.support.system import Workers
-
-class ImportWorkers(Workers):
-    __slots__ = ()
-
-ImportWorkers.setRamPerWorker(1.5)
-import_processes = ImportWorkers.calculate()
-general_processes = Workers.calculate()
-assert import_processes >= 1
-assert general_processes >= 1
-```
+No configura automáticamente los workers HTTP o de colas ni admite trabajo en un pool de hilos. Consulta [concurrencia limitada](/es/utilities/helpers/concurrency).
 
 ## Acceso mediante inyección
 
-La clase concreta `Workers` no requiere argumentos de construcción y el contenedor puede resolverla. En un controlador, por ejemplo:
+El contenedor puede construir la clase concreta sin argumentos. Sus métodos siguen usando estado de clase; normalmente basta la llamada directa. `IWorkers`, de `orionis.support.system.contracts.workers`, **no tiene binding automático**. Si tu aplicación usa ese contrato, vincúlalo con `Workers` en su proveedor existente mediante `self.app.transient(IWorkers, Workers)` y conserva ese proveedor registrado en el bootstrap.
 
-```python
-from orionis.http import JSONResponse
+## Opcional: comprobar un caso sintético con un comando
+
+Si quieres una comprobación aislada, añade este módulo completo solo cuando su ruta esté libre y el descubrimiento de comandos existente incluya ese directorio. Usa datos sintéticos mediante el despacho normal del CLI; no es necesario instalarlo para utilizar el helper en un servicio.
+
+```python title="app/console/commands/utility_workers_command.py"
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+from orionis.console.base import BaseCommand
 from orionis.support.system import Workers
 
-class CapacityController:
-    async def __call__(self, workers: Workers) -> JSONResponse:
-        return JSONResponse({"recommended_workers": workers.calculate()})
+
+class ImportWorkers(Workers):
+    """Keep an independent memory budget for the import workload."""
+
+    __slots__ = ()
+
+
+class UtilityWorkersCommand(BaseCommand):
+    """Inspect process estimates with an isolated class budget."""
+
+    signature: str = "docs:utility-workers"
+    description: str = "Inspect a process-capacity estimate without starting workers."
+    timestamps: bool = False
+
+    def handle(self) -> int:
+        """
+        Execute the documented operation in the existing application.
+
+        Returns
+        -------
+        int
+            Zero after completing the documented command.
+        """
+        ImportWorkers.setRamPerWorker(1.0)
+        self.writeLine(f"Import estimate: {ImportWorkers.calculate()}")
+        self.writeLine(f"General estimate: {Workers.calculate()}")
+        return 0
 ```
 
-La inyección permite declarar la dependencia, pero los métodos siguen operando sobre la configuración de clase. Para este helper sin estado de instancia, el acceso directo suele ser suficiente.
+```shell
+uv run orionis docs:utility-workers
+```
 
-Si tu servicio depende del contrato `IWorkers`, regístralo explícitamente en un [proveedor](/es/application/container/providers):
+Los dos enteros de salida son al menos uno; sus valores exactos dependen del host. La subclase tiene el presupuesto del ejemplo, por lo que cambiarlo conserva el ajuste de `Workers`.
 
-```python
-from orionis.container.providers import ServiceProvider
+## Comprobaciones nativas opcionales
+
+Las pruebas siguientes son comprobaciones de regresión opcionales dentro de la aplicación actual. No forman parte de la preparación del runtime del helper.
+
+Estas dos pruebas nativas comprueban la recomendación y los presupuestos rechazados sin cambiar la clase base. Importan `ImportWorkers` del módulo de demostración opcional anterior; añade esa fixture solo si ejecutas estas comprobaciones.
+
+```python title="tests/utility_runtime_docs/test_workers.py"
+# ruff: noqa: PT009, PT027
+# Preserve native TestCase assertions and explicit expected fixture values.
+"""Exercise the runtime helper inside the existing Orionis application."""
+
 from orionis.support.system import Workers
-from orionis.support.system.contracts.workers import IWorkers
+from orionis.test import TestCase
+from app.console.commands.utility_workers_command import ImportWorkers
 
-class CapacityProvider(ServiceProvider):
-    def register(self) -> None:
-        self.app.transient(IWorkers, Workers)
+
+class TestUtilityWorkers(TestCase):
+    """Verify capacity estimates and invalid worker budgets."""
+
+    def testRecommendation(self) -> None:
+        """
+        Verify that a custom budget leaves the base helper unchanged.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        original = Workers.calculate()
+        ImportWorkers.setRamPerWorker(1.5)
+        self.assertGreaterEqual(ImportWorkers.calculate(), 1)
+        self.assertEqual(Workers.calculate(), original)
+
+    def testInvalidBudget(self) -> None:
+        """
+        Reject nonfinite and unusable worker budgets.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        for budget in (0.0, -1.0, float("inf"), float("nan"), 1e-12):
+            with self.subTest(budget=budget), self.assertRaises(ValueError):
+                ImportWorkers.setRamPerWorker(budget)
 ```
 
-Este binding pertenece a tu aplicación; el módulo no incluye un proveedor que lo registre automáticamente. Registra el proveedor en `bootstrap/app.py` mediante `app.withProviders(CapacityProvider)` antes de solicitar `IWorkers`.
-
-La recomendación no configura por sí sola los workers del servidor HTTP o de las [colas](/es/queues). Utiliza el resultado donde la API del componente correspondiente admita un número de procesos.
+```shell
+uv run orionis tests --start-dir tests/utility_runtime_docs/test_workers.py --no-panel --verbosity 1
+```

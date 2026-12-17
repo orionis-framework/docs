@@ -49,6 +49,7 @@ Corrections, clearer examples and translation improvements are welcome. Start wi
 2. When adding or moving a page, update the [page catalog](config/documentation-menu.json) and [navigation](config/documentation-navigation.json). Preserve existing page IDs and keep each page in a single navigation group.
 3. Match frontmatter titles to the catalog, keep `editUrl: true`, and use absolute documentation paths with the appropriate language prefix, such as `/en/http/routing`.
 4. Build the site and preview the affected pages in both languages on desktop and mobile before opening a pull request.
+5. Write feature guides for an existing, configured Orionis application. Keep project creation in Installation; show where to add code and how to invoke it through the current application's routes, commands or native tests. Preserve its environment, dependency lock, bootstrap and business data. Do not create a second application or manage its event loop from a feature example. Temporary directories may isolate test resources without replacing the application's runtime.
 
 ## Checks and preview
 

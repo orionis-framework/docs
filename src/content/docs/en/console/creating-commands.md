@@ -5,196 +5,280 @@ editUrl: true
 lastUpdated: false
 ---
 
-A command exposes an operation through a CLI signature, its arguments and a `handle()` method. Use it to coordinate operational tasks; keep reusable logic in services so that HTTP, jobs and other components can also invoke it.
+A console command gives an application operation a CLI name and a process exit status. This tutorial adds a small inventory report to **your existing application**. Its catalog is fixed example data, so you can learn parsing and injection without configuring a database.
+
+Run commands from the application root containing `bootstrap/app.py` and use its current environment. The examples use `uv run orionis`; when your project requires avoiding dependency synchronization, use `uv run --no-sync orionis` instead. Keep the project's existing bootstrap, routes and providers.
 
 <a id="generator"></a>
 
 ## Generate the file
 
-From the project root, run one of these commands to generate `app:sync_users`.
+First inspect `bootstrap/app.py` and your configured paths. With the default `app_console_commands` path, run:
 
 ```shell
-orionis make:console-command sync_users --signature app:sync_users --description "Synchronize users."
+uv run orionis make:console-command inventory_report --signature docs:inventory-report --description "Print an inventory report."
 ```
 
-```shell
-python -B reactor make:console-command sync_users --signature app:sync_users --description "Synchronize users."
-```
+This creates `app/console/commands/inventory_report_command.py` and class `InventoryReportCommand`. `name` and `--signature` (`-s`) are required; `--description` (`-d`) defaults to `A custom console command.`. The generator validates the signature, rejects an already registered signature and does not overwrite an existing file. If you already created the example, edit that file directly instead of regenerating it.
 
-`name` determines the file and class. `--signature` (short form `-s`) sets the name you type in the CLI. Both are required. `--description` (`-d`) defaults to `A custom console command.`. Run `orionis make:console-command --help` to see the options and the `app:sync_users` example.
+The generator uses the configured command path, supports subdirectories such as `reports/export`, and adds `_command`/`Command` suffixes when absent. Use `snake_case` filenames. The generated `handle()` raises `NotImplementedError("Implement the command logic.")`; replace its body before execution. See [generators](/en/console/built-in-generators).
 
-By default, `sync_users` creates `app/console/commands/sync_users_command.py` with the class `SyncUsersCommand`. The generator writes the Python strings in double quotes as `signature: str = "app:sync_users"` and `description: str = "Synchronize users."`. Escapes in the Python literal preserve the supplied description. When loading it for help, Reactor trims surrounding whitespace and requires a nonempty result. Run `python -B reactor app:sync_users --help` to see that description before implementing the command.
-
-The generator uses the configured `app_console_commands` directory and accepts subdirectories such as `reports/export`. Use `snake_case` names to preserve word boundaries. For example, `BuildReport` becomes `buildreport_command.py` while `build_report` produces `build_report_command.py`. The generator adds the `_command` and `Command` suffixes when absent, creates missing directories and rejects existing files or registered signatures. See [all generators](/en/console/built-in-generators).
-
-The template imports `ClassVar`, `Argument` and `BaseCommand` and includes an empty argument list. Replace the `NotImplementedError` in `async handle(self) -> None` with the operation the command should perform.
+<a id="complete-command"></a>
 
 ## Complete and run the command
 
-For a runnable example with arguments, save this separate command as `app/console/commands/greet_command.py`.
+Create `app/services/inventory_report_service.py` (create the `services` directory if absent). Save this complete module:
 
 ```python
-from typing import ClassVar
+"""Provide deterministic inventory data and report formatting."""
+
+import json
+
+
+class InventoryCatalog:
+    """Read inventory rows from the example catalog."""
+
+    def rowsFor(
+        self,
+        warehouse: str,
+        skus: list[str],
+        limit: int,
+    ) -> list[tuple[str, int]]:
+        """Select rows for a warehouse and optional SKU filter.
+
+        Parameters
+        ----------
+        warehouse : str
+            Warehouse name, either north or south.
+        skus : list[str]
+            Requested SKUs; an empty list selects all rows.
+        limit : int
+            Maximum number of rows to return.
+
+        Returns
+        -------
+        list[tuple[str, int]]
+            SKU and available quantity pairs.
+
+        Raises
+        ------
+        ValueError
+            If the warehouse is unknown.
+        """
+        catalog = {
+            "north": [("A-100", 12), ("B-200", 7), ("C-300", 0)],
+            "south": [("A-100", 4), ("B-200", 9)],
+        }
+        if warehouse not in catalog:
+            message = f"Unknown warehouse: {warehouse}"
+            raise ValueError(message)
+        rows = catalog[warehouse]
+        return [row for row in rows if not skus or row[0] in skus][:limit]
+
+
+class InventoryPresenter:
+    """Render inventory rows for terminal output."""
+
+    def render(
+        self,
+        warehouse: str,
+        rows: list[tuple[str, int]],
+        format_name: str,
+        tags: list[str],
+    ) -> str:
+        """Format an inventory selection as text or JSON.
+
+        Parameters
+        ----------
+        warehouse : str
+            Selected warehouse.
+        rows : list[tuple[str, int]]
+            SKU and quantity pairs.
+        format_name : str
+            Output format, either text or json.
+        tags : list[str]
+            Labels supplied by the operator.
+
+        Returns
+        -------
+        str
+            Rendered report.
+        """
+        if format_name == "json":
+            return json.dumps({"warehouse": warehouse, "rows": rows, "tags": tags})
+        lines = [f"Warehouse: {warehouse}"]
+        lines.extend(f"{sku}: {quantity}" for sku, quantity in rows)
+        if tags:
+            lines.append(f"Tags: {', '.join(tags)}")
+        return "\n".join(lines)
+```
+
+Replace the generated `app/console/commands/inventory_report_command.py` with:
+
+```python
+"""Expose the inventory report through the application CLI."""
+
+from typing import ClassVar, cast
+
+from app.services.inventory_report_service import InventoryCatalog, InventoryPresenter
 from orionis.console import Argument
 from orionis.console.base import BaseCommand
 
 
-class GreetCommand(BaseCommand):
-    signature = "app:greet"
-    description = "Print a greeting."
-    timestamps = False
+class InventoryReportCommand(BaseCommand):
+    """Print inventory with parsed options and injected services."""
+
+    signature: str = "docs:inventory-report"
+    description: str = "Print an inventory report."
+    timestamps: bool = False
     arguments: ClassVar[list[Argument]] = [
-        Argument(name_or_flags="name", type_=str, help="Name to greet."),
-        Argument(name_or_flags=("-n", "--times"), type_=int, default=1),
-        Argument(name_or_flags="--quiet", action="store_true", default=False),
+        Argument(name_or_flags="warehouse", help="Warehouse: north or south."),
+        Argument(
+            name_or_flags="--sku",
+            action="append",
+            default=[],
+            help="Filter a SKU; repeat to select several.",
+        ),
+        Argument(
+            name_or_flags=("-l", "--limit"),
+            type_=int,
+            default=2,
+            help="Maximum rows; must be positive.",
+        ),
+        Argument(
+            name_or_flags=("-f", "--format"),
+            choices=("text", "json"),
+            default="text",
+            dest="format_name",
+        ),
+        Argument(name_or_flags="--verbose", action="store_true", default=False),
+        Argument(name_or_flags="--tag", nargs="*", default=[]),
     ]
 
-    async def handle(self) -> int:
-        count = self.getArgument("times")
-        if count < 1:
-            self.error("--times must be positive", timestamp=False)
+    def __init__(self, catalog: InventoryCatalog) -> None:
+        """
+        Initialize command state and retain the catalog service.
+
+        Parameters
+        ----------
+        catalog : InventoryCatalog
+            Catalog resolved by the application container.
+
+        Returns
+        -------
+        None
+            Retain the supplied dependencies or serializable job state.
+        """
+        super().__init__()
+        self.catalog = catalog
+
+    async def handle(self, presenter: InventoryPresenter) -> int:
+        """Validate the limit and print the inventory report.
+
+        Parameters
+        ----------
+        presenter : InventoryPresenter
+            Formatter resolved when the handler is invoked.
+
+        Returns
+        -------
+        int
+            Zero on success or two for a nonpositive limit.
+
+        Raises
+        ------
+        ValueError
+            If the catalog does not contain the warehouse.
+        """
+        warehouse = cast("str", self.getArgument("warehouse"))
+        limit = cast("int", self.getArgument("limit"))
+        if limit < 1:
+            self.error("--limit must be positive.", timestamp=False)
             return 2
-        if not self.getArgument("quiet"):
-            for _ in range(count):
-                self.writeLine(f"Hello, {self.getArgument('name')}!")
+        rows = self.catalog.rowsFor(
+            warehouse,
+            cast("list[str]", self.getArgument("sku")),
+            limit,
+        )
+        report = presenter.render(
+            warehouse,
+            rows,
+            cast("str", self.getArgument("format_name")),
+            cast("list[str]", self.getArgument("tag")),
+        )
+        self.writeLine(report)
+        if self.getArgument("verbose"):
+            self.writeLine(f"Selected rows: {len(rows)}")
         return 0
 ```
 
+Both modules must be importable by the application. The command file imports the services directly so their annotations remain available to runtime injection. `cast()` documents the values returned by the parser; it does not convert or validate input.
+
 ```shell
-orionis app:greet Ada --times 2
-python -B reactor app:greet Ada --quiet
-python -B reactor app:greet --help
+uv run orionis docs:inventory-report --help
+uv run orionis docs:inventory-report north
+uv run orionis docs:inventory-report north --sku A-100 --sku C-300 --limit 3 --format json --tag audit daily
+uv run orionis docs:inventory-report south -l 1 --verbose
 ```
 
-The first invocation prints two greetings. `--times 0` returns `2`; a valid invocation returns `0`. `--quiet` belongs to this example; it is not a framework-wide flag. Each command declares its own options.
+The default invocation prints `Warehouse: north`, `A-100: 12` and `B-200: 7`, then returns `0`. The JSON invocation selects A-100 and C-300 and includes the two tags. The last invocation prints the first south row and `Selected rows: 1`. `--tag` consumes zero or more values from one occurrence; put it at the end as shown. `--sku` accumulates one value from each occurrence.
 
 <a id="base-command"></a>
 
 ## Structure and discovery
 
-Import `BaseCommand` from `orionis.console.base`. It extends `Console` and the `IBaseCommand` contract: inside a command, use `self.writeLine()`, `self.table()`, `self.ask()` and the other [output](/en/console/console-output) and [question](/en/console/interactive-input) methods. For [progress](/en/console/progress), the inherited `self.progressBar` property provides a bar; retain that instance before updating it. You do not need another `Console` instance or a `ProgressBar` import inside a command.
+`BaseCommand` comes from `orionis.console.base` and inherits `Console`. Use its output and prompt methods directly; see [output](/en/console/console-output), [interactive input](/en/console/interactive-input) and [progress](/en/console/progress).
 
-| Member | Type and default | Purpose |
-| --- | --- | --- |
-| `signature` | `str`, no value in the base class. | Command identity; does not contain argument definitions in braces. |
-| `description` | `str`, no value in the base class. | Help text. The loader permits omission and uses `No description provided.`; an explicitly empty description is rejected. |
-| `timestamps` | `bool = True`. | Enables executor messages when starting and finishing. Does not configure timestamps on individual `self.info()` calls. |
-| `arguments` | `ClassVar[list[Argument]] = []`. | Definitions used to construct the parser. Declare a separate list on each command. |
+| Member | Default and purpose |
+| --- | --- |
+| `signature: str` | Required identity. Write arguments in `Argument` definitions, outside the signature. |
+| `description: str` | Missing or `None` uses `No description provided.`. An explicitly blank or non-string value is rejected by class discovery. |
+| `timestamps: bool` | `True`; enables executor running/completion messages. Individual `self.info(..., timestamp=...)` calls have their own setting. |
+| `arguments: ClassVar[list[Argument]]` | Empty list; declare a separate list of definitions on each command. |
 
-The loader discovers modules in `app_console_commands` and subclasses of `BaseCommand` **defined in each module**. Importing a class from another file does not register it again. The directory must be importable within the application; there is no central registry to edit for every command.
+Class discovery scans importable modules under `app.path("app_console_commands")`. It registers subclasses of `BaseCommand` defined in those modules, excluding imported classes. You do not register each class in a route file. On a fresh metadata build, native commands load first, application classes second and fluent routes last; a later duplicate signature replaces earlier metadata. Choose distinct names rather than relying on replacement order.
 
-Since 1.13.1, the generator and class loader accept `sync_users`, `sync-users`, `app:sync_users` and `app:sync-users`. Each spelling is a distinct command. If you register only `app:sync_users`, invoke it with the underscore.
-
-The optional namespace and the command name each start with a lowercase ASCII letter. The namespace can then contain lowercase ASCII letters and digits, followed by a single colon. The command name can also use single underscores or hyphens between groups of letters and digits. The full pattern is `(?:[a-z][a-z0-9]*:)?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*`. Examples rejected by the generator include `my_app:sync`, `my-app:sync`, `app:sync__users`, `app:sync-`, `reports:daily:build` and `App:Greet`. The class loader trims surrounding whitespace before validation.
-
-Sources load in order: native commands, application classes and route registrations. The final registry is a dictionary keyed by signature: a later definition can replace an earlier one. Choose distinct application signatures; the generator rejects those it already knows. See [cache and discovery](/en/console/command-cache) when a change does not appear.
+The discovered class signature is stripped and must fully match `(?:[a-z][a-z0-9]*:)?[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*`. Valid examples include `greet`, `daily-report`, `daily_report` and `docs:inventory-report`. `daily-report` and `daily_report` remain different names. An uppercase letter, multiple colons, a namespace separator such as `my_app:run`, or consecutive/trailing separators is invalid. The generator validates the same grammar without stripping the supplied value. Follow the convention for fluent registrations too; their builder does not enforce this class-discovery validation.
 
 <a id="base-construction"></a>
 
 ### Constructor and handle()
 
-```python
-def __init__(self) -> None: ...
-async def handle(self) -> None: ...
-```
-
-The constructor initializes the internal argument dictionary. Call `super().__init__()` when overriding it. The base `handle()` performs no work and raises `NotImplementedError`; your class must replace it. The container can invoke synchronous handlers, but use `async def` when performing async operations.
-
-Return an integer to control the exit code. A successful return of another type, including `None`, is normalized to `0`; Reactor does not return a structured business result. `bool` is an `int` subtype, so returning `True` is not an appropriate way to indicate success: return `0` explicitly.
+The base constructor is synchronous, `__init__(self) -> None`, and initializes argument state. An overridden constructor must call `super().__init__()`. The base `async handle(self) -> None` raises `NotImplementedError`. A subclass may implement a synchronous handler or an asynchronous one and return an integer status. Use `async def` and `await` for asynchronous work.
 
 <a id="dependency-injection"></a>
 
 ## Constructor and method injection
 
-Save this module as `app/console/commands/build_report_command.py`:
+In the complete example, Reactor opens a console dependency scope, parses the CLI, and builds `InventoryReportCommand` through the application container. The constructor receives `InventoryCatalog`. Reactor assigns parsed data with `setArguments()` and calls `handle()` through the container, which supplies `InventoryPresenter`.
 
-```python
-from typing import ClassVar
-from orionis.console import Argument
-from orionis.console.base import BaseCommand
-from orionis.storage.contracts.manager import IStorageManager
+These concrete services require no custom provider. A dependency typed as a contract requires an appropriate binding in one of your registered providers. Keep injectable annotations importable at runtime. Resolve scoped services during the command's active scope; do not reuse request-scoped instances saved by a previous HTTP request.
 
+**Class commands read CLI data through `getArgument()` or `getArguments()`.** Adding `warehouse: str` to `InventoryReportCommand.handle()` does not inject the warehouse token. Its parameters are for service injection. A regular class registered as a [fluent route](/en/console/command-routing) receives CLI values by parameter name instead. Calling `handle()` directly in Python skips parsing, argument assignment and automatic injection.
 
-class ReportBuilder:
-    def __init__(self, storage: IStorageManager) -> None:
-        self.storage = storage
-
-    async def build(self, report_id: int) -> None:
-        await self.storage.disk("local").put(
-            f"reports/{report_id}.txt", f"Report {report_id}\n",
-        )
-
-
-class ReportPresenter:
-    def format(self, report_id: int) -> str:
-        return f"Report {report_id} is ready."
-
-
-class BuildReportCommand(BaseCommand):
-    signature = "reports:build-one"
-    description = "Build a report with injected services."
-    arguments: ClassVar[list[Argument]] = [
-        Argument(name_or_flags="report_id", type_=int),
-    ]
-
-    def __init__(self, builder: ReportBuilder) -> None:
-        super().__init__()
-        self.builder = builder
-
-    async def handle(self, presenter: ReportPresenter) -> int:
-        report_id = self.getArgument("report_id")
-        await self.builder.build(report_id)
-        self.success(presenter.format(report_id), timestamp=False)
-        return 0
-```
-
-```shell
-orionis reports:build-one 42
-python -B reactor reports:build-one 42
-```
-
-Reactor constructs the command through `app.build()`, resolving `ReportBuilder` and its `IStorageManager` through constructors. It then invokes `handle()` through `app.call()`, injecting `ReportPresenter`. Concrete classes can resolve without custom bindings; contracts require their provider, such as the native Storage provider. The `local` disk must be configured and writable.
-
-**CLI arguments of a BaseCommand class are not injected as `handle()` parameters**: Reactor assigns them to the instance, where `getArgument()` reads them. [Console route](/en/console/command-routing) handlers that do not extend `BaseCommand` do receive these values by name.
-
-Every Reactor call opens a scope marked as console. Inject the required service instead of retaining objects from a previous HTTP request. A direct Python call to `command.handle()` does not activate automatic resolution.
+When HTTP, jobs or another command need inventory data, inject `InventoryCatalog` and call `rowsFor()` to receive structured rows. [Programmatic Reactor dispatch](/en/console/reactor-and-injection) returns an exit status rather than that business data.
 
 <a id="command-exceptions"></a>
 
 ## Errors and exit codes
 
-Use `try/except` when you can recover or return a business-specific code. Let the exception propagate when the global catcher should record and display it:
-
-```python
-from typing import ClassVar
-from orionis.console import Argument
-from orionis.console.base import BaseCommand
-
-
-class ParseCountCommand(BaseCommand):
-    signature = "app:parse-count"
-    description = "Validate a positive record count."
-    arguments: ClassVar[list[Argument]] = [
-        Argument(name_or_flags="value", type_=str),
-    ]
-
-    async def handle(self) -> int:
-        try:
-            count = int(self.getArgument("value"))
-        except ValueError:
-            self.error("Count must contain decimal digits.", timestamp=False)
-            return 2
-        if count < 1:
-            raise ValueError("Count must be positive.")
-        self.writeLine(f"Accepted: {count}")
-        return 0
-```
+Run these independently; a shell may stop after a failing command:
 
 ```shell
-python -B reactor app:parse-count invalid
-python -B reactor app:parse-count 0
+uv run orionis docs:inventory-report north --limit 0
+uv run orionis docs:inventory-report unknown
+uv run orionis docs:inventory-report north --limit invalid
+uv run orionis docs:inventory-report north --format csv
 ```
 
-The first invocation returns `2` from the command. The second reaches Reactor's exception flow: it logs, delegates to `ICatch` and returns `1` if that handling completes successfully. Catching an error without returning a nonzero code can make the command appear successful.
+| Case | Outcome |
+| --- | --- |
+| Valid operation | `handle()` returns `0`. |
+| Nonpositive limit | The handler prints its validation message and returns `2`. |
+| Unknown warehouse | `rowsFor()` raises `ValueError`; Reactor reports a handled execution failure and normally returns `1`. |
+| Invalid integer, choice, missing warehouse or unknown option | Argparse fails before building the command; `SystemExit(2)` propagates. |
+| `--help` | Displays help and raises `SystemExit(0)` before the handler. |
 
-For ordinary command completion, return the code from `handle()`; `exitSuccess()` and `exitError()` are [process termination operations](/en/console/console-output) with different effects. Help and parser errors use `SystemExit`; see [programmatic execution](/en/console/reactor-and-injection) before handling them from another component.
+Return integers explicitly. A normal non-integer return, including `None`, becomes `0`; `bool` is an `int` subtype, so avoid `True`/`False` as statuses. A nonzero result is retained and reported as a failed result by the failure runtime. Reactor observes ordinary caught execution exceptions, invokes the console exception handler, and normally returns `1`; scope setup, failure reporting or cancellation can still propagate errors. `SystemExit` is outside `except Exception`.
+
+Catch an exception locally only when you can recover or choose a useful status; catching it and falling through can report success. Return a status for normal completion. [Process-exit helpers](/en/console/console-output) and prompts affect unattended dispatch, while a scheduled nonzero result has its own [listener semantics](/en/console/scheduler-listeners). If command changes do not appear, follow [discovery and cache](/en/console/command-cache).

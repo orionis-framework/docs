@@ -12,27 +12,65 @@ Importa el contrato desde `orionis.foundation.contracts.application`. `Applicati
 
 Puedes inyectarlo en el constructor de un componente construido por el contenedor o en un método que Orionis invoque mediante DI. Una llamada Python directa a un método no inyecta sus parámetros automáticamente.
 
+Guarda el módulo completo como `app/http/controllers/runtime_info_controller.py`. Añade `Route.get("/api/demo/application-runtime", RuntimeInfoController)` con su import al archivo API existente y consulta esa URI con el servidor actual. Conserva los prefijos y controles de acceso de tus rutas.
+
 ```python
+"""Demonstrate constructor and action injection with the same application."""
+
 from orionis.foundation.contracts.application import IApplication
 from orionis.http import JSONResponse
 
 
 class ApplicationName:
+    """Read the application name through a constructor dependency."""
+
     def __init__(self, app: IApplication) -> None:
+        """Retain the current application reference.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied when the container builds this service.
+
+        Returns
+        -------
+        None
+            Store the reference without changing its lifecycle.
+        """
         self.app = app
 
     def get(self) -> str:
+        """Read the configured public name.
+
+        Returns
+        -------
+        str
+            Current application name as text.
+        """
         return str(self.app.config("app.name"))
 
 
 class RuntimeInfoController:
-    async def __call__(
-        self,
-        app: IApplication,
-        name: ApplicationName,
-    ) -> JSONResponse:
+    """Receive services as action parameters."""
+
+    async def __call__(self, app: IApplication, name: ApplicationName) -> JSONResponse:
+        """Read state using action and constructor injection together.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied to the controller action.
+        name : ApplicationName
+            Service whose constructor received the same application.
+
+        Returns
+        -------
+        JSONResponse
+            Selected public metadata and readiness state.
+        """
         return JSONResponse({
             "name": name.get(),
+            "same_application": name.app is app,
             "http_ready": app.isHttpReady,
             "production": app.isProduction(),
         })
@@ -42,8 +80,6 @@ La aplicación inyectada en el servicio y en el controlador es la misma. Para la
 
 <a id="application-construction"></a>
 ## Application y current()
-
-En `bootstrap/app.py`, usa `from orionis import Application` para construir la aplicación. Dentro de un controlador o comando, usa `from orionis import IApplication` para tipar la instancia inyectada. La clase `orionis.support.facades.Application` delega las llamadas a la aplicación que ya está registrada en el contenedor. [Resolución de fachadas](/es/application/container/facades)
 
 ```text
 Application(base_path: Path = _CWD) -> None
@@ -98,19 +134,62 @@ Los nombres se separan literalmente por `.`; evita segmentos vacíos. Al escribi
 
 La configuración es compartida por las solicitudes de la misma aplicación. **No guardes identidad del usuario, estado de una petición ni valores temporales de un comando en ella.** Tampoco modifica `.env`, `config/*.py`, el archivo compilado ni otros procesos. Un servicio construido puede haber capturado sus opciones anteriores. Usa [servicios scoped](/es/application/container/scopes-and-concurrency) para estado de una operación.
 
-Un componente puede leer un valor opcional sin usar accidentalmente el setter:
+Guarda el siguiente módulo como `app/console/commands/application_policy_command.py` y ejecuta `uv run orionis docs:application-policy`. Un componente puede leer un valor opcional sin usar accidentalmente el setter:
 
 ```python
+"""Read an optional setting without accidentally calling its setter."""
+
+from orionis.console.base import BaseCommand
 from orionis.foundation.contracts.application import IApplication
 
 
 class ReportPolicy:
+    """Choose a report limit from the existing application configuration."""
+
     def limit(self, app: IApplication) -> int:
+        """Read the configured value or apply an explicit absent-value default.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied through method injection.
+
+        Returns
+        -------
+        int
+            Configured report limit, or one hundred when the path is absent.
+        """
         value = app.config("reports.limit")
         return 100 if value is None else int(value)
+
+
+class ApplicationPolicyCommand(BaseCommand):
+    """Invoke an application service with method injection."""
+
+    signature: str = "docs:application-policy"
+    description: str = "Read the optional report policy."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, policy: ReportPolicy) -> int:
+        """Let the container supply the policy method's application dependency.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application acting as the invocation container.
+        policy : ReportPolicy
+            Service constructed by the command container.
+
+        Returns
+        -------
+        int
+            Zero after displaying the resolved numeric limit.
+        """
+        self.writeLine(str(await app.call(policy, "limit")))
+        return 0
 ```
 
-El contenedor debe invocar `limit()` para inyectar `app`. Si ya tienes la aplicación, puedes entregarla explícitamente. Define valores mediante [configuración tipada](/es/application/configuration), leyendo el entorno solo en `config/`.
+El contenedor debe invocar `limit()` para inyectar `app`. Si ya tienes la aplicación, puedes entregarla explícitamente. Define valores mediante [configuración tipada](/es/application/configuration), resolviendo los ajustes de servicios en `config/`.
 
 Después de `create()`, usa `app.config("app.timezone", "America/Bogota")` para cambiar la zona horaria del worker. Orionis valida el nombre IANA antes de guardarlo, actualiza `DateTime` y establece la variable de proceso `TZ`. Llama a `time.tzset()` en las plataformas que lo admiten. Un nombre inválido o una escritura bajo `app.timezone` producen `ValueError`. Al reemplazar toda la sección `app` se aplica su zona, con UTC como valor por defecto si se omite. `resetRuntimeConfig()` restaura la zona del bootstrap. Para mostrar fechas a un usuario concreto, pasa `tz` a la operación sobre la fecha y conserva la configuración del worker.
 
@@ -139,7 +218,7 @@ Requieren que termine `create()`; antes lanzan `RuntimeError`.
 
 - `isProduction()` conserva si `"prod"` aparece en el texto de `app.env` durante creación. No es una comprobación dinámica ni una comparación exacta con un solo nombre.
 - `isDebug()` conserva si `app.debug is True` durante creación. Cambiar configuración runtime no recalcula estos indicadores.
-- `underMaintenance()` lee el marcador en `app.path("storage_framework") / "maintenance"`. El texto `down` activa el mantenimiento y `up` lo desactiva. Si el archivo falta o su contenido no se reconoce, usa `app.maintenance`, que en la configuración estándar lee `APP_MAINTENANCE` (por defecto `False`). Un error de lectura o decodificación activa el mantenimiento. Cada worker conserva el resultado hasta 100 ms.
+- `underMaintenance()` consulta `app.path("storage_framework") / "maintenance"` (`storage/framework/maintenance` con las rutas estándar), o `app.maintenance` como fallback. `down` lo activa y `up` lo desactiva; texto desconocido usa el fallback. Cachea el resultado hasta 100 ms en cada worker. Errores de lectura o decodificación activan mantenimiento; no es un lock distribuido.
 
 Usa los [comandos up/down](/es/console/built-in-application) para administrar el marcador; el alcance entre procesos depende de que compartan ese archivo.
 
@@ -154,12 +233,33 @@ async getScheduler() -> IBaseScheduler
 
 `getMiddleware()` devuelve las clases globales, no la cadena ejecutándose. Los getters async requieren una aplicación creada. `getExceptionHandler()` construye y conserva un handler compartido, coordina las resoluciones concurrentes y separa el scope de petición al resolver sus dependencias. Sus dependencias de constructor deben ser adecuadas para esa duración compartida. `getScheduler()` conserva la clase configurada pero construye una instancia mediante DI en cada llamada; no inicia el scheduler.
 
+Guarda `app/console/commands/application_components_command.py` y ejecuta `uv run orionis docs:application-components`. Este comando inspecciona nombres, sin iniciar el scheduler ni publicar configuración completa.
+
 ```python
+"""Inspect configured component types without starting another runtime."""
+
+from json import dumps
+
+from orionis.console.base import BaseCommand
 from orionis.foundation.contracts.application import IApplication
 
 
 class BootstrapInspector:
-    async def inspect(self, app: IApplication) -> dict:
+    """Resolve the exception handler and scheduler through their native APIs."""
+
+    async def inspect(self, app: IApplication) -> dict[str, object]:
+        """Read component identities while preserving their configured lifetimes.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplying component registrations.
+
+        Returns
+        -------
+        dict[str, object]
+            Global middleware class names and the handler and scheduler names.
+        """
         handler = await app.getExceptionHandler()
         scheduler = await app.getScheduler()
         return {
@@ -167,6 +267,33 @@ class BootstrapInspector:
             "handler": type(handler).__name__,
             "scheduler": type(scheduler).__name__,
         }
+
+
+class ApplicationComponentsCommand(BaseCommand):
+    """Print selected component identities from the current application."""
+
+    signature: str = "docs:application-components"
+    description: str = "Show configured middleware, exception handler and scheduler."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, inspector: BootstrapInspector) -> int:
+        """Invoke the inspector through the application's container.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application acting as the method invocation container.
+        inspector : BootstrapInspector
+            Inspection service built for the command.
+
+        Returns
+        -------
+        int
+            Zero after printing the selected component names.
+        """
+        result = await app.call(inspector, "inspect")
+        self.writeLine(dumps(result, sort_keys=True))
+        return 0
 ```
 
 ## Configurar, arrancar y resolver
@@ -186,7 +313,7 @@ Estos módulos describen defaults del bootstrap; normalmente no necesitas llamar
 
 | Módulo de `orionis.foundation` | API y contenido |
 |---|---|
-| `core_config` | `get_core_config_mapping(overrides=None) -> MappingProxyType` construye defaults independientes de 17 secciones. `CORE_CONFIG` es el export de compatibilidad creado al accederlo; el arranque usa la función. |
+| `core_config` | `get_core_config_mapping(overrides: dict[str, dict[str, object]] | None = None) -> MappingProxyType` construye defaults independientes de 17 secciones. `CORE_CONFIG` es el export de compatibilidad creado al accederlo; el arranque usa la función. |
 | `core_kernels` | `get_core_kernels_mapping() -> MappingProxyType`, `CORE_KERNELS`: módulo y clase de los kernels HTTP/CLI. |
 | `core_providers` | `get_core_providers_mapping() -> tuple[type[IServiceProvider], ...]`, `CORE_PROVIDER_METADATA` y `CORE_PROVIDERS`: referencias y clases de proveedores nativos. |
 | `core_exception_handler` | `get_core_exception_handler_mapping() -> MappingProxyType`, `CORE_EXCEPTION_HANDLER`: handler predeterminado. |

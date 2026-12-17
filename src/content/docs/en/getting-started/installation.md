@@ -1,11 +1,33 @@
 ---
 title: "Installation and your first project"
-description: "Create your first Orionis project with the official installer, run the sample tests and choose among the seven application stacks."
+description: "Create an Orionis 1.16.0 application with installer 1.3.0, configure its services, and start it with uv run orionis."
 editUrl: true
 lastUpdated: false
 ---
 
-The official installer downloads the selected branch, prepares a project-local Python environment and generates its application key. Installer **1.2.0** can resolve a newer framework from the stack’s dependency range. To follow this manual on **Orionis 1.13.2**, start with the [pinned Blank project](#obtain-a-stack-manually).
+The official **`orionis-installer`** creates an application from your chosen skeleton, configures its environment, and installs its dependencies in a project-local `.venv`. This guide covers installer **1.3.0** and Orionis Framework **1.16.0**. Start the wizard from the directory where you want to create your project.
+
+```bash
+uvx --python 3.14 --from orionis-installer orionis new blog
+```
+
+For a server-rendered web application with SQLite and its tables prepared, run the following commands.
+
+```bash
+uvx --python 3.14 --from orionis-installer orionis new portal --stack ssr --no-interaction --migrate
+cd portal
+uv run orionis serve
+```
+
+All seven skeletons declare `orionis>=1.16.0,<2.0` in `pyproject.toml`. The installer preserves that constraint, adds selected extras, and records resolved versions in `uv.lock`. A new installation can resolve a later compatible 1.x release.
+
+Use **`uv run orionis ...`** from the application root to run commands in the project's environment. The `reactor` file remains available for compatibility and delegates to the same framework CLI. You can check it with `uv run python reactor list`.
+
+Check the resolved version from the generated project and keep `uv.lock` in version control. To reproduce 1.16.0 specifically, declare `orionis==1.16.0`, retain selected driver extras such as `orionis[pgsql]==1.16.0`, and run `uv sync`.
+
+```bash
+uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
+```
 
 ## Prerequisites
 
@@ -21,34 +43,30 @@ Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to 
 
 ### Run with uvx
 
-In a writable directory outside an existing uv workspace, run the installer from PyPI:
+The explicit invocation identifies the package providing the command.
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog
+uvx --python 3.14 --from orionis-installer orionis new
+uvx --python 3.14 --from orionis-installer orionis new blog
 ```
 
-For your first project, accept **Blank**, **local** storage and **SQLite**. Confirm creation. You can skip Git initialization and database migrations for this example. When the installer finishes, check the project from its new directory:
+Without a name, the wizard asks for one and suggests `orionis-app`. With `new blog`, the default destination is `blog` inside the current directory. To choose another location, supply `--path` with the final project path.
+
+Check the command's identity and available options:
 
 ```bash
-cd blog
-uv run --locked python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run --locked python -X utf8 -B reactor test
+uvx --python 3.14 --from orionis-installer orionis --version
+uvx --python 3.14 --from orionis-installer orionis --help
+uvx --python 3.14 --from orionis-installer orionis new --help
 ```
 
-The first command inside `blog` prints the installed framework version. The current Blank skeleton has two sample tests and both should pass. Continue to [your first endpoint](/en/getting-started/quick-start) to start the server and open `/up`.
-
-The version in `--from` selects the installer. The skeleton declares the Orionis framework requirement in `pyproject.toml`, and `uv.lock` records the version resolved for this application. Commit both files. Keep `.env` private. If you prefer to manage the environment and dependencies yourself, follow the [manual installation](#obtain-a-stack-manually).
-
-In CI, use `uvx --python 3.14 --from orionis-installer==1.2.0 orionis new blog --stack blank --no-interaction` in a fresh directory. Omit `blog` in interactive mode if you want the wizard to ask for a name.
-
-To check the installer itself or see all creation options, run:
+If uv has cached an older installer, refresh it before creating another project:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis --version
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new --help
+uvx --refresh --python 3.14 --from orionis-installer orionis --version
 ```
 
-The version command reports `orionis-installer 1.2.0`.
+To select the installer version described in this guide, use `--from orionis-installer==1.3.0`. Skeleton branches can receive updates, so retain the generated project and its lockfile to reproduce the application. See [uv’s tool guide](https://docs.astral.sh/uv/guides/tools/) for tool environments and version selection.
 
 ### Install as a uv tool
 
@@ -66,7 +84,7 @@ Update an existing tool installation with:
 uv tool upgrade orionis-installer
 ```
 
-The framework also provides an executable named `orionis`. Check that `orionis --version` identifies **`orionis-installer`** before creating projects. The explicit `uvx --from orionis-installer` invocation avoids that ambiguity.
+Check that `orionis --version` identifies **`orionis-installer`** before creating projects. The framework also provides an executable named `orionis`. The explicit `uvx --from orionis-installer` invocation selects the installer, and `uv run orionis ...` selects the CLI in the application's environment.
 
 ## Available stacks
 
@@ -74,21 +92,21 @@ All seven variants come from the [official skeleton repository](https://github.c
 
 | Stack | `--stack` | Starting point | Branch |
 | --- | --- | --- | --- |
-| **Full application** | `master` | Web authentication, dashboard and profile. Register your own endpoints in `routes/api.py`, or choose Slim API to start with a working JSON endpoint. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
+| **Full application** | `master` | Full reference application with web authentication and an API example, plus extension points for console commands, WebSocket, and MCP. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
 | **Blank** | `blank` | Foundation for building from scratch, with route files and application directories ready for your own code. No initial application tables or homepage. | [blank_1.x](https://github.com/orionis-framework/skeleton/tree/blank_1.x) |
 | **Server-rendered web** | `ssr` | Jinja2 web application with a welcome page, authentication, dashboard, profile, and user model. | [ssr_1.x](https://github.com/orionis-framework/skeleton/tree/ssr_1.x) |
 | **Slim API** | `slim_api` | HTTP API with a JSON controller and `/api/example` endpoint. | [slim_api_1.x](https://github.com/orionis-framework/skeleton/tree/slim_api_1.x) |
 | **Slim MCP** | `slim_mcp` | HTTP MCP server at `/mcp`, including an `echo` tool, `docs://example/guide` resource, and `greeting` prompt. | [slim_mcp_1.x](https://github.com/orionis-framework/skeleton/tree/slim_mcp_1.x) |
-| **Queue worker** | `slim_worker` | Background jobs, console commands, and scheduled tasks. Select a persistent queue to process jobs in a separate worker. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
+| **Queue worker** | `slim_worker` | Background jobs, console commands, and scheduled tasks; its queue uses database storage by default. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
 | **Realtime** | `slim_realtime` | WebSocket application with `/ws/echo` and the `/realtime/echo` hub. | [slim_realtime_1.x](https://github.com/orionis-framework/skeleton/tree/slim_realtime_1.x) |
 
-Master and Blank register web, API, console, WebSocket, and AI route files. SSR registers web, API and console; Slim API registers API; Slim MCP registers AI; Slim Realtime registers WebSocket; Slim Worker registers console. Use `/up` to check the HTTP variants. Slim Worker is intended for command-line processes; framework routes such as `/up` can still appear in its route inventory.
+The bootstrap determines which route files each variant registers. Master and Blank register web, API, console, WebSocket, and AI routes. SSR registers web, API, and console. Slim API registers API, Slim MCP registers AI, Slim Realtime registers WebSocket, and Slim Worker registers console. Server variants register `/up` to check HTTP. Slim Worker is intended for command-line processes.
 
 The installer preserves the selected skeleton's configuration and resources. Installing all database or storage drivers does not change its routes or turn a slim variant into the full application.
 
 ## Installation process step by step
 
-The wizard is in English. Use arrows or number keys to select an option, then Enter to accept it. Ctrl+C cancels. Supplied options skip their corresponding questions. The console adapts to narrow terminals and displays stages, states, and elapsed times. `--no-color` or the presence of `NO_COLOR` disables colors.
+The wizard is in English. Use arrows or number keys to select an option, then Enter to accept it. Home and End move to the beginning and end of the list. Ctrl+C cancels. Supplied options skip their corresponding questions.
 
 ### 1. Check tools and Python
 
@@ -119,15 +137,15 @@ Review the name, destination, metadata, stack, repository, branch, Python target
 
 ### 5. Download, configure, and verify
 
-The installer downloads the selected branch, removes the skeleton's Git metadata, and prepares the application:
+The console displays **Source**, **Configuration**, **Dependencies**, and **Verification** stages, with their states and elapsed times. During these stages, the installer performs the following operations.
 
-- Updates project metadata and selected Orionis extras while preserving the skeleton's framework requirement and dependency groups. If a dependency already uses the requested name, the installer appends `-app` to the distribution name until it is available. `APP_NAME` keeps the name you entered.
-- Writes a private `.env` for the chosen application, database and storage settings. Keeps the complete `.env.reference` for later configuration.
-- Configures ignore rules for secrets, the virtual environment, SQLite files, and runtime data; keeps `uv.lock` available for version control.
-- Resolves dependencies in staging and places `uv.lock` in the project. In the final directory it runs `uv sync --locked` with the verified Python 3.14 interpreter to create the local `.venv`.
-- Verifies Python, the framework, dependencies, lockfile, and effective configuration; generates `APP_KEY` if missing.
+1. Downloads the selected branch into a temporary directory next to the destination, verifies its source, and removes the copy's `.git` directory.
+2. Updates project metadata and selected Orionis extras while preserving the skeleton's framework requirement, application version, and dependency groups. Writes `.python-version` for Python 3.14 and sets `tool.uv.package = false`. If a dependency already owns the selected distribution name, appends `-app` until the identity is available. `APP_NAME` keeps the chosen application name.
+3. Creates a minimal `.env` with the application identity and selected services, and keeps `.env.reference` available. Configures ignore rules for secrets and runtime files, keeping `uv.lock` available for version control.
+4. Resolves dependencies in staging with `uv lock`, places the project at its final destination, and runs `uv sync --locked` with the verified Python 3.14 interpreter. Creates `.venv` at that final location.
+5. Verifies Python, Orionis, dependencies, lockfile, and effective drivers. Generates `APP_KEY` with the framework when missing and preserves an existing key.
 
-Creation does not start the server or worker. The application's environment is separate from the installer's environment.
+Creation leaves server startup to you. The initial screen uses local installer information. The Orionis version is displayed after installation and verification.
 
 ### 6. Choose final operations
 
@@ -136,7 +154,7 @@ Creation does not start the server or worker. The application's environment is s
 | Initialize Git | Yes | Runs `git init`; creates no commit or remote. |
 | Prepare the database | No | Runs application migrations and framework storage commands required by the stack and services. **Does not run seeders.** |
 
-An incomplete external database connection can be configured interactively before migrations. The installer asks for host, port, database or Oracle service, username, and a masked password. It does not provision a database server. Without interaction, missing connection details cause the requested migration operation to fail.
+An incomplete external database connection can be configured interactively before migrations. The installer asks for host, port, database or Oracle service, username, and a masked password. This additional configuration defaults to **No**. Without interaction, missing connection details cause the requested migration operation to fail.
 
 The final summary reports creation, Git, migrations, runtime versions, warnings, and commands appropriate to your stack. Open the generated folder in your preferred editor.
 
@@ -162,7 +180,7 @@ The following defaults apply with `--no-interaction`. Interactive mode requests 
 | `--migrate` / `--no-migrate` | Prepare required tables or skip preparation. No automatic seeders. | Skipped without interaction; prompted with No otherwise |
 | `--no-interaction` | Skip prompts and creation confirmation. | Disabled |
 | `--no-color` | Disable colors; also respects `NO_COLOR`, including an empty value. | Disabled |
-| `--verbose` | Show additional plan diagnostics. | Disabled |
+| `--verbose` | Show additional plan diagnostics using sanitized messages. | Disabled |
 | `--help` | Show creation help and exit. | Disabled |
 
 Storage and database values are lowercase. A default driver cannot be `all`; without an aggregate selection, it must match the selected concrete driver.
@@ -173,43 +191,35 @@ Storage and database values are lowercase. A default driver cannot be `all`; wit
 
 ### Non-interactive examples
 
-Run each example from a writable parent directory. Each command creates a separate project.
-
 Create a JSON API and initialize Git:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new service --stack slim_api --no-interaction --git
+uvx --python 3.14 --from orionis-installer orionis new service --stack slim_api --no-interaction --git
 ```
 
-Create an SSR application and prepare its application and authentication tables:
+Create a worker with its database queue tables:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new portal --stack ssr --no-interaction --migrate
-```
-
-Request schema preparation for a worker project. The installer includes queue tables when the template selects `QUEUE_CONNECTION=database`:
-
-```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new jobs --stack slim_worker --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer orionis new jobs --stack slim_worker --no-interaction --migrate
 ```
 
 Create an MCP or realtime application:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new tools --stack slim_mcp --no-interaction
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new live --stack slim_realtime --no-interaction
+uvx --python 3.14 --from orionis-installer orionis new tools --stack slim_mcp --no-interaction
+uvx --python 3.14 --from orionis-installer orionis new live --stack slim_realtime --no-interaction
 ```
 
 Install every driver in the full application while keeping local storage and SQLite active:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
+uvx --python 3.14 --from orionis-installer orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
 ```
 
 Select external services and a custom destination:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.2.0 orionis new analytics --no-interaction --path "./Project with spaces" --description "Reporting service" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
+uvx --python 3.14 --from orionis-installer orionis new analytics --no-interaction --path "./Project with spaces" --description "Reporting service" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
 ```
 
 The last command installs the drivers; configure the external services before using them. Non-interactive mode never requests credentials. Git and migrations are skipped unless their positive flags are supplied.
@@ -228,150 +238,177 @@ Existing extras are preserved and duplicates removed. S3 plus Redshift adds `red
 
 ## Generated environment
 
-The installer creates **`.env`** for the choices you made and keeps the official skeleton's complete **`.env.reference`** unchanged. Orionis reads `.env` at startup. To configure another feature later, find its variables in the reference and add the ones your application needs to `.env`. If an older skeleton supplies only `.env.example` or `env.example`, the installer preserves that example as `.env.reference`.
+The installer creates a minimal **`.env`** containing `APP_NAME`, `APP_KEY`, `DB_CONNECTION`, the database destination, and `FILESYSTEM_DISK`. It groups variables by service, separating blocks with a blank line. External database selections add host, port, and username fields that you must complete before connecting.
 
-With local storage and SQLite, every official stack uses the following five settings. The example project is called `blog`.
+Current skeletons ship **`.env.reference`** with the complete set of available settings. The installer preserves it. It also accepts the legacy names `.env.example` and `env.example`, which it removes after generating `.env`.
 
-| Variable | Value in the new project |
-| --- | --- |
-| `APP_NAME` | `blog`, the name you entered. |
-| `APP_KEY` | A fresh key generated by the application for this installation. |
-| `DB_CONNECTION` | `sqlite`. |
-| `DB_DATABASE` | `database/database.sqlite`, relative to the project. |
-| `FILESYSTEM_DISK` | `local`. |
+Generated values for a local application include the following settings.
 
-**Blank, Full application (Master) and Slim MCP** also include `CORS_ALLOW_ORIGINS="list:[]"`. Their `config/mcp.py` defines a fallback origin for the MCP Inspector. The explicit empty list keeps the initial list of trusted browser origins for MCP empty. Add the exact origins of trusted clients when you enable browser access. [MCP origin configuration](/en/mcp/stdio-and-configuration#allowed-http-origins).
+```dotenv
+APP_NAME="blog"
 
-You can check the file from the project root without displaying the key.
+DB_CONNECTION="sqlite"
+DB_DATABASE="database/database.sqlite"
 
-```bash
-uv run --locked python -c "from dotenv import dotenv_values; env = dotenv_values('.env'); print(sorted(env)); print(bool(env['APP_KEY']))"
+FILESYSTEM_DISK="local"
 ```
 
-For Blank, the output lists six names in alphabetical order, followed by `True`. With SSR, Slim API, Slim Worker or Slim Realtime, it lists the five names in the table. Keep `.env` private. Each installation gets its own `APP_KEY` even when the reference contains a sample key.
+The file also contains an `APP_KEY` generated for that project. Blank, Master, and Slim MCP receive `CORS_ALLOW_ORIGINS="list:[]"`, requiring explicit authorization for browser origins accessing MCP. Other settings use the skeleton and framework defaults until you add them to `.env`.
 
-**External databases.** Choosing a server database adds `DB_HOST`, `DB_PORT` and `DB_USERNAME` alongside `DB_CONNECTION`. Set `DB_DATABASE` to the database name, or use `DB_SERVICE_NAME` for Oracle. The installer writes `DB_PASSWORD` when you supply a password during interactive migration setup. For a non-interactive installation, configure the connection before running migrations. [Database configuration](/en/database/configuration).
+`APP_NAME` remains readable text. Names that Orionis could interpret as a number, boolean, or null use `str:` to retain their string type, for example `APP_NAME="str:123"`. Quoted values use double quotes by default, or single quotes when they avoid escaping embedded double quotes. Unquoted typed values retain their representation.
 
-**Cloud storage.** Selecting a cloud disk installs the driver and sets `FILESYSTEM_DISK`. Supply the provider credentials through your deployment environment or add the relevant variables from `.env.reference` to your private `.env`. Installing all drivers still selects a single active disk and database. [Storage configuration](/en/storage/configuration).
+Literal connection values may use `base64:` to preserve special characters during dotenv interpolation. This encoding does not encrypt credentials. `.env` contains local secrets and is excluded from Git.
 
-**Other settings.** Options you omit use the defaults in the application's configuration. By default, a dispatched job runs in the calling process (`QUEUE_CONNECTION=sync`) and sessions live in the current process (`SESSION_DRIVER=memory`). To keep sessions across restarts, configure a [persistent session driver](/en/sessions/stores-and-concurrency).
+The installer generates `APP_KEY` with the application's Python and preserves an existing key. SQLite uses a persistent local path. The installer prepares its parent directory, and the database file is created when used. For cloud providers and external databases, complete the corresponding settings in `.env` using `.env.reference` and the [storage](/en/storage/configuration) and [database](/en/database/configuration) guides.
 
-Orionis preserves a name such as `123` as text by writing `APP_NAME="str:123"`. Connection values that would trigger dotenv interpolation may use `base64:` to preserve their literal text. Treat these values as secrets wherever they are stored. [Typed environment configuration](/en/environment/typed-configuration).
+Cache, queue, session, and mail defaults come from the chosen skeleton and framework configuration. Slim Worker uses a database queue. Master and SSR use a synchronous queue and in-memory sessions by default. The installer verifies effective drivers, including those inherited from the framework when an application configuration file is absent.
+
+### Obtain a stack manually
+
+You can clone a branch from the [stack table](#available-stacks). For example, to obtain SSR:
+
+```bash
+git clone --branch ssr_1.x --single-branch https://github.com/orionis-framework/skeleton.git portal
+cd portal
+```
+
+For a ZIP download, open the branch and choose **Code → Download ZIP**. A manual clone retains the skeleton's Git history and remote; a ZIP does not include them.
+
+For a fresh manual checkout, copy the environment reference to create `.env`.
+
+```bash
+# macOS / Linux
+cp .env.reference .env
+```
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.reference .env
+```
+
+Review `.env`, project metadata, and any extra drivers needed in `pyproject.toml`, then run:
+
+```bash
+uv sync --python 3.14
+uv run orionis key:generate
+```
+
+For SQLite, ensure the parent directory of the configured database exists before migrating. For the usual `database/database.sqlite` path, run the following command.
+
+```bash
+uv run python -c "from pathlib import Path; Path('database').mkdir(exist_ok=True)"
+```
+
+Continue with the migrations and startup appropriate to your variant. Manual setup retains the skeleton files, including its environment reference. A clone also retains its remote and history. It requires performing the installer's configuration and verification steps yourself.
 
 ## First steps after installation
 
-Run all application commands from the generated project's root. `APP_KEY` is already generated by the installer, and environment activation is not required when using `uv run`.
+Run all application commands from the generated project's root, containing `pyproject.toml` and `bootstrap/`. The installer has already generated `APP_KEY`. Check the environment and run the skeleton's tests before starting development.
+
+```bash
+uv run --locked python --version
+uv run orionis list
+uv run orionis tests
+```
 
 ### Migrations and initial data
 
-Accepting database preparation in the wizard or using `--migrate` runs **schema commands only**. It never invokes application seeders.
+The installer prepares tables when you accept this action or supply `--migrate`. It first runs `uv run orionis migrate` for application migrations, followed by the required internal commands.
 
-| Stack or enabled service | Preparation performed by the installer |
+| Stack or enabled service | Additional command |
 | --- | --- |
-| Master or SSR | `migrate`, then `auth:migrate` |
-| Blank, Slim API, Slim MCP, or Slim Worker | `migrate`; additional tables depend on the services selected below |
-| Slim Realtime | Skipped unless application migrations or database-backed services are present |
-| `CACHE_STORE=database` | Also `cache:migrate` |
-| `QUEUE_CONNECTION=database` | Also `queue:migrate` |
-| `TASKS_STORE=database` | Also `schedule:migrate` |
-| `SESSION_DRIVER=database` | Also `session:migrate` |
+| Master or SSR, for authentication tables | `auth:migrate` |
+| `CACHE_STORE=database` | `cache:migrate` |
+| `QUEUE_CONNECTION=database`, including Slim Worker's initial setting | `queue:migrate` |
+| `TASKS_STORE=database` | `schedule:migrate` |
+| `SESSION_DRIVER=database` | `session:migrate` |
 
-Application migrations belong to your project. Orionis owns the definitions of its internal authentication, cache, queue, scheduler, and session tables. Their commands create those tables while preserving existing records; duplicate application migrations are unnecessary. See [internal storage commands](/en/database/commands#internal-storage-commands).
+Slim Realtime skips preparation when it has neither an application migration directory nor SQL-backed services. Internal commands create tables from the framework's definitions while preserving existing records.
 
 If you skipped preparation for Master or SSR, run:
 
 ```bash
-uv run python -B reactor migrate
-uv run python -B reactor auth:migrate
+uv run orionis migrate
+uv run orionis auth:migrate
 ```
 
-This creates application tables such as `users`, followed by the framework's roles, permissions, relationships, access-token, and password-recovery tables. It does not create an administrator account. For initial data, first review and adapt the application's seeders and example credentials, then request seeding explicitly:
+For Slim Worker, its initial queue storage requires these commands.
 
 ```bash
-uv run python -B reactor seed
+uv run orionis migrate
+uv run orionis queue:migrate
 ```
 
-Redshift does not support the framework's seeder execution; schema migration commands remain separate. Authentication email verification and recovery also require an appropriate [mail configuration](/en/mail).
+**The installer runs schema commands and leaves seeder execution to you.** For initial data, first review and adapt the application's seeders and example credentials, then request seeding explicitly. An administrator account requires the corresponding application data.
+
+```bash
+uv run orionis seed
+```
+
+An external database requires a complete, accessible connection. Redshift supports compatible schema migrations. Framework authentication tables, tracked seeders, and database-backed cache, sessions, queues, and scheduler storage require enforced constraints that Redshift does not provide. Review [dialect support](/en/database/dialects-and-production) before selecting it for these services. See [Migrations](/en/database/migrations) and [Seeders](/en/database/seeders) for their contracts. Account flows that send messages also require [Mail](/en/mail).
 
 ### Start and check the application
 
 For Master, SSR, Slim API, Slim MCP, or Slim Realtime:
 
 ```bash
-uv run python -B reactor serve
+uv run orionis serve
 ```
 
 The server defaults to [http://127.0.0.1:8000](http://127.0.0.1:8000). Check `/up`, then use your stack's entry point:
 
-- **Master or SSR:** open `/`; prepare the tables before using authentication.
-- **Slim API:** request `/api/example`.
-- **Slim MCP:** open [Orionis Inspector](https://inspector.orionis-framework.com/) and connect to `http://127.0.0.1:8000/mcp`. Try the included tool, resource, and prompt. MCP requires protocol requests, not an ordinary browser visit to the endpoint; see [MCP servers and routes](/en/mcp/servers-and-routes).
-- **Slim Realtime:** connect a WebSocket client to `ws://127.0.0.1:8000/ws/echo`, or use an Orionis realtime client with `/realtime/echo`. See [Realtime](/en/realtime).
+| Stack | First use |
+| --- | --- |
+| Master or SSR | Open `/`. Prepare the tables before using authentication. |
+| Slim API | Request `/api/example` to try the JSON endpoint. |
+| Slim MCP | Connect an MCP client to `http://127.0.0.1:8000/mcp`. Includes a tool, resource, and prompt. |
+| Slim Realtime | Connect a WebSocket client to `ws://127.0.0.1:8000/ws/echo`, or use the `/realtime/echo` hub. |
 
-For **Blank**, begin with `uv run python -B reactor list` and add your own routes. You can run `serve` and check `/up`, but no homepage is initially registered at `/`.
-
-To try **Slim Worker** with its local SQLite database, edit the existing setting in the project's `.env`:
+To use the Inspector with Slim MCP, authorize its origin in `.env` and restart the server.
 
 ```dotenv
-QUEUE_CONNECTION=database
+CORS_ALLOW_ORIGINS="list:['https://inspector.orionis-framework.com']"
 ```
 
-Create the queue tables and check that a worker can connect and exit when the queue is empty:
+Connect [Orionis Inspector](https://inspector.orionis-framework.com/) to the MCP endpoint. See [MCP servers](/en/mcp) for clients and protocol options.
+
+For **Blank**, begin by listing commands and adding your own routes.
 
 ```bash
-uv run python -B reactor queue:migrate
-uv run python -B reactor queue:work --stop-when-empty
+uv run orionis list
 ```
 
-On a fresh database the worker reports zero attempts. Run `uv run python -B reactor queue:work` to keep listening while another process [dispatches a job](/en/queues).
+You can also run `uv run orionis serve` in Blank and check `/up`. Register your own page at `/`.
 
-Run scheduled tasks in a separate terminal with `uv run python -B reactor schedule:work` when needed. These processes do not require starting `serve`.
+For **Slim Worker**, prepare the queue if you skipped `--migrate`, then run the worker:
+
+```bash
+uv run orionis queue:work
+```
+
+Run scheduled tasks in a separate terminal when needed.
+
+```bash
+uv run orionis schedule:work
+```
+
+These processes run independently of `serve`. See [Queues](/en/queues) and [Scheduler](/en/console/task-scheduling) for configuration.
 
 Stop foreground processes with Ctrl+C. To change the HTTP server's address or port:
 
 ```bash
-uv run python -B reactor serve --host 127.0.0.1 --port 8001
+uv run orionis serve --host 127.0.0.1 --port 8001
 ```
 
-See the [`serve` options](/en/console/built-in-application#command-serve) for other bind addresses, and [Application lifecycle](/en/application/lifecycle) to understand startup.
-
-## Obtain a stack manually
-
-From a writable parent directory, clone the Blank stack into a new folder and select the revision used with this edition. Its bootstrap already registers `routes/web.py` and the health endpoint.
-
-```shell
-git clone --single-branch --branch blank_1.x https://github.com/orionis-framework/skeleton.git blog
-cd blog
-git switch -c blog-app ce85880200c99768451c79b4e4c886ac345cffed
-```
-
-Create `.env` next to `reactor` with these two lines. The first names the application. The second keeps the initial list of trusted browser origins for MCP empty. SQLite and local storage use the stack’s defaults. Use `.env.reference` when you need additional settings.
-
-```dotenv
-APP_NAME=blog
-CORS_ALLOW_ORIGINS="list:[]"
-```
-
-Install the release in the project environment, generate the application's key and run the two sample tests:
-
-```bash
-uv add --refresh-package orionis --python 3.14 "orionis==1.13.2"
-uv run python -B reactor key:generate
-uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
-uv run --locked python -X utf8 -B reactor test
-```
-
-Bootstrap can generate `APP_KEY` before `key:generate` runs. A message that the key is already set means you can continue. Expect `1.13.2` and two passing tests. Keep `pyproject.toml` and `uv.lock` in version control. Keep `.env` private. Continue to [your first HTTP endpoint](/en/getting-started/quick-start). The Blank example uses local services and needs no migrations.
-
-For a different stack, select a revision compatible with your target framework from the [stack table](#available-stacks), preserve any driver extras when pinning the package (for example, `orionis[pgsql]==1.13.2`), and [prepare its tables](#migrations-and-initial-data) if needed. A manual clone retains the skeleton's Git history and remote. A branch ZIP from GitHub contains the same files without Git metadata.
+Continue with the [`serve` options](/en/console/built-in-application#command-serve), [Create and start an application](/en/getting-started/quick-start), and [Application lifecycle](/en/application/lifecycle).
 
 ## Considerations and recovery
 
-- **Existing destination:** choose a new path or continue in the existing project. The installer does not overwrite directories. It also rejects path redirections, traversal, and inherited uv workspaces.
+- **Existing destination:** choose a new path or continue in the existing project. The installer rejects existing destinations, symbolic links, junctions, paths containing `..`, and inherited uv workspaces. It provides no `--force` option.
 - **Older installer:** check `--version` and use `uvx --refresh` or `uv tool upgrade orionis-installer` if new stack values are unavailable.
 - **Python downloads disabled:** stable Python 3.14.x must already be available when your uv policy prevents downloads. Offline uv mode does not supply the GitHub skeleton.
 - **Service credentials:** edit `.env`; installation does not indiscriminately inherit database or cloud settings from the calling process. A custom nonempty `UV_CONFIG_FILE` is rejected; supported uv index, network, and certificate settings are retained.
-- **Temporary Windows file locks:** environment writes and project placement retry transient access and sharing violations. Persistent I/O errors still stop the operation; inspect the reported path and permissions before retrying.
+- **Temporary Windows file locks:** environment writes and project placement retry transient access and sharing violations up to five times. Persistent I/O errors stop the operation. Inspect the reported path and permissions before retrying.
 - **Creation failure:** before the destination is populated, owned temporary files are cleaned up. After placement, the project is preserved for recovery. Git or migration failures also preserve the application.
 - **Migration failure:** inspect the connection and database state before retrying. The installer does not run an automatic rollback or `migrate:fresh`.
 
@@ -379,7 +416,7 @@ To recover a preserved project after resolving its reported problem, run inside 
 
 ```bash
 uv sync --python 3.14
-uv run --locked python -B reactor key:generate
+uv run orionis key:generate
 ```
 
 Key generation preserves an existing key. Do not force key replacement as a recovery step. Then prepare pending tables and start the appropriate application process. See [configuration](/en/application/configuration) and [bootstrap caching](/en/application/paths-and-caching) for configuration issues.

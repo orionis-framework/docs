@@ -5,13 +5,15 @@ editUrl: true
 lastUpdated: false
 ---
 
-Views generate server-side HTML from a template and data supplied by your application. Orionis integrates Jinja2 with its container, HTTP responses, sessions, and framework helpers. The engine uses asynchronous rendering and can await asynchronous services from templates without writing `await` in them.
+Views generate server-side HTML from a template and data supplied by your application. Orionis **1.16.0** integrates Jinja2 with its container, HTTP responses, sessions, and framework helpers. The engine uses asynchronous rendering and can await asynchronous callables from templates without writing `await` in them.
 
-The engine lives in `orionis/view`. Application templates belong in `resources/views` by default; `config/view.py` can add or change directories. Views do not contain the logic that queries data or authorizes an operation: prepare that information in controllers or services and pass the required context.
+Application templates belong in `resources/views` by default. The core supplies configuration even when `config/view.py` is absent. You can create that file to customize it, as explained in the [configuration guide](/en/views/configuration-and-cache). Prepare queries and authorization in controllers or services and pass presentation data to the template.
 
 ## Your first page
 
-Create `resources/views/pages/welcome.html` manually:
+Use the web route file and view service already registered by your application. Add the page action to a suitable controller, preserving the surrounding routes and middleware. Only if this feature genuinely lacks a web context should you review its focused [route registration](/en/http/routing); a rendering example does not require regenerating bootstrap.
+
+Add this new template under the view directory already configured in `view.paths`; `resources/views/pages/welcome.html` is its default-path illustration. Preserve an existing file at that path or choose another template name and update the action:
 
 ```jinja
 <!doctype html>
@@ -41,7 +43,17 @@ from orionis.support.facades import View
 
 
 class WelcomePageController(BaseController):
+    """Serve the introductory welcome page."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Render the welcome page with prepared presentation data.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML containing the page title and framework features.
+        """
         return await View.make(
             "pages.welcome",
             page_title="Welcome to Orionis",
@@ -58,7 +70,13 @@ from orionis.support.facades import Route
 Route.get("/welcome-page", WelcomePageController)
 ```
 
-With the application running, open `http://localhost:8000/welcome-page` or the address shown in its console. Orionis finds `pages/welcome.html`, adds `page_title` and `features` to the context, and returns an HTML response. Ordinary values are escaped with the default configuration.
+The existing HTTP process serves the new action after its usual reload. Optionally check the route inventory from the project root:
+
+```shell
+uv run orionis route:list
+```
+
+Open `/welcome-page` on your application's current origin, retaining its deployment prefix. Orionis finds the chosen `pages/welcome.html`, adds `page_title` and `features`, and returns HTML. Ordinary values are escaped with the default configuration; the application keeps its configured view settings.
 
 `pages.welcome` is an Orionis identifier; `pages/welcome.html` is the template path. Dots become directories when the identifier has no `/`. Inside `extends`, `include`, and `import`, use template filenames. The [template guide](/en/views/template-language) explains these differences.
 
@@ -70,7 +88,7 @@ With the application running, open `http://localhost:8000/welcome-page` or the a
 | Use the HTTP builder | `return await response.view("pages.welcome", **data)` | The same view flow. |
 | Obtain content for another use | `await engine.render("pages.welcome", data)` with an injected `IViewEngine` | A `str` containing HTML, without an HTTP response. |
 
-`View.make()` prepares a `PendingView`: work happens when awaited. Its `render()` method also returns `HTMLResponse`; use the engine for a string, rather than a nonexistent `View.render()` method. See [Controllers and HTML](/en/views/rendering-templates) for complete examples of variables, controllers, headers, and HTML to save.
+`View.make()` and `response.view()` are synchronous and prepare a `PendingView`: rendering happens when awaited. Its `render()` method also returns `HTMLResponse`. For a string, use `IViewEngine`, imported from `orionis.view.contracts.engine`. Each await renders again. Prepare one pending view per operation and keep each request's data in its context. See [Controllers and HTML](/en/views/rendering-templates) for complete examples of variables, controllers, headers, and HTML to save.
 
 ## Organize and extend templates
 
@@ -86,7 +104,7 @@ resources/views/
 
 These directories organize your files; they do not automatically register components. A layout defines blocks; pages extend it, partials are included, and macros encapsulate reusable fragments. See [Templates and inheritance](/en/views/template-language).
 
-The environment includes **56 filters** —54 standard and 2 Orionis filters—, **36 global names** —30 Orionis and 6 standard names—, and the `{% csrf %}` extension. The catalogs give an example for every filter and global, so you do not need to inspect source code to learn their usage.
+With Jinja2 **3.1.6**, the default environment includes **56 filters** —54 standard and 2 Orionis filters—, **36 global names** —30 Orionis and 6 standard names—, and the `{% csrf %}` extension. The catalogs give an example for every filter and global and identify the required services and contexts.
 
 - [Filters](/en/views/filters): transformations, formatting, collections, JSON, Markdown, and escaping.
 - [Globals and context](/en/views/globals): routes, assets, sessions, forms, translations, and other helpers.
@@ -94,14 +112,16 @@ The environment includes **56 filters** —54 standard and 2 Orionis filters—,
 
 ## Configuration and caching
 
-`config/view.py` configures template search paths, the number held in memory, the bytecode directory, source reloading, and HTML escaping. Bytecode is stored in `storage/framework/views` by default and contains compiled templates, rather than final HTML or individual users' data.
+The `view` section configures template search paths, the number held in memory, the bytecode directory, source reloading, and HTML escaping. Bytecode is stored in `storage/framework/views` by default and contains compiled templates, rather than final HTML or individual users' data.
 
-Memory and disk caches are independent. They reduce repeated loading or compilation work according to the layer; HTML still renders with each request's data. [Configuration and cache](/en/views/configuration-and-cache) explains actual options, defaults, and `orionis clear:views`.
+Memory and disk caches are independent. They reduce repeated loading or compilation work according to the layer; HTML still renders with each request's data. [Configuration and cache](/en/views/configuration-and-cache) explains actual options, defaults, and `uv run orionis clear:views`.
 
 ## Rendering flow
 
 ```mermaid
 flowchart TD
+    accTitle: View rendering in Orionis
+    accDescr: The shared engine transforms templates and context into HTML; the pending view adds HTTP response options.
     A["HTTP request"] --> B["Route and controller"]
     B --> C["Prepare variables"]
     C --> D["View.make or response.view"]
@@ -118,5 +138,7 @@ flowchart TD
 ```
 
 Async rendering can await asynchronous callables but does not automatically make a blocking function nonblocking. Execute queries and business work in services before rendering, and keep the shared environment stable during requests.
+
+Use trusted templates and preserve escaping for external data. `safe`, Markdown, JSON and URL helpers have different contracts. See their limits in the filter and global guides. The `{% csrf %}` tag reads a token from an available session. HTTP middleware owns token issuance and verification.
 
 Translation helpers remain available in templates; see [Localization](/en/localization). For HTTP formats, cookies, or downloads, see [Responses](/en/http/responses).

@@ -19,42 +19,62 @@ beginScope() -> ScopeManager
 
 Returns a new manager that is not active yet. Entering `async with` publishes that scope in a `ContextVar`; exiting clears its references, marks it closed, and restores the previous context, even when an exception occurs.
 
-Save this module as `app/providers/work_provider.py`:
+First install `container_examples.py` and `container_work_provider.py` from [Bindings and invocation](/en/application/container/bindings-and-invocation). Save this native command:
+
+Save as `app/console/commands/container_scopes_command.py`:
 
 ```python
-from orionis.container.providers import ServiceProvider
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Check owned scopes inside the application command scope."""
+
+from app.providers.container_work_provider import WorkState
+from orionis.console.base import BaseCommand
 from orionis.foundation.contracts.application import IApplication
 
 
-class WorkState:
+class ContainerScopesCommand(BaseCommand):
+    """Check service identity within the native command and nested units."""
 
-    def __init__(self) -> None:
-        self.visited: list[str] = []
+    signature = "docs:container-scopes"
+    description = "Check scoped service identity."
+    timestamps = False
 
+    async def handle(self, app: IApplication, state: WorkState) -> int:
+        """Check owned units and restore the scope provided by Reactor.
 
-class WorkProvider(ServiceProvider):
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the console.
+        state : WorkState
+            State resolved in the command's active scope.
 
-    def register(self) -> None:
-        self.app.scoped(None, WorkState)
-
-
-async def run_work(app: IApplication) -> list[str]:
-    async with app.beginScope():
-        first = await app.make(WorkState)
-        first.visited.append("catalog")
-        second = await app.make(WorkState)
-        assert first is second
-        result = second.visited.copy()
-
-    async with app.beginScope():
-        third = await app.make(WorkState)
-        assert third is not first
-        assert third.visited == []
-
-    return result
+        Returns
+        -------
+        int
+            Zero after confirming independent scope state.
+        """
+        command_scope = app.getCurrentScope()
+        assert command_scope is not None
+        assert command_scope.isActive
+        assert await app.make(WorkState) is state
+        async with app.beginScope():
+            first = await app.make(WorkState)
+            first.visited.append("catalog")
+            assert await app.make(WorkState) is first
+            assert first is not state
+        async with app.beginScope():
+            second = await app.make(WorkState)
+            assert second is not first
+            assert second.visited == []
+        assert app.getCurrentScope() is command_scope
+        assert await app.make(WorkState) is state
+        self.writeLine("independent scopes; command scope restored")
+        return 0
 ```
 
-After registering the provider, `run_work(app)` returns `["catalog"]`. The two scopes have independent instances. Return simple operation data; avoid continuing to use a scope-owned dependency after its scope closes.
+Run `uv run orionis docs:container-scopes`; it prints `independent scopes; command scope restored`. The command already has a Reactor scope; the two explicit scopes represent separate nested units with independent instances. Return simple operation data; avoid continuing to use a scope-owned dependency after its scope closes.
 
 <a id="container-current-scope"></a>
 
@@ -124,25 +144,69 @@ When a command calls another through Reactor, the inner execution receives a sep
 
 ## Resolution precedence and nested scopes
 
-Use `app.instance()` inside a scope to supply a service for a single operation. `make()` checks the current scope first, including when the caller uses an alias. If the scope has no value for the contract, resolution continues with the global singleton cache, then the binding or automatic construction.
+An instance published with `app.instance()` in the current scope takes precedence over a cached global singleton for the same contract. This applies when resolving by type, using the existing global alias, or injecting the service into a callable. The first local registration can use the default `override=False`. Replacing an entry already present **in that same scope** requires `override=True`.
 
-The example uses the singleton and alias from [registering services](/en/application/container/bindings-and-invocation).
+With the [catalog provider](/en/application/container/bindings-and-invocation) installed, run `uv run orionis docs:container-nested`; it prints `nested scope restored`.
+
+Save as `app/console/commands/container_nested_command.py`:
 
 ```python
-from app.services.catalog import Catalog, ICatalog
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Check nested local instances using the existing application."""
+
+from app.services.container_examples import Catalog, ICatalog
 from orionis import IApplication
+from orionis.console.base import BaseCommand
 
 
-async def use_local_catalog(app: IApplication) -> None:
-    shared = await app.make("catalog")
+async def check_catalog(app: IApplication) -> None:
+    """Check local shadowing and restoration across nested scopes.
+
+    Parameters
+    ----------
+    app : IApplication
+        Existing application supplied by the native runtime.
+
+    Returns
+    -------
+    None
+        Complete the operation without returning a value.
+    """
+    original = await app.make(ICatalog)
     local = Catalog()
     async with app.beginScope():
         app.instance(ICatalog, local)
-        assert await app.make("catalog") is local
+        assert await app.make("docs.container.catalog") is local
         async with app.beginScope():
-            assert await app.make(ICatalog) is shared
+            assert await app.make(ICatalog) is original
         assert await app.make(ICatalog) is local
-    assert await app.make("catalog") is shared
+    assert await app.make("docs.container.catalog") is original
+
+
+class NestedCommand(BaseCommand):
+    """Run the nested checks through the native console."""
+
+    signature = "docs:container-nested"
+    description = "Check container nested behavior."
+    timestamps = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Execute the check with the application's injected container.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native console.
+
+        Returns
+        -------
+        int
+            Zero after the check succeeds.
+        """
+        await check_catalog(app)
+        self.writeLine("nested scope restored")
+        return 0
 ```
 
 - An inner scope has its own dictionary and does not consult the outer dictionary. Global bindings and singletons remain available.
@@ -157,24 +221,65 @@ The context is shared by container instances running in the same task; it is not
 
 Child tasks inherit their creation context. When created within a scope without opening another, they share that manager and its scoped services. A `TaskGroup` lets you await their completion before closing the unit of work:
 
-```python
-import asyncio
+Save as `app/console/commands/container_shared_command.py`:
 
-from app.providers.work_provider import WorkState
+```python
+"""Join child tasks while their inherited scope remains active."""
+
+import asyncio
+from app.providers.container_work_provider import WorkState
 from orionis.foundation.contracts.application import IApplication
+from orionis.console.base import BaseCommand
 
 
 async def shared_work(app: IApplication) -> bool:
+    """Resolve the same scoped service from two joined child tasks.
+
+    Parameters
+    ----------
+    app : IApplication
+        Existing application supplied by the native runtime.
+
+    Returns
+    -------
+    bool
+        Whether both child tasks resolved the same instance.
+    """
     async with app.beginScope():
         async with asyncio.TaskGroup() as tasks:
             first = tasks.create_task(app.make(WorkState))
             second = tasks.create_task(app.make(WorkState))
         return first.result() is second.result()
+
+
+class SharedCommand(BaseCommand):
+    """Run the shared checks through the native console."""
+
+    signature = "docs:container-shared"
+    description = "Check container shared behavior."
+    timestamps = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Execute the check with the application's injected container.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native console.
+
+        Returns
+        -------
+        int
+            Zero after the check succeeds.
+        """
+        value = await shared_work(app)
+        self.writeLine(str(value))
+        return 0
 ```
 
-With the binding above this returns `True`. For independent units, each task must enter its own `beginScope()`. Sharing the manager does not make arbitrary mutable state safe: your service must coordinate its own concurrent operations.
+Run `uv run orionis docs:container-shared`; it prints `True`. For independent units, each task must enter its own `beginScope()`. Sharing the manager does not make arbitrary mutable state safe: your service must coordinate its own concurrent operations.
 
-Initial singleton construction is serialized per contract within the same event loop. Scoped services use one lock per contract and scope; deferred providers also coordinate initialization. Cancelling construction releases its lock and lets a later resolution retry.
+Initial singleton construction is serialized per contract within the same event loop. Scoped services use one lock per contract and scope; deferred providers also coordinate initialization. Failed or cancelled construction releases its lock and lets a later resolution retry. Deferred boot failures after registration retry the same provider registration; see [Providers and facades](/en/application/container/providers). A child task created during construction also inherits the active dependency chain, and re-entering that chain raises `CircularDependencyException` before waiting on its own creation lock.
 
 Container creation itself uses a thread lock and returns one instance per subclass. Binding registration mutates dictionaries without additional coordination. Singleton and provider construction locks are replaced when the event loop changes: there is no single-construction guarantee across concurrent loops in different threads.
 
@@ -182,7 +287,7 @@ Container creation itself uses a thread lock and returns one instance per subcla
 
 ## Resource cleanup and retained dependencies
 
-Exiting the scope removes its references; it does not automatically call `close()` or `aclose()` on all services, cancel arbitrary tasks, or await tasks you created yourself. Use the resource's context manager or `try/finally` in the component that owns it.
+Replacing an entry, clearing the scope, or exiting closes discarded native coroutines that were never started; assigning the same object preserves it. Exiting the scope removes its references; it does not automatically call `close()` or `aclose()` on all services, cancel arbitrary tasks, or await tasks you created yourself. Use the resource's context manager or `try/finally` in the component that owns it.
 
 A child task that continues after scope exit retains its inherited context, but the manager is closed. It cannot publish new instances, and an in-flight resolution that attempts to store its result raises `RuntimeError`. Await tasks that depend on the scope before leaving it.
 
@@ -208,9 +313,255 @@ Normally obtained through `beginScope()`. Its public constructor `ScopeManager()
 | `clear()` | `clear() -> None`: clears stored references without closing or restoring the context. |
 | `creationLock()` | `creationLock(key: object) -> asyncio.Lock`: returns the per-key lock; a closed manager raises `RuntimeError`. |
 
+While `get()` awaits a stored task, a replacement or `clear()` is preserved: the waiter receives the original result without overwriting the newer entry. Successful completion after scope exit raises `RuntimeError`. Cancelling a waiter requests cancellation of the shared task; a failed or cancelled task remains stored until replaced or cleared.
+
 Keys must be usable in a dictionary. `get()` does not execute stored functions or automatically await every kind of `Future`. Exceptions from the coroutine propagate.
 
 The asynchronous behavior of `ScopeManager.get()` is explicit. `app.make()` reads the scoped entry directly; it does not use that method to await a stored coroutine. Publish initialized services for ordinary dependency injection.
+
+Save these integration tests as `tests/container_docs/test_scope_ownership.py`:
+
+```python
+# ruff: noqa: PT009, PT027, S101
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+# Keep assertions in documentation verification commands and test helpers.
+"""Check scope inheritance and explicitly owned coroutine lifecycles."""
+
+import asyncio
+import inspect
+import io
+from app.providers.container_work_provider import WorkState
+from orionis.container.context.manager import ScopeManager
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+async def delayed_value(entered: asyncio.Event, release: asyncio.Event) -> str:
+    """Return a value after the owner releases the operation.
+
+    Parameters
+    ----------
+    entered : asyncio.Event
+        Signal that the owned coroutine has started.
+    release : asyncio.Event
+        Signal that permits the owned coroutine to finish.
+
+    Returns
+    -------
+    str
+        Original value supplied to all waiters.
+    """
+    entered.set()
+    await release.wait()
+    return "original"
+
+
+async def isolated_state(app: IApplication) -> WorkState:
+    """Resolve state inside a child task's independent unit.
+
+    Parameters
+    ----------
+    app : IApplication
+        Existing application supplied by the test runner.
+
+    Returns
+    -------
+    WorkState
+        Object retained only to compare identity in the test.
+    """
+    async with app.beginScope():
+        return await app.make(WorkState)
+
+
+async def observe_closed_scope(app: IApplication, release: asyncio.Event) -> bool:
+    """Check an inherited manager after its owner has closed it.
+
+    Parameters
+    ----------
+    app : IApplication
+        Existing application supplied by the test runner.
+    release : asyncio.Event
+        Signal that the owner has left its scope.
+
+    Returns
+    -------
+    bool
+        Whether the inherited manager is closed and resolution was rejected.
+    """
+    await release.wait()
+    scope = app.getCurrentScope()
+    assert scope is not None
+    try:
+        await app.make(WorkState)
+    except RuntimeError:
+        return not scope.isActive
+    return False
+
+
+class TestScopeOwnership(TestCase):
+    """Verify child context, resource ownership, and stored coroutine cleanup."""
+
+    async def testChildTaskIdentity(self, app: IApplication) -> None:
+        """Share parent state and isolate independent child units.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the test runner.
+
+        Returns
+        -------
+        None
+            Check both inherited and independently created managers.
+        """
+        async with app.beginScope():
+            parent = await app.make(WorkState)
+            async with asyncio.TaskGroup() as group:
+                shared = group.create_task(app.make(WorkState))
+                first = group.create_task(isolated_state(app))
+                second = group.create_task(isolated_state(app))
+            self.assertIs(shared.result(), parent)
+            self.assertIsNot(first.result(), parent)
+            self.assertIsNot(first.result(), second.result())
+
+    async def testClosedInheritedContext(self, app: IApplication) -> None:
+        """Reject scoped resolution from a child retaining a closed manager.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the test runner.
+
+        Returns
+        -------
+        None
+            Join the deliberately delayed child before the test finishes.
+        """
+        release = asyncio.Event()
+        async with asyncio.TaskGroup() as group:
+            async with app.beginScope():
+                child = group.create_task(observe_closed_scope(app, release))
+            release.set()
+        self.assertTrue(child.result())
+
+    async def testOwnerClosesResource(self, app: IApplication) -> None:
+        """Close an owned buffer after its scope discards the reference.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the test runner.
+
+        Returns
+        -------
+        None
+            Check explicit cleanup using a standard context manager.
+        """
+        with io.StringIO() as resource:
+            async with app.beginScope():
+                app.instance(io.TextIOBase, resource)
+                self.assertIs(await app.make(io.TextIOBase), resource)
+            self.assertFalse(resource.closed)
+        self.assertTrue(resource.closed)
+
+    async def testUnstartedCoroutineCleanup(self) -> None:
+        """Close discarded native coroutines without starting their bodies.
+
+        Returns
+        -------
+        None
+            Check replacement, clearing, and scope exit separately.
+        """
+        entered, release = asyncio.Event(), asyncio.Event()
+        async with ScopeManager() as scope:
+            replaced = delayed_value(entered, release)
+            scope.set("value", replaced)
+            scope.set("value", replaced)
+            self.assertEqual(inspect.getcoroutinestate(replaced), inspect.CORO_CREATED)
+            scope.set("value", "replacement")
+            self.assertEqual(inspect.getcoroutinestate(replaced), inspect.CORO_CLOSED)
+            cleared = delayed_value(entered, release)
+            scope.set("value", cleared)
+            scope.clear()
+            self.assertEqual(inspect.getcoroutinestate(cleared), inspect.CORO_CLOSED)
+            discarded = delayed_value(entered, release)
+            scope.set("value", discarded)
+        self.assertEqual(inspect.getcoroutinestate(discarded), inspect.CORO_CLOSED)
+        self.assertFalse(entered.is_set())
+        with self.assertRaises(RuntimeError):
+            scope.set("value", "closed")
+        with self.assertRaises(RuntimeError):
+            async with scope:
+                pass
+
+    async def testReplacementDuringSharedResolution(self) -> None:
+        """Preserve a replacement while joined waiters receive the old result.
+
+        Returns
+        -------
+        None
+            Verify that completion never overwrites an intervening change.
+        """
+        entered, release = asyncio.Event(), asyncio.Event()
+        async with ScopeManager() as scope:
+            scope.set("value", delayed_value(entered, release))
+            async with asyncio.TaskGroup() as group:
+                first = group.create_task(scope.get("value"))
+                second = group.create_task(scope.get("value"))
+                await entered.wait()
+                scope.set("value", "replacement")
+                release.set()
+            self.assertEqual(first.result(), "original")
+            self.assertEqual(second.result(), "original")
+            self.assertEqual(await scope.resolve("value"), "replacement")
+            self.assertIsNone(await scope.get("missing"))
+            with self.assertRaises(KeyError):
+                await scope.resolve("missing")
+
+    async def testCompletionAfterClosure(self) -> None:
+        """Reject successful publication after the owning scope has closed.
+
+        Returns
+        -------
+        None
+            Await the deliberately late completion and its expected error.
+        """
+        entered, release = asyncio.Event(), asyncio.Event()
+        async with ScopeManager() as scope:
+            scope.set("value", delayed_value(entered, release))
+            waiter = asyncio.create_task(scope.get("value"))
+            await entered.wait()
+        release.set()
+        with self.assertRaises(RuntimeError):
+            await waiter
+
+    async def testCancellationReachesSharedTask(self) -> None:
+        """Propagate waiter cancellation to the scope's stored task.
+
+        Returns
+        -------
+        None
+            Retain the cancelled entry until the owner clears it.
+        """
+        entered, release = asyncio.Event(), asyncio.Event()
+        async with ScopeManager() as scope:
+            scope.set("value", delayed_value(entered, release))
+            waiter = asyncio.create_task(scope.get("value"))
+            await entered.wait()
+            waiter.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await waiter
+            stored = scope["value"]
+            self.assertIsInstance(stored, asyncio.Task)
+            self.assertTrue(stored.cancelled())
+            with self.assertRaises(asyncio.CancelledError):
+                await scope.get("value")
+            scope.clear()
+            self.assertIsNone(scope["value"])
+```
+
+Run `uv run orionis tests --start-dir=tests/container_docs/test_scope_ownership.py --no-panel`. The private `ScopeManager` instances exercise the low-level resource in isolation; all application services resolve through the injected application. The deliberately delayed children and waiters test failure boundaries and are awaited before their test returns.
 
 <a id="scoped-context"></a>
 

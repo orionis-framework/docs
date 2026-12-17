@@ -5,7 +5,12 @@ editUrl: true
 lastUpdated: false
 ---
 
+Trabaja desde la raíz de tu aplicación existente y conserva su entorno, conexión y esquema actuales. La [introducción](/es/database) muestra cómo consultar desde un servicio. Los módulos completos de comprobación usan datos sintéticos propios y son opcionales; no se requiere preparar la conexión SQLite del ejemplo para leer esta referencia. Las declaraciones de esquema no ejecutan SQL hasta llamar a una operación de migración o Schema.
+
 Un esquema físico describe tablas, columnas, claves e índices. **Definir un modelo no crea su tabla.** `Schema` convierte un `Blueprint` o `TableDefinition` en operaciones de la conexión; el ORM comparte esos metadatos para generar consultas. Los cambios duraderos se organizan en [migraciones](/es/database/migrations).
+
+
+Los cambios DDL y datos iniciales pertenecen al proceso de evolución controlada de tu aplicación, no a cada petición HTTP. Conserva sus archivos e historial aplicados. Los ejemplos `demo_*` son opcionales y se ejecutan solo sobre su conexión de comprobación; crea una migración o seeder nuevo únicamente cuando tu dominio realmente lo requiera. Antes de cualquier comando que aplique pendientes, inspecciona su alcance: no ejecuta solo el archivo visible en esta página.
 
 ## Crear una tabla
 
@@ -15,7 +20,16 @@ from orionis.support.facades import Schema
 
 
 class CreateProjects(Migration):
+    """Create and remove the sample project table."""
+
     async def up(self) -> None:
+        """Apply the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         async with Schema.create("projects") as table:
             table.id()
             table.string("name", 120)
@@ -26,6 +40,13 @@ class CreateProjects(Migration):
             table.index("active", name="ix_projects_active")
 
     async def down(self) -> None:
+        """Reverse the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await Schema.drop("projects")
 ```
 
@@ -33,6 +54,8 @@ Guarda la clase en un archivo de migración y ejecuta migrate desde el proyecto.
 
 ```mermaid
 flowchart TD
+    accTitle: Aplicar una declaración de base de datos
+    accDescr: Sigue la operación de esquema o datos a través de su conexión e historial.
     A[Migration.up] --> B[Schema.create]
     B --> C[Blueprint: columns and constraints]
     C --> D{Successful context exit?}
@@ -65,6 +88,13 @@ from orionis.support.facades import Schema
 
 
 async def remove_reporting_table() -> bool:
+    """Drop the demonstration table on the reporting connection.
+
+    Returns
+    -------
+    bool
+        Result produced by the documented database operation.
+    """
     schema = await Schema.connection("reporting")
     return await schema.drop("old_reports")
 ```
@@ -85,7 +115,16 @@ from orionis.support.facades import Schema
 
 
 class CreateProjects(Migration):
+    """Create and remove the sample project table."""
+
     async def up(self) -> None:
+        """Apply the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         async with Schema.create("projects") as table:
             table.id()
             table.string("name", 120)
@@ -96,6 +135,13 @@ class CreateProjects(Migration):
             table.index("active", name="ix_projects_active")
 
     async def down(self) -> None:
+        """Reverse the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await Schema.drop("projects")
 ```
 
@@ -116,11 +162,44 @@ from orionis.support.facades import Schema
 
 
 class CreateProjects(Migration):
+    """Create and remove the sample project table."""
+
     async def up(self) -> None:
+        """Apply the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await Schema.createFromDefinition(PROJECTS_V1)
 
     async def down(self) -> None:
+        """Reverse the documented schema change.
+
+        Returns
+        -------
+        None
+            Complete the documented database operation.
+        """
         await Schema.drop("projects")
+```
+
+Completa primero el módulo versionado `database/schemas/projects_v1_schema.py` mostrado en [definiciones compartidas](#schema-generator) y después guarda este modelo completo en `app/models/project.py`:
+
+```python
+"""Map the versioned project definition without creating its SQL table."""
+
+from database.schemas.projects_v1_schema import TABLE as PROJECTS_V1
+from orionis.orm import Model
+
+
+class Project(Model):
+    """Map the columns declared by the stable project definition."""
+
+    table_definition = PROJECTS_V1
+    timestamps = False
+    fillable = ("name",)
 ```
 
 <a id="schema-createfrommodel"></a>
@@ -139,6 +218,13 @@ from orionis.support.facades import Schema
 
 
 async def prepare_test_table() -> bool:
+    """Create the table described by the current project model.
+
+    Returns
+    -------
+    bool
+        Result produced by the documented database operation.
+    """
     return await Schema.createFromModel(Project)
 ```
 
@@ -157,6 +243,13 @@ from orionis.support.facades import Schema
 
 
 async def remove_projects() -> bool:
+    """Drop the sample project table and its stored rows.
+
+    Returns
+    -------
+    bool
+        Result produced by the documented database operation.
+    """
     return await Schema.drop("projects")
 ```
 
@@ -167,8 +260,7 @@ async def remove_projects() -> bool:
 Genera el módulo con cualquiera de los siguientes comandos. `name` es obligatorio; se añade el sufijo `Schema` al nombre normalizado del archivo si falta. `catalog/projects_v1` crea `database/schemas/catalog/projects_v1_schema.py`. el stub declara una constante de módulo `TABLE`:
 
 ```shell
-orionis make:database-schema projects_v1
-python -B reactor make:database-schema projects_v1
+uv run orionis make:database-schema projects_v1
 ```
 
 ```python
@@ -233,3 +325,125 @@ TableCreation(schema: Schema, name: str)
 ```
 
 El contenedor construye `Schema` con `IConnectionManager`. `TableCreation` es el contexto devuelto por create: __aenter__ entrega `Blueprint` y __aexit__ crea solo al no recibir excepción, devuelve False y propaga fallos. Para seleccionar una conexión desde la fachada primero espera el servicio: schema = await `Schema.connection`("reporting"); después utiliza schema.create o await schema.drop. La selección es síncrona en una instancia `ISchema`, pero el dispatcher de la fachada se resuelve mediante await.
+
+## Ejecutar el ejercicio completo de creación
+
+**Comprobación aislada opcional.** Este comando y su helper solo reproducen los datos de referencia. Las operaciones anteriores se usan directamente desde tus servicios, con su conexión actual. No cambies la conexión predeterminada, ejecutes migraciones de negocio ni prepares otro proyecto para esta comprobación.
+
+Guarda este módulo completo en `app/console/commands/schema_demo_command.py`. El comando crea su propia conexión SQLite temporal con nombre, independiente de las tablas del ejemplo principal.
+
+```python
+"""Exercise schema creation against an owned temporary SQLite database."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.database.schema import Column
+from orionis.orm.schema import TableDefinition
+from orionis.support.facades import DB, Schema
+
+
+class SchemaDemoCommand(BaseCommand):
+    """Check physical table creation without modifying application tables."""
+
+    signature: str = "db:schema-demo"
+    description: str = "Check isolated schema definitions."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Create, inspect and remove tables on a temporary named connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Application registry used to own the temporary connection.
+
+        Returns
+        -------
+        int
+            Zero when the checks pass; one otherwise.
+        """
+        checks: dict[str, bool] = {}
+        with TemporaryDirectory(prefix="orionis-schema-demo-") as directory:
+            if manager.hasConnection("schema_demo"):
+                message = "The demonstration connection name is already registered"
+                raise RuntimeError(
+                    message,
+                )
+            manager.addConnection(
+                "schema_demo",
+                {"driver": "sqlite", "database": str(Path(directory) / "demo.sqlite")},
+            )
+            connection = manager.connection("schema_demo")
+            schema = await Schema.connection("schema_demo")
+            try:
+                async with schema.create("products") as table:
+                    table.id()
+                    table.string("name", 100).unique()
+                    table.integer("stock").default(0)
+                await (
+                    DB.connection("schema_demo")
+                    .table("products")
+                    .insert({"name": "Notebook"})
+                )
+                row = await DB.connection("schema_demo").table("products").first()
+                checks["generated key and default"] = row == {
+                    "id": 1,
+                    "name": "Notebook",
+                    "stock": 0,
+                }
+                async with schema.create("products") as table:
+                    table.id()
+                    table.string("different_column")
+                columns = await connection.select("PRAGMA table_info(products)")
+                checks["creation does not alter"] = [
+                    column["name"] for column in columns
+                ] == ["id", "name", "stock"]
+                try:
+                    async with schema.create("discarded") as table:
+                        table.id()
+                        message = "Discard the incomplete declaration."
+                        raise ValueError(message)
+                except ValueError:
+                    checks[
+                        "failed declaration discarded"
+                    ] = not await connection.select(
+                        (
+                            "SELECT name FROM sqlite_master WHERE type='table' AND "
+                            "name=:name"
+                        ),
+                        {"name": "discarded"},
+                    )
+                definition = TableDefinition(
+                    name="versions",
+                    columns={"id": Column.id(), "label": Column.string("label", 40)},
+                    primary_key="id",
+                )
+                checks["versioned definition"] = await schema.createFromDefinition(
+                    definition,
+                )
+                checks["drop existing"] = await schema.drop("versions")
+                checks["drop absent"] = await schema.drop("versions")
+            finally:
+                await manager.disconnect("schema_demo")
+        for label, passed in checks.items():
+            self.writeLine(f"{label}: {'OK' if passed else 'FAILED'}")
+        return 0 if all(checks.values()) else 1
+```
+
+```shell
+uv run orionis db:schema-demo
+```
+
+```text
+generated key and default: OK
+creation does not alter: OK
+failed declaration discarded: OK
+versioned definition: OK
+drop existing: OK
+drop absent: OK
+```
+
+El comando cierra la conexión antes de retirar su directorio temporal. Mantiene intacta la conexión predeterminada. Una segunda creación con otras columnas conserva la tabla existente; no realiza un ALTER. Una declaración fallida no crea la tabla. El `True` de creación o borrado indica éxito, no que la estructura haya cambiado. Esta prueba comprueba únicamente SQLite.

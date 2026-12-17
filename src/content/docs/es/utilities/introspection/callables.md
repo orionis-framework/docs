@@ -5,42 +5,19 @@ editUrl: true
 lastUpdated: false
 ---
 
+Estas guías se ejecutan dentro de tu **aplicación Orionis existente**, con su entorno y bootstrap actuales. Ejecuta los comandos desde su raíz. No se crea otra aplicación, no se inicia otro loop y no se cambian sus proveedores ni dependencias.
+
+
 `ReflectionCallable` envuelve una función sin ejecutarla. Úsalo para construir un catálogo de handlers, consultar sus argumentos o generar información de diagnóstico. Tiene diez métodos públicos y cinco métodos especiales propios, incluido el constructor.
 
 ## Construcción e importación
 
 <a id="reflectioncallable-method-init"></a>
 
-**`__init__(self, fn: callable) -> None`** recibe un objetivo obligatorio y devuelve `None` al inicializar el wrapper. Importa la clase desde `orionis.introspection`; su módulo de definición es `orionis.introspection.callables.reflection`.
+**`__init__(self, fn: Callable) -> None`** recibe un objetivo obligatorio y devuelve `None` al inicializar el wrapper. Importa la clase desde `orionis.introspection`; su módulo de definición es `orionis.introspection.callables.reflection`.
 
 Admite funciones Python, lambdas y métodos ligados. También admite un objeto callable con `__code__`, pero después lee `__name__`, `__module__` y `__doc__`: esos atributos deben existir. No acepta cualquier objeto por el solo hecho de implementar `__call__`. Una clase ordinaria sin `__code__`, una función builtin o un callable sin `__code__` produce `TypeError`; un objeto admitido por ese filtro pero sin sus metadatos puede producir `AttributeError`.
 
-```python
-from orionis.introspection import Reflection, ReflectionCallable
-
-def quote(units: int, *, currency: str = "USD") -> str:
-    """Build a quote label."""
-    return f"{units} {currency}"
-
-reflected = ReflectionCallable(quote)
-assert reflected.getCallable() is quote
-assert Reflection.callable(quote).getCallable() is quote
-assert ReflectionCallable(lambda item: item).getName() == "<lambda>"
-
-class Action:
-    def __call__(self, value: int) -> int:
-        return value
-
-action = Action()
-assert ReflectionCallable(action.__call__).getCallable() == action.__call__
-for invalid in (len, Action, action, 42):
-    try:
-        ReflectionCallable(invalid)
-    except TypeError:
-        pass
-    else:
-        raise AssertionError("El objetivo no debía aceptarse")
-```
 
 `Reflection.callable(fn)` crea el mismo tipo de wrapper. No existe configuración global ni un proveedor propio del componente.
 
@@ -50,7 +27,7 @@ El constructor captura nombre, módulo y docstring del callable. `clearCache()` 
 
 <a id="reflectioncallable-method-getcallable"></a>
 
-**`getCallable(self) -> callable`** devuelve exactamente el objetivo original, conservando la identidad y el binding de un método ligado.
+**`getCallable(self) -> Callable`** devuelve exactamente el objetivo original, conservando la identidad y el binding de un método ligado.
 
 <a id="reflectioncallable-method-getname"></a>
 
@@ -68,28 +45,6 @@ El constructor captura nombre, módulo y docstring del callable. `clearCache()` 
 
 **`getDocstring(self) -> str`** devuelve el `__doc__` original sin normalizar su indentación, o `""` si no tenía docstring.
 
-```python
-from orionis.introspection import ReflectionCallable
-
-def label(value: str) -> str:
-    """Format a label."""
-    return value.upper()
-
-reflected = ReflectionCallable(label)
-assert reflected.getCallable() is label
-assert reflected.getName() == "label"
-assert reflected.getModuleName() == label.__module__
-assert reflected.getModuleWithCallableName() == f"{label.__module__}.label"
-assert reflected.getDocstring() == "Format a label."
-
-class Catalog:
-    def update(self) -> None:
-        pass
-
-method = ReflectionCallable(Catalog().update)
-assert method.getModuleWithCallableName() == f"{Catalog.__module__}.update"
-assert method.getDocstring() == ""
-```
 
 ## Archivo y código fuente
 
@@ -101,54 +56,19 @@ assert method.getDocstring() == ""
 
 **`getFile(self) -> str`** devuelve y cachea `inspect.getfile(fn)`. Es la ruta que Python asocia al código; no realiza una normalización adicional ni garantiza que un archivo sintético exista. Propaga errores de inspección, como `TypeError` cuando no puede determinarse un archivo.
 
-Guarda este ejemplo en un archivo `.py` y ejecútalo. Una consola interactiva o código generado dinámicamente puede tener una firma legible y aun así no disponer de fuente recuperable.
+Conserva las funciones inspeccionadas en un archivo `.py` importable, como el módulo compartido de la aplicación. Una consola interactiva o código generado dinámicamente puede tener una firma legible y aun así no disponer de fuente recuperable.
 
-```python
-from orionis.introspection import ReflectionCallable
-
-def calculate(value: int) -> int:
-    return value * 2
-
-reflected = ReflectionCallable(calculate)
-assert "def calculate(" in reflected.getSourceCode()
-assert reflected.getFile() == calculate.__code__.co_filename
-assert reflected.getSourceCode() == reflected.getSourceCode()
-```
 
 ## Firma Python y dependencias Orionis
 
 <a id="reflectioncallable-method-getsignature"></a>
 
-**`getSignature(self) -> inspect.Signature`** devuelve y cachea `inspect.signature(fn)`: parámetros, tipos, valores predeterminados y anotación de retorno. No elimina parámetros de una función no ligada manualmente; Python aplica el binding cuando el objetivo es un método ligado. Propaga errores de `inspect.signature()`.
+**`getSignature(self) -> inspect.Signature`** devuelve y cachea `inspect.signature(fn)`: parámetros, tipos, valores predeterminados y anotación de retorno. No elimina parámetros de una función no ligada manualmente; Python aplica el binding cuando el objetivo es un método ligado. En Python 3.14, una anotación nativa diferida no disponible que provoca `NameError` desencadena otra inspección con formato `FORWARDREF`; los nombres desconocidos quedan como valores `ForwardRef`. Otros fallos de inspección o evaluación de anotaciones pueden propagarse.
 
 <a id="reflectioncallable-method-getdependencies"></a>
 
 **`getDependencies(self) -> Signature`** delega en `ReflectDependencies(fn).callableSignature()` y cachea el resultado. `Signature` aquí es la entidad de Orionis, no `inspect.Signature`. Clasifica los argumentos resueltos/no resueltos y su orden; no construye servicios, valida payloads ni invoca el objetivo.
 
-```python
-import inspect
-from orionis.introspection import ReflectionCallable
-
-class TaxService:
-    pass
-
-def invoice(tax: TaxService, subtotal: float, *, currency: str = "USD") -> float:
-    return subtotal
-
-reflected = ReflectionCallable(invoice)
-python_signature = reflected.getSignature()
-assert isinstance(python_signature, inspect.Signature)
-assert python_signature.parameters["currency"].default == "USD"
-assert python_signature.return_annotation is float
-
-dependencies = reflected.getDependencies()
-assert dependencies.getResolved()["tax"].type is TaxService
-assert dependencies.getResolved()["currency"].default == "USD"
-assert "subtotal" in dependencies.getUnresolved()
-assert list(dependencies.getAllOrdered()) == ["tax", "subtotal", "currency"]
-assert reflected.getSignature() is python_signature
-assert reflected.getDependencies() is dependencies
-```
 
 Las referencias futuras, valores predeterminados, schemas, parámetros variádicos y errores se detallan en [Dependencias y firmas](/es/utilities/introspection/dependencies-and-discovery). Para ejecutar un servicio con estos argumentos utiliza el [contenedor](/es/application/container/bindings-and-invocation).
 
@@ -176,60 +96,72 @@ El wrapper tiene una caché compartida entre sus cálculos y los valores guardad
 
 **`clearCache(self) -> None`** limpia entradas locales calculadas/personalizadas e invalida firmas de dependencias y planes de invocación compartidos. Las lecturas diferidas vuelven a calcularse sin modificar el destino. Actualiza el nombre, módulo y docstring desde el destino.
 
-```python
-from orionis.introspection import ReflectionCallable
-
-def run(value: int = 1) -> int:
-    """Original documentation."""
-    return value
-
-reflected = ReflectionCallable(run)
-reflected["app.note"] = None
-assert "app.note" in reflected
-assert reflected["app.note"] is None
-assert reflected["app.missing"] is None
-del reflected["app.note"]
-del reflected["app.missing"]
-assert "app.note" not in reflected
-
-before = reflected.getSignature()
-run.__name__ = "renamed"
-run.__doc__ = "Changed documentation."
-reflected["app.note"] = "reviewed"
-reflected.clearCache()
-assert "app.note" not in reflected
-assert reflected.getSignature() is not before
-assert reflected.getName() == "renamed"
-assert reflected.getDocstring() == "Changed documentation."
-fresh = ReflectionCallable(run)
-assert fresh.getName() == "renamed"
-assert fresh.getDocstring() == "Changed documentation."
-```
 
 Usa claves propias como `app.note`. Las claves `source_code`, `file`, `signature` y `dependencies` pertenecen a los cálculos internos: sobrescribirlas puede sustituir su resultado por un valor incompatible. Los mapas y entidades devueltos por el análisis de dependencias pueden compartir referencias; consulta sus reglas de caché antes de modificarlos.
 
 ## Integración e inyección de dependencias
 
-No existe un objetivo implícito que el contenedor deba inspeccionar. Construye `ReflectionCallable(handler)` cuando conozcas el handler o inyecta un servicio propio que lo reciba explícitamente:
+No existe un objetivo implícito que el contenedor deba inspeccionar. Construye `ReflectionCallable(handler)` cuando conozcas el handler o inyecta un servicio propio que lo reciba explícitamente.
 
-```python
-from orionis.http import JSONResponse
+
+Un servicio concreto de la aplicación puede construir un wrapper para un handler conocido, como hace explícitamente el caso completo siguiente. Si deliberadamente necesitas inyectar un wrapper preparado, registra esa instancia con `app.instance(ReflectionCallable, wrapper)`; eso liga un objetivo concreto y comparte su caché según ese binding. El contrato `IReflectionCallable` requiere un binding explícito si eliges utilizarlo. No hay registro nativo que determine qué función debe envolver.
+
+
+## Ejemplo completo en la aplicación existente
+
+Primero guarda el módulo compartido `app/services/introspection_examples.py` mostrado en [la introducción](/es/utilities/introspection#modulo-compartido-de-la-aplicacion). Contiene las clases y funciones importables usadas por el caso siguiente. Si esos nombres ya existen en tu proyecto, utiliza otros y ajusta sus imports; no sobrescribas código existente.
+
+```python title="tests/introspection_docs/test_callables.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Check callables within the existing application."""
+
+from orionis.test import TestCase
 from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import ReportService, describe_report
 
-class HandlerCatalog:
-    def describe(self, handler) -> dict:
-        reflected = ReflectionCallable(handler)
-        return {
-            "name": reflected.getName(),
-            "parameters": list(reflected.getSignature().parameters),
-        }
 
-class DiagnosticsController:
-    def __init__(self, catalog: HandlerCatalog) -> None:
-        self.catalog = catalog
+class TestIntrospectionCallables(TestCase):
+    """Verify the documented callables workflow."""
 
-    async def __call__(self) -> JSONResponse:
-        return JSONResponse(self.catalog.describe(self.__call__))
+    def testBehavior(self) -> None:
+        """Check metadata and preserve the state owned by this example.
+
+        Returns
+        -------
+        None
+            Complete the reflection assertions and restore any local mutation.
+        """
+        reflected = ReflectionCallable(describe_report)
+        self.assertIs(reflected.getCallable(), describe_report)
+        self.assertEqual(reflected.getModuleName(), describe_report.__module__)
+        self.assertIn("def describe_report(", reflected.getSourceCode())
+        self.assertTrue(reflected.getFile().endswith("introspection_examples.py"))
+        signature = reflected.getSignature()
+        self.assertEqual(signature.parameters["limit"].default, 10)
+        self.assertIs(
+            reflected.getDependencies().getResolved()["service"].type, ReportService,
+        )
+        reflected["app.note"] = None
+        self.assertIn("app.note", reflected)
+        self.assertIsNone(reflected["app.note"])
+        del reflected["app.note"]
+        original = describe_report.__kwdefaults__.copy()
+        try:
+            describe_report.__kwdefaults__["limit"] = 20
+            reflected.clearCache()
+            self.assertEqual(reflected.getSignature().parameters["limit"].default, 20)
+            self.assertEqual(reflected.getDependencies().ordered["limit"].default, 20)
+        finally:
+            describe_report.__kwdefaults__ = original
+            reflected.clearCache()
+        self.assertEqual(reflected.getSignature().parameters["limit"].default, 10)
 ```
 
-El contenedor puede construir `HandlerCatalog` e inyectarlo en el controlador. Si deliberadamente necesitas inyectar un wrapper preparado, registra esa instancia con `app.instance(ReflectionCallable, wrapper)`; eso liga un objetivo concreto y comparte su caché según ese binding. El contrato `IReflectionCallable` requiere un binding explícito si eliges utilizarlo. No hay registro nativo que determine qué función debe envolver.
+Ejecuta este caso con la CLI de la misma aplicación:
+
+```shell
+uv run orionis tests --start-dir tests/introspection_docs/test_callables.py --no-panel --verbosity 1
+```
+
+Debe ejecutar **un caso aprobado**. La CLI proporciona la aplicación y sus servicios; `unittest.main()` no realiza ese arranque. El caso inspecciona solo código conocido, conserva la fuente en archivos importables y restaura las mutaciones que realiza. No uses los reflectores para aceptar o ejecutar código proporcionado por un cliente.

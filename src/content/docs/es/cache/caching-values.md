@@ -14,15 +14,54 @@ from orionis.support.facades import Cache
 
 
 class CatalogCache:
+    """Cache catalog representations by tenant and version."""
 
-    async def publish(self, tenant_id: int, products: list[dict]) -> bool:
+    async def publish(self, tenant_id: int, products: list[dict[str, object]]) -> bool:
+        """Store the representation under its derived cache key.
+
+        Parameters
+        ----------
+        tenant_id : int
+            Authorized tenant identifier included in the cache key.
+        products : list[dict[str, object]]
+            Source product representation to store as JSON.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         key = f"catalog:{tenant_id}:v1"
         return await Cache.set(key, products, ttl=60)
 
-    async def read(self, tenant_id: int) -> list[dict] | None:
+    async def read(self, tenant_id: int) -> list[dict[str, object]] | None:
+        """Read the representation using its documented cache policy.
+
+        Parameters
+        ----------
+        tenant_id : int
+            Authorized tenant identifier included in the cache key.
+
+        Returns
+        -------
+        list[dict[str, object]] | None
+            Result of the stated cache operation.
+        """
         return await Cache.get(f"catalog:{tenant_id}:v1")
 
     async def invalidate(self, tenant_id: int) -> bool:
+        """Delete the derived representation's cache entry.
+
+        Parameters
+        ----------
+        tenant_id : int
+            Authorized tenant identifier included in the cache key.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         return await Cache.delete(f"catalog:{tenant_id}:v1")
 ```
 
@@ -37,8 +76,23 @@ from orionis.support.facades import Cache
 
 
 class ReportCache:
+    """Cache report representations through the selected repository."""
 
-    async def publish(self, report_id: str, content: dict) -> bool:
+    async def publish(self, report_id: str, content: dict[str, object]) -> bool:
+        """Store the representation under its derived cache key.
+
+        Parameters
+        ----------
+        report_id : str
+            Report identifier included in the cache key.
+        content : dict[str, object]
+            JSON-compatible representation to cache.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         manager = await Cache.resolve()
         repository = manager.store("memory")
         return await repository.set(f"report:{report_id}", content, ttl=30)
@@ -67,20 +121,30 @@ from orionis.cache import CacheRepository
 from orionis.cache.stores.memory import build
 
 
-class IsolatedReportCache:
+async def isolated_report() -> dict[str, object]:
+    """Write and read one report on an owned memory backend.
 
-    def __init__(self) -> None:
-        self.repository = CacheRepository(build(), prefix="reports")
-
-    async def publish(self) -> bool:
-        return await self.repository.set("daily", {"total": 12}, ttl=60)
+    Returns
+    -------
+    dict[str, object]
+        Result of the stated cache operation.
+    """
+    backend = build()
+    repository = CacheRepository(backend, prefix="reports")
+    try:
+        await repository.set("daily", {"total": 12}, ttl=60)
+        return await repository.get("daily")
+    finally:
+        await backend.close()
 ```
 
-Su clave física es `reports:daily`. Cada backend de memoria nuevo tiene contenido propio; crear este servicio repetidamente también crea cachés separadas.
+Su clave física es `reports:daily`. Cada backend memory nuevo tiene contenido independiente. Esta función cierra su backend propio después de leer; los servicios de aplicación deben reutilizar el gestor inyectado en lugar de crear un backend memory por petición.
 
 ### JSON es una frontera de almacenamiento
 
 Los stores nativos de valores codifican los datos como JSON mediante `msgspec`, incluido el store de memoria. Prefiere diccionarios, listas, cadenas, números, booleanos y `None`. Los valores se decodifican desde almacenamiento: no se garantiza identidad de objetos y una tupla se recupera como lista.
+
+Un resolver exitoso devuelve su resultado Python original; un hit posterior decodifica JSON. Una tupla recién calculada que contiene una fecha puede leerse después como una lista con un string ISO. Las llamadas solapadas de `rememberOnce` también pueden compartir el mismo objeto original. Devuelve datos con una forma JSON estable y evita depender de identidad o mutar resultados compartidos.
 
 La anotación `Any` no promete conservar objetos o clases arbitrarias de Python. Los valores no admitidos pueden producir errores de serialización. El helper `Serializer` enriquecido es independiente y no se aplica automáticamente a los valores del repositorio.
 
@@ -117,8 +181,16 @@ from orionis.support.facades import Cache
 
 
 class DashboardCache:
+    """Cache dashboard values and batches."""
 
     async def total(self) -> int:
+        """Read the cached dashboard total.
+
+        Returns
+        -------
+        int
+            Result of the stated cache operation.
+        """
         value = await Cache.get("dashboard:total")
         return value if value is not None else 0
 ```
@@ -138,8 +210,21 @@ from orionis.support.facades import Cache
 
 
 class DashboardCache:
+    """Cache dashboard values and batches."""
 
     async def publish(self, total: int) -> bool:
+        """Store the representation under its derived cache key.
+
+        Parameters
+        ----------
+        total : int
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         return await Cache.set("dashboard:total", total, ttl=60)
 ```
 
@@ -158,8 +243,21 @@ from orionis.support.facades import Cache
 
 
 class ExportCache:
+    """Inspect cached export availability."""
 
     async def isReady(self, export_id: str) -> bool:
+        """Check whether the export marker exists.
+
+        Parameters
+        ----------
+        export_id : str
+            Export identifier used by the readiness marker.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         return await Cache.has(f"export:{export_id}")
 ```
 
@@ -178,8 +276,21 @@ from orionis.support.facades import Cache
 
 
 class ProfileCache:
+    """Invalidate one cached profile."""
 
     async def invalidate(self, user_id: int) -> bool:
+        """Delete the derived representation's cache entry.
+
+        Parameters
+        ----------
+        user_id : int
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         return await Cache.delete(f"profile:{user_id}")
 ```
 
@@ -200,8 +311,16 @@ from orionis.support.facades import Cache
 
 
 class DashboardCache:
+    """Cache dashboard values and batches."""
 
-    async def read(self) -> dict:
+    async def read(self) -> dict[str, object]:
+        """Read the representation using its documented cache policy.
+
+        Returns
+        -------
+        dict[str, object]
+            Result of the stated cache operation.
+        """
         return await Cache.getMany(["dashboard:users", "dashboard:orders"])
 ```
 
@@ -220,8 +339,23 @@ from orionis.support.facades import Cache
 
 
 class DashboardCache:
+    """Cache dashboard values and batches."""
 
     async def publish(self, users: int, orders: int) -> bool:
+        """Store the representation under its derived cache key.
+
+        Parameters
+        ----------
+        users : int
+            Identifier used by this cache operation.
+        orders : int
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         return await Cache.setMany(
             {"dashboard:users": users, "dashboard:orders": orders},
             ttl=30,
@@ -252,11 +386,35 @@ from orionis.support.facades import Cache
 
 
 class PriceCache:
+    """Cache calculated quotes using all pricing inputs."""
 
-    async def quote(self, product_id: int, amount: int, unit_price: float) -> dict:
+    async def quote(self, product_id: int, amount: int, unit_price: float) -> dict[str, object]:
+        """Cache the calculated quote for the supplied inputs.
+
+        Parameters
+        ----------
+        product_id : int
+            Product identifier included in the quote key.
+        amount : int
+            Quantity used by the calculation.
+        unit_price : float
+            Unit price used by this synthetic calculation.
+
+        Returns
+        -------
+        dict[str, object]
+            Result of the stated cache operation.
+        """
         key = f"quote:{product_id}:{amount}:{unit_price}"
 
-        def calculate() -> dict:
+        def calculate() -> dict[str, object]:
+            """Compute the value supplied by this resolver.
+
+            Returns
+            -------
+            dict[str, object]
+                Result of the stated cache operation.
+            """
             return {"total": round(amount * unit_price, 2)}
 
         return await Cache.remember(key, 30, calculate)
@@ -271,32 +429,39 @@ from orionis.support.facades import Cache
 
 
 class ReportCache:
+    """Cache report representations through the selected repository."""
 
     async def read(
         self,
         report_id: str,
-        load_report: Callable[[str], Awaitable[dict]],
-    ) -> dict:
-        async def resolve() -> dict:
+        load_report: Callable[[str], Awaitable[dict[str, object]]],
+    ) -> dict[str, object]:
+        """Read the representation using its documented cache policy.
+
+        Parameters
+        ----------
+        report_id : str
+            Report identifier included in the cache key.
+        load_report : Callable[[str], Awaitable[dict[str, object]]]
+            Asynchronous source reader called only on a cache miss.
+
+        Returns
+        -------
+        dict[str, object]
+            Result of the stated cache operation.
+        """
+        async def resolve() -> dict[str, object]:
+            """Load the source value for this cache miss.
+
+            Returns
+            -------
+            dict[str, object]
+                Result of the stated cache operation.
+            """
             return await load_report(report_id)
 
         return await Cache.remember(f"report:{report_id}", 60, resolve)
 ```
-
-Para probarlo con datos persistidos, crea la tabla SQLite `notes` con el [ejemplo de SQL directo](/es/database/raw-queries). Desde una acción asíncrona, guarda el número de filas en caché durante 60 segundos.
-
-```python
-from orionis.support.facades import Cache, DB
-
-
-async def count_notes() -> int:
-    async def load_count() -> int:
-        return await DB.table("notes").count()
-
-    return await Cache.remember("notes:count", 60, load_count)
-```
-
-Con la fila del ejemplo, `await count_notes()` devuelve `1`. La segunda llamada omite la consulta SQL mientras la entrada siga vigente. Tras confirmar una escritura que cambie el total, ejecuta `await Cache.delete("notes:count")` para que la siguiente lectura consulte de nuevo la base de datos.
 
 No se agrupan automáticamente los fallos de caché concurrentes. Varias peticiones pueden calcular y sobrescribir la misma clave. Consulta [locks](/es/cache/locks) para los mecanismos de coordinación disponibles y sus límites según el backend.
 
@@ -320,7 +485,26 @@ from orionis.cache.contracts import ICacheManager
 
 
 async def cached_total(cache: ICacheManager) -> int:
+    """Resolve the dashboard total through the injected manager.
+
+    Parameters
+    ----------
+    cache : ICacheManager
+        Application-managed cache dependency supplied by the container.
+
+    Returns
+    -------
+    int
+        Result of the stated cache operation.
+    """
     async def calculate() -> int:
+        """Compute the value supplied by this resolver.
+
+        Returns
+        -------
+        int
+            Result of the stated cache operation.
+        """
         return 42
 
     return await cache.rememberOnce(
@@ -330,7 +514,7 @@ async def cached_total(cache: ICacheManager) -> int:
 
 El ejemplo recibe un manager de caché inyectado en una aplicación arrancada; reemplaza `calculate()` por la consulta de tu aplicación. Si el resolver falla o se cancela, libera la propiedad y otro consumidor puede reintentar. Resolver recursivamente la misma clave produce `RuntimeError` en lugar de esperar por sí mismo.
 
-`wait_timeout` debe ser finito y positivo. Limita cada fase de admisión local y, cuando corresponde, la admisión y limpieza del lease Redis; **no es un límite de duración del resolver ni del I/O habitual de caché**. Agotar ese tiempo de espera produce `TimeoutError`.
+`wait_timeout` debe ser finito y positivo. Limita cada fase de admisión local y, cuando corresponde, la admisión y limpieza del lease Redis; **no es un límite de duración del resolver ni del I/O habitual de caché**. Agotar ese tiempo de espera produce `TimeoutError`. La admisión local consiste en obtener el turno de coalescencia de la clave. Con `lease` en un backend distinto de Redis, la admisión del lock conserva su semántica: file utiliza `lease` como timeout de adquisición, database como plazo de espera y duración de la propiedad, y Memory/Memcached conservan el comportamiento RedLock basado en lease. `wait_timeout` no reemplaza esos ajustes de bloqueo ajenos a Redis.
 
 `lease=segundos` adquiere opcionalmente el bloqueo del backend y vuelve a comprobar el almacenamiento antes de resolver. Debe ser finito y positivo. Redis comprueba el propietario al liberar; los otros drivers conservan sus garantías de bloqueo. La expiración del lease permite trabajo simultáneo y los bloqueos de negocio de file/memory siguen siendo locales al proceso. Los resolvers con efectos secundarios deben ser idempotentes: esta API no garantiza ejecución exactamente una vez. Consulta el [alcance de los bloqueos](/es/cache/locks).
 
@@ -349,8 +533,16 @@ from orionis.support.facades import Cache
 
 
 class NavigationCache:
+    """Cache a derived navigation list."""
 
-    async def items(self) -> list[dict]:
+    async def items(self) -> list[dict[str, object]]:
+        """Cache the synthetic navigation items.
+
+        Returns
+        -------
+        list[dict[str, object]]
+            Result of the stated cache operation.
+        """
         return await Cache.rememberForever(
             "navigation:public:v1",
             lambda: [{"label": "Home", "url": "/"}],
@@ -370,13 +562,35 @@ from orionis.support.facades import Cache
 
 
 class CustomerLookupCache:
+    """Cache positive and negative customer lookups."""
 
     async def find(
         self,
         customer_id: int,
-        lookup: Callable[[int], Awaitable[dict | None]],
-    ) -> dict | None:
-        async def resolve() -> dict:
+        lookup: Callable[[int], Awaitable[dict[str, object] | None]],
+    ) -> dict[str, object] | None:
+        """Cache the customer lookup with an explicit found marker.
+
+        Parameters
+        ----------
+        customer_id : int
+            Customer identifier included in the lookup key.
+        lookup : Callable[[int], Awaitable[dict[str, object] | None]]
+            Asynchronous source reader returning a customer or None.
+
+        Returns
+        -------
+        dict[str, object] | None
+            Result of the stated cache operation.
+        """
+        async def resolve() -> dict[str, object]:
+            """Load the source value for this cache miss.
+
+            Returns
+            -------
+            dict[str, object]
+                Result of the stated cache operation.
+            """
             customer = await lookup(customer_id)
             return {"found": customer is not None, "value": customer}
 
@@ -403,8 +617,21 @@ from orionis.support.facades import Cache
 
 
 class NotificationCache:
+    """Remember recently seen notification identifiers."""
 
     async def markSeen(self, notification_id: str) -> bool:
+        """Create a notification marker only when absent.
+
+        Parameters
+        ----------
+        notification_id : str
+            Notification identifier used by the temporary marker.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         return await Cache.add(f"notification:seen:{notification_id}", True, ttl=300)
 ```
 
@@ -427,8 +654,23 @@ from orionis.support.facades import Cache
 
 
 class ReportCache:
+    """Cache report representations through the selected repository."""
 
-    async def updateExisting(self, report_id: str, report: dict) -> bool:
+    async def updateExisting(self, report_id: str, report: dict[str, object]) -> bool:
+        """Replace the report only while its cached entry is live.
+
+        Parameters
+        ----------
+        report_id : str
+            Report identifier included in the cache key.
+        report : dict[str, object]
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         repository = (await Cache.resolve()).store()
         return await repository.replace(f"report:{report_id}", report, ttl=60)
 ```
@@ -450,8 +692,21 @@ from orionis.support.facades import Cache
 
 
 class DraftPreviewCache:
+    """Read and remove cached draft previews."""
 
-    async def take(self, preview_id: str) -> dict | None:
+    async def take(self, preview_id: str) -> dict[str, object] | None:
+        """Read and delete the draft preview through separate operations.
+
+        Parameters
+        ----------
+        preview_id : str
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        dict[str, object] | None
+            Result of the stated cache operation.
+        """
         return await Cache.pull(f"draft-preview:{preview_id}")
 ```
 
@@ -474,8 +729,21 @@ from orionis.support.facades import Cache
 
 
 class DownloadCounter:
+    """Count disposable download events in the cache."""
 
     async def record(self, day: str) -> int:
+        """Increment the disposable download counter.
+
+        Parameters
+        ----------
+        day : str
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        int
+            Result of the stated cache operation.
+        """
         key = f"downloads:{day}"
         await Cache.add(key, 0, ttl=86400)
         return await Cache.increment(key)
@@ -498,8 +766,21 @@ from orionis.support.facades import Cache
 
 
 class RetryBudgetCache:
+    """Track a disposable retry counter."""
 
     async def consume(self, job_id: str) -> int:
+        """Decrement the disposable retry budget.
+
+        Parameters
+        ----------
+        job_id : str
+            Identifier used by this cache operation.
+
+        Returns
+        -------
+        int
+            Result of the stated cache operation.
+        """
         key = f"retry-budget:{job_id}"
         await Cache.add(key, 5, ttl=300)
         return await Cache.decrement(key, 1)
@@ -544,8 +825,16 @@ from orionis.support.facades import Cache
 
 
 class CacheMaintenance:
+    """Demonstrate explicit store-wide maintenance."""
 
     async def resetMemoryStore(self) -> bool:
+        """Clear the selected memory backend.
+
+        Returns
+        -------
+        bool
+            Result of the stated cache operation.
+        """
         repository = (await Cache.resolve()).store("memory")
         return await repository.clear()
 ```
@@ -565,8 +854,16 @@ from orionis.support.facades import Cache
 
 
 class SummaryCache:
+    """Coordinate rebuilding of one cached summary."""
 
-    async def read(self) -> dict:
+    async def read(self) -> dict[str, object]:
+        """Read the representation using its documented cache policy.
+
+        Returns
+        -------
+        dict[str, object]
+            Result of the stated cache operation.
+        """
         repository = (await Cache.resolve()).store()
         async with repository.lock("summary:build", timeout=5):
             return await repository.remember(
@@ -597,3 +894,268 @@ Para un reemplazo condicional, llama a `await cache.store().replace(key, value, 
 - Un resultado `False` en escritura es distinto de una excepción. `remember` devuelve su valor calculado incluso cuando `set` devuelve `False`; no certifica que otra petición pueda leer el valor posteriormente.
 
 Continúa con [configuración y stores](/es/cache/stores-and-drivers), [locks](/es/cache/locks) o el [panorama de caché](/es/cache).
+
+<a id="ejecutar-un-ejercicio-completo-y-aislado"></a>
+
+## Comprobación opcional: Ejecutar un ejercicio completo y aislado
+
+Desde la raíz de tu aplicación existente, añade este módulo completo como `app/console/commands/cache_values_demo_command.py` (o al directorio equivalente que ya descubre tu bootstrap). Ejecútalo con `uv run orionis cache:values-demo`. El comando recibe sus servicios del contenedor activo; no inicia ni cierra otra aplicación. Las claves del almacén de la aplicación usan UUID y se eliminan individualmente; las comprobaciones de bajo nivel que llaman a `clear()` poseen backends y archivos separados.
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+import asyncio
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from orionis.cache import CacheRepository
+from orionis.cache.contracts import ICacheManager
+from orionis.cache.stores.file import FileCacheBackend
+from orionis.cache.stores.memory import build
+from orionis.console.base import BaseCommand
+import contextlib
+
+
+async def verify_values(cache: CacheRepository, peer: CacheRepository) -> None:
+    """Check JSON values, nulls, expiry and store-wide clearing.
+
+    Parameters
+    ----------
+    cache : CacheRepository
+        Repository with its own prefix on an example-owned backend.
+    peer : CacheRepository
+        Different prefix on the same backend, used to demonstrate clear scope.
+
+    Returns
+    -------
+    None
+        Assert the documented operations and leave the owned backend empty.
+    """
+    assert await cache.get("missing") is None
+    assert not await cache.has("missing")
+    assert await cache.setMany({"report": (date(2026, 1, 1), 4), "empty": None}, ttl=30)
+    assert await cache.getMany(["report", "empty", "missing"]) == {
+        "report": ["2026-01-01", 4],
+        "empty": None,
+        "missing": None,
+    }
+    assert await cache.has("empty")
+    assert await cache.remember("empty", 30, lambda: "must not run") is None
+    assert await cache.add("ticket", "ready", ttl=30)
+    assert not await cache.add("ticket", "duplicate", ttl=30)
+    assert await cache.replace("ticket", "claimed", ttl=30)
+    assert not await cache.replace("absent", "value", ttl=30)
+    assert await cache.pull("ticket") == "claimed"
+    assert not await cache.has("ticket")
+    assert await cache.increment("hits") == 1
+    assert await cache.decrement("hits", 2) == -1
+    await cache.set("short", "expires", ttl=0.02)
+    await cache.set("retained", "old", ttl=0.02)
+    await cache.set("retained", "new", ttl=None)
+    await asyncio.sleep(0.05)
+    assert await cache.get("short") is None
+    assert await cache.get("retained") == "new"
+    await peer.set("separate-prefix", "also removed")
+    assert await cache.clear()
+    assert await peer.get("separate-prefix") is None
+
+
+async def verify_coalescing() -> None:  # noqa: C901, PLR0915
+    """Share one resolver result and recover from cancellation and failure.
+
+    Returns
+    -------
+    None
+        Assert concurrency behavior using one owned memory backend and loop.
+    """
+    backend = build()
+    first = CacheRepository(backend, prefix="coalescing")
+    second = CacheRepository(backend, prefix="coalescing")
+    count = 20
+    calls = 0
+    callers = 0
+    arrived = asyncio.Event()
+
+    async def resolve() -> None:
+        """Wait for all callers and produce a cacheable null result.
+
+        Returns
+        -------
+        None
+            Cache the negative lookup rather than treating it as a miss.
+        """
+        nonlocal calls
+        calls += 1
+        await arrived.wait()
+
+    async def request(index: int) -> object:
+        """Announce a caller before requesting the shared result.
+
+        Parameters
+        ----------
+        index : int
+            Index selecting either wrapper around the same backend.
+
+        Returns
+        -------
+        object
+            Shared null result from the coordinated lookup.
+        """
+        nonlocal callers
+        callers += 1
+        if callers == count:
+            arrived.set()
+        repository = first if index % 2 else second
+        return await repository.rememberOnce("banner", 30, resolve, wait_timeout=2)
+
+    async def reject() -> str:
+        """Raise the deliberate resolver failure.
+
+        Returns
+        -------
+        str
+            Never return a value.
+
+        Raises
+        ------
+        ValueError
+            Signal that a later caller must be allowed to retry.
+        """
+        message = "source unavailable"
+        raise ValueError(message)
+
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def blocked() -> str:
+        """Hold one resolution until released or cancelled.
+
+        Returns
+        -------
+        str
+            Value produced after the external event permits completion.
+        """
+        entered.set()
+        await release.wait()
+        return "finished"
+
+    async def recursive() -> object:
+        """Attempt the same active key to demonstrate recursion rejection.
+
+        Returns
+        -------
+        object
+            Never return because same-key recursion raises RuntimeError.
+        """
+        return await first.rememberOnce("recursive", 30, lambda: "nested")
+
+    owner: asyncio.Task[object] | None = None
+    try:
+        results = await asyncio.wait_for(
+            asyncio.gather(*(request(i) for i in range(count))),
+            5,
+        )
+        assert results == [None] * count
+        assert calls == 1
+        assert await first.has("banner")
+        assert await first.rememberOnce("banner", 30, lambda: "not used") is None
+        try:
+            await first.rememberOnce("failure", 30, reject)
+        except ValueError:
+            pass
+        else:
+            message = "Resolver errors must propagate"
+            raise AssertionError(message)
+        assert await first.rememberOnce("failure", 30, lambda: "retry") == "retry"
+        owner = asyncio.create_task(first.rememberOnce("waiting", 30, blocked))
+        await asyncio.wait_for(entered.wait(), 2)
+        try:
+            await first.rememberOnce("waiting", 30, lambda: "waiter", wait_timeout=0.02)
+        except TimeoutError:
+            pass
+        else:
+            message = "Admission must time out while the owner is blocked"
+            raise AssertionError(message)
+        owner.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await owner
+        assert (
+            await first.rememberOnce("waiting", 30, lambda: "after cancellation")
+            == "after cancellation"
+        )
+        try:
+            await first.rememberOnce("recursive", 30, recursive)
+        except RuntimeError:
+            pass
+        else:
+            message = "Same-key recursive resolution must fail"
+            raise AssertionError(message)
+        print(
+            "coalescing: 20 callers, one null resolver, timeout, "
+            "cancellation and retry: OK",
+        )
+    finally:
+        if owner is not None and (not owner.done()):
+            owner.cancel()
+            await asyncio.gather(owner, return_exceptions=True)
+        await backend.close()
+
+
+class CacheValuesDemoCommand(BaseCommand):
+    """Inspect application values and isolated backend boundaries."""
+
+    signature: str = "cache:values-demo"
+    description: str = "Inspect application values and isolated backend boundaries."
+    timestamps: bool = False
+
+    async def handle(self, cache: ICacheManager) -> int:
+        """Inspect application values and isolated backend boundaries.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        repository = cache.store("memory")
+        key = f"docs-command:{uuid4().hex}"
+        try:
+            async with repository.lock(f"{key}:lock", timeout=5):
+                await repository.set(key, {"ready": True}, ttl=30)
+                assert await repository.get(key) == {"ready": True}
+        finally:
+            await repository.delete(key)
+        memory = build()
+        try:
+            await verify_values(
+                CacheRepository(memory, "docs"),
+                CacheRepository(memory, "peer"),
+            )
+            print(
+                "memory: values, null, JSON, TTL, batches, counters and clear "
+                "scope: OK",
+            )
+        finally:
+            await memory.close()
+        with TemporaryDirectory(prefix="orionis-cache-values-") as directory:
+            backend = FileCacheBackend(Path(directory))
+            await verify_values(
+                CacheRepository(backend, "docs"),
+                CacheRepository(backend, "peer"),
+            )
+            print(
+                "file: values, null, JSON, TTL, batches, counters and clear scope: OK",
+            )
+        await verify_coalescing()
+        return 0
+```
+
+Ejecuta `uv run orionis cache:values-demo`. Debe terminar con código cero y mostrar las comprobaciones descritas en el código. El comando utiliza el arranque existente. Los directorios temporales contienen exclusivamente recursos de las comprobaciones de bajo nivel, y salen del contexto después de completar las operaciones esperadas; no contienen otro proyecto Orionis.

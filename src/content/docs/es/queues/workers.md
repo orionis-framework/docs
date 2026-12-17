@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Usa la conexión durable, el canal y las clases de jobs que ya utiliza el worker de tu aplicación. Los ejemplos literales con `queues_demo` pertenecen al [perfil SQL aislado opcional](/es/queues#queues-demo); selecciona ese perfil solo para reproducir la comprobación o adapta consistentemente la conexión/canal existentes. La configuración compartida de fallos conserva su política actual.
+
 Un worker consume jobs ya persistidos en una conexión durable de colas. Reserva un job durante un lease limitado, restaura su declaración, resuelve las dependencias de `handle()` dentro de un scope aislado y confirma, libera o registra el intento como fallido.
 
 Utiliza las mismas clases de jobs y configuración compatible en productores y workers. La conexión `sync` ejecuta durante el despacho y no puede seleccionarse con `Queue.worker()` ni `queue:work`. Consulta [modos de ejecución](/es/queues/execution-modes) y [configuración](/es/queues/configuration) para elegir una conexión.
@@ -15,21 +17,17 @@ Para las reglas de reintento automático, `JobContext` y la inspección de fallo
 
 ## Ejecutar queue:work
 
-Desde la raíz del proyecto, elige cualquiera de las formas del CLI:
+Para el perfil aislado opcional, desde la raíz de la aplicación actual:
 
 ```bash
-orionis queue:work database --queue high,default --concurrency 4
+uv run --no-sync orionis queue:work queues_demo --queue queues_demo --concurrency 4
 ```
 
-```bash
-python -B reactor queue:work database --queue high,default --concurrency 4
-```
 
 Para una ejecución limitada:
 
 ```bash
-orionis queue:work database --queue reports --stop-when-empty --max-jobs 100
-python -B reactor queue:work database --queue reports --stop-when-empty --max-jobs 100
+uv run --no-sync orionis queue:work queues_demo --queue queues_demo --stop-when-empty --max-jobs 100
 ```
 
 La sintaxis completa es:
@@ -67,22 +65,46 @@ El comando no incluye opciones `--tries`, `--timeout`, `--backoff`, `--sleep` ni
 
 ## Crear un worker desde la aplicación
 
-Los servicios asíncronos pueden utilizar el mismo runtime mediante la fachada:
+Un comando nativo puede utilizar el mismo runtime mediante el manager inyectado:
+
+Guarda este módulo en `app/console/commands/queues_drain_demo_command.py`:
 
 ```python
-from orionis.support.facades import Queue
+"""Consume the demonstration channel using the native application manager."""
+
+from orionis.console.base.command import BaseCommand
+from orionis.queues.contracts.manager import IQueueManager
 
 
-class ReportsQueueService:
+class QueuesDrainDemoCommand(BaseCommand):
+    """Drain ready demonstration attempts through a bounded worker."""
 
-    async def drain(self) -> int:
-        manager = await Queue.resolve()
+    signature: str = "queues:drain-demo"
+    description: str = "Consume up to ten ready demonstration reservations."
+
+    async def handle(self, manager: IQueueManager) -> int:
+        """Create and await a worker without taking over application shutdown.
+
+        Parameters
+        ----------
+        manager : IQueueManager
+            Native queue manager injected by the command runtime.
+
+        Returns
+        -------
+        int
+            Zero after a clean bounded run.
+        """
         worker = await manager.worker(
-            "database",
-            queues=("reports",),
-            concurrency=2,
+            "queues_demo", queues=("queues_demo",), concurrency=1,
         )
-        return await worker.run(stop_when_empty=True, max_jobs=100)
+        processed = await worker.run(stop_when_empty=True, max_jobs=10)
+        self.info(f"Processed {processed} attempt(s).", timestamp=False)
+        return 0
+```
+
+```shell
+uv run --no-sync orionis queues:drain-demo
 ```
 
 La aplicación debe estar inicializada. `manager.worker` crea un `Worker` independiente; no inicia el consumo. El driver y el serializer siguen administrados por la aplicación existente. Consulta [manager e inyección](/es/queues/manager-and-injection) para inyectar por constructor o método.
@@ -169,31 +191,9 @@ Es un método síncrono. Activa el evento de parada y retorna inmediatamente; no
 
 La parada evita nuevas iteraciones de polling. Una solicitud de reserva ya en curso todavía puede devolver trabajo y ejecutarlo; se permite terminar el trabajo activo. Despierta al consumidor que espera entre consultas. Llamar `stop` antes de un nuevo `run` no desactiva permanentemente el worker, porque `run` limpia el evento.
 
-Un componente de ejecución puede exponer la solicitud de parada por separado del consumo asíncrono:
+Un componente propietario conserva el runtime hasta completar el drenado:
 
-```python
-from orionis.queues.contracts.worker import IWorker
-from orionis.support.facades import Queue
-
-
-class WorkerRuntime:
-
-    def __init__(self) -> None:
-        self.worker: IWorker | None = None
-
-    async def run(self) -> int:
-        manager = await Queue.resolve()
-        self.worker = await manager.worker(
-            "database",
-            queues=("reports",),
-            concurrency=2,
-        )
-        return await self.worker.run()
-
-    def stop(self) -> None:
-        if self.worker is not None:
-            self.worker.stop()
-```
+El CLI completo de arriba mantiene esa propiedad del runtime. Para una integración propia, conserva la tarea de `run()`, solicita `stop()` cuando ya haya comenzado y espera su terminación; no cierres servicios desde el handler de señal.
 
 Llama `stop()` cuando `run()` ya haya comenzado y espera esa tarea desde el ciclo de vida de tu aplicación. La parada no revierte operaciones de negocio ya completadas.
 
@@ -223,23 +223,9 @@ Con `raise_errors=False`, los errores ordinarios se registran y se procesan medi
 
 Con `raise_errors=True` se omite el reintento automático: el worker intenta registrar un fallo terminal y propaga el error original. El driver `sync` utiliza este modo. No lo actives solo para inspeccionar los logs de un worker durable.
 
-```python
-from orionis.queues.entities.reserved_job import ReservedJob
-from orionis.support.facades import Queue
+La [prueba de transiciones](/es/queues/failures-and-retries#isolated-transitions) adquiere un claim con el driver temporal real, llama `worker.execute(reserved)` y verifica su recuperación al cancelar.
 
-
-class ReservedReportsService:
-
-    async def executeClaim(self, reserved: ReservedJob) -> None:
-        manager = await Queue.resolve()
-        worker = await manager.worker(
-            "database",
-            queues=(reserved.queue,),
-        )
-        await worker.execute(reserved, raise_errors=False)
-```
-
-Quien llama debe proporcionar una reserva que pertenezca a la conexión de colas `database` seleccionada en este ejemplo. No inventes tokens ni invoques `execute` dos veces concurrentemente sobre el mismo claim.
+Quien llama debe proporcionar una reserva que pertenezca al driver y conexión seleccionados. No inventes tokens ni invoques `execute` dos veces concurrentemente sobre el mismo claim.
 
 ### Validación del lease y ejecución con scope
 
@@ -331,10 +317,7 @@ Un proceso terminado por fuerza no puede completar esa limpieza. Reintentar una 
 
 ## queue:clear: eliminar una cola lógica
 
-```bash
-orionis queue:clear database --queue reports
-python -B reactor queue:clear database --queue reports
-```
+Referencia administrativa: `uv run --no-sync orionis queue:clear CONNECTION --queue CHANNEL`. Selecciona únicamente un canal que controles, con sus workers detenidos. Esta demostración no necesita ejecutarlo.
 
 ```text
 queue:clear [connection] [--queue QUEUE]

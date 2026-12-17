@@ -9,7 +9,7 @@ Una vista es un archivo de plantilla que Orionis procesa en el servidor con Jinj
 
 ## Crear y localizar las vistas
 
-Crea los archivos manualmente dentro de `resources/views`, el directorio predeterminado. El framework no incluye un comando `make:view`. Puedes organizar las plantillas por página o dominio:
+Coloca las plantillas nuevas bajo los directorios `view.paths` existentes, conservando las páginas actuales. El ejemplo siguiente utiliza la ruta predeterminada `resources/views`; adapta ese prefijo de filesystem a tu configuración real sin cambiar el motor. No existe un comando `make:view`.
 
 ```text
 resources/
@@ -73,7 +73,22 @@ from orionis.support.facades import View
 
 
 class ProfileController(BaseController):
+    """Render the requested user's profile."""
+
     async def show(self, user_id: int) -> HTMLResponse:
+        """
+        Render the profile selected by its route identifier.
+
+        Parameters
+        ----------
+        user_id : int
+            Identifier extracted from the route.
+
+        Returns
+        -------
+        HTMLResponse
+            Rendered profile page.
+        """
         user = {"id": user_id, "name": "Ada", "active": True}
         return await View.make(
             "users.profile",
@@ -107,7 +122,17 @@ from orionis.support.facades import View
 
 
 class WelcomeController(BaseController):
+    """Render a welcome page through an invokable action."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Render a welcome profile with an empty skills list.
+
+        Returns
+        -------
+        HTMLResponse
+            Rendered welcome page.
+        """
         return await View.make(
             "users.profile",
             title="Welcome",
@@ -127,6 +152,14 @@ Route.get("/welcome", WelcomeController)
 
 
 async def guest_profile() -> HTMLResponse:
+    """
+    Render the guest's profile.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered guest page.
+    """
     return await View.make(
         "users.profile",
         title="Guest profile",
@@ -140,6 +173,36 @@ Route.get("/guest", guest_profile)
 
 El sistema de vistas no exige una estructura especial de controlador. Las dependencias del constructor y de la acción se resuelven igual que en los demás [controladores HTTP](/es/http/controllers).
 
+También puedes preparar la respuesta mediante el builder HTTP. Añade este bloque a `routes/web.py`; utiliza la misma plantilla de perfil:
+
+```python
+from orionis.http import HTMLResponse, response
+from orionis.support.facades import Route
+
+
+async def builder_profile() -> HTMLResponse:
+    """
+    Render a profile through the HTTP response builder.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered page with a private cache policy.
+    """
+    return await response.view(
+        "users.profile",
+        headers={"Cache-Control": "no-store"},
+        title="Builder profile",
+        user={"id": 7, "name": "Ada", "active": True},
+        skills=["Python"],
+    )
+
+
+Route.get("/builder-profile", builder_profile)
+```
+
+`response.view()` devuelve el mismo tipo de pendiente que `View.make()` y necesita `await` para producir la respuesta.
+
 ## Contexto y datos de presentación
 
 También puedes preparar un diccionario y expandirlo con `**context`. Las claves serán variables de primer nivel:
@@ -150,6 +213,14 @@ from orionis.support.facades import View
 
 
 async def prepared_profile() -> HTMLResponse:
+    """
+    Render the profile using prepared presentation data.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered profile page.
+    """
     context = {
         "title": "User profile",
         "user": {"id": 7, "name": "Ada", "active": True},
@@ -167,12 +238,22 @@ from orionis.support.facades import View
 
 
 class ProfileData(Schema):
+    """Declare the profile's presentation fields."""
+
     id: int
     name: str
     active: bool
 
 
 async def schema_profile() -> HTMLResponse:
+    """
+    Render a profile from typed presentation data.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered profile page.
+    """
     profile = ProfileData(id=7, name="Ada", active=True)
     return await View.make(
         "users.profile",
@@ -184,6 +265,8 @@ async def schema_profile() -> HTMLResponse:
 
 Pasa solo los datos que la página necesita y evita usar como variables nombres de helpers como `request`, `route`, `config` o `errors`: el contexto local puede ocultar un global del mismo nombre. Para valores compartidos entre plantillas, registra un global en un [provider de vistas](/es/views/providers-and-extensions); conserva los datos propios de cada petición en el contexto del renderizado.
 
+El mapping de contexto se copia al preparar la vista, pero sus objetos anidados siguen siendo compartidos. No modifiques esos objetos mientras se renderizan ni conserves datos de una petición en un global o servicio singleton. Usa `user["name"]` cuando necesites consultar explícitamente una clave: la notación de atributos puede coincidir con métodos del objeto, como `items` en un diccionario.
+
 ## Renderizado pendiente y respuesta HTTP
 
 `View.make()` es síncrono: prepara un `PendingView` sin cargar ni comprobar todavía la plantilla. Al esperarlo, crea una `HTMLResponse` con el estado configurado (`200` por defecto), los encabezados y la tarea en segundo plano. Solo añade `X-Orionis-Render: SSR` si los encabezados iniciales no lo incluyen.
@@ -194,6 +277,14 @@ from orionis.support.facades import View
 
 
 async def private_profile() -> HTMLResponse:
+    """
+    Render a profile with private response settings.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered page with cache and cookie headers.
+    """
     pending = View.make(
         "users.profile",
         title="Private profile",
@@ -207,7 +298,7 @@ async def private_profile() -> HTMLResponse:
 
 Puedes escribir `await pending.render()` en lugar de `await pending`; ambos devuelven `HTMLResponse`. Los métodos de respuesta encadenados se ponen en cola y se aplican después de generar el HTML. Usa `setHeader()` para reemplazar un encabezado y `addHeader()` para añadir otro valor. La firma real de cada método corresponde a [respuestas HTTP](/es/http/responses).
 
-Pasa las opciones de respuesta al preparar la vista. Usa `context` si la plantilla necesita una variable llamada `status_code`, `headers`, `background` o `context`; las variables keyword normales sobrescriben las entradas correspondientes de ese mapping.
+Pasa las opciones de respuesta al preparar la vista. Usa `context` si la plantilla necesita una variable llamada `template`, `status_code`, `headers`, `background` o `context`; las variables keyword normales sobrescriben las entradas correspondientes de ese mapping.
 
 ```python
 from orionis.http import HTMLResponse
@@ -215,6 +306,14 @@ from orionis.support.facades import View
 
 
 async def created_profile() -> HTMLResponse:
+    """
+    Render a profile with a created response status.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered page with HTTP status 201.
+    """
     return await View.make(
         "users.profile",
         status_code=201,
@@ -230,6 +329,8 @@ async def created_profile() -> HTMLResponse:
 
 Los métodos fluidos `withStatusCode(status_code)`, `withHeaders(headers)` y `withBackground(background)` devuelven el mismo pendiente. Se ejecutan después de las opciones iniciales y en orden de llamada; `withBackground(None)` elimina una tarea configurada. Por ejemplo, `return await View.make("errors.denied").withStatusCode(403).withHeaders({"Cache-Control": "no-store"})` necesita la plantilla `resources/views/errors/denied.html` y devuelve HTTP 403. `response.view(...)` acepta las mismas opciones.
 
+`withHeaders()` combina los nombres proporcionados con los existentes, reemplazando coincidencias sin distinguir mayúsculas y conservando los demás. Una tarea `background` se asocia a la respuesta para ejecutarse después de su entrega HTTP; esperar el renderizado por sí solo no la ejecuta.
+
 Crea un pendiente por operación. Esperar el mismo objeto dos veces vuelve a renderizarlo y reproduce sus mutaciones; no almacena una respuesta ya calculada. Una acción debe devolver la respuesta obtenida con `await`, no el pendiente sin esperar ni un `str` suelto.
 
 ### Errores de formulario y flash
@@ -242,6 +343,14 @@ from orionis.support.facades import View
 
 
 async def invalid_login() -> HTMLResponse:
+    """
+    Redisplay permitted login fields and validation errors.
+
+    Returns
+    -------
+    HTMLResponse
+        Rendered form fragment with HTTP status 422.
+    """
     rendered = await (
         View.make("auth.login")
         .withInput({"email": "ada@example.com"})
@@ -283,10 +392,33 @@ from orionis.view.contracts.engine import IViewEngine
 
 
 class ProfilePreviewController(BaseController):
+    """Render profile HTML through the injected engine."""
+
     def __init__(self, engine: IViewEngine) -> None:
+        """
+        Store the configured view engine.
+
+        Parameters
+        ----------
+        engine : IViewEngine
+            Configured engine supplied by the application container.
+
+        Returns
+        -------
+        None
+            Retain the engine for subsequent rendering.
+        """
         self.engine = engine
 
     async def preview(self) -> HTMLResponse:
+        """
+        Render profile HTML using the constructor's engine.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML response with the preview header.
+        """
         html = await self.engine.render(
             "users.profile",
             {
@@ -298,6 +430,19 @@ class ProfilePreviewController(BaseController):
         return response.html(html, headers={"X-Preview": "true"})
 
     async def fragment(self, engine: IViewEngine) -> HTMLResponse:
+        """
+        Render profile HTML using an action dependency.
+
+        Parameters
+        ----------
+        engine : IViewEngine
+            Configured engine supplied by the application container.
+
+        Returns
+        -------
+        HTMLResponse
+            HTML response containing the rendered profile.
+        """
         html = await engine.render(
             "users.profile",
             {
@@ -353,8 +498,10 @@ Route.view("/about", "pages.about").name("pages.about")
 
 ## Errores y límites del renderizado
 
-- Si falta la vista solicitada, esperar su resultado lanza `ViewTemplateNotFoundException`. Si la vista existe pero falta un archivo requerido por `include`, consulta la causa de `ViewRenderException` para identificar el archivo.
-- Los errores de renderizado se presentan como `ViewRenderException`, conservando su causa. Un error de sintaxis durante la carga también queda envuelto cuando usas `View.make()`.
+- Una plantilla que no aparece en los directorios configurados produce `ViewTemplateNotFoundException`. Comprueba el nombre normalizado y `paths`.
+- Los errores Jinja durante la carga o el renderizado producen `ViewRenderException`, conservando su causa. `PendingView` también envuelve otros fallos ordinarios que propague el motor; una llamada directa a `engine.render()` solo envuelve los errores Jinja.
+- La saturación de los workers de carga produce `WorkQueueFullError`, que conserva su tipo al esperar el pendiente. Es una situación de admisión, distinta de una plantilla inválida.
+- Las opciones HTTP y las mutaciones en cola se validan después de renderizar. Sus `TypeError` o `ValueError` no se convierten en `ViewRenderException`; el HTML puede haberse generado aunque la respuesta sea inválida. Una operación en cola desconocida o un atributo no invocable produce `AttributeError` al acceder a él.
 - El entorno utiliza `jinja2.Undefined`: una variable ausente puede mostrarse vacía y ciertas operaciones pueden fallar. Pasa explícitamente todos los datos que el contrato de la página requiere.
 - El HTML se genera completo antes de que `PendingView` entregue la respuesta; no es una respuesta de streaming.
 - No renderices un nombre de plantilla proporcionado directamente por el usuario sin decidir qué vistas puede seleccionar.

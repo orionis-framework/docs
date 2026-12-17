@@ -56,19 +56,7 @@ These are read-only properties; do not call them with parentheses:
 
 For example, this controller inspects the application the framework already registered:
 
-```python
-from orionis.foundation.contracts.application import IApplication
-from orionis.http import JSONResponse
-
-
-class RuntimeStatusController:
-    async def __call__(self, app: IApplication) -> JSONResponse:
-        return JSONResponse({
-            "created": app.isCreated,
-            "providers_ready": app.areProvidersBooted,
-            "http_ready": app.isHttpReady,
-        })
-```
+Use `AppInfoController` and the route from [the complete example](/en/application#application-example); it returns HTTP readiness from the actual instance.
 
 Register it like any [HTTP controller](/en/http/controllers). This example exposes internal states; the health route configured through `withRouting(health=...)` has its own treatment in the kernel.
 
@@ -76,33 +64,20 @@ Register it like any [HTTP controller](/en/http/controllers). This example expos
 
 ## 3. Boot services without an HTTP server
 
-`async boot() -> Self` calls `create()`, awaits pending eager provider startup, prepares the shared exception handler and activates headless failure observation. Use it when your process owns application work without an HTTP server or a complete command lifecycle.
+A native command already completes eager startup without starting an HTTP server. Run `uv run orionis docs:application-info` from [the complete example](/en/application#application-example): its handler receives the application with eager providers ready. Do not add `app.boot()` or `app.aclose()` calls inside the command to repeat or close the lifecycle owned by the CLI.
 
-Call this function from the asynchronous entry point that owns the existing application. The operation supplies context for failure capture; it does not catch exceptions automatically. Replace the inspection with your awaited application work.
+For a host integrating Orionis without either server or CLI, these headless ownership APIs are available:
 
-```python
-from orionis.failure.runtime import capture, operation
-from orionis.foundation.contracts.application import IApplication
-
-
-async def inspect_application(app: IApplication) -> dict[str, bool]:
-    await app.boot()
-    try:
-        with operation(app, flow="worker", operation="inspect", isolated=True):
-            try:
-                return {"providers_ready": app.areProvidersBooted}
-            except Exception as error:
-                await capture(error, phase="execution")
-                raise
-    finally:
-        await app.aclose()
+```text
+async boot() -> Self
+async aclose() -> None
 ```
 
-`boot()` does not run HTTP/CLI lifecycle callbacks, build kernels or start the scheduler. `aclose() -> None` releases headless runtime ownership; when it is the final owner, it cancels and drains supervised tasks before closing logging. It is safe to call when there is no active headless owner. Other runtime owners retain their resources. Close your own database clients, files and external resources explicitly; `aclose()` does not scan arbitrary container services or run `SHUTDOWN` callbacks.
+`boot()` ensures creation, awaits eager providers and acquires shared outbound HTTP and failure-observation resources for that owner. It does not construct HTTP/CLI kernels, execute their callbacks or start the scheduler. The host acquiring ownership must release it through `aclose()` in its `finally`; do not transfer that responsibility to an arbitrary controller or service.
 
-HTTP and CLI lifecycles own the outbound HTTP client while they run. A standalone script pairs `await app.boot()` with `await app.aclose()` in `finally` on the same event loop. The last owner releases pooled connections. [Outbound HTTP client](/en/http-client/runtime)
+`aclose()` releases headless ownership and, when it is the final owner, drains supervised work and closes shared reporting resources. Other runtimes retain resources they still own. It does not scan every service for `close()`/`aclose()`, execute HTTP/CLI callbacks or undo creation. Application-owned resources need explicit cleanup in their owning component.
 
-Concurrent provider startup uses an asynchronous lock. Pending eager providers run in registration order and leave the queue only after successful completion. A failed or cancelled provider remains pending and can be retried by a later boot; make its initialization tolerate partial execution.
+Async eager startup is coordinated through a lock in registration order. A failed or cancelled provider stays pending for a possible retry: initialization must tolerate partial execution. See [providers](/en/application/container/providers) for a complete example inside the existing bootstrap.
 
 <a id="lifespan-events"></a>
 
@@ -112,7 +87,7 @@ Callbacks add application behavior to lifecycle events. The project includes `bo
 
 The actual API is:
 
-```python
+```text
 def on(
     self,
     lifespan: Lifespan,
@@ -130,15 +105,13 @@ def on(
 | `runtime=Runtime.HTTP` | Participates only in the HTTP server lifecycle, including WebSocket. |
 | `runtime=Runtime.CLI` | Participates only in calls to `handleCommand()`. |
 
-`on()` returns the application, rejects an incorrectly typed event with `TypeError`, no callbacks with `ValueError`, and a non-callable item with `TypeError`. Callables must be storable in a set; an unhashable callable instance raises `TypeError`. Register functions or callable instances, not classes: although a class passes the initial callable check, `invoke()` rejects it when executing the event. Use the enums to avoid ambiguity: an unrecognized hashable runtime is registered in the global group.
+`on()` returns the application. It rejects an incorrectly typed event with `TypeError`, missing callbacks with `ValueError` and a non-callable item with `TypeError`. Callbacks must be storable in a set. Use functions or callable instances supported by `invoke()`, rather than classes. `runtime=None` selects the global group; `Runtime.HTTP`/`Runtime.CLI` and exact strings `"http"`/`"cli"` are valid. An unknown runtime raises `ValueError`; another runtime type raises `TypeError`.
 
 <a id="lifespan-enums"></a>
 
 ### Available events and runtimes
 
-```python
-from orionis.foundation.enums import Lifespan, Runtime
-```
+`from orionis.foundation.enums import Lifespan, Runtime`
 
 | Enum | Members and values |
 |---|---|
@@ -149,28 +122,100 @@ Both are `StrEnum`. There is no separate per-request event or `Runtime` variant 
 
 ### Dependency injection in callbacks
 
-In `bootstrap/lifespan.py`, keep your registration function and add the callbacks you need:
+Save this complete module as `bootstrap/application_events.py`. Inside the existing registration function in `bootstrap/lifespan.py`, import `register_application_events` from that module and add `register_application_events(app)`, retaining all current callbacks:
 
 ```python
-import logging
+"""Register additional lifecycle diagnostics without replacing existing callbacks."""
+
 from orionis.foundation.contracts.application import IApplication
 from orionis.foundation.enums import Lifespan, Runtime
+from orionis.logging.contracts.logger import ILogger
 
 
-logger = logging.getLogger(__name__)
+async def on_docs_http_startup(app: IApplication, logger: ILogger) -> None:
+    """Record HTTP startup before kernel publication.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application whose eager providers have completed startup.
+    logger : ILogger
+        Configured application logger.
+
+    Returns
+    -------
+    None
+        Record the public application name without assuming HTTP readiness.
+    """
+    message = f"application-docs: HTTP starting {app.config('app.name')}"
+    logger.info(message)
 
 
-async def on_startup_http(app: IApplication) -> None:
-    logger.info("Starting HTTP application %s", app.config("app.name"))
+async def on_docs_http_shutdown(logger: ILogger) -> None:
+    """Record HTTP shutdown through the still-owned logging service.
+
+    Parameters
+    ----------
+    logger : ILogger
+        Configured application logger available before runtime cleanup.
+
+    Returns
+    -------
+    None
+        Record completion of this diagnostic callback.
+    """
+    logger.info("application-docs: HTTP shutdown callback")
 
 
-async def on_shutdown_http(app: IApplication) -> None:
-    logger.info("Stopping HTTP application %s", app.config("app.name"))
+async def on_docs_cli_startup(logger: ILogger) -> None:
+    """Record startup of the CLI lifecycle.
+
+    Parameters
+    ----------
+    logger : ILogger
+        Configured application logger.
+
+    Returns
+    -------
+    None
+        Record the event without writing to protocol stdout.
+    """
+    logger.info("application-docs: CLI startup callback")
 
 
-def register_lifespan_callbacks(app: IApplication) -> None:
-    app.on(Lifespan.STARTUP, on_startup_http, runtime=Runtime.HTTP)
-    app.on(Lifespan.SHUTDOWN, on_shutdown_http, runtime=Runtime.HTTP)
+async def on_docs_cli_shutdown(logger: ILogger) -> None:
+    """Record shutdown of the CLI lifecycle.
+
+    Parameters
+    ----------
+    logger : ILogger
+        Configured application logger available before cleanup.
+
+    Returns
+    -------
+    None
+        Record completion of this diagnostic callback.
+    """
+    logger.info("application-docs: CLI shutdown callback")
+
+
+def register_application_events(app: IApplication) -> None:
+    """Add diagnostics to the existing application's HTTP and CLI events.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application already configured by the project bootstrap.
+
+    Returns
+    -------
+    None
+        Register callbacks without invoking them or replacing earlier ones.
+    """
+    app.on(Lifespan.STARTUP, on_docs_http_startup, runtime=Runtime.HTTP)
+    app.on(Lifespan.SHUTDOWN, on_docs_http_shutdown, runtime=Runtime.HTTP)
+    app.on(Lifespan.STARTUP, on_docs_cli_startup, runtime=Runtime.CLI)
+    app.on(Lifespan.SHUTDOWN, on_docs_cli_shutdown, runtime=Runtime.CLI)
 ```
 
 Registration does not execute a function. The `app` dependency is resolved when the event occurs. Callbacks stay in memory and are not restored from compiled JSON: the bootstrap module must register them again in every process.
@@ -209,7 +254,7 @@ flowchart TD
 
 Startup callbacks run before the HTTP kernel is built. The kernel loads routes, prepares handlers and middleware, creates adapters and registers internal cleanup where applicable. Only then are both protocol handlers published. Callbacks can consume registered services, but must not assume the kernel is ready at that point.
 
-Enable ASGI lifespan or the RSGI initialization hook before accepting requests. Route loading can depend on services initialized by asynchronous providers. See [server entry points](/en/application/server-entrypoints) for the startup and shutdown sequence.
+If a request arrives before lifespan has run, dispatch can initialize the kernel on demand. This path does not replay HTTP startup callbacks; use a server that manages the lifecycle correctly. See [ASGI and RSGI entry points](/en/application/server-entrypoints).
 
 The kernel maintains one scope per HTTP request and per WebSocket connection. An HTTP request retains its scope during response generation and transmission; its `Request` is closed in `finally`. A WebSocket connection keeps its scope for the connection lifetime and closes the socket when it ends. Requests rejected early by policies or capacity may finish before opening a scope. Details are covered in [Scopes and concurrency](/en/application/container/scopes-and-concurrency).
 
@@ -219,16 +264,16 @@ When WebSocket routes exist, the kernel registers cancellation and cooperative c
 
 ## 6. Lifecycle of a CLI execution
 
-The `reactor` file imports the same application from `bootstrap.app`, creates the framework-managed loop and calls `app.handleCommand(sys.argv)`. Its public signature is:
+The `uv run orionis` entry point loads the existing application from the project's `bootstrap.app` and dispatches its command arguments through `app.handleCommand(...)` on the framework-managed loop. Its public signature is:
 
-```python
+```text
 async def handleCommand(self, args: list[str] | None = None) -> int:
     ...
 ```
 
 ```mermaid
 flowchart TD
-    A["reactor: import bootstrap.app"] --> B["handleCommand: reserve protocol output if needed"]
+    A["orionis: import bootstrap.app"] --> B["handleCommand: reserve protocol output if needed"]
     B --> C["Build and boot CLI kernel if absent"]
     C --> D["CLI startup: pending eager providers"]
     D --> E["Global and CLI startup callbacks"]

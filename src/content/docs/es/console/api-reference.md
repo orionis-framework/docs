@@ -45,7 +45,7 @@ Command(
 
 Es una dataclass mutable. `obj` referencia la clase que construirá el contenedor, `method` la acción, `signature` la identidad y `description` la ayuda. `timestamps` configura los mensajes del ejecutor. `args` es una lista declarativa mientras el builder prepara el comando, y un parser construido cuando el loader lo materializa.
 
-Para consultar una declaración fluida antes de registrarla, usa `signature, metadata = builder.get()`. El segundo elemento es la entidad del comando. `Loader.get()` y `Loader.all()` exponen las entidades materializadas. No modifiques sus campos para intentar actualizar un registro persistente: la caché conserva otra representación de metadatos.
+El builder devuelve esta entidad mediante `get()`; `Loader.get()` y `Loader.all()` exponen las entidades materializadas. No modifiques sus campos para intentar actualizar un registro persistente: la caché conserva otra representación de metadatos.
 
 <a id="kernel-cli"></a>
 
@@ -64,18 +64,13 @@ El método puede modificar la lista recibida al retirar prefijos; pasa una lista
 
 La constante pública `IGNORE_FLAGS` contiene `reactor`, `-c`, `-m`, `-`, `-i`, `-q`, `-B`, `-O`, `-OO`, `-v`, `-vv`, `-d`, `-x`, `-E`, `-s`, `-S`, `-u`, `-I` y `-W`. Se utiliza para retirar tokens iniciales; no convierte esos flags en opciones globales de todos los comandos ni es un parser completo de invocaciones Python.
 
-Para integrar la ejecución utiliza normalmente la aplicación:
+Si un host ya integra el ciclo de vida de aplicación, su entrada es:
 
-```python
-from orionis.foundation.contracts.application import IApplication
-
-
-class ConsoleEntrypoint:
-    async def run(self, app: IApplication) -> int:
-        return await app.handleCommand(["reactor", "list"])
+```text
+await app.handleCommand(["list"])
 ```
 
-`Application.handleCommand()` coordina el ciclo de la aplicación. Para llamar a un comando desde un componente ya arrancado suele ser suficiente `IReactor.call()`; no necesitas construir un segundo kernel.
+`Application.handleCommand()` coordina el arranque y cierre CLI. En una terminal utiliza `uv run orionis list` desde la raíz de la aplicación existente; no construyas otra Application ni arranques un segundo kernel manualmente. Para llamar a un comando desde un componente ya arrancado suele ser suficiente `IReactor.call()`; no necesitas construir un segundo kernel.
 
 <a id="reactor-provider"></a>
 
@@ -100,7 +95,7 @@ get_core_commands_mapping() -> tuple[type, ...]
 CORE_COMMANDS: tuple
 ```
 
-En `orionis.console.core.commands`, la función devuelve las 72 clases registradas por el framework y `CORE_COMMANDS` conserva ese resultado para el loader. No son instancias ejecutadas al importar el catálogo. El [catálogo completo](/es/console/built-in-commands) documenta todas las firmas, argumentos y opciones; no basta con encontrar otra clase en un archivo para considerarla un comando CLI registrado.
+En `orionis.console.core.commands`, la función devuelve las clases registradas por el framework y `CORE_COMMANDS` conserva ese resultado para el loader. No son instancias ejecutadas al importar el catálogo. El [catálogo completo](/es/console/built-in-commands) documenta todas las firmas, argumentos y opciones; no basta con encontrar otra clase en un archivo para considerarla un comando CLI registrado.
 
 <a id="stub-construction"></a>
 
@@ -115,6 +110,8 @@ Stub(
     prefix: str | None = None,
     postfix: str | None = None,
     replacements: dict[str, str] | None = None,
+    *,
+    filename_prefix: str = "",
 ) -> None
 render() -> str
 create(
@@ -124,18 +121,29 @@ create(
 ) -> str
 ```
 
-El constructor conserva el nombre de plantilla sin `.stub`, el nombre base y las sustituciones. `render()` calcula el nombre de archivo/clase, carga la plantilla y devuelve el código como string, sin escribirlo. Rechaza nombres inválidos y sustituciones cuyo nombre o valor no sean strings; una plantilla inexistente produce `FileNotFoundError`.
+El constructor conserva el nombre de plantilla sin `.stub`, el nombre base y las sustituciones. El argumento exclusivamente nombrado `filename_prefix` agrega un prefijo al archivo del módulo, por ejemplo un timestamp de migración, sin cambiar el nombre de la clase generada. `render()` calcula el nombre de archivo/clase, carga la plantilla y devuelve el código como string, sin escribirlo. Rechaza nombres inválidos y sustituciones cuyo nombre o valor no sean strings; una plantilla inexistente produce `FileNotFoundError`.
 
 `create()` renderiza, crea subdirectorios y abre el destino de forma exclusiva. Un archivo existente produce `FileExistsError`. La extensión admite un punto inicial que se elimina y se convierte a minúsculas, pero debe ser un identificador de extensión válido. Devuelve el path absoluto como texto, o relativo a `relative_to` cuando se proporciona. Esa relación se calcula después de crear el archivo; utiliza un destino que pertenezca a la raíz esperada.
 
 Este ejemplo permite obtener una vista previa del comando sin escribirlo:
 
 ```python
+"""Preview the framework console command template."""
+
 from orionis.console.templates.stub import Stub
 
 
 class CommandTemplatePreview:
+    """Render a command template without creating a file."""
+
     def render(self) -> str:
+        """Render the sample command module.
+
+        Returns
+        -------
+        str
+            Source text for the sample command.
+        """
         return Stub(
             template_name="console_command",
             class_name="sample",
@@ -150,12 +158,33 @@ class CommandTemplatePreview:
 Para crearlo desde un componente que controla explícitamente ese archivo:
 
 ```python
+"""Create one command file with a distributed template."""
+
 from orionis.console.templates.stub import Stub
 from orionis.foundation.contracts.application import IApplication
 
 
 class CommandFileGenerator:
+    """Generate the sample command in the application's command directory."""
+
     async def create(self, app: IApplication) -> str:
+        """Create the sample command file.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application providing the configured command path.
+
+        Returns
+        -------
+        str
+            Generated file path relative to the application root.
+
+        Raises
+        ------
+        FileExistsError
+            If the sample command file already exists.
+        """
         template = Stub(
             "console_command", "sample", postfix="Command",
             replacements={
@@ -188,3 +217,15 @@ Estas funciones de infraestructura coordinan el arranque y restauran su contexto
 | `stdio.protocol_stdout() -> BinaryIO \| None` | Devuelve el writer binario original dentro de ese contexto, o `None`. |
 
 El feedback se omite con redirección/pipes, CI, terminales no aptos y MCP. Los contextos de protocolo no convierten otros comandos en servidores MCP. Consulta [los comandos de transporte](/es/console/built-in-workers) y [Servidores MCP](/es/mcp) para esa integración.
+
+## Elegir una integración de aplicación
+
+| Necesidad | Entrada admitida |
+| --- | --- |
+| Agregar un comando | Sigue el [tutorial completo](/es/console/creating-commands#complete-command); el descubrimiento lee el directorio configurado de comandos. |
+| Exponer un método de clase normal | Agrega su registro a las [rutas de consola existentes](/es/console/command-routing). |
+| Invocar desde un componente arrancado | `await Reactor.call(signature, tokens)` o inyecta `IReactor`; recibe un entero y maneja `SystemExit` cuando corresponda. |
+| Obtener datos de inventario estructurados | Inyecta `InventoryCatalog` y llama directamente a su método de servicio. |
+| Inspeccionar metadatos disponibles | `await Reactor.hasCommand(signature)` y `await Reactor.info()`; conserva intactos los objetos cacheados devueltos. |
+
+Durante el dispatch, `tests` recurre al comando nativo `test` solo si no existe un registro exacto `tests`. `hasCommand("tests")` consulta esa clave exacta; el fallback no es una segunda entrada del catálogo. Consulta [comandos incluidos](/es/console/built-in-commands) y [testing](/es/testing) para ejecutar pruebas.

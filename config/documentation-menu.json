@@ -338,6 +338,22 @@
       }
     },
     {
+      "id": "http-client",
+      "kind": "doc",
+      "title": {
+        "es": "Cliente HTTP saliente",
+        "en": "Outbound HTTP client"
+      },
+      "label": {
+        "en": "Complete API reference",
+        "es": "Referencia completa de API"
+      },
+      "slug": {
+        "en": "/en/http-client/reference",
+        "es": "/es/http-client/reference"
+      }
+    },
+    {
       "id": "realtime-overview",
       "kind": "doc",
       "title": {
@@ -869,16 +885,48 @@
       "id": "auth-personal-access-tokens",
       "kind": "doc",
       "title": {
-        "es": "Autenticación con tokens",
-        "en": "Token authentication"
+        "es": "Tokens personales",
+        "en": "Personal access tokens"
       },
       "label": {
-        "en": "Token authentication",
-        "es": "Autenticación con tokens"
+        "es": "Tokens personales (PAT)",
+        "en": "Personal access tokens (PAT)"
       },
       "slug": {
         "es": "/es/authentication/personal-access-tokens",
         "en": "/en/authentication/personal-access-tokens"
+      }
+    },
+    {
+      "id": "auth-jwt",
+      "kind": "doc",
+      "title": {
+        "es": "JWT y renovación de acceso",
+        "en": "JWT access and refresh"
+      },
+      "label": {
+        "es": "JWT y refresh",
+        "en": "JWT and refresh"
+      },
+      "slug": {
+        "es": "/es/authentication/jwt",
+        "en": "/en/authentication/jwt"
+      }
+    },
+    {
+      "id": "auth-jwt-authorization",
+      "kind": "doc",
+      "title": {
+        "es": "JWT: permisos, roles y policies",
+        "en": "JWT permissions, roles, and policies"
+      },
+      "label": {
+        "es": "JWT: permisos y roles",
+        "en": "JWT permissions and roles"
+      },
+      "slug": {
+        "es": "/es/authentication/jwt-authorization",
+        "en": "/en/authentication/jwt-authorization"
       }
     },
     {

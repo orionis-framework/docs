@@ -5,11 +5,13 @@ editUrl: true
 lastUpdated: false
 ---
 
-`config/view.py` defines where templates are located and how their compilation is retained. Orionis creates one shared Jinja environment per process from this configuration. Rendering is always asynchronous.
+The `view` section defines where templates are located and how their compilation is retained. Orionis creates a shared Jinja environment per application and process from this configuration. Rendering is always asynchronous.
 
 ## The config/view.py file
 
-The default structure is a frozen dataclass extending the Orionis configuration. Change the fields of the existing class; do not create a second view configuration in another file:
+Use the effective `view` section the application already has. Normal rendering does not require a new configuration class or file. The class below documents the available options: merge only a deliberate override into the existing class and retain other values. If an editable file is genuinely missing, `bootstrap:config view` is an optional template helper.
+
+The structure is a frozen dataclass extending the Orionis configuration:
 
 ```python
 from dataclasses import dataclass, field
@@ -20,6 +22,8 @@ from orionis.foundation.config.view import View
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapView(View):
+    """Configure template lookup, escaping and compilation caches."""
+
     paths: list[str] | tuple[str, ...] = field(
         default_factory=lambda: Env.get("VIEW_PATHS", ["resources/views"]),
     )
@@ -37,7 +41,7 @@ class BootstrapView(View):
     )
 ```
 
-Foundation discovers this class when loading configuration and exposes its values under `view`. The `Env.get()` calls are evaluated when the configuration is constructed; environment variables affect these options because the file reads them. Instantiating `View(...)` in a controller does not reconfigure the engine.
+Foundation discovers this class when loading configuration and exposes its values under `view`. The `Env.get()` calls are evaluated when the configuration is constructed; omitted fields also retain the base entity's defaults and environment lookups. Instantiating `View(...)` in a controller does not reconfigure the engine. This version has no `app.withConfigView()` setter; use the configuration file or its environment variables. If bootstrap compilation is enabled, follow the [cache and restart procedure](/en/application/paths-and-caching) to load changes.
 
 | Field | Type and default | Behavior |
 | --- | --- | --- |
@@ -107,7 +111,7 @@ The name contains the flattened template path, an eight-character SHA-1 digest o
 users/profile.html → users.profile.<8-character digest>.cache
 ```
 
-The digest distinguishes, for example, `users/profile.html` from `users/profile.j2`. Jinja also stores a source-content checksum to discard bytecode that no longer matches the template.
+The digest distinguishes, for example, `users/profile.html` from `users/profile.j2`; its truncated size does not guarantee collision freedom. The readable name also replaces Windows-reserved characters and device names. Jinja stores a source-content checksum to discard bytecode that no longer matches the template.
 
 Writes use a temporary file followed by replacement, preventing another process from reading partially written bytecode. The application process needs permission to create and write the directory: Orionis does not automatically disable caching when directory creation fails. Although some read or replacement failures are tolerated, opening or writing errors can propagate; prepare the directory before deployment.
 
@@ -119,14 +123,10 @@ When deploying changes with `auto_reload=False`, restart workers to rebuild thei
 
 ## Clear bytecode
 
-From the project root, use either alternative:
+From the project root, use its environment's CLI:
 
 ```bash
-orionis clear:views
-```
-
-```bash
-python -B reactor clear:views
+uv run orionis clear:views
 ```
 
 The command reads `view.cache_path`, resolves relative paths from the application base, and recursively removes files ending in `.cache`. It preserves the directory and other files. If disk caching is disabled, it reports that and exits successfully.
@@ -141,7 +141,7 @@ Keep `autoescape=True` for HTML pages. It escapes inserted content while allowin
 
 The environment uses `jinja2.Undefined`: a missing variable may print as empty text, while other operations on it can fail. Pass explicit context and check pages with populated and empty data. Templates are trusted application code; this environment does not use the Jinja sandbox.
 
-If the template passed to `View.make()` is missing, awaiting the view raises `ViewTemplateNotFoundException`. If that template exists but a required `include` or parent template is missing, rendering raises `ViewRenderException` with Jinja’s `TemplateNotFound` as its cause. Syntax errors also raise `ViewRenderException`. Template worker saturation propagates `WorkQueueFullError`. Check the template name, search paths and original cause before clearing caches. See [HTTP exceptions](/en/http/exceptions).
+In `engine.render()`, a missing top-level template raises `ViewTemplateNotFoundException`; a Jinja loading or evaluation error, including a missing `include`, becomes `ViewRenderException` with its cause. A helper may raise another exception type that the engine propagates. Awaiting a `PendingView` preserves `ViewTemplateNotFoundException`, `ViewRenderException` and `WorkQueueFullError`; other engine failures are wrapped in `ViewRenderException`. Invalid HTTP options fail after rendering and retain their exception types. Check the stage, template name, search paths and cause before clearing caches. See [Controllers and HTML](/en/views/rendering-templates) and [HTTP exceptions](/en/http/exceptions).
 
 To add filters, globals, tests, or tags, use a [view provider](/en/views/providers-and-extensions). The configuration above controls loading and caching; the provider extends the shared environment before requests are served.
 
@@ -149,7 +149,7 @@ To add filters, globals, tests, or tags, use a [view provider](/en/views/provide
 
 ## Prepare templates before serving requests
 
-Top-level template loading, compilation and auto-reload checks run in a dedicated pool with **2 workers and 64 pending calls per process**. With auto-reload disabled, an already cached template can be read directly. Rendering and asynchronous template globals stay on the calling event loop. Pool saturation raises `WorkQueueFullError`.
+Top-level template loading, compilation and auto-reload checks run in a dedicated pool with **2 workers and up to 64 additional pending calls per process**. Loads within the same environment are serialized. With auto-reload disabled, an already cached template can be read directly. Rendering and asynchronous template globals stay on the calling event loop. Pool saturation raises `WorkQueueFullError`; it is not a syntax error and clearing bytecode does not resolve it.
 
 `IViewEngine` exposes `async warmup(*templates: str) -> None`; `Jinja2Engine` implements it by loading known templates without rendering them or evaluating globals:
 
@@ -158,9 +158,33 @@ from orionis.view.contracts.engine import IViewEngine
 
 
 async def prepare_views(engine: IViewEngine) -> None:
+    """
+    Prepare the application's known templates without rendering them.
+
+    Parameters
+    ----------
+    engine : IViewEngine
+        Configured template engine supplied by the application.
+
+    Returns
+    -------
+    None
+        Load the listed templates into the configured caches.
+    """
     await engine.warmup("dashboard", "layouts/base", "partials/menu")
 ```
 
-Invoke the helper through the booted application container, or pass its configured engine, before accepting traffic. Create those templates in the configured search paths. The method belongs to the engine, not to the `View` facade. Custom engines inherit a no-op default and may implement their own preparation policy.
+Warmup is an optional startup optimization; ordinary view actions need no extra lifecycle registration. If it benefits your application, keep the helper in an application module and register it once in its existing HTTP startup configuration, before that runtime starts:
+
+```python
+from app.views.warmup import prepare_views
+from orionis.foundation.enums import Lifespan, Runtime
+
+app.on(Lifespan.STARTUP, prepare_views, runtime=Runtime.HTTP)
+```
+
+Keep the optional helper in an application module and select templates that actually exist in its configured paths. The HTTP runtime completes provider boots before the callback. To invoke it during an already running command or action, use `await app.invoke(prepare_views)` with that runtime's injected application; its dispatcher keeps lifecycle ownership. `warmup()` belongs to the engine, not the `View` facade; custom engines may keep its no-op default.
 
 Jinja's nested `include`, `extends` and import loading still runs synchronously inside its renderer. Include known dependencies explicitly in warmup; loading a parent does not recursively preload every dynamic dependency. Warmup respects existing cache size and bytecode settings and does not pin templates against eviction. Dynamic names or nested auto-reload checks may still perform synchronous loader I/O.
+
+`warmup()` does not use the exception normalization in `render()`: it can propagate `jinja2.TemplateNotFound`, Jinja syntax errors, filesystem failures or `WorkQueueFullError`. When registered as a callback, these errors can prevent the server from completing startup; check template names when deploying.

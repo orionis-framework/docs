@@ -1,99 +1,161 @@
 ---
 title: "Validación, errores e integración"
-description: "Captura ValidationException, consulta errores por campo, personaliza mensajes y comprende cómo se recopilan fallos de conversión y reglas."
+description: "Ejecuta ejemplos de errores anidados, comprende códigos y rutas y distingue entrada rechazada de fallos operativos."
 editUrl: true
 lastUpdated: false
 ---
 
-Cuando una acción declara un parámetro como `payload: Order`, el contenedor valida el cuerpo de la petición e inyecta una instancia tipada. Si encuentra fallos de tipos, restricciones o reglas, lanza `ValidationException` antes de ejecutar la acción. El manejo HTTP predeterminado transforma esa excepción en una respuesta para el cliente.
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
-No necesitas capturar esa excepción dentro de la acción ni llamar manualmente al validador para activar la inyección. Consulta la [declaración de schemas](/es/validation/declaring-schemas) y la [integración con controladores](/es/validation/controllers-and-http) para comenzar. El mismo validador se reutiliza en [MCP, Realtime y otros puntos de entrada](/es/validation/integrations); la respuesta HTTP `422` mostrada aquí pertenece al manejo API, no a todos esos transportes.
+
+`await Validator.validate(payload, TargetSchema)` devuelve una instancia tipada solo después de superar conversión, constraints y reglas. Los datos rechazados producen `ValidationException`; no devuelve una respuesta HTTP ni un booleano. El llamador o transporte decide cómo presentar el fallo.
+
+Usa la [aplicación actual](/es/validation#validation-demo) y utiliza su directorio de comandos. Los comandos de aplicación no necesitan base de datos, usuarios ni servidor HTTP. Informan campos ficticios en lugar de registrar payloads completos.
 
 <a id="coercion-and-empty-rules"></a>
 
-## Combinar conversión previa y reglas de vacío
+En tus servicios, espera `Validator.validate()` y maneja `ValidationException` en el límite de aplicación apropiado; en HTTP puedes delegar el body al [schema del controlador](/es/validation#validar-el-body-en-un-controlador-existente). Los siguientes comandos son verificaciones opcionales de los resultados y códigos, no un paso necesario para usar el validador.
 
-[`Coerce()`](/es/validation/declaring-schemas#field-coercion) convierte los valores marcados antes de comprobar sus tipos declarados, restricciones y reglas. [`Empty()` y `NoEmpty()`](/es/validation/application-rules#empty-and-no-empty) inspeccionan después el valor validado con la misma definición de vacío y condiciones de aceptación opuestas.
+## Combinar coerción y reglas de valores vacíos
 
-Este ejemplo admite una cantidad enviada como texto, exige un nombre y una colección no vacíos y reserva un campo opcional para valores vacíos:
+Guarda este módulo completo como `app/console/commands/docs_try_schema_empty_command.py`:
 
 ```python
+"""Check coercion before empty-value rules and revalidate existing records."""
+
+from copy import deepcopy
 from orionis.schemas import Schema
 from orionis.schemas.constraints import GreaterThan
+from orionis.schemas.exceptions import ValidationException
 from orionis.schemas.fields import Field
 from orionis.schemas.metadata import Coerce
 from orionis.schemas.rules import Empty, NoEmpty
 from orionis.schemas.validator import Schema as Validator
+from orionis.console.base import BaseCommand
 
 
-class ItemInput(Schema):
-    name: Field[str, NoEmpty(message="Nombre obligatorio.")]
-    quantity: Field[
-        int,
-        Coerce(),
-        GreaterThan(0, message="La cantidad debe ser positiva."),
-    ]
+class Item(Schema):
+    """Validate a non-empty name, converted quantity and reserved blank field."""
+
+    name: Field[str, NoEmpty(message="Name is required.")]
+    quantity: Field[int, Coerce(), GreaterThan(0, message="Quantity must be positive.")]
     reserved: Field[str | None, Empty()] = None
 
 
-class OrderInput(Schema):
-    items: Field[list[ItemInput], NoEmpty()]
+class Order(Schema):
+    """Require at least one item and validate all child records."""
+
+    items: Field[list[Item], NoEmpty()]
 
 
-async def example() -> OrderInput:
-    payload = {
-        "items": [
-            {"name": "Libro", "quantity": "2", "reserved": "   "},
-        ],
-    }
+async def main() -> None:
+    """Verify preservation, empty-value codes and existing-instance checks.
 
-    order = await Validator.validate(payload, OrderInput)
+    Returns
+    -------
+    None
+        Print accepted state and codes for individual invalid changes.
+    """
+    source = {"items": [{"name": "Book", "quantity": "2", "reserved": "   "}]}
+    snapshot = deepcopy(source)
+    order = await Validator.validate(source, Order)
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"quantity={order.items[0].quantity}; unchanged={source == snapshot}")  # noqa: T201
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"blank_preserved={order.items[0].reserved == '   '}")  # noqa: T201
+    for field, value in (
+        ("name", "   "),
+        ("quantity", "0"),
+        ("quantity", "abc"),
+        ("reserved", "text"),
+    ):
+        modified = deepcopy(source)
+        modified["items"][0][field] = value
+        try:
+            await Validator.validate(modified, Order)
+        except ValidationException as error:
+            path = f"items[0].{field}"
+            # Print only synthetic demonstration results through the CLI output stream.
+            print(f"{path}={error.errors[path][0]['rule']}")  # noqa: T201
+        else:
+            message = "Invalid item was accepted"
+            raise AssertionError(message)
+    order.items[0].name = "   "
+    try:
+        await Validator.validate(order, Order)
+    except ValidationException as error:
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"mutated_instance={error.errors['items[0].name'][0]['rule']}")  # noqa: T201
 
-    assert order.items[0].quantity == 2
-    assert payload["items"][0]["quantity"] == "2"
-    assert order.items[0].reserved == "   "
 
-    return order
+class DocsTrySchemaEmptyCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-schema-empty"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        await main()
+        return 0
 ```
 
-Ejecuta `await example()` desde un llamador asíncrono o `asyncio.run(example())` después de importar `asyncio` en un script independiente. La conversión conserva el payload original. `Empty()` reconoce la cadena de espacios sin recortarla ni reemplazarla. Si omites `reserved`, se utiliza su valor predeterminado `None`, admitido tanto por su tipo nullable como por `Empty()`. Los demás campos siguen siendo obligatorios según sus declaraciones.
+```shell
+uv run orionis docs:try-schema-empty
+```
 
-Cambia un valor del payload a la vez para obtener estos fallos en `ValidationException.errors`:
+```text
+quantity=2; unchanged=True
+blank_preserved=True
+items[0].name=no_empty
+items[0].quantity=gt
+items[0].quantity=type
+items[0].reserved=empty
+mutated_instance=no_empty
+```
 
-| Entrada rechazada | Ruta del campo | Código de error |
-| --- | --- | --- |
-| `"items": []` | `items` | `no_empty` |
-| `name` del elemento compuesto sólo por espacios en blanco | `items[0].name` | `no_empty` |
-| `quantity` del elemento con `"0"` | `items[0].quantity` | `gt` |
-| `quantity` del elemento con `"abc"` o `"1.5"` | `items[0].quantity` | `type` |
-| `reserved` del elemento con `"texto"` | `items[0].reserved` | `empty` |
+La cantidad textual pasa a entero antes de evaluar su constraint positiva. El texto numérico incorrecto conserva un error de tipo. `Empty()` acepta el campo reservado formado por espacios sin recortarlo. Un campo requerido ausente sigue fallando por presencia. `NoEmpty()` comprueba la longitud de la propia colección: rechaza `items` vacío en esa ruta, independientemente de los hijos.
 
-La cantidad `"0"` se convierte a `0` antes de incumplir `GreaterThan(0)`. El texto numérico inválido conserva un error de tipo; no se trunca ni se reemplaza por cero. Los fallos de nombre y cantidad mantienen sus mensajes personalizados y las rutas con índices. Por ejemplo, `error.errors["items[0].name"]` contiene `{"rule": "no_empty", "message": "Nombre obligatorio."}`.
-
-El string `"0"` no está vacío, pero un campo declarado como `Field[int, Coerce(), NoEmpty()]` lo convierte a cero numérico e informa `no_empty`. Los campos obligatorios ausentes siguen informando `missing`; ninguna de las reglas sustituye la obligatoriedad del schema. Construir directamente `ItemInput(...)` no ejecuta la conversión ni la validación: utiliza el validador o un punto de entrada que lo invoque.
+La última comprobación modifica un hijo previamente válido y revalida la raíz existente. Los schemas y valores `msgspec.Struct` existentes se expanden y revalidan, incluidos defaults y reglas hijas. Ni una validación anterior ni un constructor hacen permanentemente válidos los datos mutables. El validador no modifica los contenedores originales al preparar coerción o recuperar fallos.
 
 ## Ejemplo: varios errores en una operación
 
-Este schema combina un límite numérico, dos reglas sobre un mismo campo y un schema hijo directo. Guarda el ejemplo en `app/http/controllers/preview_order_controller.py`; las clases se muestran juntas para facilitar la lectura, aunque puedes separar los schemas en sus propios módulos.
+Guarda este módulo completo como `app/console/commands/docs_try_schema_errors_command.py`:
 
 ```python
-from orionis.http.base import BaseController
+"""Inspect nested failures, compatible siblings and exception details."""
+
 from orionis.schemas import Schema
-from orionis.schemas.constraints import (
-    Email,
-    GreaterThanOrEqual,
-    Lowercase,
-    StartsWith,
-)
+from orionis.schemas.constraints import GreaterThanOrEqual, MinLength, Pattern
+from orionis.schemas.exceptions import ValidationException
 from orionis.schemas.fields import Field
 from orionis.schemas.metadata import Message
+from orionis.schemas.rules import Email, Lowercase
+from orionis.schemas.validator import Schema as Validator
+from orionis.console.base import BaseCommand
 
 
 class Contact(Schema):
-    email: Field[str, Email(message="Enter a valid email address.")]
+    """Collect type, format and nickname errors for each child."""
+
+    email: Field[
+        str,
+        Message("Email must be a string."),
+        Email(message="Enter a valid email address."),
+    ]
+    nickname: Field[str, MinLength(3, message="Use at least 3 characters.")] = "guest"
 
 
 class Order(Schema):
+    """Combine parent constraints and child rules in one validation call."""
+
     quantity: Field[
         int,
         Message("Quantity must be an integer."),
@@ -101,295 +163,186 @@ class Order(Schema):
     ]
     reference: Field[
         str,
-        Lowercase(message="Use lowercase characters."),
-        StartsWith("ord-", message="Reference must start with ord-."),
-    ]
-    contact: Contact
-
-
-class PreviewOrderController(BaseController):
-    async def __call__(self, payload: Order) -> Order:
-        return payload
-```
-
-Registra el controlador en el archivo de rutas API configurado:
-
-```python
-from app.http.controllers.preview_order_controller import PreviewOrderController
-from orionis.support.facades import Route
-
-Route.post("/orders/preview", PreviewOrderController)
-```
-
-Envía un `POST /orders/preview` con `Content-Type: application/json` y este cuerpo válido:
-
-```json
-{
-  "quantity": 2,
-  "reference": "ord-42",
-  "contact": {
-    "email": "ada@example.com"
-  }
-}
-```
-
-La acción recibe `payload` como `Order`, puede acceder a `payload.contact.email` y devuelve los mismos campos como JSON con estado `200`. Si envías este otro cuerpo:
-
-```json
-{
-  "quantity": 0,
-  "reference": "ABC",
-  "contact": {
-    "email": "invalid"
-  }
-}
-```
-
-El controlador no se ejecuta. El manejo API predeterminado responde con estado `422` y el contenido de `ValidationException.error()`:
-
-```json
-{
-  "message": "Quantity must be positive. (and 3 more errors)",
-  "errors": {
-    "quantity": [
-      {"rule": "ge", "message": "Quantity must be positive."}
-    ],
-    "reference": [
-      {"rule": "lowercase", "message": "Use lowercase characters."},
-      {"rule": "starts_with", "message": "Reference must start with ord-."}
-    ],
-    "contact.email": [
-      {"rule": "email", "message": "Enter a valid email address."}
-    ]
-  }
-}
-```
-
-El recolector conserva el error de `quantity` y también ejecuta las reglas de los valores que sí se convirtieron. Por eso `reference` contiene dos fallos y el hijo directo aporta `contact.email`. El identificador `rule` permite distinguir la condición incumplida sin interpretar el mensaje.
-
-## Consultar una excepción
-
-La inyección automática deja el tratamiento HTTP al framework. La siguiente API sirve para inspeccionar una `ValidationException` cuando implementas validación explícita o manejo personalizado de errores:
-
-| API | Contenido |
-| --- | --- |
-| `error.failures` | Tupla de los fallos recopilados. Cada fallo expone `field`, `rule` y `message`. |
-| `error.failure` | Primer fallo; es `None` si la excepción se construyó sin fallos. |
-| `error.errors` | Diccionario de nombres de campo a listas de objetos con `rule` y `message`. Conserva todos los fallos recopilados de cada campo. |
-| `error.message` | Resumen: primer mensaje y, si hay más fallos, su cantidad restante. |
-| `error.error()` | Diccionario serializable con las claves `message` y `errors`. |
-| `failure.toDict()` | Diccionario con `field`, `rule` y `message` para ese fallo individual. |
-
-En el ejemplo, el primer fallo se representa así:
-
-```json
-{
-  "field": "quantity",
-  "rule": "ge",
-  "message": "Quantity must be positive."
-}
-```
-
-El resumen utiliza el texto del primer error y un sufijo en inglés para los adicionales: `(and 1 more error)` o `(and N more errors)`. Cuenta fallos, no campos. Para presentar los errores por campo, consume `errors[field]` y lee `item["message"]`; `item["rule"]` identifica la condición. No necesitas analizar el texto del resumen.
-
-Las reglas publican su `__code__`, como `email` o `starts_with`; si una regla propia lo omite, utiliza el nombre de su clase en minúsculas. Las restricciones usan códigos como `ge`, `multiple_of`, `min_length` y `pattern`. Los tipos incompatibles usan `type` y los campos obligatorios ausentes, `missing`. `failure.toDict()` añade `field` al mismo par de código y mensaje.
-
-Las rutas de campos incluyen puntos para objetos anidados, como `contact.email`, índices de colecciones, como `contacts[0].email`, y claves reales de diccionario, como `contacts['primary'].email`. Esta notación se usa tanto en fallos de conversión como en reglas. Las claves de diccionario se representan mediante `repr()` y pueden usar comillas simples o dobles; los índices de conjuntos describen su orden de iteración, no una posición estable. Un error sobre el payload completo puede utilizar una clave vacía.
-
-## Cómo se recopilan los fallos
-
-1. El validador prepara los campos marcados con `Coerce()` sin modificar el payload original. Los campos sin marcar conservan la conversión estricta, salvo que hereden la conversión de un schema o una colección padre marcados.
-2. Intenta convertir el payload preparado y aplicar las restricciones estructurales mediante `msgspec`.
-3. Si esa conversión funciona, espera las reglas de los campos convertidos y recorre los schemas hijos, también dentro de colecciones. Cada regla utiliza `async def enforce()` y se espera mediante `Rule.validate()`.
-4. Si la conversión falla, inspecciona los campos declarados para recopilar los errores de conversión y los obligatorios ausentes. Sobre cada valor compatible con su tipo comprueba todas las restricciones y espera todas sus reglas, aunque alguna restricción falle. Desciende también a los hijos de las colecciones para conservar sus fallos.
-5. Agrupa los fallos encontrados en una sola `ValidationException`.
-
-Las reglas de un campo siguen el orden de su declaración y un resultado `False` no cancela las siguientes. En un recorrido anidado, los hijos se validan antes de las reglas del campo que los contiene. Las comprobaciones se esperan secuencialmente, sin lanzar todos los campos en paralelo. Un tipo incompatible o un campo ausente impide ejecutar las condiciones que requieren su valor convertido, pero eso no impide comprobar los campos válidos de ese hijo ni otros elementos.
-
-### Varias restricciones del mismo campo
-
-Este ejemplo independiente combina dos restricciones nativas y una regla Python en un mismo campo. Guárdalo como `validation_example.py` en la raíz del proyecto y ejecútalo con `python validation_example.py`:
-
-```python
-import asyncio
-
-from orionis.schemas import Schema
-from orionis.schemas.constraints import Lowercase, MinLength, Pattern
-from orionis.schemas.exceptions import ValidationException
-from orionis.schemas.fields import Field
-from orionis.schemas.validator import Schema as Validator
-
-
-class Reference(Schema):
-    value: Field[
-        str,
         MinLength(6, message="Use at least 6 characters."),
         Pattern(r"^ord-", message="Start with ord-."),
         Lowercase(message="Use lowercase characters."),
     ]
+    contacts: list[Contact]
+    by_name: dict[str, Contact]
 
 
 async def main() -> None:
+    """Report every compatible failure without parsing summary messages.
+
+    Returns
+    -------
+    None
+        Print deterministic paths, codes and exception boundary checks.
+    """
+    submitted = {
+        "quantity": 0,
+        "reference": "ABC",
+        "contacts": [
+            {"email": 42},
+            {"email": "invalid"},
+            {"email": "ada@example.com", "nickname": "x"},
+        ],
+        "by_name": {"primary": {"email": "invalid"}},
+    }
     try:
-        await Validator.validate({"value": "ABC"}, Reference)
+        await Validator.validate(submitted, Order)
     except ValidationException as error:
-        assert {item["rule"] for item in error.errors["value"]} == {
-            "min_length", "pattern", "lowercase",
-        }
-        print(error.error())
+        for path, details in error.errors.items():
+            # Print only synthetic demonstration results through the CLI output stream.
+            print(f"{path}: {','.join(item['rule'] for item in details)}")  # noqa: T201
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"failure_count={len(error.failures)}")  # noqa: T201
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"first={error.failure.toDict()['field'] if error.failure else None}")  # noqa: T201
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"same_errors={error.error()['errors'] == error.errors}")  # noqa: T201
+    else:
+        message = "Invalid order was accepted"
+        raise AssertionError(message)
+    try:
+        await Validator.validate([], Order)
+    except ValidationException as error:
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"root_path={error.failures[0].field!r}")  # noqa: T201
+    empty = ValidationException([])
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"empty_summary={empty.message}")  # noqa: T201
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"explicit_summary={ValidationException([], message='').message!r}")  # noqa: T201
 
 
-asyncio.run(main())
+class DocsTrySchemaErrorsCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-schema-errors"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        await main()
+        return 0
 ```
 
-`"ABC"` tiene el tipo correcto, pero incumple las dos restricciones y la regla: `errors["value"]` contiene tres objetos. Si envías `42`, se informa el error `type`; no se aplican las condiciones de cadena a ese entero.
+```shell
+uv run orionis docs:try-schema-errors
+```
 
-Tras la conversión previa opcional, el caso válido conserva la conversión nativa de `msgspec` y los planes preparados al declarar la clase. La recopilación detallada de errores se utiliza al fallar esa conversión; no se repite para cada petición válida. Las reglas Python y sus esperas de I/O siguen teniendo su propio coste.
+Salida esperada:
 
-El validador no recibe opciones `bail`, `max_errors` ni una política para detenerse en el primer error: su método `async validate()` acepta únicamente `payload` y `schema`.
+```text
+quantity: ge
+reference: pattern,min_length,lowercase
+contacts[0].email: type
+contacts[1].email: email
+contacts[2].nickname: min_length
+by_name['primary'].email: email
+failure_count=8
+first=quantity
+same_errors=True
+root_path=''
+empty_summary=The given data was invalid.
+explicit_summary=''
+```
+
+La referencia tiene tipo cadena correcto, pero incumple dos constraints y una regla. El primer contacto tiene un tipo de email incompatible: ese campo no ejecuta su regla de formato. Los otros contactos y el hijo de diccionario aportan sus propios errores. Trata códigos y rutas como interfaz para máquinas; la presentación no debe reconstruir datos estructurados a partir del resumen en inglés.
+
+## Inspeccionar una excepción
+
+| Miembro público | Contenido |
+| --- | --- |
+| `error.failures` | Tupla inmutable de entidades `ValidationFailure` recogidas. |
+| `error.failure` | Primera entidad o `None` para una secuencia explícitamente vacía. |
+| `failure.field`, `failure.rule`, `failure.message` | Ruta, código y mensaje de un fallo. |
+| `failure.toDict()` | Diccionario con `field`, `rule` y `message`. |
+| `error.errors` | Cada ruta tiene una lista de diccionarios `{"rule": ..., "message": ...}`. |
+| `error.message` / `str(error)` | Resumen del primer fallo y cantidad de fallos restantes. |
+| `error.error()` | `{"message": error.message, "errors": error.errors}`. |
+
+La firma es `ValidationException(failures, message=None)` y acepta una entidad o secuencia. Un resumen explícito, incluido `""`, se conserva. Con secuencia vacía, `failures == ()`, `failure is None`, `errors == {}` y el resumen por defecto es `"The given data was invalid."`.
+
+El sufijo es `(and 1 more error)` o `(and N more errors)`: cuenta fallos, no campos. Dos fallos del mismo campo siguen contando como dos. Los clientes deben consumir la lista de cada campo e identificar condiciones por `rule`.
+
+## Cómo se recopilan los fallos
+
+1. Los marcadores explícitos `Coerce()` preparan valores declarados sin modificar el payload recibido.
+2. La conversión nativa comprueba estructura, tipos, campos requeridos y constraints compiladas.
+3. Los valores convertidos compatibles ejecutan reglas de campo y el recorrido de schemas hijos. Las comprobaciones se esperan en orden, no se lanzan todas concurrentemente.
+4. Si falla la conversión inicial, la inspección detallada conserva fallos de conversión y comprueba campos e hijos compatibles. Varias constraints y reglas del mismo campo compatible pueden fallar.
+5. Los fallos recogidos forman una `ValidationException`.
+
+Los campos faltantes o incompatibles no ejecutan condiciones que necesiten su valor convertido. Sus hermanos compatibles pueden seguir ejecutándolas. Devolver false en una regla no cancela las posteriores. Una excepción inesperada interrumpe la validación; no se añade silenciosamente como otro fallo de entrada del cliente.
+
+`validate(payload, schema)` no tiene flags `bail`, `max_errors` ni política de primer error. No invoques recolectores, planes o parsers internos para añadirlos.
+
+### Varias constraints en un mismo campo
+
+La referencia del script combina `Pattern`, `MinLength` y `Lowercase`. Una cadena suficientemente larga, que comienza por `ord-` y está en minúsculas, satisface las tres. El entero `42` produce `type`: no se aplican condiciones de cadena a ese entero. El código semántico declarado se conserva incluso cuando la conversión nativa usa otro equivalente interno, como un límite entero `gt` compilado en `ge`.
 
 ## Schemas en colecciones
 
-Las reglas de los schemas hijos también se ejecutan dentro de listas y diccionarios, además de tuplas, conjuntos y conjuntos inmutables compatibles con la conversión. Las anotaciones y uniones compatibles conservan ese recorrido: este endpoint acepta tanto una lista de contactos como un diccionario por nombre.
+Las rutas combinan atributos y selectores reales:
 
-Guarda el siguiente ejemplo en `app/http/controllers/preview_contacts_controller.py`:
+| Forma | Ruta de ejemplo |
+| --- | --- |
+| Hijo directo | `contact.email` |
+| Hijo en lista o tupla | `contacts[0].email` |
+| Hijo en diccionario | `by_name['primary'].email` |
+| Colecciones anidadas | `contacts[0]['main'][1].email` |
+| Fallo de la entrada raíz | `""` |
 
-```python
-from orionis.http.base import BaseController
-from orionis.schemas import Schema
-from orionis.schemas.constraints import Email, MinLength
-from orionis.schemas.fields import Field
-from orionis.schemas.metadata import Message
+Las claves de diccionario usan `repr` de Python, que puede incluir signos de puntuación y cualquiera de las comillas. Las posiciones en set/frozenset reflejan el orden de recorrido, no un índice estable. No separes claves arbitrarias por cada punto o corchete. Pueden coexistir una constraint de la colección y fallos de sus hijos. Las uniones etiquetadas compatibles seleccionan el miembro correspondiente al tag, incluidos sus mensajes.
 
+En la conversión parcial de un hijo, una regla entre campos recibe los campos disponibles de ese hijo, que pueden ser solo un subconjunto. Usa lecturas defensivas como en [reglas personalizadas](/es/validation/application-rules#inspeccionar-otros-campos).
 
-class ImportContact(Schema):
-    email: Field[
-        str,
-        Message("Email must be a string."),
-        Email(message="Enter a valid email address."),
-    ]
-    nickname: Field[
-        str,
-        MinLength(3, message="Nickname must have at least 3 characters."),
-    ] = "guest"
+## Personalizar mensajes
 
+| Declaración | Qué personaliza |
+| --- | --- |
+| `Message("Quantity must be an integer.")` | Incompatibilidad de tipo de ese campo, no presencia ni todos los errores de reglas. |
+| `GreaterThanOrEqual(1, message="Quantity must be positive.")` | Su fallo `ge`. |
+| `Email(message="Enter a valid email address.")` | Su fallo `email`. |
+| `__code__`, `__message__` en regla propia | Identificador estable de regla y mensaje predeterminado. |
 
-class ContactBatch(Schema):
-    contacts: list[ImportContact] | dict[str, ImportContact]
-    count: Field[int, Message("Count must be an integer.")] = 1
+La aplicación puede localizar el mensaje; el código es lo que deben interpretar los clientes. Conserva el mensaje personalizado sin analizar texto de excepciones del backend.
 
+## Usar resultados y manejar errores de aplicación
 
-class PreviewContactsController(BaseController):
-    async def __call__(self, payload: ContactBatch) -> ContactBatch:
-        return payload
-```
+Captura `ValidationException` donde esperes datos rechazados. Los errores de declaración, servicios faltantes, caídas SQL/red y fallos de programación necesitan su propio tratamiento; convertir toda excepción en validación oculta problemas operativos. Cancelar una regla esperada se propaga como cancelación, también durante la recopilación de errores anidados.
 
-Registra la acción en el archivo de rutas API configurado:
-
-```python
-from app.http.controllers.preview_contacts_controller import PreviewContactsController
-from orionis.support.facades import Route
-
-Route.post("/contacts/preview", PreviewContactsController)
-```
-
-Con `Content-Type: application/json`, `POST /contacts/preview` acepta `{"contacts": [{"email": "ada@example.com"}]}`. El controlador recibe un `ImportContact` en `payload.contacts[0]`; el valor predeterminado de `nickname` es `"guest"`. También acepta `{"contacts": {"primary": {"email": "ada@example.com"}}}`, cuyo hijo está en `payload.contacts["primary"]`.
-
-Este cuerpo contiene un tipo incorrecto, una regla fallida, una restricción fallida y un error en otro campo del padre:
-
-```json
-{
-  "contacts": [
-    {"email": 42},
-    {"email": "invalid"},
-    {"email": "ada@example.com", "nickname": "x"}
-  ],
-  "count": "bad"
-}
-```
-
-La acción no se ejecuta. El manejo API predeterminado devuelve estado `422` con estos errores:
-
-```json
-{
-  "message": "Email must be a string. (and 3 more errors)",
-  "errors": {
-    "contacts[0].email": [
-      {"rule": "type", "message": "Email must be a string."}
-    ],
-    "contacts[1].email": [
-      {"rule": "email", "message": "Enter a valid email address."}
-    ],
-    "contacts[2].nickname": [
-      {"rule": "min_length", "message": "Nickname must have at least 3 characters."}
-    ],
-    "count": [
-      {"rule": "type", "message": "Count must be an integer."}
-    ]
-  }
-}
-```
-
-El fallo del primer hijo no oculta los errores de los demás, y el error de `count` tampoco evita las comprobaciones de contactos. Si envías `{"contacts": {"primary": {"email": "invalid"}}}`, el mismo endpoint informa `"contacts['primary'].email"` con el mensaje `"Enter a valid email address."`.
-
-En colecciones anidadas se conserva cada selector, por ejemplo `contacts[0]['main'][1].email`. Cuando una colección incumple su propia restricción, como `MinLength`, puede conservarse un fallo sobre `contacts` junto a los fallos de sus hijos. En una unión de schemas diferenciados mediante etiquetas, el recolector utiliza el miembro seleccionado por la etiqueta y sus mensajes, no los del primer miembro declarado.
-
-Las reglas que comparan campos de un hijo reciben ese hijo como contexto. En una conversión parcial, el contexto sólo contiene los campos que se convirtieron: utiliza lecturas defensivas como se explica en [reglas personalizadas](/es/validation/application-rules#consultar-otros-campos).
-
-## Personalizar los mensajes
-
-- Usa `Message("...")`, importado desde `orionis.schemas.metadata`, para un error de tipo del campo.
-- Usa `message="..."` en la restricción o regla concreta para personalizar su fallo.
-- En una regla propia, define `__message__` como mensaje predeterminado y `__code__` como identificador.
-
-En `Order`, una cantidad con tipo incompatible utiliza `"Quantity must be an integer."`; el entero `0` utiliza `"Quantity must be positive."`. `Message` no sustituye todos los mensajes del campo ni el error de un campo obligatorio ausente.
-
-Los fallos conservan el código y el mensaje de la restricción declarada. Por ejemplo, `GreaterThan(0, message="Quantity must be positive.")` informa `rule: "gt"`, aunque el diagnóstico interno de `msgspec` exprese el límite entero como `>= 1`. No necesitas sustituirla por `GreaterThanOrEqual` para personalizar el mensaje.
-
-## Usar el resultado y tratar errores de aplicación
-
-Trabaja con la instancia devuelta sólo después de validar. Construir directamente un schema no ejecuta este pipeline; llamar directamente a `msgspec.convert()` tampoco ejecuta las reglas de aplicación de Orionis ni produce su excepción agrupada.
-
-`ValidationException` representa datos rechazados por la validación. Una excepción de programación o de un servicio llamado por una regla se propaga sin convertirse automáticamente en un error por campo. Corrige las declaraciones de metadata incompatibles en el código: esos errores pueden ocurrir al definir la clase.
-
-La inyección espera el pipeline asíncrono dentro del procesamiento de la petición. Todas las reglas implementan `async def enforce()` y se esperan en orden; una condición local puede no necesitar `await` dentro de su cálculo. Una operación bloqueante todavía bloquea el loop si no la adaptas; consulta las [reglas con I/O asíncrono](/es/validation/application-rules#reglas-con-io-asíncrono).
-
-Una excepción inesperada dentro de una regla interrumpe la validación y se propaga; no se incorpora a `errors` ni permite continuar como si el dato fuera válido. La cancelación mientras se espera una regla también se propaga como cancelación, incluso dentro de una colección o durante la recopilación de errores parciales.
+`msgspec.convert` directo puede lanzar `msgspec.ValidationError` y no espera reglas Python. Construir schemas y codificarlos no activa la validación de Orionis. Revalidar instancias conserva nombres de transporte, tags, formas array-like y campos con defaults; `toDict()` usa atributos Python y no necesariamente representa el mismo payload de un schema renombrado.
 
 ## Validación explícita como alternativa
 
-Si necesitas preparar el cuerpo antes de validarlo o recibir datos por otro adaptador, puedes invocar el validador dentro de un método asíncrono. Este controlador alternativo conserva `Request` para decidir cómo leer la entrada y manejar los fallos. No sustituye al ejemplo con inyección cuando sólo necesitas validar el cuerpo:
-
-```python
-from app.http.controllers.preview_order_controller import Order
-from orionis.http import JSONResponse, Request, response
-from orionis.http.base import BaseController
-from orionis.schemas.exceptions import ValidationException
-from orionis.schemas.validator import Schema as Validator
-
-
-class ImportOrderController(BaseController):
-    async def __call__(self, request: Request) -> JSONResponse:
-        data = await request.data()
-        try:
-            order = await Validator.validate(data, Order)
-        except ValidationException as error:
-            return response.json(error.error(), status_code=422)
-        return response.json({"reference": order.reference})
-```
-
-`Validator` es la clase de ejecución importada desde `orionis.schemas.validator`; `Schema`, de `orionis.schemas`, declara los campos. Debes usar `await Validator.validate(...)`: sin `await`, sólo obtienes una corrutina. Un servicio, tarea o adaptador de otro medio de entrada puede usar la misma llamada y decidir si captura o propaga `ValidationException`. Consulta los casos de [MCP, Realtime y validación explícita](/es/validation/integrations) antes de asumir que todos los puntos de entrada generan respuestas HTTP o utilizan el mismo origen de datos.
-
-En la acción automática con `payload: Order`, la validación ocurre antes de entrar al método. Por eso un `try/except` colocado dentro de esa acción no captura un error de inyección; utiliza el manejo HTTP predeterminado o un mecanismo de excepciones de la aplicación.
+Los scripts importan explícitamente `Schema as Validator` de `orionis.schemas.validator` y esperan su llamada. Controlan su presentación, por ejemplo códigos ficticios en consola. En una acción HTTP con `payload: MySchema`, la inyección valida **antes de entrar al método**: su `try/except` interno no puede capturar ese fallo. Usa el handler HTTP del framework o lee y valida explícitamente los datos si la acción debe controlar ese límite.
 
 ## Integración HTTP
 
-La [guía de integración con controladores y HTTP](/es/validation/controllers-and-http) explica la inyección automática de schemas, la selección de los datos de entrada y las respuestas HTTP de error, incluidas las diferencias entre API y WEB. El diccionario anterior es la salida de `ValidationException.error()`; la presentación HTTP depende de esa integración.
+La entrada API/JSON rechazada normalmente produce HTTP `422`; los formularios WEB pueden redirigir con errores flash e input anterior permitido. Un schema devuelto directamente que falla al validar la salida es un fallo del servidor, normalmente `500`. Envolver en `JSONResponse`, devolver un diccionario con anotación de retorno de schema o serializar manualmente no activa esa validación automática de salida. La [guía HTTP](/es/validation/controllers-and-http) incluye rutas, payloads y formularios completos. Otros transportes tienen [su propia semántica de respuestas](/es/validation/integrations).
 
-Al registrar o devolver errores, utiliza los campos y mensajes necesarios para el cliente; no incluyas contraseñas ni el payload completo.
+No registres secretos, contraseñas ni payloads externos completos al informar errores. Devuelve solo campos y mensajes apropiados para quien solicita.
 
 <a id="validation-plan-cache"></a>
 
-## Planes de validación limitados
+## Planes de validación acotados
 
-Los planes de reglas personalizadas utilizan una caché LRU local al proceso con capacidad para **1.024 tipos de schema**. La expulsión libera el plan cacheado y permite recolectar tipos creados dinámicamente cuando no quedan otras referencias. Reutilizar un tipo expulsado reconstruye su plan; llenar la caché nunca omite la validación. La preparación recursiva de planes hijos y la compilación concurrente están protegidas.
+Los planes de reglas usan un LRU local al proceso con capacidad de **1.024 tipos de schema**. El plan de un tipo expulsado puede reconstruirse; la validación no se omite por llenar la caché. Se protegen preparación recursiva y compilación concurrente. Declara clases reutilizables en lugar de crear tipos por petición y no conserves datos de petición en reglas compartidas. La ruta rápida mantiene la conversión nativa; la recopilación detallada se reserva para datos rechazados. Esta optimización no elimina coste de CPU, memoria o I/O de las reglas.
+
+<!-- Retain historical section links. -->
+<a id="combinar-conversión-previa-y-reglas-de-vacío"></a>
+<a id="consultar-una-excepción"></a>
+<a id="varias-restricciones-del-mismo-campo"></a>
+<a id="personalizar-los-mensajes"></a>
+<a id="usar-el-resultado-y-tratar-errores-de-aplicación"></a>
+<a id="planes-de-validación-limitados"></a>

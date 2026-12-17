@@ -16,9 +16,7 @@ lastUpdated: false
 | `handleFailure(exception, context)` | `FailureHandling \| None` | Receive the original exception and select deferred effects once per incident. |
 | `handleResult(value, context)` | `FailureHandling \| None` | Receive a declared failed outcome without manufacturing an exception. |
 
-Calling `await handler.handleCLI(exception, console)` or `await handler.handleHTTP(exception, request)` on a `BaseExceptionHandler` instance emits `DeprecationWarning` in 1.10.3. When extending the handler, use `handleFailure` to choose the presentation in either transport.
-
-For legacy callers, `await handler.report(exception, log)` also emits `DeprecationWarning`. It writes immediately through the supplied `ILogger` and returns a `Throwable`, or `None` for an ignored exception. New handlers return a `FailureHandling` plan from `handleFailure` so the runtime can perform the logging.
+Calling `await handler.handleCLI(exception, console)` or `await handler.handleHTTP(exception, request)` on a `BaseExceptionHandler` instance emits `DeprecationWarning` in the current release. When extending the handler, use `handleFailure` to choose the presentation in either transport.
 
 `BaseExceptionHandler` implements both. Its `handleFailure` returns a plan preserving default logging and HTTP/CLI presentation; its `handleResult` returns `None`. The helper `toThrowable(exception)` stringifies arguments and retains the native traceback. `isExceptionIgnored(exception)` tests exact exception-class membership in `dont_catch` and rejects non-exceptions with `TypeError`.
 
@@ -40,7 +38,7 @@ The handler selects callbacks and returns the plan. Runtime reporting protection
 
 `FailureContext`, `FailureReceipt`, and `Throwable` are exported from `orionis.failure.entities`.
 
-- `FailureContext` is immutable and contains `flow`, `phase`, `operation`, the operation’s optional `correlation_id`, the incident’s `event_id` and its optional `parent_event_id`, `expected`, `reporting_allowed`, and bounded scalar metadata. It does not retain transport objects. The runtime disables `reporting_allowed` when reporting resources begin closing.
+- `FailureContext` is immutable and contains flow, phase, operation, correlation/event identifiers, `expected`, `reporting_allowed`, and bounded scalar metadata. It does not retain transport objects. The runtime disables `reporting_allowed` when reporting resources begin closing.
 - `FailureReceipt` contains `event_id`, `delivered`, `reported`, `duplicate`, and `degraded`. Delivery does not imply logging: expected, ignored, or observation-only failures can be delivered without an ERROR record.
 - `Throwable` is frozen, keyword-only, and slotted, with `classtype`, `message`, `args`, and optional native `traceback`. The entity stores the supplied values without converting its tuple elements. `BaseExceptionHandler.toThrowable()` sets `message=str(exception)` and stringifies each argument. The entity does not serialize or format itself.
 
@@ -67,7 +65,23 @@ There is no dedicated configuration file. Register the handler class through `ap
 | `False` | Sanitized status 500 with `Internal Server Error`. |
 | `True` | Detailed exception response with request path and method. |
 
-Known exceptions map to 401 authentication, 403 authorization, 404 route not found, 405 method not allowed, 413 payload too large, 415 unsupported media type, and 419 CSRF mismatch. HTTP mapping walks the MRO and therefore includes subclasses. Content negotiation uses `request.wantsJson()`.
+HTTP mapping walks the MRO and includes subclasses. These public framework messages are independent of the exception's internal text:
+
+| Exception | Status | Public message |
+| --- | --- | --- |
+| `JwtRequestException` | 400 | `Invalid bearer request` |
+| `JwtRefreshException` | 400 | `Invalid refresh token` |
+| `JwtAuthenticationException` / `AuthenticationException` | 401 | `Unauthenticated` |
+| `AuthorizationException` | 403 | `This action is unauthorized` |
+| `RouteNotFound` | 404 | `Route not found` |
+| `MethodNotAllowed` | 405 | `Method not allowed` |
+| `PayloadTooLargeException` | 413 | `Payload too large` |
+| `UnsupportedMediaTypeException` | 415 | `Unsupported media type` |
+| `CSRFTokenMismatchException` | 419 | `CSRF token mismatch` |
+| `JwtStorageException` | 503 | `Authentication service temporarily unavailable` |
+
+Ordinary negotiation uses `request.wantsJson()`. Known JWT failures and mapped errors under the `jwt` guard force JSON and `Cache-Control: no-store, private`. `JwtRequestException` adds `WWW-Authenticate: Bearer error="invalid_request"`; `JwtAuthenticationException` adds `Bearer error="invalid_token"`. An ordinary `AuthenticationException` adds `Bearer` when the current guard is `token` or `jwt`. Preserve these responses without exposing keys, tokens or internal details.
+
 
 `dont_catch` is a class-level `frozenset` of exact classes. Matching suppresses both default logging and presentation. Subclasses are not implicitly ignored. `context.expected=True` suppresses default ERROR logging while retaining presentation. `context.reporting_allowed=False` suppresses default logger use during final shutdown; custom logging callbacks must honor this flag.
 
@@ -114,3 +128,20 @@ Orionis requires Python 3.14+ and uses its HTTP, auth, logging, console, and con
 | `enums/kernel_type.py` | `CONSOLE` and `HTTP` scope markers. |
 | `contracts/` | Catch and two-hook handler interfaces. |
 | `provider.py` | Singleton binding and facade pinning. |
+
+## Observation helpers and receipts
+
+| API | Behavior |
+| --- | --- |
+| `with operation(app, flow="runtime", operation=None, correlation_id=None, isolated=False)` | Open or share context without capturing. `isolated=True` separates the attempt's ledger. |
+| `await capture(error, expected=False, phase="execution", ...)` | Deliver the original exception and return `FailureReceipt` or `None`. Accept `parent_event_id` for an observed cause when transferring cleanup between tasks. |
+| `await capture_result(value, expected=True, phase="result", ...)` | Declare a failed value without an artificial traceback or replacement. Each call can produce another observation. |
+| `capture_nowait(error, expected=False, phase="execution", ...)` | Schedule callback observation; return an asyncio future, thread-safe future or `None`. |
+
+All three helpers accept `app=`, `runtime=`, `flow`, `operation`, `correlation_id` and `metadata`; an explicit runtime takes precedence. Default flow, name and correlation values can inherit from a compatible operation. `capture_result` does not accept `parent_event_id`. Use [the introduction](/en/exceptions#observe-a-failure-in-your-application) and [callback](/en/exceptions/contexts-and-transports#explicit-headless-observation) as executable modules in the current application.
+
+Deduplication follows exception identity and a live ledger, not its message. Independent operations or attempts with `isolated=True` can observe the same instance again. A `duplicate=True` receipt can refer to delivery still in progress; await the owning capture when you need its final status. `delivered=True` does not imply `reported=True`, and `degraded=True` identifies degraded handling or fallback. Do not use a receipt as a replacement response or retry decision.
+
+`FailureContext` retains up to 32 metadata entries with string keys limited to 128 characters and string values truncated to 1024. It accepts `str`, `int`, `float`, `bool` and `None`, discarding live objects. Keys containing `password`, `secret`, `token`, `authorization` or `cookie` are redacted case-insensitively. This filter does not discover secrets embedded in other values: supply only safe identifiers and diagnostics. `parent_event_id` relates a causal incident without changing Python exception chaining.
+
+The default cooperative timeout is 5 seconds per protected action (hook, logging or presentation). It does not interrupt synchronous code blocking the loop. The runtime does not convert cancellation or process signals into ordinary HTTP errors.

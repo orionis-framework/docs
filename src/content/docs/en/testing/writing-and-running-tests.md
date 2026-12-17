@@ -1,23 +1,17 @@
 ---
 title: "Writing and running tests"
-description: "Generate a TestCase with make:test, replace the skipped placeholder with assertions and run sync or async cases through Reactor."
+description: "Generate a TestCase with make:test, replace the skipped placeholder with assertions and run sync or async cases through uv run orionis tests."
 editUrl: true
 lastUpdated: false
 ---
 
 ## Create a case with `make:test`
 
-From the application root, choose one alternative:
+Work from the root of your **existing application**, using its current environment, configuration and bootstrap. These examples do not require another application or a running HTTP server.
 
 ```shell
-orionis make:test unit/price
+uv run orionis make:test unit/price
 ```
-
-```shell
-python -B reactor make:test unit/price
-```
-
-If you prefer uv to select the project environment, use `uv run python -B reactor make:test unit/price`. All three commands generate the same file; do not run them consecutively to create one case.
 
 The generator takes **one required `name` argument** and supports `-h`/`--help`. It has no flags for choosing another base class or overwriting files. The destination comes from `app.path("tests")`, normally `tests/`:
 
@@ -27,11 +21,11 @@ The generator takes **one required `name` argument** and supports `-h`/`--help`.
 | `unit/price` | `tests/unit/test_price.py` | `TestPrice` |
 | `feature/test_order` | `tests/feature/test_order.py` | `TestOrder` |
 
-It adds `test_` to the filename when missing, lowercases filenames and directories, and builds the class name from `_`-separated segments. It does not automatically convert CamelCase to snake_case: prefer names such as `order_total`. It creates required directories and rejects absolute paths, empty components, `.`/`..` and invalid module names. If the file exists, it reports the error and preserves it; edit the file directly or choose another name.
+It adds `test_` when missing, lowercases filenames and directories, and builds the class name from `_`-separated segments. It does not convert CamelCase automatically: prefer `order_total`. It creates required directories and rejects absolute paths, empty components, `.`/`..` and invalid module names. If the file exists, it preserves it and reports the error: choose another name or deliberately edit your existing test.
 
 ## Understand the generated template
 
-For `unit/price`, the stub produces this class:
+For `unit/price`, the template generates exactly this class:
 
 ```python
 from orionis.test import TestCase
@@ -51,65 +45,141 @@ class TestPrice(TestCase):
         self.skipTest("Replace this placeholder with assertions.")
 ```
 
-Generated cases inherit from `orionis.test.TestCase`. The template creates an asynchronous method with an explicit skip; it does not yet check behavior. Replace `skipTest(...)` with application operations and assertions before treating that functionality as covered.
+The initial skip does not check any behavior yet. Replace `skipTest(...)` before treating the feature as covered. Skips are exported as `SKIPPED`; a nonempty suite consisting entirely of skips can return exit code `0` without a passing case.
 
-Filenames match `test_*.py` by default; method names must start with `test`. Class names do not have to use that prefix, although the generator uses it for a clear convention.
+Default discovery selects `test_*.py` files and `test*` methods. Class names need no prefix, although the generator uses one. The engine also accepts `unittest.TestCase`, which retains its standard lifecycle without method injection. Orionis cases extend `orionis.test.TestCase`.
 
 ## Write a complete first test
 
-Replace `tests/unit/test_price.py` with this module. The function represents an example rule; in your application, import the service or function being tested.
+Add this demonstration service to your application. Integer cents keep the rule independent of floating-point rounding. If you already have an equivalent rule, import that implementation instead of duplicating it.
 
-```python
+```python title="app/services/testing_totals.py"
+"""Calculate demonstration order totals without external resources."""
+
+
+class PriceCalculator:
+    """Calculate totals using integer cents and a twenty percent surcharge."""
+
+    def total(self, cents: int, quantity: int = 1) -> int:
+        """
+        Calculate the total for a positive quantity.
+
+        Parameters
+        ----------
+        cents : int
+            Nonnegative unit price in cents.
+        quantity : int, optional
+            Number of units, defaulting to one.
+
+        Returns
+        -------
+        int
+            Total cents including the surcharge on each unit.
+
+        Raises
+        ------
+        ValueError
+            If the price is negative or the quantity is not positive.
+        """
+        if cents < 0:
+            message = "Price must be nonnegative"
+            raise ValueError(message)
+        if quantity < 1:
+            message = "Quantity must be positive"
+            raise ValueError(message)
+        return (cents + cents // 5) * quantity
+```
+
+Replace only the template you just generated, `tests/unit/test_price.py`, with this module:
+
+```python title="tests/unit/test_price.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+"""Check order totals through the existing application test runner."""
+
+from orionis.foundation.contracts.application import IApplication
 from orionis.test import TestCase
-
-
-def final_price(cents: int) -> int:
-    if cents < 0:
-        raise ValueError("Price cannot be negative")
-    return cents + cents // 5
+from app.services.testing_totals import PriceCalculator
 
 
 class TestPrice(TestCase):
-    def testTotal(self) -> None:
-        self.assertEqual(final_price(1000), 1200)
+    """Check a synchronous rule and asynchronous container resolution."""
 
-    async def testRejectsNegative(self) -> None:
-        with self.assertRaisesRegex(ValueError, "cannot be negative"):
-            final_price(-1)
+    def testTotal(self) -> None:
+        """
+        Check the total for one unit.
+
+        Returns
+        -------
+        None
+            Complete the price assertion.
+        """
+        self.assertEqual(PriceCalculator().total(1000), 1200)
+
+    def testRejectsNegative(self) -> None:
+        """
+        Reject a negative unit price.
+
+        Returns
+        -------
+        None
+            Complete the exception assertion.
+        """
+        with self.assertRaisesRegex(ValueError, "nonnegative"):
+            PriceCalculator().total(-1)
+
+    async def testQuantity(self, app: IApplication) -> None:
+        """
+        Resolve the calculator and check multiple units.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied by the native runner.
+
+        Returns
+        -------
+        None
+            Complete the resolved service assertion.
+        """
+        calculator = await app.make(PriceCalculator)
+        self.assertEqual(calculator.total(500, quantity=3), 1800)
 ```
 
-The first method is synchronous and the second asynchronous: both are supported. Inside an `async` method, use `await` when the called service requires it; you do not need `asyncio.run()`. Test methods finish without returning a business result: assertions determine whether they pass or fail.
+`testTotal` and `testRejectsNegative` are synchronous; `testQuantity` is asynchronous and awaits service resolution. Each case uses an isolated loop. Do not call `asyncio.run()` or start or close the application manually. The method receives `app` through its `IApplication` annotation; setup and cleanup hooks receive no automatic injection.
+
+The container can construct the concrete `PriceCalculator` without a provider because it needs no abstract dependencies. Custom contracts or aliases do require a binding. Keep imports used by injectable annotations available at runtime; see [Dependencies and isolation](/en/testing/dependency-injection).
 
 ## Run and select cases
 
-With the project environment active, choose the direct command or Reactor:
+First run the preceding module. It should produce **three `PASSED` results**:
 
 ```shell
-orionis test
+uv run orionis tests --start-dir tests/unit/test_price.py --verbosity 1 --no-panel
 ```
+
+Select one method or combine a directory and filename glob:
 
 ```shell
-python -B reactor test
+uv run orionis tests --start-dir tests/unit --file-pattern "test_price.py" --method-pattern "testRejects*" --fail-fast 1 --verbosity 1 --no-panel
 ```
 
-Run only the preceding file from the same root:
+It should run only `testRejectsNegative`. `--method-pattern` matches short method names: it does not take dotted identifiers or regular expressions. A `check*` glob can select methods such as `checkSomething`. `--fail-fast` takes an integer (`1` or `0`); an explicit `0` overrides enabled configuration.
+
+An explicit `.py` path bypasses the filename glob and retains the method filter. To run your application's suite after reviewing its resources and fixtures:
 
 ```shell
-python -B reactor test --start-dir tests/unit --file-pattern "test_price.py" --no-panel --verbosity 1
+uv run orionis tests
 ```
 
-It should run two passing methods. To select one:
-
-```shell
-python -B reactor test --start-dir tests/unit --file-pattern "test_price.py" --method-pattern "testRejects*" --fail-fast 1
-```
-
-`--method-pattern` selects method names directly; `check*` can discover methods such as `checkSomething`. The default is `test*`. `--fail-fast` takes an integer value. You can select one file with `--start-dir tests/unit/test_price.py`; this bypasses the filename glob. See all options and results in [Results and configuration](/en/testing/results-and-reference).
+`tests` aliases `test` when the application has no command of its own named `tests`; if one exists, use `uv run orionis test`. The command returns `1` for no results, an assertion failure or an error. Filters matching nothing are not a successful validation. See [Results and configuration](/en/testing/results-and-reference).
 
 ## Organize tests
 
-You can separate rules without I/O under `tests/unit` and integrations under `tests/integration` or `tests/feature`. These are project conventions, not special engine categories. Discovery traverses subdirectories; the starting directory should be inside the project and importable from its root. Keep the working directory at that root when running Reactor.
+`tests/unit`, `tests/integration` and `tests/feature` are project conventions. The engine traverses subdirectories, including those without `__init__.py`, but modules must be importable from the discovery root, normally the application root. Avoid module or package names colliding with existing imports. Traversal and filenames are sorted; do not make cases depend on that order.
 
-The command uses application providers and configuration. It does not automatically change `APP_ENV`, database connections or drivers to an isolated environment. Configure test resources before bootstrap; review [injection and isolation](/en/testing/dependency-injection) before testing persistence.
+Discovery **imports** modules before executing cases: global code can have side effects. Keep resource operations in fixtures or methods, with explicit cleanup. `discover()` is not an operation with no side effects.
 
-Continue with [lifecycle and decorators](/en/testing/cases-and-decorators). MCP component tests have their [own guide](/en/mcp/testing).
+The command uses the current providers and configuration: it does not automatically change `APP_ENV`, connections or drivers, create a method scope or activate rollback. Configure test resources before bootstrap and preserve application data. Use temporary resources or data whose lifecycle each test owns.
+
+Continue with [lifecycle and decorators](/en/testing/cases-and-decorators). [Database and ORM](/en/orm/testing) and [MCP](/en/mcp/testing) tests have dedicated guides.

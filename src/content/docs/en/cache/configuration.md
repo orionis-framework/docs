@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-`config/cache.py` defines `BootstrapCache`, an immutable dataclass extending `Cache`. It selects the default store, key prefix, and parameters for the five built-in backends. The manager reads this configuration when constructed and builds each repository on first selection.
+From your existing application root, see the [application context guide](/en/cache#cache-demo). All commands below run from its root with Orionis **1.16.0**. These examples do not need Redis or Memcached; external-service configuration is shown separately and requires a service you provision.
 
 <a id="config-cache"></a>
 
@@ -24,7 +24,7 @@ CACHE_STORE=file
 CACHE_PREFIX=shop
 ```
 
-With this prefix, `products:featured` reaches the backend as `shop:products:featured`. The prefix is not trimmed and no alternative separator is added: `prefix="shop:"` produces `shop::products:featured`. An empty string is valid; other types raise `TypeError`.
+With this prefix, `products:featured` reaches the backend as `shop:products:featured`. The prefix is not trimmed and no alternative separator is added: `prefix="shop:"` produces `shop::products:featured`. An empty string is valid; other types raise `TypeError`. In `.env`, use `CACHE_PREFIX=str:` for an explicit empty string: a bare `CACHE_PREFIX=` is parsed as `None` and fails this field's validation.
 
 The prefix separates key names but **does not restrict `clear()`**. That operation receives no prefix and clears the selected backend's data. Redis affects the configured database; Memcached affects the instance. Review [scope and isolation](/en/cache/stores-and-drivers#namespace) before sharing a backend.
 
@@ -45,9 +45,7 @@ Explicit selection through `manager.store("redis")` does not apply that normaliz
 Import entities from the public module:
 
 ```python
-from orionis.foundation.config.cache import (
-    Cache, Database, Drivers, File, Memcached, Memory, Redis, Stores,
-)
+from orionis.foundation.config.cache import Cache, Database, Drivers, File, Memcached, Memory, Redis, Stores
 ```
 
 | Field | Accepted value | When omitted |
@@ -167,30 +165,20 @@ Tables are created lazily on the first I/O operation, preserving existing tables
 
 ## Customize the complete file
 
-This example retains typed entities and environment reads, changes the default to memory, and keeps factories for the other entries:
+Only if you deliberately choose Memory as the project's default, this reference shows that configuration shape. It is not required by the application controller or optional checks. Merge the intended fields into the existing factories; otherwise keep the current default, prefixes, backend entries and paths unchanged:
 
 ```python
 from dataclasses import dataclass, field
 from orionis.environment import Env
-from orionis.foundation.config.cache import (
-    Cache, Drivers, File, Memory, Stores,
-)
-
+from orionis.foundation.config.cache import Cache, Drivers, File, Memory, Stores
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapCache(Cache):
-    default: Drivers | str = field(
-        default_factory=lambda: Env.get("CACHE_STORE", Drivers.MEMORY),
-    )
-    prefix: str = field(
-        default_factory=lambda: Env.get("CACHE_PREFIX", "shop"),
-    )
-    stores: Stores | dict = field(
-        default_factory=lambda: Stores(
-            file=File(path=Env.get("CACHE_FILE_PATH", "storage/framework/cache/data")),
-            memory=Memory(),
-        ),
-    )
+    """Define BootstrapCache for the cache integration example."""
+
+    default: Drivers | str = field(default_factory=lambda: Env.get('CACHE_STORE', Drivers.MEMORY))
+    prefix: str = field(default_factory=lambda: Env.get('CACHE_PREFIX', 'shop'))
+    stores: Stores | dict = field(default_factory=lambda: Stores(file=File(path=Env.get('CACHE_FILE_PATH', 'storage/framework/cache/data')), memory=Memory()))
 ```
 
 Omitted entries retain their defaults and environment variables. Pass `redis=None` explicitly to disable Redis, for example. The manager retains constructed repositories: changing the environment later does not rebuild them or change their prefixes.
@@ -199,21 +187,88 @@ Omitted entries retain their defaults and environment variables. Pass `redis=Non
 
 ```python
 from orionis.foundation.config.cache import Cache
-
-
-settings = Cache(
-    default="memory",
-    prefix="shop",
-    stores={
-        "file": {"driver": "file", "path": "storage/framework/cache/data"},
-        "memory": {"driver": "memory"},
-        "redis": None,
-        "memcached": None,
-        "database": None,
-    },
-)
+settings = Cache(default='memory', prefix='shop', stores={'file': {'driver': 'file', 'path': 'storage/framework/cache/data'}, 'memory': {'driver': 'memory'}, 'redis': None, 'memcached': None, 'database': None})
 ```
 
 The native `Cache`, `Stores` and individual store entities retain extra public attributes in `toDict()`. Declared options still undergo validation: supply actual integers for ports and `db`. An extra name must be a Python identifier and cannot be a keyword, begin with an underscore or shadow a class member such as `toDict`. The `BootstrapCache` subclass in the supplied template generates its own constructor and accepts its declared top-level fields.
 
 See [drivers and stores](/en/cache/stores-and-drivers) to choose a scope and [facades and injection](/en/cache) to use them from your application components.
+
+## Environment values and startup
+
+Set these variables before boot. `Env` parses unprefixed integers and booleans, so the stock application configuration needs no `cast()`. Use `REDIS_PASSWORD=str:12345` for a numeric-looking password rather than letting it become an integer. Omit an optional credential or connection name when the default `None` is intended. Never print effective credentials to diagnose configuration. Changing `.env` after the manager has resolved does not rebuild clients or prefixes.
+
+<a id="verify-settings-without-opening-a-backend"></a>
+
+## Optional check: Verify settings without opening a backend
+
+From your existing application root, add this complete module as `app/console/commands/cache_config_demo_command.py` (or the equivalent directory your bootstrap already discovers). Run `uv run orionis cache:config-demo`. The command receives services from the active container; it neither starts nor closes another application.
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.config.cache import Cache as CacheConfig
+from orionis.foundation.config.cache import Database, File, Redis
+from orionis.foundation.contracts.application import IApplication
+
+
+class CacheConfigDemoCommand(BaseCommand):
+    """Validate cache entities using the existing command runner."""
+
+    signature: str = "cache:config-demo"
+    description: str = "Validate cache entities using the existing command runner."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Validate cache entities using the existing command runner.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplying paths, configuration and container services.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        assert app.config("cache.default") is not None
+        settings = CacheConfig(
+            default=" MEMORY ",
+            prefix="catalog",
+            stores={
+                "file": {"path": "storage/framework/cache/catalog"},
+                "redis": None,
+                "memcached": None,
+                "database": None,
+            },
+        )
+        assert settings.default == "memory"
+        assert settings.prefix == "catalog"
+        assert settings.stores.file.path == "storage/framework/cache/catalog"
+        assert settings.stores.redis is None
+        for constructor, arguments, expected in (
+            (CacheConfig, {"default": "unknown"}, ValueError),
+            (CacheConfig, {"prefix": 42}, TypeError),
+            (File, {"path": " "}, ValueError),
+            (Redis, {"port": "6379"}, TypeError),
+            (Database, {"table": "cache-entries"}, ValueError),
+        ):
+            try:
+                constructor(**arguments)
+            except expected:
+                pass
+            else:
+                message = "An invalid cache setting was accepted"
+                raise AssertionError(message)
+        print(
+            "configuration: normalization, nested entities and invalid fields verified",
+        )
+        return 0
+```
+
+
+`config/cache.py` defines `BootstrapCache`, an immutable dataclass extending `Cache`. It selects the default store, key prefix, and parameters for the five built-in backends. The manager reads this configuration when constructed and builds each repository on first selection.

@@ -9,6 +9,8 @@ Estos once comandos operan sobre Database. Todos aceptan `--database` / `-d` com
 
 Los comandos de migración y seeding imprimen el progreso y dejan propagar los errores del servicio al flujo de excepciones de Reactor. No hay un `--force` general para las migraciones. Las operaciones de reversión y borrado pueden eliminar datos: elige la conexión expresamente cuando necesites distinguir desarrollo, pruebas u otra base.
 
+Los ejemplos presuponen que `sqlite` es una conexión **ya configurada** y que `products` es una tabla existente. Sustitúyelos por los nombres de tu aplicación. La conexión elegida debe corresponder al entorno que quieras operar; estos comandos no crean otro proyecto ni cambian `DB_CONNECTION`. Para un recorrido completo con migración, seeder y consulta, usa [migraciones dentro de tu aplicación](/es/database/migrations).
+
 <a id="command-db-seed"></a>
 
 ## db:seed
@@ -22,8 +24,7 @@ Ejecuta los seeders pendientes.
 Es la misma implementación que `seed`, con su propia firma. Usa el historial de seeders de la conexión elegida y muestra el progreso de cada seeder; no acepta un nombre de clase posicional ni `--class`. No vuelve a ejecutar seeders ya registrados.
 
 ```shell
-orionis db:seed --database sqlite
-python -B reactor db:seed --database sqlite
+uv run orionis db:seed --database sqlite
 ```
 
 <a id="command-db-show"></a>
@@ -41,8 +42,7 @@ Inspecciona la base y resume sus tablas.
 Muestra conexión, driver, nombre, tamaño, conexiones abiertas y conteos de objetos. `--counts` calcula filas por tabla y puede ser costoso; `--views` añade el listado de vistas/materializadas. Ambas son banderas opcionales, desactivadas por defecto. La información que un motor no permite obtener se presenta como `N/A`.
 
 ```shell
-orionis db:show --database sqlite --counts --views
-python -B reactor db:show --database sqlite --counts --views
+uv run orionis db:show --database sqlite --counts --views
 ```
 
 <a id="command-db-table"></a>
@@ -59,8 +59,7 @@ Muestra la estructura de una tabla.
 `table` es una cadena posicional obligatoria. Muestra filas, tamaño, columnas, tipos, nulabilidad, defaults, clave primaria, índices y claves foráneas. El conteo de filas se realiza en esta inspección sin bandera adicional. Un nombre inválido o una tabla inexistente detectada como `ValueError` se informa y devuelve `1`; una inspección exitosa devuelve `0`.
 
 ```shell
-orionis db:table products --database sqlite
-python -B reactor db:table products --database sqlite
+uv run orionis db:table products --database sqlite
 ```
 
 <a id="command-db-wipe"></a>
@@ -72,15 +71,14 @@ Elimina los objetos de usuario de una base de datos.
 | Argumento u opción | Tipo y presencia | Valor efectivo al omitir | Propósito |
 |---|---|---|---|
 | `--database` / `-d` | str, opcional | Conexión predeterminada | Nombre de conexión SQL; omitido usa la predeterminada. |
-| `--force` | Bandera, opcional | `False` | Omitir confirmación (db:wipe) o reemplazar APP_KEY (key:generate). |
+| `--force` | Bandera, opcional | `False` | Ejecutar el borrado sin solicitar confirmación. |
 
 `--database` / `-d` elige la conexión (por defecto la configurada). `--force` es una bandera, `False` por defecto. Sin ella pide confirmación con respuesta inicial negativa; sin TTY devuelve `1` y exige `--force`. Cancelar la pregunta devuelve `0` sin borrar. La operación confirmada elimina tablas, vistas y tipos de usuario según el motor; también contempla vistas materializadas/dominios donde existen. Implementa los flujos de SQLite, MySQL, PostgreSQL, Redshift, SQL Server y Oracle y rechaza otros drivers.
 
 Tiene efectos destructivos sobre objetos de usuario, incluso los ajenos al historial de migraciones. El rollback de DDL no es uniforme entre motores. No admite `--drop-views`, `--drop-types` ni `--dry-run`. Una ejecución correcta devuelve `0`; errores de SQL o dependencias de objetos pueden propagarse.
 
 ```shell
-orionis db:wipe --database sqlite
-python -B reactor db:wipe --database sqlite
+uv run orionis db:wipe --database sqlite
 ```
 
 <a id="command-migrate"></a>
@@ -97,8 +95,7 @@ Aplica migraciones pendientes y puede ejecutar seeders.
 `--seed` es una bandera opcional (`False`). Primero ejecuta `Migrator.migrate()` y, solo después de que finalice correctamente, `SeederRunner.seed()` cuando se solicitó. Migraciones ya registradas no se vuelven a aplicar. Cada operación informa progreso y errores mediante sus eventos; un fallo impide continuar el flujo normal.
 
 ```shell
-orionis migrate --database sqlite --seed
-python -B reactor migrate --database sqlite --seed
+uv run orionis migrate --database sqlite --seed
 ```
 
 <a id="command-migrate-fresh"></a>
@@ -114,8 +111,7 @@ Reconstruye el historial y vuelve a aplicar migraciones.
 Ejecuta el reset de las migraciones registradas, elimina las tablas de historial de migraciones/seeders y migra de nuevo. No equivale a `db:wipe`: no hace un barrido indiscriminado de todas las tablas de usuario. Puede perder los datos que las operaciones `down()` eliminan y necesita los archivos de las migraciones registradas. No tiene `--seed`, `--force` ni confirmación interactiva.
 
 ```shell
-orionis migrate:fresh --database sqlite
-python -B reactor migrate:fresh --database sqlite
+uv run orionis migrate:fresh --database sqlite
 ```
 
 <a id="command-migrate-refresh"></a>
@@ -132,8 +128,7 @@ Revierte lotes y aplica de nuevo las migraciones pendientes.
 `--step` / `-s` es un entero opcional; omitido revierte todos los lotes, y si se proporciona debe ser positivo. Después llama a `migrate()`. La unidad son lotes, no archivos. Las operaciones de reversión pueden eliminar datos; no hay confirmación ni opción `--seed`.
 
 ```shell
-orionis migrate:refresh --database sqlite --step 1
-python -B reactor migrate:refresh --database sqlite --step 1
+uv run orionis migrate:refresh --database sqlite --step 1
 ```
 
 <a id="command-migrate-reset"></a>
@@ -149,8 +144,7 @@ Revierte todas las migraciones aplicadas.
 Invoca `down()` en orden inverso para todo el historial registrado. No aplica migraciones después ni acepta `--step`. Un archivo faltante de una migración registrada produce `MigrationNotFoundException`. No hay confirmación previa.
 
 ```shell
-orionis migrate:reset --database sqlite
-python -B reactor migrate:reset --database sqlite
+uv run orionis migrate:reset --database sqlite
 ```
 
 <a id="command-migrate-rollback"></a>
@@ -167,8 +161,7 @@ Revierte el lote más reciente o varios lotes.
 `--step` / `-s` es un entero opcional con valor efectivo `1`; debe ser positivo. Cuenta lotes completos de migraciones, no una cantidad de archivos. No aplica de nuevo las migraciones ni solicita confirmación. Al revertir la última migración aplicada se limpia también el historial de seeders.
 
 ```shell
-orionis migrate:rollback --database sqlite --step 2
-python -B reactor migrate:rollback --database sqlite --step 2
+uv run orionis migrate:rollback --database sqlite --step 2
 ```
 
 <a id="command-migrate-status"></a>
@@ -184,8 +177,7 @@ Muestra migraciones aplicadas y pendientes.
 Descubre los archivos de migración, consulta el historial y presenta nombre, estado (`Ran` / `Pending`) y lote. Puede crear la tabla de historial si todavía no existe: inspeccionar el estado no ejecuta `up()`, pero sí requiere acceso a la conexión y permisos para inicializar ese historial.
 
 ```shell
-orionis migrate:status --database sqlite
-python -B reactor migrate:status --database sqlite
+uv run orionis migrate:status --database sqlite
 ```
 
 <a id="command-seed"></a>
@@ -201,8 +193,7 @@ Ejecuta los seeders pendientes.
 Delega en `SeederRunner.seed(connection=...)`, con eventos de progreso. Si no hay pendientes informa que la base ya está actualizada. No recibe opciones `--force` ni `--class`; `db:seed` es la otra firma de la misma operación.
 
 ```shell
-orionis seed --database sqlite
-python -B reactor seed --database sqlite
+uv run orionis seed --database sqlite
 ```
 
 Los generadores de migraciones, schemas, seeders y factories están en [Generadores de código](/es/console/built-in-generators). Para diseñar archivos, tablas y datos consulta la [referencia de comandos Database](/es/database/commands) y [Migraciones y seeders](/es/database/migrations).

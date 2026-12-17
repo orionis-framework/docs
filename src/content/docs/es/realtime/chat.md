@@ -5,23 +5,19 @@ editUrl: true
 lastUpdated: false
 ---
 
-Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza `Hub`, schemas de Orionis y el [cliente JavaScript](/es/realtime/javascript-client) publicado en npm como `@orionis-framework/realtime-client`, que administra el transporte WebSocket.
+Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework **1.16.0**, `Hub`, schemas de Orionis y el [cliente JavaScript](/es/realtime/javascript-client) **1.0.2** publicado como `@orionis-framework/realtime-client`.
 
 Es una demostración **anónima**: el nombre lo proporciona el usuario y cualquier persona que conozca la URL puede entrar. Una aplicación privada debe resolver la identidad y autorizar la sala antes de incorporarla al grupo. Aquí no se guarda historial ni se promete entrega a usuarios desconectados.
 
 ## 1. Crear el hub
 
-Desde la raíz del proyecto, genera el hub con una de estas alternativas:
+Añade las operaciones del chat a un hub adecuado de la aplicación o crea el módulo de ejemplo siguiente si la ruta está libre. El generador es una forma opcional de crear una clase faltante; omítelo al integrar un hub existente.
 
 ```bash
-python -B reactor make:realtime-hub chat
+uv run orionis make:realtime-hub chat
 ```
 
-```bash
-orionis make:realtime-hub chat
-```
-
-Esto crea `ChatHub` en `app/realtime/hubs/chat_hub.py`, inicialmente con un método remoto `echo`. Sustituye el contenido de ese archivo por el siguiente código para añadir el schema, la sala y la difusión del chat. Si el archivo ya existe, edítalo directamente: el generador no lo sobrescribe.
+En un módulo de ejemplo recién generado y aún sin uso, implementa la clase siguiente en lugar de su acción echo inicial. Si ese módulo o hub ya atiende operaciones de la aplicación, consérvalas e integra `ChatMessage`, `onConnect()` y `publish()` de forma deliberada, o elige otra clase/módulo y ajusta el import de su ruta.
 
 ```python
 from orionis.realtime import Hub, remote
@@ -32,21 +28,45 @@ from orionis.schemas.fields import Field
 
 
 class ChatMessage(Schema, forbid_unknown_fields=True):
+    """Describe the author and text accepted by the public chat."""
 
     author: Field[str, MinLength(1), MaxLength(40)]
     text: Field[str, MinLength(1), MaxLength(500)]
 
 
 class ChatHub(Hub):
-
-    __slots__ = ()
+    """Broadcast validated messages to the URL-selected room."""
 
     async def onConnect(self) -> None:
+        """Join the room selected during the WebSocket handshake.
+
+        Returns
+        -------
+        None
+            Register this connection's room membership before readiness.
+        """
         room = self.context.socket.routeParams()["room"]
         await self.groups.join(room)
 
     @remote
     async def publish(self, message: ChatMessage) -> dict[str, int]:
+        """Publish a message to the current room.
+
+        Parameters
+        ----------
+        message : ChatMessage
+            Author and text validated by the hub dispatcher.
+
+        Returns
+        -------
+        dict[str, int]
+            Successful and failed transport delivery counts.
+
+        Raises
+        ------
+        RPCError
+            If the author or message contains only whitespace.
+        """
         author = message.author.strip()
         text = message.text.strip()
         if not author or not text:
@@ -71,7 +91,7 @@ El valor devuelto es una **confirmación de entregas al transporte**. No confirm
 
 ## 2. Registrar el socket y la página
 
-Registra esta ruta en `routes/websocket.py`. Si antes registraste la plantilla en `/realtime/echo`, sustituye ese registro por el siguiente: esta versión del hub necesita el parámetro `room` de la URL.
+Añade esta declaración al archivo WebSocket registrado por la aplicación. La URL del chat necesita `room`; conserva un endpoint `/realtime/echo` existente si la aplicación lo utiliza. Son rutas distintas, no un motivo para reemplazar el registro de un hub operativo.
 
 ```python
 from app.realtime.hubs.chat_hub import ChatHub
@@ -94,10 +114,10 @@ Comprueba que la llamada existente a `app.withRouting(...)` incluya `web="routes
 
 ## 3. Crear el cliente del navegador
 
-Instala el cliente desde la raíz del proyecto:
+Utiliza el cliente Realtime ya integrado en el frontend de tu aplicación. Solo si falta, añade la versión tratada en esta guía mediante el flujo normal de dependencias de ese frontend; el comando npm opcional es:
 
 ```bash
-npm install @orionis-framework/realtime-client
+npm install @orionis-framework/realtime-client@1.0.2
 ```
 
 Después sigue [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) para copiar `node_modules/@orionis-framework/realtime-client/orionis-realtime.js` y servirlo en `/assets/orionis-realtime.js`. El HTML de este ejemplo carga esa URL porque utiliza módulos nativos del navegador sin bundler; el nombre del paquete npm se importa directamente cuando el frontend utiliza un bundler.
@@ -133,6 +153,7 @@ Guarda este documento completo en `resources/views/chat.html`, el directorio pre
         import { RealtimeClient } from "/assets/orionis-realtime.js";
 
         const room = new URLSearchParams(location.search).get("room") || "lobby";
+        const validRoom = /^[a-z0-9-]{1,256}$/.test(room);
         const status = document.querySelector("#status");
         const button = document.querySelector("#send");
         const text = document.querySelector("#text");
@@ -162,8 +183,8 @@ Guarda este documento completo en `resources/views/chat.html`, el directorio pre
                 : "Estado: " + state;
             updateButton();
         });
-        client.onError(() => {
-            status.textContent = "Conexión no disponible. Se aplicará la política de reconexión.";
+        client.onError((error) => {
+            delivery.textContent = errorText[error.code] || "Realtime informó de un problema.";
         });
         client.on("message", ([item]) => {
             if (!item || typeof item.author !== "string" || typeof item.text !== "string") return;
@@ -174,10 +195,14 @@ Guarda este documento completo en `resources/views/chat.html`, el directorio pre
         });
 
         async function connect() {
+            if (!validRoom) {
+                status.textContent = "Utiliza una sala de 1–256 letras minúsculas, dígitos o guiones.";
+                return;
+            }
             try {
                 await client.connect();
             } catch {
-                status.textContent = "Conexión no disponible. Se aplicará la política de reconexión.";
+                status.textContent = "Conexión no disponible.";
             }
         }
 
@@ -192,6 +217,9 @@ Guarda este documento completo en `resources/views/chat.html`, el directorio pre
                     author: author.value.trim(),
                     text: sentText.trim(),
                 }], { timeoutMs: 8000, serverTimeout: 5 });
+                if (!Number.isInteger(result?.delivered) || !Number.isInteger(result?.failed)) {
+                    throw new TypeError("Invalid delivery response");
+                }
                 delivery.textContent = "Entregas: " + result.delivered
                     + "; fallos: " + result.failed + ".";
                 if (text.value === sentText) text.value = "";
@@ -214,23 +242,24 @@ Guarda este documento completo en `resources/views/chat.html`, el directorio pre
 </html>
 ```
 
-El cliente espera `ready` antes de habilitar el envío y se reconecta según su política. El plazo local es de ocho segundos y la operación del servidor solicita cinco. Un timeout o una desconexión no prueban que una operación no haya ocurrido: no se reenvían mensajes automáticamente y se conserva el texto cuando no hay confirmación. La lista visible conserva los últimos 200 mensajes para acotar el DOM. `pagehide` detiene el cliente y `pageshow` lo conecta de nuevo si la página vuelve desde la caché del navegador.
+El cliente valida la sala según los caracteres de la ruta y el presupuesto de grupos de 256 caracteres antes de conectar. Espera `ready` antes de habilitar el envío y se reconecta según su política. Los cambios de estado controlan el estado de conexión. El observador `onError` también atiende fallos de callbacks y capacidad que pueden ocurrir con la conexión activa.
+
+El plazo local es de ocho segundos y la operación del servidor solicita cinco. El texto sin confirmar permanece en el input para reconciliar una operación interrumpida. La lista visible conserva los últimos 200 mensajes para acotar el DOM. `pagehide` detiene el cliente y `pageshow` lo conecta de nuevo si la página vuelve desde la caché del navegador.
 
 `textContent` muestra los mensajes como texto y evita interpretar contenido de usuarios como HTML. La conexión usa el mismo host y puerto que la página y selecciona `wss:` cuando se sirve por HTTPS.
 
-## 4. Ejecutar con un solo worker
+<a id="4-ejecutar-con-un-solo-worker"></a>
 
-Para que todas las pestañas compartan el registro de conexiones de esta demostración, ejecuta desde la raíz del proyecto:
+## 4. Comprobar la entrega en el worker existente
 
-```bash
-uv run python -B -m granian --interface asgi --host 127.0.0.1 --port 8000 --workers 1 bootstrap.app:app
-```
+Utiliza la página de chat de la aplicación y su origen HTTP actual. Para la comprobación opcional en dos pestañas, confirma primero que ambas conexiones llegan al mismo worker: el registro de salas integrado es local al proceso. Este ejemplo no requiere cambiar `APP_ENV`, iniciar otro servicio ni reemplazar ajustes del despliegue.
 
-Si ya activaste el entorno virtual, puedes ejecutar el mismo comando sin `uv run`. Granian es el servidor instalado con Orionis; `bootstrap.app:app` apunta a la aplicación configurada en `bootstrap/app.py`.
 
-Para desarrollo local, `python -B reactor serve` también inicia un solo worker en Windows y Unix. El comando Granian anterior fija el número de workers en cualquier entorno. Consulta [Grupos y despliegue](/es/realtime/groups-and-deployment) antes de usar varios workers.
+Un arranque de desarrollo existente suele tener un worker, mientras un despliegue puede tener varios. Conserva esa topología e interpreta los conteos de entrega dentro del worker de cada conexión. ASGI completó el ciclo documentado del cliente Node; consulta la [nota de compatibilidad del cierre](/es/realtime/groups-and-deployment#node-rsgi-shutdown) si tu runtime actual utiliza RSGI.
 
-Abre dos pestañas de [http://127.0.0.1:8000/chat?room=lobby](http://127.0.0.1:8000/chat?room=lobby), asigna nombres distintos y envía mensajes. Ambas reciben los eventos de `lobby`. Una tercera pestaña en [http://127.0.0.1:8000/chat?room=python-help](http://127.0.0.1:8000/chat?room=python-help) solo recibe los de `python-help`.
+El modo producción puede utilizar varios workers en Unix. `serve` deriva esa cantidad del entorno y la plataforma. Configura el lanzador de producción para un solo proceso cuando dependas de este registro local o implementa una estrategia distribuida. Consulta [Grupos y despliegue](/es/realtime/groups-and-deployment) antes de utilizar varios workers.
+
+En el origen actual de la aplicación, abre opcionalmente dos pestañas en `/chat?room=lobby`, asigna nombres distintos y envía mensajes. Ambas reciben eventos de `lobby` si comparten worker. Una tercera pestaña en `/chat?room=python-help` solo recibe eventos de `python-help`. Conserva el prefijo de despliegue en las tres URLs.
 
 Mantén el mismo host en las pestañas. El servidor comprueba el origen del handshake y la configuración predeterminada permite el mismo origen.
 
@@ -259,7 +288,7 @@ Las conexiones de otra sala no son destinatarias. El grupo se selecciona por cla
 ## Comprobar y ampliar el ejemplo
 
 - Un mensaje válido aparece una vez en cada pestaña de la sala.
-- Vacíos, tipos inválidos o longitudes fuera del schema producen `validation_error`; cadenas de espacios producen `empty_message`.
+- La página recorta autor y texto antes del envío. Los valores vacíos, tipos inválidos o longitudes fuera del schema producen `validation_error`. Un RPC directo con cadenas compuestas solo por espacios alcanza la comprobación `empty_message` del hub.
 - Al cerrar una pestaña, Orionis cancela sus llamadas pendientes y retira sus grupos.
 - Al recargar se crea otra conexión, se ejecuta `onConnect()` y vuelve a unirse a la sala. No hay recuperación de mensajes anteriores.
 - Si solo el emisor recibe mensajes entre distintas pestañas, comprueba que el servidor use un worker y que todas compartan sala y host.

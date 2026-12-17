@@ -34,15 +34,15 @@ The native handler preserves the statuses of known exceptions. For **unrecognize
 | Debug enabled | HTML | Detailed HTML exception page, status `500`. |
 | Debug enabled | Accept containing JSON | The same detailed HTML page, status `500`. |
 
-**An API route does not guarantee JSON for an unexpected failure with debug enabled.** The detailed page helps debug that failure even when the endpoint normally returns JSON. Protocol policies, such as MCP, and custom handlers can apply a different response.
+**With debug enabled, an unexpected failure on an API route also returns the detailed HTML page.** You can inspect that failure even when the endpoint normally returns JSON. Protocol policies, such as MCP, and custom handlers can apply a different response.
 
-The setting is declared through `APP_DEBUG` and read from `config/app.py`. To inspect the diagnostic locally:
+Read the running application's effective `app.debug` setting first. No configuration change is needed to understand the behavior below. The dotenv value shown is only an optional local diagnostic setting in a development instance you control; retain the running deployment's policy.
 
 ```dotenv
 APP_DEBUG=bool:true
 ```
 
-Restart the application to apply its startup configuration. If you use compilation, see the [registration and configuration considerations](/en/exceptions#compiled-configuration-and-running-processes).
+Only if you deliberately change that startup setting, apply the application's established reload/restart procedure. For compiled configuration, see the [registration and configuration considerations](/en/exceptions#compiled-configuration-and-running-processes).
 
 The environment name `APP_ENV` does not replace this setting: an environment named production with debug enabled still exposes the diagnostic.
 
@@ -56,7 +56,26 @@ from orionis.http.base import BaseController
 
 
 class HttpErrorDemoController(BaseController):
+    """Expose a local HTTP failure demonstration."""
+
     async def __call__(self, request: Request) -> JSONResponse:
+        """Convert the demo query parameter to an integer.
+
+        Parameters
+        ----------
+        request : Request
+            Incoming request containing the quantity query parameter.
+
+        Returns
+        -------
+        JSONResponse
+            Converted quantity.
+
+        Raises
+        ------
+        ValueError
+            If the supplied quantity cannot be parsed as an integer.
+        """
         quantity = int(request.queryParams.get("quantity", "invalid"))
         return response.json({"quantity": quantity})
 ```
@@ -70,11 +89,14 @@ from orionis.support.facades import Route
 Route.get("/http-error-demo", HttpErrorDemoController)
 ```
 
-With the application running, open `/http-error-demo?quantity=invalid` or use:
+Use the existing development instance after its normal reload has loaded this demonstration route. This optional check does not require a second server process.
+
+
+On that application's actual origin, open `/http-error-demo?quantity=invalid`. The optional commands below use an illustrative local prefix; replace it with the existing origin and deployment prefix.
 
 ```bash
-curl -i "http://localhost:8000/http-error-demo?quantity=invalid" -H "Accept: text/html"
-curl -i "http://localhost:8000/http-error-demo?quantity=invalid" -H "Accept: application/json"
+curl -i "http://127.0.0.1:8000/http-error-demo?quantity=invalid" -H "Accept: text/html"
+curl -i "http://127.0.0.1:8000/http-error-demo?quantity=invalid" -H "Accept: application/json"
 ```
 
 `int("invalid")` raises `ValueError`. The native implementation does not automatically turn it into an input error with status `400`: with debug enabled, both requests receive the detailed `500` page. With `quantity=3`, the endpoint returns `{"quantity":3}`.
@@ -145,6 +167,10 @@ The base handler walks the exception hierarchy to recognize these cases, includi
 
 | Exception | Status | Native public message |
 | --- | --- | --- |
+| `JwtRequestException` | `400` | `Invalid bearer request` |
+| `JwtRefreshException` | `400` | `Invalid refresh token` |
+| `JwtStorageException` | `503` | `Authentication service temporarily unavailable` |
+| `JwtAuthenticationException` | `401` | `Unauthenticated` |
 | `AuthenticationException` | `401` | `Unauthenticated` |
 | `AuthorizationException` | `403` | `This action is unauthorized` |
 | `RouteNotFound` | `404` | `Route not found` |
@@ -153,7 +179,9 @@ The base handler walks the exception hierarchy to recognize these cases, includi
 | `UnsupportedMediaTypeException` | `415` | `Unsupported media type` |
 | `CSRFTokenMismatchException` | `419` | `CSRF token mismatch` |
 
-These cases keep their status and message with debug enabled or disabled. The handler chooses JSON or HTML through `request.wantsJson()`, which checks Accept, rather than the routes filename. If the authentication failure comes from the token guard, it adds `WWW-Authenticate: Bearer`.
+These cases keep their status and public message with debug enabled or disabled. For ordinary errors, `request.wantsJson()` reads Accept to select JSON or HTML. JWT errors and mapped errors in a JWT authentication context always receive JSON with `Cache-Control: no-store, private`. This includes JWT authentication and authorization failures.
+
+A bearer authentication failure adds `WWW-Authenticate: Bearer` when the current guard is `token` or `jwt`. `JwtRequestException` uses `Bearer error="invalid_request"`. `JwtAuthenticationException` uses `Bearer error="invalid_token"`. JWT refresh and storage failures keep their own status and public message.
 
 The kernel can handle some cases earlier with its own response, so the exact message for a `413` depends on the layer handling it. Not every exception reaches the global handler.
 
@@ -167,6 +195,10 @@ The kernel can handle some cases earlier with its own response, so the exact mes
 | Body or buffer limit exceeded in the kernel | `413`; it can be handled before calling the global handler. |
 | Invalid or duplicate Content-Length, or ambiguous framing with Transfer-Encoding | `400` built before reading the body. |
 | Missing route with a configured fallback | Executes the corresponding fallback. |
+| Method unsupported on an existing path | `405` with the path’s allowed methods in `Allow`, when the native status is preserved. |
+| Worker request capacity exhausted | `503` with `Retry-After: 1`. |
+| Per-IP quota or memory limiter capacity exhausted | `429` with the configured window in `Retry-After`. |
+| Redis-backed limiter unavailable | `503` with `Retry-After: 1`. |
 | Application exception without specific handling | Application handler policy; by default, a generic `500` or diagnostic according to debug mode. |
 
 Malformed JSON can raise `ValueError`; XML or MessagePack use their decoding exceptions. There is no universal rule turning every parsing exception into `400`. See [Request reading errors](/en/http/requests#reading-and-validation-errors) and [validation handling](/en/validation/controllers-and-http).

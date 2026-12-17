@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-`Request` representa la petición HTTP actual. Permite consultar su URL, parámetros, cabeceras y cookies, además de leer el cuerpo como bytes o mediante un parser. Importa la clase desde `orionis.http` y recíbela como parámetro de una función de ruta o de un método de controlador; el contenedor entrega la petición activa.
+Esta guía describe la API de entrada de Orionis **1.16.0**. `Request` representa la petición HTTP actual. Permite consultar su URL, parámetros, cabeceras y cookies, además de leer el cuerpo como bytes o mediante un parser. Importa la clase desde `orionis.http` y recíbela como parámetro de una función de ruta o de un método de controlador; el contenedor entrega la petición activa.
 
 Leer o decodificar el cuerpo no valida sus reglas de negocio. Para recibir un schema validado directamente, consulta [Validación HTTP](/es/http/validation) y la [guía de schemas](/es/validation).
 
@@ -13,7 +13,10 @@ Los lectores no dependen del verbo: se pueden usar en rutas `POST`, `PUT`, `PATC
 
 ## Preparar los ejemplos
 
-Los siguientes handlers son independientes. Coloca el que quieras probar en el archivo de rutas API configurado, normalmente `routes/api.py`, junto a su registro `Route.post(...)`. Se usa `http://localhost:8000`; sustituye la dirección por la indicada por tu servidor.
+Estos handlers son alternativas independientes para procesar peticiones en tu aplicación. Añade la acción elegida y sus imports a un controlador adecuado o al archivo API registrado, normalmente `routes/api.py`; conserva los demás handlers y políticas. El proceso HTTP actual la ejecuta mediante su ruta.
+
+
+Las comprobaciones con curl son opcionales. Su prefijo `http://127.0.0.1:8000` es ilustrativo: sustitúyelo por el origen y prefijo de despliegue de la aplicación que ya atiende tus peticiones; no hace falta otro servidor.
 
 Este ejemplo muestra la misma lectura desde un controlador:
 
@@ -24,7 +27,21 @@ from orionis.support.facades import Route
 
 
 class PreviewPayloadController(BaseController):
+    """Preview structured request data."""
+
     async def __call__(self, request: Request) -> JSONResponse:
+        """Return the submitted name.
+
+        Parameters
+        ----------
+        request : Request
+            Current HTTP request.
+
+        Returns
+        -------
+        JSONResponse
+            JSON containing the result of the request inspection.
+        """
         data = await request.data()
         return response.json({"name": data.get("name")})
 
@@ -33,7 +50,7 @@ Route.post("/payloads/preview", PreviewPayloadController)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/preview -H "Content-Type: application/json" --data-raw '{"name":"Ada"}'
+curl -X POST http://127.0.0.1:8000/payloads/preview -H "Content-Type: application/json" --data-raw '{"name":"Ada"}'
 ```
 
 Responde `{"name":"Ada"}`. En PowerShell, utiliza `curl.exe` si `curl` es un alias de otro comando.
@@ -87,6 +104,18 @@ from orionis.support.facades import Route
 
 
 async def preview_json_object(request: Request) -> JSONResponse:
+    """Return selected fields from a JSON object.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     data = await request.data()
     return response.json({
         "name": data.get("name"),
@@ -99,7 +128,7 @@ Route.post("/payloads/json-object", preview_json_object)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/json-object -H "Content-Type: application/json" --data-raw '{"name":"Ada","address":{"city":"Bogota"},"tags":["python","api"]}'
+curl -X POST http://127.0.0.1:8000/payloads/json-object -H "Content-Type: application/json" --data-raw '{"name":"Ada","address":{"city":"Bogota"},"tags":["python","api"]}'
 ```
 
 Para aceptar también una lista o un valor simple, utiliza `json()`:
@@ -110,6 +139,18 @@ from orionis.support.facades import Route
 
 
 async def preview_json_value(request: Request) -> JSONResponse:
+    """Return the decoded JSON value.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     value = await request.json()
     return response.json({"value": value})
 
@@ -118,9 +159,9 @@ Route.post("/payloads/json-value", preview_json_value)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/json-value -H "Content-Type: application/json" --data-raw '[1,2,3]'
-curl -X POST http://localhost:8000/payloads/json-value -H "Content-Type: application/json" --data-raw 'null'
-curl -X POST http://localhost:8000/payloads/json-value -H "Content-Type: application/vnd.example+json" --data-raw '{"enabled":true}'
+curl -X POST http://127.0.0.1:8000/payloads/json-value -H "Content-Type: application/json" --data-raw '[1,2,3]'
+curl -X POST http://127.0.0.1:8000/payloads/json-value -H "Content-Type: application/json" --data-raw 'null'
+curl -X POST http://127.0.0.1:8000/payloads/json-value -H "Content-Type: application/vnd.example+json" --data-raw '{"enabled":true}'
 ```
 
 Devuelven, respectivamente, `{"value":[1,2,3]}`, `{"value":null}` y `{"value":{"enabled":true}}`. También se admiten cadenas, números y booleanos JSON. Un cuerpo vacío no equivale a `null`.
@@ -137,6 +178,18 @@ from orionis.support.facades import Route
 
 
 async def preview_urlencoded(request: Request) -> JSONResponse:
+    """Compare repeated and last form values.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     data = await request.data()
     last_values = await request.formUrlEncoded()
     return response.json({
@@ -149,7 +202,7 @@ Route.post("/payloads/urlencoded", preview_urlencoded)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/urlencoded --data-urlencode "name=Ada Lovelace" --data-urlencode "tag=python" --data-urlencode "tag=api" --data-urlencode "empty="
+curl -X POST http://127.0.0.1:8000/payloads/urlencoded --data-urlencode "name=Ada Lovelace" --data-urlencode "tag=python" --data-urlencode "tag=api" --data-urlencode "empty="
 ```
 
 La respuesta permite comparar ambos lectores:
@@ -175,6 +228,18 @@ from orionis.support.facades import Route
 
 
 async def inspect_attachments(request: Request) -> JSONResponse:
+    """Return attachment metadata and repeated labels.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     with await request.form() as form:
         uploads = form.files.get("attachment", [])
         return response.json({
@@ -198,7 +263,7 @@ Route.post("/payloads/attachments", inspect_attachments)
 Crea dos archivos locales de prueba y sustituye sus rutas en el comando:
 
 ```bash
-curl -X POST http://localhost:8000/payloads/attachments -F "title=Documents" -F "label=profile" -F "label=archive" -F "attachment=@./avatar.png" -F "attachment=@./notes.txt"
+curl -X POST http://127.0.0.1:8000/payloads/attachments -F "title=Documents" -F "label=profile" -F "label=archive" -F "attachment=@./avatar.png" -F "attachment=@./notes.txt"
 ```
 
 La respuesta incluye los dos archivos y `labels: ["profile", "archive"]`. El ejemplo inspecciona los adjuntos y cierra sus temporales; no conserva los archivos.
@@ -222,7 +287,9 @@ El parser admite boundary entre comillas, nombres internacionales mediante `file
 
 `await request.payload()` también devuelve el `FormData` multipart. `await request.data()` ofrece otra vista: un nombre con una aparición contiene su valor; con varias apariciones, una lista. Incluye tanto textos como objetos `UploadedFile`, incluso si comparten nombre. Esa mezcla no es directamente una respuesta JSON serializable: transforma los archivos en metadatos o persístelos primero.
 
-`form()` conserva su resultado en caché; cerrar el formulario no permite volver a parsearlo con nuevos archivos abiertos. El kernel llama a `request.close()` al terminar el ciclo de respuesta, y el parser limpia temporales cuando falla. No utilices un adjunto cerrado para un trabajo posterior: guarda antes lo que necesites conservar.
+`form()` conserva su resultado en caché. Cerrar el formulario libera sus archivos existentes. El kernel llama a `request.close()` después de entregar la respuesta y completar el trabajo adjunto, y el parser limpia los archivos parciales si falla.
+
+Utiliza `with form` cuando todas las lecturas y copias terminen dentro del bloque. Si un stream de respuesta o una tarea adjunta necesita un archivo, deja el formulario abierto para que el kernel lo cierre después de ese trabajo. Para una tarea independiente o un job en cola, persiste una copia durante la petición y entrega su identificador de almacenamiento.
 
 ### API de UploadedFile
 
@@ -254,6 +321,18 @@ from orionis.support.facades import Route, Storage
 
 
 async def save_attachment(request: Request) -> JSONResponse:
+    """Persist one attachment under a generated identifier.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     with await request.form() as form:
         uploads = form.files.get("attachment", [])
         if len(uploads) != 1:
@@ -277,7 +356,7 @@ Route.post("/payloads/attachments/save", save_attachment)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/attachments/save -F "attachment=@./notes.txt"
+curl -X POST http://127.0.0.1:8000/payloads/attachments/save -F "attachment=@./notes.txt"
 ```
 
 `Storage.uploaded(upload)` adapta el archivo multipart a la API asíncrona de almacenamiento. `storeAs()` transmite sus bloques al disco `local`; `uploads` es un directorio relativo a la raíz configurada del disco. No necesitas construir rutas físicas ni crear los directorios padre manualmente.
@@ -296,6 +375,18 @@ from orionis.support.facades import Route
 
 
 async def preview_msgpack(request: Request) -> JSONResponse:
+    """Return the decoded MessagePack value.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     value = await request.msgpack()
     return response.json({"value": value})
 
@@ -312,7 +403,7 @@ import msgspec
 
 body = msgspec.msgpack.encode({"name": "Ada", "tags": ["python", "api"]})
 request = Request(
-    "http://localhost:8000/payloads/msgpack",
+    "http://127.0.0.1:8000/payloads/msgpack",
     data=body,
     headers={"Content-Type": "application/msgpack"},
     method="POST",
@@ -333,6 +424,18 @@ from orionis.support.facades import Route
 
 
 async def preview_xml(request: Request) -> JSONResponse:
+    """Extract fields from the XML root element.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     root = await request.xml()
     return response.json({
         "root": root.tag,
@@ -345,7 +448,7 @@ Route.post("/payloads/xml", preview_xml)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/xml -H "Content-Type: application/xml" --data-raw '<user><name>Ada</name><item>python</item><item>api</item></user>'
+curl -X POST http://127.0.0.1:8000/payloads/xml -H "Content-Type: application/xml" --data-raw '<user><name>Ada</name><item>python</item><item>api</item></user>'
 ```
 
 Responde `{"root":"user","name":"Ada","items":["python","api"]}`. `payload()` usa el mismo parser para `application/xml` y `text/xml`; `xml()` decodifica sin comprobar la cabecera. `data()` no convierte XML en un diccionario.
@@ -362,6 +465,18 @@ from orionis.support.facades import Route
 
 
 async def preview_text(request: Request) -> JSONResponse:
+    """Return the decoded text and its length.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     text = await request.text()
     return response.json({"text": text, "characters": len(text)})
 
@@ -370,9 +485,9 @@ Route.post("/payloads/text", preview_text)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/text -H "Content-Type: text/plain; charset=utf-8" --data-raw 'Hola Orionis'
-curl -X POST http://localhost:8000/payloads/text -H "Content-Type: text/html" --data-raw '<p>Hola</p>'
-curl -X POST http://localhost:8000/payloads/text -H "Content-Type: application/javascript" --data-raw 'const ready = true;'
+curl -X POST http://127.0.0.1:8000/payloads/text -H "Content-Type: text/plain; charset=utf-8" --data-raw 'Hola Orionis'
+curl -X POST http://127.0.0.1:8000/payloads/text -H "Content-Type: text/html" --data-raw '<p>Hola</p>'
+curl -X POST http://127.0.0.1:8000/payloads/text -H "Content-Type: application/javascript" --data-raw 'const ready = true;'
 ```
 
 La decodificación es UTF-8 estricta, aunque la cabecera anuncie otro `charset`. Para otra codificación, utiliza `(await request.body()).decode("latin-1")` explícitamente. El parámetro `charset` no reconfigura automáticamente `text()` ni el parser de texto del registro.
@@ -389,6 +504,18 @@ from orionis.support.facades import Route
 
 
 async def inspect_binary(request: Request) -> JSONResponse:
+    """Return the size and hash of the buffered body.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     content = await request.body()
     return response.json({
         "size": len(content),
@@ -400,7 +527,7 @@ Route.post("/payloads/binary", inspect_binary)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/binary -H "Content-Type: application/octet-stream" --data-binary "@./notes.txt"
+curl -X POST http://127.0.0.1:8000/payloads/binary -H "Content-Type: application/octet-stream" --data-binary "@./notes.txt"
 ```
 
 No se crea un `UploadedFile` para este cuerpo. `payload()` también devuelve bytes para `application/octet-stream`, un media type desconocido o una cabecera ausente. En cambio, `data()` rechaza esos tipos.
@@ -417,6 +544,18 @@ from orionis.support.facades import Route
 
 
 async def inspect_stream(request: Request) -> JSONResponse:
+    """Hash incoming chunks without buffering the complete body.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     digest = sha256()
     size = 0
     async for chunk in request.stream():
@@ -429,7 +568,7 @@ Route.post("/payloads/stream", inspect_stream)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/stream -H "Content-Type: application/octet-stream" --data-binary "@./notes.txt"
+curl -X POST http://127.0.0.1:8000/payloads/stream -H "Content-Type: application/octet-stream" --data-binary "@./notes.txt"
 ```
 
 Este handler produce el mismo tamaño y hash que el ejemplo binario sin conservar una copia completa del contenido. No hay un parser NDJSON nativo: si necesitas mensajes por líneas, el consumidor debe conservar fragmentos entre bloques y separar los registros.
@@ -457,6 +596,20 @@ from orionis.support.facades import Route
 
 
 async def inspect_request(item_id: int, request: Request) -> JSONResponse:
+    """Return request metadata and converted route parameters.
+
+    Parameters
+    ----------
+    item_id : int
+        Identifier converted from the route parameter.
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     request.state.inspection = "request-info"
     return response.json({
         "method": request.method,
@@ -488,12 +641,10 @@ Route.get("/request-info/{item_id:int}", inspect_request)
 ```
 
 ```bash
-curl "http://localhost:8000/request-info/42?tag=python&tag=api&page=2" -H "X-Client: documentation" -H "Authorization: Bearer example-token" --cookie "language=en"
+curl "http://127.0.0.1:8000/request-info/42?tag=python&tag=api&page=2" -H "X-Client: documentation" --cookie "language=en"
 ```
 
 `item_id` es el entero `42` convertido por el router y también llega como argumento de la acción; por eso se declara en su firma. `routeParam("item_id")` permite consultarlo desde Request. `page` sigue siendo `"2"` y `tags` contiene `["python", "api"]`. Consulta [parámetros de ruta](/es/http/routing) para sus convertidores.
-
-Prueba `GET /request-info/42?tag=python&tag=&page=` en la misma ruta. La respuesta contiene `"tags": ["python", ""]` y `"page": ""`. Si quitas `page` de la URL, `"page"` pasa a valer `"1"`. El valor predeterminado se aplica cuando la clave está ausente.
 
 ### QueryParams, Headers y Cookies
 
@@ -532,6 +683,8 @@ Las tres estructuras ofrecen `keys()`, `values()` e `items()`. En `QueryParams` 
 
 `bearerToken` reconoce el esquema Bearer sin distinguir mayúsculas. Estas propiedades extraen credenciales; no autentican al cliente. Los datos de forwarding dependen del middleware y de los proxies configurados como confiables; no se obtiene una IP confiable leyendo directamente una cabecera del cliente. Consulta [middleware](/es/http/middleware).
 
+El ejemplo omite credenciales bearer y devuelve `bearer_present=false`. Para probar peticiones autenticadas, configura el guard de la ruta y sus almacenes de identidad y tokens, y utiliza una credencial emitida. Enviar un token ficticio puede consultar esos almacenes antes de ejecutar el handler. Consulta [autenticación](/es/authentication).
+
 Usa `request.state` para datos temporales añadidos por middleware, por ejemplo `request.state.actor_id`. No es una sesión persistente y sus atributos no existen hasta que alguien los asigna; puedes consultarlos con `getattr(request.state, "actor_id", None)`. `scope` y `routeParams()` exponen diccionarios, pero modificar datos ya almacenados en caché no recalcula automáticamente todas las propiedades de Request.
 
 ### Helpers síncronos
@@ -568,6 +721,18 @@ DEFAULT_MEDIA_TYPES.register("application/vnd.example+json", parse_json)
 
 
 async def preview_registered_payload(request: Request) -> JSONResponse:
+    """Return the payload decoded by the registered parser.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+    """
     value = await request.payload()
     return response.json({"value": value})
 
@@ -576,14 +741,12 @@ Route.post("/payloads/registered", preview_registered_payload)
 ```
 
 ```bash
-curl -X POST http://localhost:8000/payloads/registered -H "Content-Type: application/vnd.example+json" --data-raw '{"enabled":true}'
+curl -X POST http://127.0.0.1:8000/payloads/registered -H "Content-Type: application/vnd.example+json" --data-raw '{"enabled":true}'
 ```
 
 El registro también admite un parser propio, como una función que decodifique CSV. El parser debe ser síncrono: `payload()` lo llama directamente y no espera una corrutina. No cambia los formatos fijos de `data()`. `register(media_type, parser)` añade o reemplaza; `get(media_type)` devuelve el parser o `None`; ambos normalizan a minúsculas. `extend(parsers)` devuelve otro registro sin modificar el original y sólo se aplica si lo pasas al Request construido manualmente; no reconfigura el kernel automáticamente.
 
 ### Construcción de Request en adaptadores
-
-En un controlador puedes anotar el argumento inyectado como `orionis.http.Request`. Para una integración de transporte, la clase implementa `orionis.http.contracts.request.IRequest`. Los formularios multipart exponen la interfaz `IFormData` que implementa `FormData`, y cada archivo recibido implementa `IUploadedFile`. Sus módulos son `orionis.http.payload.contracts.form_data` y `orionis.http.payload.contracts.uploaded_file`. La anotación de `registry` en el constructor es `MediaTypeRegistry | None`. El registro nativo implementa `IMediaTypeRegistry` de `orionis.http.payload.contracts.media_types`.
 
 En código de aplicación, recibe Request por inyección. Para integraciones de transporte o pruebas, el constructor admite `Request(interface, adapter, body_stream=None, *, registry=None, receive_or_protocol=None, params=None, body_limits=None)`:
 
@@ -622,7 +785,7 @@ Al agotarse esa concurrencia, el kernel rechaza nuevas peticiones con `503` y `R
 
 Todos los presupuestos de bytes deben ser positivos. `max_files=0` y `max_fields=0` rechazan esa clase de parte; no significan ilimitado. Los límites de parte y campo siguen aplicándose aunque aumentes el total.
 
-El umbral de archivo pasa de memoria a disco temporal. El presupuesto multipart total cuenta textos retenidos y archivos que siguen en memoria; no representa toda la memoria del proceso, los buffers del transporte ni las copias de tu código. La forma de lectura elegida determina si interviene también `max_buffer_size`.
+El umbral de archivo pasa de memoria a disco temporal. El presupuesto multipart total cuenta textos retenidos y archivos que siguen en memoria; no representa toda la memoria del proceso, los buffers del transporte ni las copias de tu código. La forma de lectura elegida determina si interviene también `max_buffer_size`. El kernel toma una instantánea de estos límites al prepararse. Después de cambiarlos, reinicia los workers y revisa la caché compilada de configuración si está habilitada.
 
 ## Errores de lectura y validación
 
@@ -643,11 +806,29 @@ Si el endpoint debe definir sus propias respuestas para estos casos, captura las
 
 ```python
 from orionis.http import JSONResponse, Request, response
+from orionis.http.payload.body import PayloadTooLargeException
 from orionis.http.request import UnsupportedMediaTypeException
 from orionis.support.facades import Route
 
 
 async def receive_json(request: Request) -> JSONResponse:
+    """Return JSON or a specific input error while preserving size limits.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    JSONResponse
+        JSON containing the result of the request inspection.
+
+    Raises
+    ------
+    PayloadTooLargeException
+        If buffering or receiving the body exceeds its configured limit.
+    """
     try:
         value = await request.json()
     except UnsupportedMediaTypeException:
@@ -655,6 +836,8 @@ async def receive_json(request: Request) -> JSONResponse:
             {"message": "Use application/json or a +json media type."},
             status_code=415,
         )
+    except PayloadTooLargeException:
+        raise
     except ValueError:
         return response.json({"message": "Send valid JSON."}, status_code=400)
     return response.json({"value": value})
@@ -663,6 +846,6 @@ async def receive_json(request: Request) -> JSONResponse:
 Route.post("/payloads/checked-json", receive_json)
 ```
 
-El handler define su mensaje `415` para el tipo incompatible y transforma explícitamente el `ValueError` en `400`. Aunque el manejador base ya reconoce `UnsupportedMediaTypeException`, no existe una traducción general a `400` para JSON inválido, errores XML o tipos de cuerpo incorrectos; sin tratamiento específico siguen el manejo general de excepciones. Las políticas de rutas y el manejador de la aplicación pueden modificar estas respuestas.
+El handler define su mensaje `415` para el tipo incompatible y transforma explícitamente el JSON inválido en `400`. `PayloadTooLargeException` hereda de `ValueError`, por lo que se propaga antes de esa captura para conservar el tratamiento `413` del kernel. Aunque el manejador base ya reconoce `UnsupportedMediaTypeException`, no existe una traducción general a `400` para JSON inválido, errores XML o tipos de cuerpo incorrectos; sin tratamiento específico siguen el manejo general de excepciones. Las políticas de rutas y el manejador de la aplicación pueden modificar estas respuestas.
 
 Para campos obligatorios, tipos y reglas, utiliza [schemas de entrada](/es/validation/controllers-and-http). Para elegir la forma de responder, continúa con [respuestas HTTP](/es/http/responses).

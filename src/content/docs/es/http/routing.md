@@ -14,7 +14,7 @@ En `bootstrap/app.py`, los argumentos `api` y `web` de `app.withRouting(...)` id
 | Contexto | Comportamiento automático | Uso habitual |
 | --- | --- | --- |
 | WEB, con estado | Inicia la sesión, aplica CSRF y resuelve la identidad de sesión, en ese orden. | Navegación y formularios que necesitan continuidad entre peticiones mediante una cookie de sesión. |
-| API, sin estado de sesión automático | Resuelve la identidad mediante un token Bearer; no incorpora las capas automáticas de sesión ni CSRF. | Clientes que envían las credenciales necesarias en cada petición. |
+| API, sin estado de sesión automático | Resuelve la identidad Bearer mediante `auth.api_guard` o el guard `token` o `jwt` de la ruta, sin las capas automáticas de sesión ni CSRF. | Clientes que envían las credenciales necesarias en cada petición. |
 
 Separarlos evita cargar el tratamiento de sesión de navegador en endpoints que no lo necesitan y permite conservarlo en formularios y páginas que sí dependen de él. Sin estado no significa que una API no pueda guardar datos en una base de datos: describe su tratamiento HTTP de sesión.
 
@@ -39,7 +39,7 @@ flowchart TD
     end
     L --> R["Resolver ruta y crear Request"]
     subgraph api["Contexto API"]
-        T["ResolveTokenIdentityMiddleware"]
+        T["Identidad bearer: token o JWT"]
     end
     R --> T
     T --> E["Middleware explícitos: aplicación, grupos y ruta"]
@@ -48,7 +48,7 @@ flowchart TD
     U --> O["CORSMiddleware.after y envío"]
 ```
 
-API resuelve la identidad mediante un token Bearer y permite invitados; no inicia una sesión ni añade la comprobación CSRF de WEB. Los controles compartidos de seguridad, CORS y rate limit también se aplican a API según su configuración.
+API selecciona `ResolveTokenIdentityMiddleware` o `ResolveJwtIdentityMiddleware` mediante su guard y permite invitados. Los controles compartidos de seguridad, CORS y rate limit se aplican según su configuración. JWT es opcional y requiere su extra y ajustes antes de utilizarlo.
 
 ### Capas automáticas de WEB
 
@@ -97,10 +97,17 @@ from orionis.support.facades import Route
 Este ejemplo completo puede colocarse en el archivo registrado como API:
 
 ```python
-from orionis.http import response
+from orionis.http import JSONResponse, response
 from orionis.support.facades import Route
 
-async def list_products():
+async def list_products() -> JSONResponse:
+    """Return the example product collection.
+
+    Returns
+    -------
+    JSONResponse
+        Response containing the product collection.
+    """
     return response.json({"products": []})
 
 Route.get("/products", list_products).name("products.index")
@@ -108,11 +115,11 @@ Route.get("/products", list_products).name("products.index")
 
 `GET /products` devuelve `{"products": []}`. La declaración registra el manejador; la función se ejecuta al recibir una petición que coincide.
 
-Los métodos HTTP reciben `path` y `action`. Una acción puede ser una función Python síncrona o asíncrona, una clase con `__call__` o una pareja `[ProductController, "show"]` que referencia un controlador importado. Conserva las funciones y clases en módulos importables. Si omites `action`, completa la ruta con `.action(ProductController, "show")` antes de exportar o compilar las rutas. La implementación de controladores se explica en [Controladores](/es/http/controllers).
+Los métodos HTTP reciben `path` y `action`. Una acción puede ser una función Python síncrona o asíncrona, una clase con `__call__` o una pareja `[ProductController, "show"]` que referencia un controlador importado. Conserva las funciones y clases en módulos importables. El parser acepta funciones Python distintas de lambdas, clases invocables concretas y listas o tuplas de dos elementos con clase y método. Rechaza instancias invocables, métodos ligados, builtins y manejadores definidos dentro de funciones. Si omites `action`, completa la ruta con `.action(ProductController, "show")` antes de exportar o compilar las rutas. La implementación de controladores se explica en [Controladores](/es/http/controllers).
 
 ### Rutas a métodos de un controlador
 
-Los ejemplos con funciones y controladores son alternativas: registra una sola acción por combinación de método HTTP y path. Si pruebas la siguiente variante, sustituye las declaraciones equivalentes que ya tengas.
+Los ejemplos con funciones y controladores son alternativas para el mismo método/path de muestra. Elige una al integrar la acción o utiliza otra ruta y nombre libres; conserva las rutas ajenas de la aplicación y sus políticas.
 
 Guarda este controlador en `app/http/controllers/product_controller.py`:
 
@@ -121,10 +128,31 @@ from orionis.http import JSONResponse, response
 from orionis.http.base import BaseController
 
 class ProductController(BaseController):
+    """Handle product read endpoints."""
+
     async def index(self) -> JSONResponse:
+        """Return the example product collection.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the collection.
+        """
         return response.json({"products": []})
 
     async def show(self, product_id: int) -> JSONResponse:
+        """Return the requested product identifier.
+
+        Parameters
+        ----------
+        product_id : int
+            Identifier converted from the route path.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the identifier.
+        """
         return response.json({"id": product_id})
 ```
 
@@ -151,7 +179,21 @@ from orionis.http import JSONResponse, response
 from orionis.http.base import BaseController
 
 class ShowProductController(BaseController):
+    """Handle a single product read operation."""
+
     async def __call__(self, product_id: int) -> JSONResponse:
+        """Return the requested product identifier.
+
+        Parameters
+        ----------
+        product_id : int
+            Identifier converted from the route path.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the identifier.
+        """
         return response.json({"id": product_id})
 ```
 
@@ -215,10 +257,22 @@ Escribe los parámetros como `{nombre:tipo}`. Sólo estos cuatro tipos están re
 El placeholder determina la conversión. Una anotación en el manejador no cambia por sí sola el patrón de una ruta.
 
 ```python
-from orionis.http import response
+from orionis.http import JSONResponse, response
 from orionis.support.facades import Route
 
-async def show_product(product_id: int):
+async def show_product(product_id: int) -> JSONResponse:
+    """Return the product selected by the route.
+
+    Parameters
+    ----------
+    product_id : int
+        Identifier converted from the URL.
+
+    Returns
+    -------
+    JSONResponse
+        Response containing the identifier.
+    """
     return response.json({"id": product_id})
 
 Route.get("/products/{product_id:int}", show_product)
@@ -277,6 +331,7 @@ Estas opciones de `group()` se pasan por nombre:
 | `middleware` | `MiddlewareInput \| None` | `None` | Incorporar clases de middleware antes de las de los grupos interiores y las rutas. |
 | `without_middleware` | `MiddlewareInput \| None` | `None` | Excluir clases del conjunto final de middleware explícitos. Las exclusiones se acumulan. |
 | `routes` | `Sequence[FluentRoute \| RouteGroup] \| None` | `None` en la firma | Miembros del grupo. Debes proporcionar una secuencia no vacía de rutas o grupos; omitirla o enviar `[]` produce un error. |
+| `public` | `bool \| None` | `None` | Transmitir un perfil público o normal a los descendientes que no tengan una elección explícita. |
 
 Para `routes` utiliza una lista o tupla de resultados de `Route.get(...)`, otros métodos HTTP o `Route.group(...)`. No acepta generadores, sets, strings ni funciones que declaren rutas. No reutilices una misma instancia de ruta en distintas ramas esperando obtener copias: los grupos modifican esa ruta, y repetir un miembro dentro del grupo se rechaza.
 
@@ -285,6 +340,55 @@ Para `routes` utiliza una lista o tupla de resultados de `Route.get(...)`, otros
 ### Herencia de middleware
 
 El orden de middleware explícitos es: **aplicación → grupo exterior → grupo interior → ruta**. El compilador elimina duplicados y aplica las exclusiones por clase exacta; una exclusión de un padre también afecta a sus descendientes. Estas exclusiones no eliminan las capas internas de sesión, CSRF o identidad.
+
+### Perfiles de ruta pública
+
+Utiliza `.public()` para un endpoint HTTP que funcione sin las capas automáticas de sesión, CSRF e identidad. Este perfil conserva las políticas aplicables del kernel y todos los middleware configurados expresamente. Elígelo para endpoints con credenciales independientes o que no requieren identidad. Los endpoints autenticados mediante cookies necesitan su contexto web de sesión y CSRF.
+
+La opción de grupo `public=True` transmite esta elección a los descendientes. Una declaración explícita `.public(enabled=False)` en una ruta restaura su contexto web o API habitual. La elección expresa de un grupo interior prevalece sobre la de sus ancestros. Este ejemplo reutiliza `ProductController` de la sección anterior en un archivo de rutas API.
+
+```python
+from app.http.controllers.product_controller import ProductController
+from orionis.support.facades import Route
+
+Route.group(
+    prefix="/catalog",
+    public=True,
+    routes=[
+        Route.get("/products", [ProductController, "index"]),
+        Route.get("/account", [ProductController, "index"]).public(enabled=False),
+    ],
+)
+```
+
+`/catalog/products` omite la resolución automática de identidad. `/catalog/account` conserva el resolutor API, que sigue permitiendo invitados hasta que un middleware exige credenciales. Una ruta pública con middleware de autenticación explícito puede rechazar la petición.
+
+### Seleccionar el guard bearer de API
+
+Las rutas API normales heredan `auth.api_guard`, inicialmente `token`. `.authGuard("token")` o `.authGuard("jwt")` selecciona el resolutor de una ruta API concreta. Añade el middleware de autenticación correspondiente cuando se requiera una identidad.
+
+El siguiente ejemplo requiere habilitar y configurar JWT previamente, incluido el extra opcional `orionis[jwt]` y los ajustes de firma. Colócalo en un archivo API registrado.
+
+```python
+from app.http.controllers.product_controller import ProductController
+from orionis.auth.middleware import AuthenticateJwtMiddleware, AuthenticateTokenMiddleware
+from orionis.support.facades import Route
+
+Route.get("/private/products", [ProductController, "index"]).authGuard("token").middleware(
+    AuthenticateTokenMiddleware,
+)
+Route.get("/jwt/products", [ProductController, "index"]).authGuard("jwt").middleware(
+    AuthenticateJwtMiddleware,
+)
+```
+
+El guard seleccionado se aplica a rutas HTTP API no públicas. Mantén su middleware explícito de identidad coherente con esa selección. El kernel HTTP valida la configuración durante el arranque y rechaza un pipeline JWT requerido cuando `auth.jwt.enabled` es falso. Revisa la [configuración de autenticación](/es/authentication/configuration-and-guards) antes de habilitar estas rutas.
+
+### Otros helpers de registro
+
+`Route.view(path, template)` declara una ruta GET que renderiza una plantilla mediante el motor de vistas. `Route.auth(...)` registra las rutas web de autenticación integradas y acepta controladores propios de inicio de sesión, registro y recuperación de contraseña. Llama una vez al helper de autenticación desde un archivo web registrado. Consulta [Vistas](/es/views) y [Autenticación](/es/authentication).
+
+`Route.websocket(...)` y `Route.hub(...)` utilizan su propia tabla de despacho y middleware de conexión. Sus firmas y ciclo de vida se explican en [WebSockets](/es/realtime/websocket) y [Realtime](/es/realtime).
 
 ## Fallback para rutas ausentes
 
@@ -295,6 +399,13 @@ from orionis.http import Response, response
 from orionis.support.facades import Route
 
 async def not_found() -> Response:
+    """Return the API's missing-endpoint response.
+
+    Returns
+    -------
+    Response
+        JSON response with HTTP status 404.
+    """
     return response.json({"message": "Endpoint not found"}, status_code=404)
 
 Route.fallback(not_found)
@@ -310,19 +421,13 @@ El fallback no es un manejador general de excepciones y no resuelve un método i
 
 ## Consultar las rutas registradas
 
-Desde la raíz del proyecto y con su entorno Python activo, puedes utilizar cualquiera de estas dos alternativas:
+Desde la raíz de la aplicación, inspecciona las rutas registradas con el CLI del proyecto.
 
 ```bash
-python -B reactor route:list
+uv run orionis route:list
 ```
 
-O el comando directo del framework instalado en ese entorno:
-
-```bash
-orionis route:list
-```
-
-Ambos muestran las rutas HTTP y WebSocket registradas, ordenadas por URI, y su total. La columna `Method` contiene un verbo HTTP o `WEBSOCKET`. Las demás columnas son `URI`, `Name`, `Action` y `Middleware`. Utilízala para comprobar los prefijos, parámetros, acciones y middleware heredados de los grupos.
+La tabla muestra las declaraciones HTTP y WebSocket ordenadas por URI y su total. Incluye las columnas `Method`, `URI`, `Name`, `Action` y `Middleware`. Comprueba prefijos, parámetros convertidos, manejadores y middleware heredados. Para otras opciones del CLI, utiliza `uv run orionis route:list --help`.
 
 :::note
 La columna `Middleware` muestra los middleware explícitos de aplicación, grupos y rutas. Las capas automáticas de API y WEB representadas en los gráficos no aparecen en esa columna.
@@ -337,3 +442,5 @@ Las rutas estáticas se consultan antes que las dinámicas. Las dinámicas se or
 Los duplicados del mismo método/path, los patrones dinámicos estructuralmente equivalentes y los nombres de ruta incompatibles producen errores de compilación. Un grupo no aporta prioridad numérica ni cambia el contexto API/WEB de sus miembros.
 
 Al añadir o cambiar declaraciones, reinicia el proceso y comprueba la invalidación de la caché si la aplicación utiliza rutas compiladas. Consulta [Directorios y caché de arranque](/es/application/paths-and-caching).
+
+Las declaraciones normalizan espacios exteriores, barras repetidas y la barra final. Los paths entrantes reciben normalización de la barra inicial y final. Mantén consistentes las mayúsculas de las URLs literales. Las rutas GET incluidas `/favicon.ico`, `/robots.txt` y `/sitemap.xml` pueden sustituirse mediante registros explícitos en esos mismos paths.

@@ -15,27 +15,21 @@ Crea `routes/websocket.py` con `from orionis.support.facades import Route` si to
 
 ```python
 app.withRouting(
-    api="routes/api.py",
-    web="routes/web.py",
     websocket="routes/websocket.py",
     health="/up",
 )
 ```
 
-El ejemplo presupone que esos archivos API y WEB existen. Conserva también los argumentos `ai`, `console` y los demás archivos que ya utilice tu aplicación: modifica su llamada actual. Registra la configuración antes de `app.create()`.
+El fragmento muestra el registro WebSocket. Conserva los demás argumentos que ya tenga habilitados tu aplicación al editar su llamada existente. Registra la configuración antes de `app.create()`.
 
 El registro del archivo no añade un prefijo a las URLs. Debes escribir `/ws` si quieres utilizarlo. Las rutas HTTP y WebSocket se resuelven por separado; un `Route.get("/ws/chat", ...)` no sustituye a `Route.websocket("/ws/chat", ...)`.
 
 ### Generar un socket con el CLI
 
-Desde la raíz del proyecto, ejecuta una de estas alternativas:
+Reutiliza la clase socket de la aplicación cuando posea este comportamiento. Si necesitas una clase nueva y el destino está libre, el generador siguiente es opcional; omítelo para un componente existente.
 
 ```bash
-python -B reactor make:realtime-socket chat
-```
-
-```bash
-orionis make:realtime-socket chat
+uv run orionis make:realtime-socket chat
 ```
 
 `name` es el único argumento y es obligatorio: aquí vale `chat`. Con las rutas predeterminadas, el generador crea `app/realtime/sockets/chat_socket.py` con la clase `ChatSocket` y este contenido:
@@ -73,7 +67,7 @@ class ChatSocket:
 
 Es una clase invocable: `__call__` recibe el `WebSocket` inyectado, acepta la conexión y devuelve cada mensaje de texto al mismo cliente. Captura la desconexión y cierra en `finally`; los demás errores se propagan. No necesita heredar de `BaseController` ni devuelve una respuesta HTTP.
 
-El generador crea los directorios que falten y conserva los archivos existentes: si el destino ya existe, informa un error sin sobrescribirlo. No dispone de `--force` ni otros flags propios; consulta `python -B reactor make:realtime-socket --help` o `orionis make:realtime-socket --help`. Los [nombres y subdirectorios de los generadores](/es/realtime/routing-and-lifecycle) se explican en el capítulo compartido.
+El generador crea los directorios que falten y conserva los archivos existentes: si el destino ya existe, informa un error sin sobrescribirlo. No dispone de `--force` ni otros flags propios; consulta `uv run orionis make:realtime-socket --help`. Los [nombres y subdirectorios de los generadores](/es/realtime/routing-and-lifecycle) se explican en el capítulo compartido.
 
 ### Asociar el socket a una ruta
 
@@ -88,15 +82,8 @@ Route.websocket("/ws/chat", ChatSocket)
 
 `chat` es el nombre del componente generado; este eco no incorpora salas, historial ni difusión a otros clientes. El [chat con salas](/es/realtime/chat) construye esas operaciones mediante un hub.
 
-Ejecuta desde la raíz del proyecto una de estas alternativas:
+Utiliza el endpoint WebSocket publicado por la aplicación existente tras su recarga habitual. El código de navegador siguiente se ejecuta desde una página de la aplicación y deriva allí su origen; no inicies otro servidor para utilizarlo.
 
-```bash
-orionis serve
-```
-
-```bash
-python -B reactor serve
-```
 
 Abre una página servida por esa aplicación y ejecuta en la consola de su navegador:
 
@@ -169,15 +156,47 @@ from time import perf_counter
 
 
 class MessageFormatter:
+    """Format text received by the connection."""
+
     def format(self, room: str, text: str) -> str:
+        """Format the values for the client.
+
+        Parameters
+        ----------
+        room : str
+            Room name converted from the route parameter.
+        text : str
+            Text payload received from the client.
+
+        Returns
+        -------
+        str
+            Formatted text ready for the client.
+        """
         return f"[{room}] {text.strip()}"
 
 
 class ConnectionTimer:
+    """Measure one connection's elapsed time."""
+
     def __init__(self) -> None:
+        """Initialize the injected services or connection timer.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         self._started = perf_counter()
 
     def elapsedMs(self) -> float:
+        """Return the elapsed connection time.
+
+        Returns
+        -------
+        float
+            Elapsed time in milliseconds.
+        """
         return round((perf_counter() - self._started) * 1000, 2)
 ```
 
@@ -189,7 +208,21 @@ from orionis.http import WebSocket, WebSocketDisconnected
 
 
 class DependencySocketController:
+    """Handle a socket with injected services."""
+
     def __init__(self, formatter: MessageFormatter) -> None:
+        """Initialize the injected services or connection timer.
+
+        Parameters
+        ----------
+        formatter : MessageFormatter
+            Formatter supplied by the container.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         self._formatter = formatter
 
     async def __call__(
@@ -198,6 +231,22 @@ class DependencySocketController:
         room: str,
         timer: ConnectionTimer,
     ) -> None:
+        """Handle the connection or prepare its response stream.
+
+        Parameters
+        ----------
+        socket : WebSocket
+            Active connection supplied by the WebSocket kernel.
+        room : str
+            Room name converted from the route parameter.
+        timer : ConnectionTimer
+            Timer supplied by the container.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         await socket.accept()
         try:
             while True:
@@ -254,6 +303,20 @@ from orionis.http import WebSocket
 
 
 async def dependency_status(socket: WebSocket, timer: ConnectionTimer) -> None:
+    """Send the injected timer value and close the connection.
+
+    Parameters
+    ----------
+    socket : WebSocket
+        Active connection supplied by the WebSocket kernel.
+    timer : ConnectionTimer
+        Timer supplied by the container.
+
+    Returns
+    -------
+    None
+        Complete the connection operation without a return value.
+    """
     await socket.accept()
     try:
         await socket.sendJson({"elapsed_ms": timer.elapsedMs()})
@@ -283,6 +346,8 @@ from orionis.schemas.fields import Field
 
 
 class SocketMessage(Schema):
+    """Describe the accepted message fields."""
+
     text: Field[str, MinLength(1), MaxLength(500)]
 ```
 
@@ -299,7 +364,23 @@ from orionis.schemas.validator import Schema as Validator
 
 
 class MessageSocketController(BaseController):
+    """Validate and acknowledge incoming JSON messages."""
+
     async def __call__(self, socket: WebSocket, room: str) -> None:
+        """Handle the connection or prepare its response stream.
+
+        Parameters
+        ----------
+        socket : WebSocket
+            Active connection supplied by the WebSocket kernel.
+        room : str
+            Room name converted from the route parameter.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         await socket.accept()
         try:
             await socket.sendJson({"event": "ready", "room": room})
@@ -440,7 +521,7 @@ from orionis.support.facades import Route
 Route.view("/socket-demo", "socket-demo")
 ```
 
-Con el servidor iniciado, abre `http://localhost:8000/socket-demo`, o la dirección y puerto indicados en tu consola. El navegador carga la interfaz por HTTP y abre por separado la conexión `/ws/rooms/general`.
+En el origen actual de la aplicación, abre `/socket-demo` con el prefijo de despliegue correspondiente. El servicio HTTP existente entrega la página y su cliente abre por separado el endpoint WebSocket `/ws/rooms/general`.
 
 Un mensaje vacío enviado por otro cliente produce `validation_error`; JSON incompleto produce `invalid_json`. El controlador conserva la conexión para recibir el siguiente mensaje. El límite del formulario ayuda a la interfaz, mientras que el schema valida los datos realmente recibidos.
 
@@ -470,6 +551,18 @@ from orionis.http import WebSocket, WebSocketDisconnected
 
 
 async def mixed_echo(socket: WebSocket) -> None:
+    """Echo text and binary frames through one receive loop.
+
+    Parameters
+    ----------
+    socket : WebSocket
+        Active connection supplied by the WebSocket kernel.
+
+    Returns
+    -------
+    None
+        Complete the connection operation without a return value.
+    """
     await socket.accept()
     try:
         async for message in socket:
@@ -503,7 +596,21 @@ logger = logging.getLogger(__name__)
 
 
 class ConnectionDurationMiddleware(WebSocketMiddleware):
+    """Record the connection duration during cleanup."""
+
     def __init__(self, timer: ConnectionTimer) -> None:
+        """Initialize the injected services or connection timer.
+
+        Parameters
+        ----------
+        timer : ConnectionTimer
+            Timer supplied by the container.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         self._timer = timer
 
     async def handle(
@@ -511,13 +618,27 @@ class ConnectionDurationMiddleware(WebSocketMiddleware):
         socket: WebSocket,
         call_next: WebSocketNext,
     ) -> None:
+        """Process the connection through the next middleware.
+
+        Parameters
+        ----------
+        socket : WebSocket
+            Active connection supplied by the WebSocket kernel.
+        call_next : WebSocketNext
+            No-argument continuation for the remaining connection pipeline.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         try:
             await call_next()
         finally:
             logger.info("WebSocket duration: %s ms", self._timer.elapsedMs())
 ```
 
-Para utilizarlo, sustituye el registro del ejemplo de dependencias por:
+Adjunta el middleware a la declaración WebSocket existente que corresponda, conservando su handler, nombre y demás middleware. El registro completo siguiente ilustra la ruta del ejemplo de dependencias; utiliza esa única declaración en lugar de añadir un método/path duplicado:
 
 ```python
 from app.http.controllers.dependency_socket_controller import DependencySocketController
@@ -539,13 +660,27 @@ from orionis.http import WebSocket, WebSocketMiddleware, WebSocketNext
 
 
 class RoomSocketMiddleware(WebSocketMiddleware):
-    __slots__ = ()
+    """Check the room parameter before accepting a connection."""
 
     async def handle(
         self,
         socket: WebSocket,
         call_next: WebSocketNext,
     ) -> None:
+        """Process the connection through the next middleware.
+
+        Parameters
+        ----------
+        socket : WebSocket
+            Active connection supplied by the WebSocket kernel.
+        call_next : WebSocketNext
+            No-argument continuation for the remaining connection pipeline.
+
+        Returns
+        -------
+        None
+            Complete the connection operation without a return value.
+        """
         room = socket.routeParams()["room"]
         if len(room) > 30:
             await socket.reject(status_code=400)
@@ -555,7 +690,7 @@ class RoomSocketMiddleware(WebSocketMiddleware):
         await call_next()
 ```
 
-Para aplicarlo solo al endpoint existente, sustituye su registro por:
+Para una política específica del endpoint, añade este middleware a la declaración existente del ejemplo, conservando el middleware de aplicación ya adjunto. El fragmento muestra la única declaración resultante:
 
 ```python
 from app.http.controllers.message_socket_controller import MessageSocketController
@@ -623,6 +758,18 @@ from orionis.http import WebSocket
 
 
 async def close_for_policy(socket: WebSocket) -> None:
+    """Close an accepted socket using its supported capabilities.
+
+    Parameters
+    ----------
+    socket : WebSocket
+        Active connection supplied by the WebSocket kernel.
+
+    Returns
+    -------
+    None
+        Complete the connection operation without a return value.
+    """
     if socket.supportsCloseDetails:
         await socket.close(code=1008, reason="Policy violation")
     else:
@@ -645,7 +792,15 @@ Los límites deben ser enteros positivos. El tamaño de los mensajes de texto se
 
 El kernel admite un handshake sin `Origin`, uno de mismo origen o uno incluido en `allow_origins`; `"*"` admite cualquier origen. La comparación WebSocket convierte los orígenes a minúsculas y elimina la barra final. El mismo origen continúa permitido aunque añadas otros a la lista. Esta comprobación no utiliza `CORS_ALLOW_ORIGIN_REGEX`.
 
-Para un frontend en `http://localhost:5173`, puedes configurar explícitamente la entidad en el campo `websocket` de tu configuración HTTP:
+Para un frontend en `http://localhost:5173`, la configuración oficial lee los límites y los orígenes adicionales del navegador desde `.env`.
+
+```dotenv
+WEBSOCKET_MAX_CONNECTIONS=128
+WEBSOCKET_MAX_MESSAGE_SIZE=1048576
+CORS_ALLOW_ORIGINS="list:['http://localhost:5173']"
+```
+
+Reinicia la aplicación y actualiza su configuración compilada cuando corresponda. `CORS_ALLOW_ORIGINS` se comparte con CORS HTTP y MCP, por lo que debes elegir los orígenes admitidos para todos los servicios habilitados. Una construcción explícita en el campo `websocket` de la configuración HTTP también puede sobrescribir esos predeterminados.
 
 ```python
 from orionis.foundation.config.http import HTTPWebSocket
@@ -668,13 +823,13 @@ El valor de `socket_settings` debe ser el que reciba `BootstrapHTTP.websocket`, 
 | Código/razón de cierre personalizado | Código admitido; envío de razón desde ASGI HTTP `2.3`. | Solo cierre normal sin razón; usa `close()`. |
 | Detalles del cierre del cliente | Conserva los que entregue el servidor. | El adaptador informa `1006` cuando no dispone de esos detalles. |
 
-Puedes seleccionar la interfaz de desarrollo con `orionis serve --interface asgi` o `python -B reactor serve --interface asgi`; utiliza `rsgi` para la otra alternativa. Comprueba las capacidades del servidor si dependes de opciones concretas del handshake.
+Puedes seleccionar la interfaz de desarrollo con `uv run orionis serve --interface asgi`; utiliza `rsgi` para la otra alternativa. Las versiones `2.1` y `2.3` anteriores identifican la subespecificación HTTP/WebSocket de ASGI. Comprueba las capacidades anunciadas por el servidor para las opciones de handshake elegidas. [Especificación HTTP y WebSocket de ASGI](https://asgi.readthedocs.io/en/latest/specs/www.html).
 
 ## Errores y finalización
 
 Una desconexión puede observarse al recibir o al enviar; maneja `WebSocketDisconnected` y libera tus recursos en `finally`. Cancela y espera las tareas que cree tu manejador: no dejes tareas leyendo una conexión que ya terminó.
 
-Un error no controlado registra `WebSocket handler failed`, intenta cerrar una conexión aceptada con `1011` si se admite o con cierre normal en RSGI, y se propaga. Este flujo no genera la página HTML de [excepciones HTTP](/es/http/exceptions) ni convierte cualquier excepción en un evento JSON; define tus errores de aplicación como en el ejemplo.
+Un error no controlado se envía al runtime central de fallos, con `WebSocket handler failed` como registro de respaldo. El kernel intenta cerrar una conexión aceptada con `1011` si se admite o con cierre normal en RSGI, y propaga el fallo. Este flujo no genera la página HTML de [excepciones HTTP](/es/http/exceptions) ni convierte cualquier excepción en un evento JSON; define tus errores de aplicación como en el ejemplo.
 
 Durante el apagado, el kernel cancela las tareas de conexiones activas y espera su limpieza durante un máximo de cinco segundos. Conserva la cancelación cooperativa: no interceptes `asyncio.CancelledError` para continuar el bucle.
 

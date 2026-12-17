@@ -11,19 +11,19 @@ Sus usos habituales incluyen autenticación y autorización, condiciones de acce
 
 ## Crear un middleware con el CLI
 
-Ejecuta una de estas alternativas desde la raíz del proyecto, con su entorno Python activo:
+Integra la clase de middleware en el pipeline HTTP existente de tu aplicación. Si necesitas una clase nueva y su ruta de destino está libre, el generador es opcional; una clase existente solo necesita el comportamiento y registro correspondientes.
 
 ```bash
-orionis make:http-middleware global
+uv run orionis make:http-middleware global
 ```
 
-O mediante el archivo local `reactor`:
+El lanzador local `reactor` proporciona compatibilidad y delega en el mismo CLI.
 
 ```bash
-python -B reactor make:http-middleware global
+uv run python reactor make:http-middleware global
 ```
 
-Ambos generan `app/http/middleware/global_middleware.py` con la clase `GlobalMiddleware`. Son alternativas para crear el mismo archivo.
+Esto genera `app/http/middleware/global_middleware.py` con `GlobalMiddleware`. Algunos esqueletos ya lo incluyen. Utiliza **`uv run orionis ...`** para los comandos de aplicación.
 
 El único argumento del comando es `name`: un texto posicional obligatorio, sin valor predeterminado. No hay opciones propias del generador; `-h` o `--help` muestran la ayuda.
 
@@ -43,15 +43,14 @@ Escribir `GlobalMiddleware` como argumento produce `globalmiddleware.py`: el gen
 
 ## Estructura de un middleware
 
-La plantilla genera los imports públicos, una clase derivada de `BaseMiddleware` y un `handle()` que delega la petición. Este esqueleto conserva ese comportamiento y añade manualmente `__slots__ = ()`:
+La plantilla genera los imports públicos, una clase derivada de `BaseMiddleware` y un `handle()` que delega la petición. Este ejemplo conserva la delegación de la plantilla.
 
 ```python
 from orionis.http import BaseMiddleware, NextCallable, Request, Response
 
 
 class GlobalMiddleware(BaseMiddleware):
-
-    __slots__ = ()
+    """Delegate incoming HTTP requests."""
 
     async def handle(
         self,
@@ -73,12 +72,10 @@ class GlobalMiddleware(BaseMiddleware):
         Response
             Response returned by the next middleware or route handler.
         """
-        # Forward the request through the middleware chain.
         return await call_next()
 ```
 
 - **`BaseMiddleware`** define la base HTTP. Debes implementar `handle()`; su implementación base lanza `NotImplementedError`.
-- **`__slots__ = ()`** declara que la clase no añade atributos de instancia. En esta jerarquía evita un diccionario dinámico de atributos en esa subclase. Es opcional y no aparece en la plantilla generada; tampoco proporciona aislamiento entre peticiones.
 - **`async def handle()`** recibe la petición y su continuación, procesa la capa y devuelve una `Response`.
 - **`request`** es la misma instancia de `Request` que reciben las capas siguientes. Puedes compartir datos de esa petición mediante `request.state`.
 - **`NextCallable`** representa `Callable[[], Awaitable[Response]]`: se llama sin argumentos y su resultado debe esperarse.
@@ -92,9 +89,9 @@ Este middleware delega sin modificar la petición ni la respuesta. No transmite 
 Para preparar los ejemplos siguientes, genera sus archivos:
 
 ```bash
-orionis make:http-middleware client_context
-orionis make:http-middleware response_header
-orionis make:http-middleware timing
+uv run orionis make:http-middleware client_context
+uv run orionis make:http-middleware response_header
+uv run orionis make:http-middleware timing
 ```
 
 En `app/http/middleware/client_context_middleware.py`, exige una cabecera antes de continuar:
@@ -104,13 +101,27 @@ from orionis.http import BaseMiddleware, NextCallable, Request, Response, respon
 
 
 class ClientContextMiddleware(BaseMiddleware):
-    __slots__ = ()
+    """Require a client identifier before dispatch."""
 
     async def handle(
         self,
         request: Request,
         call_next: NextCallable,
     ) -> Response:
+        """Process the request and return the downstream or early response.
+
+        Parameters
+        ----------
+        request : Request
+            Incoming HTTP request.
+        call_next : NextCallable
+            No-argument asynchronous continuation.
+
+        Returns
+        -------
+        Response
+            Response returned to the preceding layer.
+        """
         client_id = request.headers.get("X-Client-Id")
         if not client_id:
             return response.json(
@@ -135,13 +146,27 @@ from orionis.http import BaseMiddleware, NextCallable, Request, Response
 
 
 class ResponseHeaderMiddleware(BaseMiddleware):
-    __slots__ = ()
+    """Add an application header to responses."""
 
     async def handle(
         self,
         request: Request,
         call_next: NextCallable,
     ) -> Response:
+        """Process the request and return the downstream or early response.
+
+        Parameters
+        ----------
+        request : Request
+            Incoming HTTP request.
+        call_next : NextCallable
+            No-argument asynchronous continuation.
+
+        Returns
+        -------
+        Response
+            Response returned to the preceding layer.
+        """
         response = await call_next()
         response.setHeader("X-Application", "Orionis")
         return response
@@ -161,13 +186,27 @@ from orionis.http import BaseMiddleware, NextCallable, Request, Response
 
 
 class TimingMiddleware(BaseMiddleware):
-    __slots__ = ()
+    """Measure downstream request processing."""
 
     async def handle(
         self,
         request: Request,
         call_next: NextCallable,
     ) -> Response:
+        """Process the request and return the downstream or early response.
+
+        Parameters
+        ----------
+        request : Request
+            Incoming HTTP request.
+        call_next : NextCallable
+            No-argument asynchronous continuation.
+
+        Returns
+        -------
+        Response
+            Response returned to the preceding layer.
+        """
         started_at = perf_counter()
         response = await call_next()
         elapsed_ms = (perf_counter() - started_at) * 1000
@@ -177,7 +216,7 @@ class TimingMiddleware(BaseMiddleware):
 
 El inicio del reloj ocurre antes de continuar; el cálculo y el encabezado se añaden al regresar. Así, el middleware envuelve la ejecución del siguiente componente. El valor incluye el trabajo de las capas posteriores y del manejador, hasta que devuelven su respuesta.
 
-`started_at` es una variable local. El kernel puede reutilizar una instancia de middleware entre peticiones: conserva los datos de cada petición en variables locales o en `request.state`, incluso si utilizas `__slots__`.
+`started_at` es una variable local. El kernel puede reutilizar una instancia de middleware entre peticiones: conserva los datos de cada petición en variables locales o en `request.state`, durante la ejecución concurrente.
 
 ## Inyección de dependencias en middleware
 
@@ -185,7 +224,21 @@ Orionis construye los middleware mediante el contenedor, por lo que puedes recib
 
 ```python
 class DurationFormatter:
+    """Format processing durations."""
+
     def milliseconds(self, seconds: float) -> str:
+        """Format seconds as milliseconds.
+
+        Parameters
+        ----------
+        seconds : float
+            Elapsed duration in seconds.
+
+        Returns
+        -------
+        str
+            Milliseconds rounded to three decimal places.
+        """
         return f"{seconds * 1000:.3f}"
 ```
 
@@ -199,9 +252,21 @@ from orionis.http import BaseMiddleware, NextCallable, Request, Response
 
 
 class TimedResponseMiddleware(BaseMiddleware):
-    __slots__ = ("_formatter",)
+    """Format downstream timing with an injected service."""
 
     def __init__(self, formatter: DurationFormatter) -> None:
+        """Store the shared duration formatter.
+
+        Parameters
+        ----------
+        formatter : DurationFormatter
+            Stateless formatting service.
+
+        Returns
+        -------
+        None
+            Retain the injected dependency.
+        """
         self._formatter = formatter
 
     async def handle(
@@ -209,6 +274,20 @@ class TimedResponseMiddleware(BaseMiddleware):
         request: Request,
         call_next: NextCallable,
     ) -> Response:
+        """Process the request and return the downstream or early response.
+
+        Parameters
+        ----------
+        request : Request
+            Incoming HTTP request.
+        call_next : NextCallable
+            No-argument asynchronous continuation.
+
+        Returns
+        -------
+        Response
+            Response returned to the preceding layer.
+        """
         started_at = perf_counter()
         response = await call_next()
         response.setHeader(
@@ -227,6 +306,13 @@ from orionis.support.facades import Route
 
 
 async def timed_status() -> JSONResponse:
+    """Return the sample route data.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload for this route.
+    """
     return response.json({"status": "ok"})
 
 
@@ -241,7 +327,7 @@ Las instancias se preparan durante el arranque y se reutilizan. Sus dependencias
 
 ## Registrar middleware globales
 
-En `bootstrap/app.py`, utiliza la instancia `app` del bootstrap y añade el registro antes de `app.create()`:
+Para middleware que realmente sea global, amplía el registro existente antes del próximo startup de la aplicación; conserva los demás middleware y ajustes del bootstrap. El comportamiento particular de una ruta puede permanecer en ella. El fragmento referencia la instancia `app` existente:
 
 ```python
 from app.http.middleware.global_middleware import GlobalMiddleware
@@ -267,12 +353,12 @@ Si cambias el registro en una aplicación con configuración compilada, revisa l
 
 ## CORS HTTP
 
-CORS HTTP permite cualquier origen de forma predeterminada. Si la aplicación también carga la configuración MCP de la plantilla, ambas secciones leen la misma variable de entorno. Indica un origen explícito que ambas acepten, por ejemplo:
+La configuración CORS HTTP utiliza estos valores por defecto:
 
 ```dotenv
-CORS_ALLOW_ORIGINS=["https://app.example.com"]
-CORS_ALLOW_METHODS=["*"]
-CORS_ALLOW_HEADERS=["*"]
+CORS_ALLOW_ORIGINS="list:['*']"
+CORS_ALLOW_METHODS="list:['*']"
+CORS_ALLOW_HEADERS="list:['*']"
 ```
 
 Corresponden a `allow_origins`, `allow_methods` y `allow_headers` de `Cors`. El comodín de métodos incluye `DELETE`, `GET`, `HEAD`, `OPTIONS`, `PATCH`, `POST`, `PUT` y `QUERY`. Para el comodín de cabeceras, las respuestas preflight reflejan la lista de cabeceras solicitadas cuando está presente.
@@ -286,6 +372,8 @@ from orionis.foundation.config.http import HTTP, Cors
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapHTTP(HTTP):
+    """Configure HTTP policies for the application."""
+
     cors: Cors | dict = field(
         default_factory=lambda: Cors(
             allow_origins=["*"],
@@ -312,6 +400,8 @@ from orionis.foundation.config.http import HTTP, HTTPRateLimit, HTTPSecurity
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapHTTP(HTTP):
+    """Configure HTTP policies for the application."""
+
     security: HTTPSecurity | dict = field(
         default_factory=lambda: HTTPSecurity(
             allowed_hosts=["localhost", "127.0.0.1", "api.example.com"],
@@ -329,11 +419,40 @@ class BootstrapHTTP(HTTP):
 
 Este ejemplo acepta los hosts indicados y limita cada IP de cliente resuelta a 60 peticiones admitidas en una ventana móvil de 60 segundos. Los valores explícitos prevalecen sobre los predeterminados del entorno. Reinicia los workers tras cambiar la configuración y actualiza el [bootstrap compilado](/es/application/paths-and-caching) cuando se utilice.
 
+### Admisión de peticiones y orden de las políticas compartidas
+
+Una política específica de endpoint puede responder antes de la admisión. El kernel reserva después un slot de ejecución local al worker. Si se agota la capacidad, devuelve `503` con `Retry-After: 1` antes de abrir un scope de petición. `HTTP_MAX_CONCURRENT_REQUESTS` tiene `128` como predeterminado.
+
+Dentro de un scope admitido, el orden habitual es el siguiente.
+
+1. Resolver la IP del cliente y el esquema mediante proxies de confianza.
+2. Comprobar mantenimiento, con exenciones para la ruta de salud y los assets de páginas del framework.
+3. Validar encabezados y Host.
+4. Procesar preflight CORS o assets del framework.
+5. Comprobar el framing declarado y el tamaño del cuerpo.
+6. Aplicar el límite por IP, cuando está habilitado.
+7. Resolver la ruta y crear `Request`.
+8. Ejecutar las capas de contexto web o API y después los middleware de aplicación, grupo y ruta.
+
+Las respuestas anticipadas finalizan el resto del pipeline. Los errores de framing de `Content-Length` reciben `400`; un cuerpo declarado demasiado grande recibe `413`. Los lectores aplican además sus límites de entrada y materialización. Consulta [datos y límites de la petición](/es/http/requests).
+
+### Contextos automáticos web y API
+
+| Perfil de ruta | Contexto preparado antes del middleware HTTP registrado |
+| --- | --- |
+| Web | Sesión, CSRF y después identidad de sesión. |
+| API | Identidad bearer mediante `auth.api_guard`, inicialmente `token`, o la selección `.authGuard(...)` de la ruta. |
+| `.public()` | Ejecución directa de la cadena de middleware registrados. |
+
+La resolución de identidad admite invitados. Añade middleware de autenticación y autorización para exigir identidad o permisos. Una ruta pública conserva las políticas compartidas aplicables y sus middleware de aplicación, grupo y ruta. Excluir una clase con `.withOutMiddleware()` afecta a esa cadena registrada.
+
+JWT es opcional y comienza deshabilitado. Después de configurar `auth.jwt.enabled` e instalar el extra `jwt`, selecciona `.authGuard("jwt")` en una ruta API no pública o establece `auth.api_guard="jwt"`. `AuthenticateJwtMiddleware` exige esa identidad. El arranque HTTP rechaza resolutores JWT en rutas web o públicas y guards que entren en conflicto con el pipeline de identidad de la ruta. En una ruta pública, el middleware genérico de identidad utiliza `auth.default` hasta que un resolutor explícito anterior establece otro guard. El arranque HTTP también rechaza una selección JWT implícita en esa cadena. La autenticación se resuelve al entrar la petición, por lo que los streams prolongados necesitan su propia política de expiración o revalidación. Consulta [autenticación](/es/authentication) para configurar sus servicios.
+
 ### Comprobaciones de host y proxy
 
 `security.allowed_hosts` lee `ALLOWED_HOSTS`, inicialmente `[]`. La entidad también añade el hostname no local de `APP_URL` cuando está configurado. Una lista resultante vacía o el literal `"*"` deshabilita la lista de hosts; las comprobaciones de formato de cabeceras y Host duplicado siguen activas. Una entrada `"*.example.com"` admite tanto ese dominio como sus subdominios. Un host rechazado o cabeceras mal formadas producen `400`.
 
-`proxies.trusted_proxies` controla qué pares pueden aportar información de reenvío. Configúralo para la red real del proxy: la IP resuelta también identifica la cuota del limitador. Consulta [proxies inversos de confianza](/es/deployment/reverse-proxies) para su configuración completa.
+`proxies.trusted_proxies` consume `TRUSTED_PROXIES`, inicialmente `["127.0.0.1"]`. Admite direcciones IP y rangos CIDR. La normalización utiliza `X-Forwarded-For` y `X-Forwarded-Proto` cuando el peer inmediato es de confianza. La IP del cliente es el primer salto no confiable al recorrer la cadena de derecha a izquierda. El esquema admitido es `http` o `https`. Configura la red real de proxies y controla esos encabezados en el proxy. La IP resuelta identifica también el bucket del limitador. Consulta [proxies inversos de confianza](/es/deployment/reverse-proxies) para la configuración completa.
 
 ### Límites de peticiones y almacenamiento
 
@@ -367,7 +486,7 @@ Además de las tres listas mostradas arriba, `Cors` acepta:
 | `allow_credentials` | `CORS_ALLOW_CREDENTIALS` | `False` | Emitir la cabecera de credenciales. |
 | `max_age` | `CORS_MAX_AGE` | `600` | Duración del caché preflight en segundos; `None` omite la cabecera. |
 
-Las variables de listas son `CORS_ALLOW_ORIGINS`, `CORS_ALLOW_METHODS` y `CORS_ALLOW_HEADERS`. Un origen no permitido no recibe la cabecera allow-origin; la capa CORS no convierte por sí sola una petición HTTP ordinaria en un error de autorización. La autenticación y autorización de la ruta siguen siendo comprobaciones independientes.
+Las variables de las listas son `CORS_ALLOW_ORIGINS`, `CORS_ALLOW_METHODS` y `CORS_ALLOW_HEADERS`. Un preflight permitido requiere `OPTIONS`, `Origin` y `Access-Control-Request-Method` y recibe `204` con los encabezados de permiso configurados. Otros `OPTIONS` reciben del kernel el inventario de métodos con estado `200` y `Allow`. El navegador comprueba si los métodos y encabezados anunciados permiten su operación. Un origen rechazado recibe la respuesta sin el encabezado allow-origin. La autenticación y autorización de la ruta siguen sus comprobaciones propias.
 
 ### Tokens CSRF para peticiones WEB
 
@@ -391,7 +510,7 @@ Incluye `{% csrf %}` en los formularios HTML, como muestra [sesiones](/es/sessio
 
 ### Monitorizar desconexiones del cliente
 
-`HTTP.monitor_disconnects` usa `False` por defecto y no tiene una variable de entorno incorporada. Configura `True` en HTTP, como en el ejemplo, para monitorizar la desconexión mientras se ejecutan los manejadores HTTP ordinarios y cancelarlos activamente. La aplicación captura el valor durante `create()`. La cancelación del servidor se propaga en ambos modos; SSE también administra su propia detección de desconexión durante el stream. Libera recursos en `finally` y no supongas que desconectar un cliente cancela automáticamente el trabajo ordinario cuando la monitorización está deshabilitada.
+`HTTP.monitor_disconnects` tiene `False` como predeterminado en la entidad del núcleo. La plantilla `config/http.py` consume `HTTP_MONITOR_DISCONNECTS` para ese campo. Actívalo mediante esa configuración para supervisar desconexiones durante los manejadores HTTP ordinarios y cancelarlos de forma proactiva. La aplicación captura el valor durante `create()`. La cancelación del servidor se propaga en ambos modos; SSE también administra su propia detección de desconexión durante el stream. Libera recursos en `finally` y no supongas que desconectar un cliente cancela automáticamente el trabajo ordinario cuando la monitorización está deshabilitada.
 
 ## Asignar middleware a una ruta
 
@@ -400,11 +519,23 @@ En el archivo registrado como API, normalmente `routes/api.py`, importa las clas
 ```python
 from app.http.middleware.client_context_middleware import ClientContextMiddleware
 from app.http.middleware.response_header_middleware import ResponseHeaderMiddleware
-from orionis.http import Request, response
+from orionis.http import JSONResponse, Request, response
 from orionis.support.facades import Route
 
 
-async def client_profile(request: Request):
+async def client_profile(request: Request) -> JSONResponse:
+    """Return the sample route data.
+
+    Parameters
+    ----------
+    request : Request
+        Incoming request with middleware state.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload for this route.
+    """
     return response.json({"client_id": request.state.client_id})
 
 
@@ -425,15 +556,39 @@ Este es un ejemplo alternativo de `routes/api.py`, con dos rutas que comparten l
 ```python
 from app.http.middleware.client_context_middleware import ClientContextMiddleware
 from app.http.middleware.response_header_middleware import ResponseHeaderMiddleware
-from orionis.http import Request, response
+from orionis.http import JSONResponse, Request, response
 from orionis.support.facades import Route
 
 
-async def profile(request: Request):
+async def profile(request: Request) -> JSONResponse:
+    """Return the sample route data.
+
+    Parameters
+    ----------
+    request : Request
+        Incoming request with middleware state.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload for this route.
+    """
     return response.json({"client_id": request.state.client_id})
 
 
-async def orders(request: Request):
+async def orders(request: Request) -> JSONResponse:
+    """Return the sample route data.
+
+    Parameters
+    ----------
+    request : Request
+        Incoming request with middleware state.
+
+    Returns
+    -------
+    JSONResponse
+        JSON payload for this route.
+    """
     return response.json({"client_id": request.state.client_id, "orders": []})
 
 

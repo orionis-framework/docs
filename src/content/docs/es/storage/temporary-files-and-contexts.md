@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Usa el manager de Storage configurado en la aplicación actual. El helper de archivos de trabajo siguiente se consume desde un controlador de la aplicación; el comando nativo del final es una comprobación aislada opcional de publicación y limpieza de streams.
+
 Una operación puede utilizar un temporal interno sin crear un archivo temporal visible para tu aplicación. Storage también permite guardar un archivo de trabajo en una ruta lógica y eliminarlo cuando termines. Son ciclos de vida distintos: cerrar un stream libera su handle, pero no elimina el archivo guardado en el disco.
 
 No existe una API pública `Storage.temporaryFile()`, `tempfile()` ni un contexto temporal sobre `IFile`. `temporaryUrl()` genera una URL de acceso con vencimiento cuando el driver lo admite; no elimina el objeto al vencer. Para un archivo de trabajo utiliza las operaciones reales `file()`, `write()`/`writeStream()`, `open()` y `delete()`.
@@ -61,21 +63,6 @@ flowchart TD
 
 `async with` llama a `close()` al abandonar el bloque, tanto con éxito como con una excepción. En memory/cloud esa salida puede **publicar los bytes ya escritos aunque tu lógica haya fallado**. En local ya se modificó directamente el archivo. El contexto no interpreta la excepción como una orden de rollback.
 
-Este ejemplo permite observar esa diferencia desde un servicio async. Tras la excepción, el archivo contiene `b"partial"`:
-
-```python
-from orionis.support.facades import Storage
-
-
-async def inspect_failed_write() -> bytes:
-    file = Storage.disk("local").file("work/failed-report.bin")
-    try:
-        async with file.open("wb") as stream:
-            await stream.write(b"partial")
-            raise ValueError("Report validation failed")
-    except ValueError:
-        return await file.read()
-```
 
 Cuando administras el stream manualmente, utiliza `try/finally` alrededor de las operaciones. `close()` es idempotente entre cierres, pero una lectura posterior puede volver a abrirlo. No hay un estado público `closed` ni un método público `flush()` para adelantar la publicación cloud.
 
@@ -84,7 +71,15 @@ from orionis.support.facades import Storage
 
 
 async def read_report_signature() -> bytes:
-    stream = Storage.disk("local").file("reports/stock.csv").open("rb")
+    """Read a report prefix and close the manually managed handle.
+
+    Returns
+    -------
+    bytes
+        Up to eight initial bytes.
+    """
+    await Storage.pin()
+    stream = Storage.disk("local").file("docs-stream-demo/reports/stock.csv").open("rb")
     try:
         return await stream.read(8)
     finally:
@@ -95,19 +90,39 @@ async def read_report_signature() -> bytes:
 
 ## Crear un archivo de trabajo y eliminarlo
 
-Este es un helper de tu aplicación, no una función incorporada por el framework. Guárdalo en `app/services/temporary_files.py`. Usa un nombre aleatorio bajo `work/`, un disco local privado y las operaciones públicas de Storage:
+Este es un helper de tu aplicación, no una función incorporada por el framework. Guárdalo en `app/services/temporary_files.py`. Recibe el manager inyectado y usa un nombre aleatorio bajo `docs-stream-demo/work/`, un disco local privado y las operaciones públicas de Storage:
 
 ```python
-from collections.abc import AsyncGenerator, AsyncIterable
+"""Keep an application-owned CSV available only within its context."""
+
+from collections.abc import AsyncIterable, AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import uuid4
-from orionis.storage.contracts.file import IFile
-from orionis.support.facades import Storage
+
+from orionis.storage.contracts import IFile, IStorageManager
 
 
 @asynccontextmanager
-async def temporary_csv(chunks: AsyncIterable[bytes]) -> AsyncGenerator[IFile]:
-    file = Storage.disk("local").file(f"work/export-{uuid4().hex}.csv")
+async def temporary_csv(
+    storage: IStorageManager, chunks: AsyncIterable[bytes],
+) -> AsyncIterator[IFile]:
+    """Write a uniquely named CSV and attempt deletion on context exit.
+
+    Parameters
+    ----------
+    storage : IStorageManager
+        Manager injected into the calling action or service.
+    chunks : AsyncIterable[bytes]
+        Producer containing the complete CSV content.
+
+    Yields
+    ------
+    IFile
+        Working file valid only while the caller's context remains active.
+    """
+    file = storage.disk("local").file(
+        f"docs-stream-demo/work/export-{uuid4().hex}.csv",
+    )
     try:
         await file.writeStream(chunks, visibility="private")
         yield file
@@ -120,53 +135,118 @@ La ruta es relativa al disco; no crea un `Path` fuera de Storage. El `try` inclu
 Puedes consumirlo desde un servicio o controlador:
 
 ```python
+from orionis.storage.contracts import IStorageManager
+from collections.abc import AsyncIterator
 from app.services.temporary_files import temporary_csv
 
 
-async def inspect_temporary_export() -> dict[str, int | str]:
-    async def rows():
+async def inspect_temporary_export(storage: IStorageManager) -> dict[str, int | str]:
+    """Inspect a working export before its context deletes it.
+
+    Parameters
+    ----------
+    storage : IStorageManager
+        Manager injected by the application.
+
+    Returns
+    -------
+    dict[str, int | str]
+        CSV header and working-file byte count.
+    """
+    async def rows() -> AsyncIterator[bytes]:
+        """Yield the synthetic CSV header and row.
+
+        Yields
+        ------
+        bytes
+            One UTF-8 CSV row.
+        """
         yield b"product,quantity\n"
         yield b"keyboard,4\n"
 
-    async with temporary_csv(rows()) as file:
+    async with temporary_csv(storage, rows()) as file:
         async with file.open("rb") as stream:
             header = await stream.read(16)
         return {"header": header.decode("utf-8"), "bytes": await file.size()}
 ```
 
-Con estas filas, el servicio devuelve `{"header": "product,quantity", "bytes": 28}`. Al salir de los contextos anidados, primero se cierra el archivo abierto y después se elimina del disco. Devuelve los datos que necesites mientras el `IFile` siga disponible.
+Al devolver el resultado, primero se cierra el handle y después se elimina el archivo. No devuelvas ese `IFile` para usarlo más tarde: su contexto ya habrá terminado. Este patrón elimina la ruta lógica elegida por tu aplicación; la limpieza del staging corresponde al driver.
 
 ### Mantener el temporal durante una descarga HTTP
 
 `StreamingResponse` consume sus bloques después de que la acción devuelve el objeto de respuesta. Por eso el contexto debe estar **dentro del generador de contenido**, no alrededor de la construcción de la respuesta en el controlador:
 
 ```python
+"""Stream a working CSV while retaining its context until delivery ends."""
+
 from collections.abc import AsyncIterator
 from contextlib import aclosing
+
 from app.services.temporary_files import temporary_csv
 from orionis.http import StreamingResponse
+from orionis.http.base import BaseController
+from orionis.storage.contracts import IStorageManager
 
 
-class CsvExportController:
-    async def download(self) -> StreamingResponse:
+class CsvExportController(BaseController):
+    """Keep the working file alive inside the response's content generator."""
+
+    async def download(self, storage: IStorageManager) -> StreamingResponse:
+        """Return a CSV whose working file is deleted after transmission.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Manager injected by the current application.
+
+        Returns
+        -------
+        StreamingResponse
+            CSV bytes with an attachment filename.
+        """
         async def rows() -> AsyncIterator[bytes]:
+            """Yield two deterministic CSV rows.
+
+            Yields
+            ------
+            bytes
+                UTF-8 header or inventory row.
+            """
             yield b"product,quantity\n"
             yield b"keyboard,4\n"
 
         async def content() -> AsyncIterator[bytes]:
-            async with temporary_csv(rows()) as file:
+            """Own the working file and reader for the duration of delivery.
+
+            Yields
+            ------
+            bytes
+                CSV chunks read before the working file is removed.
+            """
+            async with temporary_csv(storage, rows()) as file:
                 async with aclosing(file.readStream(chunk_size=65536)) as chunks:
                     async for chunk in chunks:
                         yield chunk
 
         return StreamingResponse(
-            content(),
-            media_type="text/csv",
+            content(), media_type="text/csv",
             headers={"Content-Disposition": 'attachment; filename="export.csv"'},
         )
 ```
 
-Guarda el controlador en `app/http/controllers/csv_export_controller.py` y asocia una ruta GET a `download`, como en [streams y uploads](/es/storage/streaming-and-uploads). Los adaptadores HTTP cierran el iterador de la respuesta en su limpieza. Al cerrarse `content()`, sus contextos intentan cerrar la lectura y eliminar el archivo. No elimines el temporal justo después de `return StreamingResponse(...)`, ni abras un handle en un contexto que termine antes de transmitirlo.
+Guarda el controlador en `app/http/controllers/csv_export_controller.py` y añade esta ruta a `routes/api.py`:
+
+```python
+"""Register the temporary CSV response demonstration."""
+
+from app.http.controllers.csv_export_controller import CsvExportController
+from orionis.support.facades import Route
+
+
+Route.get("/api/demo/storage/temporary-csv", [CsvExportController, "download"])
+```
+
+Con el servidor activo, ejecuta `curl http://127.0.0.1:8000/api/demo/storage/temporary-csv`. El cuerpo contiene `product,quantity` y `keyboard,4`, cada uno seguido de un salto de línea. El archivo de trabajo se elimina al terminar la entrega; el directorio puede permanecer. Los adaptadores HTTP cierran el iterador de la respuesta en su limpieza. Al cerrarse `content()`, sus contextos intentan cerrar la lectura y eliminar el archivo. No elimines el temporal justo después de `return StreamingResponse(...)`, ni abras un handle en un contexto que termine antes de transmitirlo.
 
 Para este informe pequeño podrías producir las filas directamente en `StreamingResponse`; el archivo intermedio es útil cuando un consumidor necesita releer, buscar posiciones o comprobar el resultado antes de entregarlo.
 
@@ -192,3 +272,93 @@ El parser limita por separado los bytes recibidos, tamaño de cada parte y memor
 Una vez creado `FormData`, `Request.close()` cierra sus archivos mediante `FormData.close()`. El kernel lo ejecuta en `finally` después de la entrega de respuesta en los flujos ASGI y RSGI. El contexto síncrono `with form:` también los cierra al salir; no lo termines mientras otro consumidor necesite el upload.
 
 El adaptador `Storage.uploaded(source)` referencia el mismo buffer: no prolonga su vida. `store()`, `storeAs()` y `copy()` lo mantienen abierto; `move()` guarda y después lo cierra. Persiste dentro de la petición y pasa a trabajos posteriores la ruta lógica del archivo guardado, no el objeto HTTP. Consulta [Request y payloads](/es/http/requests) y la [referencia del adaptador de uploads](/es/storage/streaming-and-uploads#upload-construction).
+
+## Comprobación opcional: verificar publicación y limpieza de streams
+
+Guarda este comando completo como `app/console/commands/storage_context_demo_command.py` y ejecuta `uv run orionis storage:context-demo`. Usa solo discos local/memoria temporales propios y comprueba publicación tras un error, limpieza del staging fallido y reapertura lazy:
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Verify stream publication and local staging using owned temporary disks."""
+
+import asyncio
+
+from orionis.console.base import BaseCommand
+
+from collections.abc import AsyncIterator
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.storage import Disk, LocalStorageDriver, MemoryStorageDriver
+import contextlib
+
+
+async def broken_chunks() -> AsyncIterator[bytes]:
+    """Yield incomplete content and simulate a producer failure.
+
+    Yields
+    ------
+    bytes
+        Partial content that must not replace the previous staged destination.
+
+    Raises
+    ------
+    ValueError
+        Signal the deliberate producer failure.
+    """
+    yield b"incomplete"
+    message = "Producer failed"
+    raise ValueError(message)
+
+
+class StorageContextDemoCommand(BaseCommand):
+    """Run the isolated resource exercise inside the current application."""
+
+    signature: str = "storage:context-demo"
+    description: str = "Verify owned demonstration resources."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Check context writes, failed staging and lazy handle reopening.
+
+        Returns
+        -------
+        int
+            Assert the persisted bytes and release every owned handle and directory.
+        """
+        with TemporaryDirectory(prefix="orionis-stream-context-") as directory:
+            local = Disk("local-demo", LocalStorageDriver(Path(directory)))
+            memory = Disk("memory-demo", MemoryStorageDriver())
+            for disk in (local, memory):
+                file = await disk.put("example.bin", b"before")
+                try:
+                    async with file.open("wb") as stream:
+                        await stream.write(b"partial")
+                        message = "Application failed"
+                        raise ValueError(message)
+                except ValueError:
+                    pass
+                assert await file.read() == b"partial"
+                print(f"{disk.name()}: context error keeps published bytes")
+            target = await local.put("staged.bin", b"before")
+            with contextlib.suppress(ValueError):
+                await target.writeStream(broken_chunks())
+            assert await target.read() == b"before"
+            assert not await asyncio.to_thread(
+                lambda: list(Path(directory).glob("*.tmp")),
+            )
+            handle = target.open("rb")
+            try:
+                assert await handle.read(2) == b"be"
+                await handle.close()
+                await handle.close()
+                assert await handle.read(2) == b"be"
+            finally:
+                await handle.close()
+            print(
+                "local-demo: producer failure preserves original; closed "
+                "handle can reopen",
+            )
+        return 0
+```

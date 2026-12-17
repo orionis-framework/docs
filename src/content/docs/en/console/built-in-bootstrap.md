@@ -22,8 +22,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Create the effective AI route file (default `routes/ai.py`) and MCP server/tool/resource/prompt directories. Integrate `ai=...` with `withRouting()`; complete servers and their components are not generated automatically.
 
 ```shell
-orionis bootstrap:ai
-python -B reactor bootstrap:ai
+uv run orionis bootstrap:ai
 ```
 
 <a id="command-bootstrap-api"></a>
@@ -37,8 +36,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Create the effective API route file (default `routes/api.py`) and HTTP controller, middleware, schema and rule directories. Integrate `api=...` with `app.withRouting()` while preserving other contexts and the health endpoint.
 
 ```shell
-orionis bootstrap:api
-python -B reactor bootstrap:api
+uv run orionis bootstrap:api
 ```
 
 <a id="command-bootstrap-config"></a>
@@ -51,16 +49,13 @@ Restore missing official configuration files.
 |---|---|---|---|
 | `file` | str, optional | `None` | Configuration name without .py; omission recovers all missing files. |
 
-Pass the filename without `.py`, such as `http_client`, or omit it to restore every missing configuration. Names come from the official skeleton manifest on `master` and the built-in templates shipped with the installed release. If a built-in file is absent from a valid manifest, Orionis uses its packaged template.
+`file` is an optional positional string (`None`): supply a name without `.py`, such as `queue`, or omit it to recover every missing resource under the official `config/` directory. Valid names combine the current `orionis-framework/skeleton` tree on `master` with configuration templates bundled in the installed release; the parser does not hard-code choices. Bundled modules supplement names absent from the official tree. A source checkout uses its matching `config/` templates.
 
 HTTPS access to GitHub's API and raw files is required. Validate tree completeness, paths, sizes and Git blob hashes before writing. Existing local files are preserved byte for byte; existing configuration is neither updated nor merged. Individual modules are not registered by editing `bootstrap/app.py`. An unknown selection displays available names and fails; network failures, invalid metadata and unsafe paths also produce status `1`.
 
 ```shell
-orionis bootstrap:config http_client
-python -B reactor bootstrap:config http_client
+uv run orionis bootstrap:config queue
 ```
-
-The skeleton template can show a dictionary annotation for `http_client.clients`. Orionis 1.10.3 also accepts `HttpClientProfile` values. For a typed profile, add the public import and field declaration shown in [HTTP client configuration](/en/http-client/configuration).
 
 <a id="command-bootstrap-console"></a>
 
@@ -73,8 +68,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Create the effective console route file (default `routes/console.py`), plus configured command/listener directories (normally `app/console/commands` and `app/console/listeners`). Integrate `console=...` with `withRouting()`; implement project commands afterward using classes or Reactor definitions.
 
 ```shell
-orionis bootstrap:console
-python -B reactor bootstrap:console
+uv run orionis bootstrap:console
 ```
 
 <a id="command-bootstrap-lifespan"></a>
@@ -88,8 +82,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Create `bootstrap/lifespan.py` using the configured bootstrap directory and integrate its synchronous `register_lifespan_callbacks` function into the application construction source. Preserve existing callbacks and verify that the file exposes that function before adding a call. An existing asynchronous registration function requiring integration is rejected rather than inserting an unawaited call.
 
 ```shell
-orionis bootstrap:lifespan
-python -B reactor bootstrap:lifespan
+uv run orionis bootstrap:lifespan
 ```
 
 <a id="command-bootstrap-web"></a>
@@ -103,8 +96,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Create the effective web route file (default `routes/web.py`) and shared HTTP directories. Integrate `web=...` with `withRouting()`. It does not install a frontend or generate controllers for individual routes.
 
 ```shell
-orionis bootstrap:web
-python -B reactor bootstrap:web
+uv run orionis bootstrap:web
 ```
 
 <a id="command-bootstrap-websocket"></a>
@@ -118,8 +110,7 @@ Takes no arguments or command-specific options; automatic help remains available
 Create the effective WebSocket route file (default `routes/websocket.py`) and shared HTTP directories, then integrate `websocket=...`. Use Realtime generators for socket/hub classes: this command prepares context integration only.
 
 ```shell
-orionis bootstrap:websocket
-python -B reactor bootstrap:websocket
+uv run orionis bootstrap:websocket
 ```
 
 ### Recovery limits

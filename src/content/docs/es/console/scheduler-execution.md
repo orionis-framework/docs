@@ -8,6 +8,8 @@ lastUpdated: false
 La clase `Scheduler` de `app/console/scheduler.py` describe la agenda. El **servicio** que la ejecuta es `Schedule`, implementación de `ISchedule`, y la fachada pública se llama **`Schedule`**, no `Scheduler`:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.contracts import ISchedule
 from orionis.support.facades import Schedule
 ```
@@ -39,6 +41,8 @@ command(
 Guarda este ejemplo en `app/console/commands/export_report_command.py`. Permite comprobar exactamente qué valores recibe el comando programado:
 
 ```python
+"""Configure the application scheduler example."""
+
 from typing import ClassVar
 
 from orionis.console import Argument
@@ -46,6 +50,8 @@ from orionis.console.base import BaseCommand
 
 
 class ExportReportCommand(BaseCommand):
+    """Print parsed report export arguments."""
+
     signature = "reports:export"
     description = "Inspect a scheduled report export request."
     arguments: ClassVar[list[Argument]] = [
@@ -59,6 +65,13 @@ class ExportReportCommand(BaseCommand):
     ]
 
     async def handle(self) -> int:
+        """Run the command and report its status.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         period = self.getArgument("period")
         output_format = self.getArgument("format")
         self.writeLine(f"Export requested: {period}, format: {output_format}")
@@ -70,12 +83,28 @@ class ExportReportCommand(BaseCommand):
 En `app/console/scheduler.py`, el contenedor entrega `ISchedule` al método `tasks()`:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseScheduler
 from orionis.console.contracts import ISchedule
 
 
 class Scheduler(BaseScheduler):
+    """Declare the application's report agenda."""
+
     def tasks(self, schedule: ISchedule) -> None:
+        """Declare the report and its scheduling policy.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         (
             schedule.command(
                 "reports:export",
@@ -87,7 +116,7 @@ class Scheduler(BaseScheduler):
         )
 ```
 
-Cada día a las 02:30, el comando recibe `period="2026-10"` y `format="json"` en la zona de la aplicación. Los tokens equivalen a ejecutar `orionis reports:export 2026-10 --format json`. No pases una cadena como `"2026-10 --format json"`: el servicio exige una lista y no tokeniza líneas de shell. Un valor con espacios se representa como un solo elemento, por ejemplo `"Ada Lovelace"`, sin comillas de shell dentro del texto.
+Cada día a las 02:30, el comando recibe `period="2026-10"` y `format="json"` en la zona de la aplicación. Los tokens equivalen a ejecutar `uv run orionis reports:export 2026-10 --format json`. No pases una cadena como `"2026-10 --format json"`: el servicio exige una lista y no tokeniza líneas de shell. Un valor con espacios se representa como un solo elemento, por ejemplo `"Ada Lovelace"`, sin comillas de shell dentro del texto.
 
 Después de `command()` puedes configurar concurrencia, fechas, listeners y demás [opciones de la tarea](/es/console/scheduler-frequencies), y finalizar con un método de frecuencia. Esos métodos terminales, como `dailyAt()`, devuelven `True`, por lo que no debes encadenar otros configuradores después de ellos.
 
@@ -96,9 +125,11 @@ Después de `command()` puedes configurar concurrencia, fechas, listeners y dem�
 Si prefieres la fachada, conserva la misma clase y método `tasks()` del ejemplo anterior, importa `Schedule` y sustituye la declaración de la tarea por:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.support.facades import Schedule
 
-# Dentro de tasks(), como alternativa a schedule.command(...):
+# Inside tasks(), as an alternative to schedule.command(...):
 (
     Schedule.command(
         "reports:export",
@@ -117,6 +148,8 @@ La fachada se importa siempre desde `orionis.support.facades`. Después del arra
 En `bootstrap/app.py`, antes de `app.create()`, registra la clase que declara la agenda:
 
 ```python
+"""Configure the application scheduler example."""
+
 from app.console.scheduler import Scheduler
 
 app.withScheduler(Scheduler)
@@ -125,17 +158,9 @@ app.withScheduler(Scheduler)
 Comprueba el comando, inspecciona la agenda y después mantén el scheduler ejecutándose:
 
 ```shell
-orionis reports:export 2026-10 --format json
-orionis schedule:list
-orionis schedule:work
-```
-
-Las alternativas mediante el archivo local son:
-
-```shell
-python -B reactor reports:export 2026-10 --format json
-python -B reactor schedule:list
-python -B reactor schedule:work
+uv run orionis reports:export 2026-10 --format json
+uv run orionis schedule:list
+uv run orionis schedule:work
 ```
 
 `withScheduler()` registra la clase; `command()` declara una tarea; `schedule:work` inicia el proceso que cumple sus horarios. [La guía de tareas](/es/console/task-scheduling#scheduler-registration) detalla el registro de la aplicación.
@@ -146,16 +171,16 @@ La agenda identifica las tareas por **firma del comando**. Una segunda llamada a
 
 La firma debe ser una cadena no vacía; no se recorta al registrarla. `args` debe ser una lista formada únicamente por cadenas o `None`. Los valores incompatibles producen `TypeError`. La existencia de la firma y la presencia de un horario se comprueban al consultar `info()` o iniciar con `boot()`; una tarea inválida produce `ValueError`.
 
-Declara las tareas mientras el servicio esté en su estado inicial `STOPPED`. `command()` produce `RuntimeError` después de iniciar o pausar el scheduler. No es un método para añadir tareas dinámicamente a un proceso que ya está ejecutando la agenda, ni ejecuta automáticamente un worker de colas.
+Declara las tareas mientras el servicio esté `STOPPED`, también después de esperar un apagado completo. `command()` produce `RuntimeError` después de iniciar o pausar el scheduler. No es un método para añadir tareas dinámicamente a un proceso que ya está ejecutando la agenda, ni ejecuta automáticamente un worker de colas.
 
 ## Formas de ejecución
 
 | Forma | Comportamiento |
 |---|---|
-| `orionis reports:build` o `python -B reactor reports:build` | Ejecuta inmediatamente un comando; no carga un reloj ni aplica su horario. |
-| `orionis schedule:list` o `python -B reactor schedule:list` | Carga las declaraciones y muestra su información; no inicia el scheduler ni enumera un historial persistido de ejecuciones. |
-| `orionis schedule:work` o `python -B reactor schedule:work` | Carga la clase registrada, tareas y hooks; inicia el scheduler y espera su apagado. |
-| `await Reactor.call("reports:build", [])` | Ejecuta inmediatamente el comando dentro del proceso mediante Reactor. |
+| `uv run orionis docs:scheduled-report 2026-12 --format json` | Ejecuta inmediatamente un comando; no carga un reloj ni aplica su horario. |
+| `uv run orionis schedule:list` | Carga las declaraciones y muestra su información; no inicia el scheduler ni enumera un historial persistido de ejecuciones. |
+| `uv run orionis schedule:work` | Carga la clase registrada, tareas y hooks; inicia el scheduler y espera su apagado. |
+| `await Reactor.call("docs:scheduled-report", ["2026-12", "--format=json"])` | Ejecuta inmediatamente el comando dentro del proceso mediante Reactor. |
 | Servicio `ISchedule` o fachada `Schedule` | Permiten declarar y controlar una agenda desde código async; tú administras su carga, listeners, arranque y apagado. |
 | Comando programado que despacha `Queue.dispatch(...)` | El scheduler decide cuándo enviar el job; el backend y worker de Queues deciden cómo procesarlo. |
 
@@ -173,15 +198,26 @@ Las tareas de este componente son **comandos registrados**. `command()` no acept
 Ejemplo de inspección usando la fachada en un comando:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseCommand
 from orionis.support.facades import Schedule
 
 
 class SchedulerStateCommand(BaseCommand):
+    """Inspect the scheduler state in this CLI process."""
+
     signature = "scheduler:state"
     description = "Inspect this process's scheduler state."
 
     async def handle(self) -> int:
+        """Run the command and report its status.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         self.writeLine(Schedule.state())
         return 0
 ```
@@ -203,19 +239,44 @@ El contenedor resuelve esos servicios. En tus componentes solicita `ISchedule`; 
 Este ejemplo combina inyección por constructor en un servicio y por método en un comando:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.base import BaseCommand
 from orionis.console.contracts import ISchedule
 
 
 class SchedulerInspector:
+    """Inspect the injected scheduler service."""
+
     def __init__(self, schedule: ISchedule) -> None:
+        """Initialize the required collaborators.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        None
+            Complete the registration or notification.
+        """
         self.schedule = schedule
 
     def state(self) -> str:
+        """Return this process's scheduler state.
+
+        Returns
+        -------
+        str
+            Configured value for this application process.
+        """
         return self.schedule.state()
 
 
 class InspectSchedulerCommand(BaseCommand):
+    """Print scheduler state through injected collaborators."""
+
     signature = "scheduler:inspect"
     description = "Inspect the scheduler service in this process."
 
@@ -224,6 +285,20 @@ class InspectSchedulerCommand(BaseCommand):
         inspector: SchedulerInspector,
         schedule: ISchedule,
     ) -> int:
+        """Run the command and report its status.
+
+        Parameters
+        ----------
+        inspector : SchedulerInspector
+            Inspector sharing the application's scheduler singleton.
+        schedule : ISchedule
+            Scheduler service supplied by the application.
+
+        Returns
+        -------
+        int
+            Zero after displaying the requested information.
+        """
         self.writeLine(f"State: {inspector.state()}")
         self.writeLine(f"Running: {schedule.isRunning()}")
         self.writeLine(f"Paused: {schedule.isPaused()}")
@@ -238,12 +313,28 @@ Los dos colaboradores reciben el mismo singleton dentro de la aplicación. Este 
 Cuando utilices `schedule:work`, Orionis realiza estos pasos. En una integración propia tienes que realizarlos explícitamente:
 
 ```python
+"""Configure the application scheduler example."""
+
 from orionis.console.contracts import ISchedule
 from orionis.console.enums.events import SchedulerEvent
 from orionis.foundation.contracts.application import IApplication
 
 
 async def load_agenda(app: IApplication, schedule: ISchedule) -> None:
+    """Load the application's agenda and lifecycle hooks.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application already started by the CLI.
+    schedule : ISchedule
+        Scheduler service supplied by the application.
+
+    Returns
+    -------
+    None
+        Complete the registration or notification.
+    """
     definition = await app.getScheduler()
     await app.call(definition, "tasks", schedule=schedule)
 
@@ -273,14 +364,47 @@ Los métodos de control son locales al proceso y devuelven `True` al completar l
 
 ### `async info() -> list[ScheduledTaskInfo]`
 
+Guarda el ejemplo completo de abajo en `app/console/commands/inspect_agenda_command.py` y ejecútalo con `uv run orionis docs:scheduler-info`.
+
 `ScheduledTaskInfo` es un `TypedDict` de `orionis.console.entities.task`.
 
 Carga las firmas de Reactor, valida las tareas y construye sus entidades con los defaults configurados. No inicia el scheduler ni ejecuta comandos. Una firma no registrada o una tarea sin trigger produce `ValueError`.
 
 ```python
-tasks = await schedule.info()
-for task in tasks:
-    print(task["signature"], task["details"], task["max_instances"])
+"""Inspect the application's declared agenda without starting it."""
+
+from orionis.console.base import BaseCommand
+from orionis.console.contracts import ISchedule
+from orionis.foundation.contracts.application import IApplication
+
+
+class InspectAgendaCommand(BaseCommand):
+    """Print the configured agenda without executing its commands."""
+
+    signature: str = "docs:scheduler-info"
+    description: str = "Inspect the declared application agenda."
+
+    async def handle(self, app: IApplication, schedule: ISchedule) -> int:
+        """Load the application declarations and print their metadata.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application already started by the CLI.
+        schedule : ISchedule
+            Stopped scheduler used to validate declarations.
+
+        Returns
+        -------
+        int
+            Zero after displaying the declared tasks.
+        """
+        definition = await app.getScheduler()
+        await app.call(definition, "tasks", schedule=schedule)
+        tasks = await schedule.info()
+        for task in tasks:
+            self.writeLine(f"{task['signature']}: {task['details']}")
+        return 0
 ```
 
 Cada diccionario contiene `signature`, `args`, `kwargs`, `purpose`, `random_delay`, `coalesce`, `max_instances`, `misfire_grace_time`, `start_date`, `end_date` y `details`. Las fechas se formatean como `YYYY-MM-DD HH:mm:ss` o `None`, sin incluir el offset en ese texto. No incluye resultados históricos ni próximos horarios obtenidos del store.
@@ -291,11 +415,9 @@ Cada diccionario contiene `signature`, `args`, `kwargs`, `purpose`, `random_dela
 
 Valida firmas y tareas, prepara el planificador en el loop actual y zona de la aplicación, añade los stores, conecta eventos y registra jobs con identidad igual a la firma. Cada job invoca Reactor con su firma y tokens. Finalmente inicia el reloj y marca el wrapper como `RUNNING`.
 
-```python
-await schedule.boot()
-```
+Dentro del comando acotado de abajo, llama a `await schedule.boot()`.
 
-Necesita un loop activo y acceso al backend seleccionado. Errores de configuración, firmas, conexión, serialización o identidades persistidas pueden interrumpir el arranque. Usa una sola llamada de arranque por instancia; esta API no ofrece un reinicio transaccional ni un guard que haga repetidos `boot()` idempotentes.
+Necesita el loop activo del comando y acceso al backend seleccionado. Las llamadas concurrentes a `boot()` se serializan; una instancia activa o pausada se reutiliza. Si falla el inicio, restaura `STOPPED` y libera los recursos adquiridos. Iniciar mientras hay un apagado pendiente produce `RuntimeError`: termina `await schedule.wait()` antes de iniciar otro ciclo. Errores de configuración, firmas, conexión, serialización o identidades persistidas pueden interrumpir el arranque.
 
 <a id="schedule-on"></a>
 
@@ -304,10 +426,25 @@ Necesita un loop activo y acceso al backend seleccionado. Errores de configuraci
 Registra antes del arranque un callback para un miembro individual del enum global. Devuelve el mismo servicio y reemplaza el callback anterior de ese evento. Tipo de evento o callable inválido produce `TypeError`; después del arranque produce `RuntimeError`.
 
 ```python
-from orionis.console.enums.events import SchedulerEvent
+"""Configure the application scheduler example."""
+
+from orionis.console.entities import SchedulerEvent as SchedulerEventData
+from orionis.console.enums import SchedulerEvent
 
 
-async def log_start(event) -> None:
+async def log_start(event: SchedulerEventData) -> None:
+    """Record the scheduler start notification.
+
+    Parameters
+    ----------
+    event : SchedulerEventData
+        Notification data supplied by the scheduler.
+
+    Returns
+    -------
+    None
+        Complete the registration or notification.
+    """
     print(event.description)
 
 
@@ -386,7 +523,7 @@ schedule.resume()
 Pausa futuras ejecuciones de una tarea registrada. Requiere que esté en el conjunto local de tareas activas y que el scheduler se haya iniciado. No cancela su ejecución actual.
 
 ```python
-schedule.pauseTask("reports:build")
+schedule.pauseTask("docs:scheduled-report")
 ```
 
 No iniciada o no activa produce `RuntimeError`; si la contabilidad local la conoce pero el job ya no existe, produce `ValueError`. Los errores del motor al pausar se registran y se convierten en `RuntimeError` con la causa original.
@@ -398,7 +535,7 @@ No iniciada o no activa produce `RuntimeError`; si la contabilidad local la cono
 Reanuda una tarea que esta instancia haya pausado. Las condiciones y errores equivalen a los de `pauseTask()`, pero exige su presencia en el conjunto de tareas pausadas.
 
 ```python
-schedule.resumeTask("reports:build")
+schedule.resumeTask("docs:scheduled-report")
 ```
 
 <a id="schedule-removetask"></a>
@@ -408,7 +545,7 @@ schedule.resumeTask("reports:build")
 Elimina el job y lo retira de los conjuntos de tareas activas/pausadas. Necesita una tarea conocida por esta instancia; no es un buscador universal de entradas persistidas ajenas a la agenda cargada.
 
 ```python
-schedule.removeTask("reports:build")
+schedule.removeTask("docs:scheduled-report")
 ```
 
 Una firma no conocida o servicio sin iniciar produce `RuntimeError`; un job ausente después de la comprobación local produce `ValueError`. Fallos del motor se registran y se convierten en `RuntimeError`. Retirar el job no revierte efectos ni cancela automáticamente una ejecución ya enviada; si permanece declarado en código, el siguiente arranque lo volverá a crear.
@@ -431,10 +568,7 @@ Sin iniciar o ante un fallo del backend produce `RuntimeError`. Los jobs ya ejec
 
 Solicita el apagado como tarea async administrada y retorna inmediatamente. `wait` es un retraso previo en segundos, no un timeout de jobs: admite entero no negativo, rechaza booleanos y otros tipos con `TypeError`. `None` conserva el retraso actual, inicialmente `0.5` segundos; `0` lo elimina.
 
-```python
-schedule.shutdown(wait=0)
-await schedule.wait()
-```
+Dentro del comando acotado de abajo, llama a `schedule.shutdown(wait=0)` seguido de `await schedule.wait()`.
 
 Llámalo después de un arranque correcto y una sola vez por ciclo. Tras el retraso se esperan los listeners ya pendientes y se solicita el cierre del planificador. El ejecutor asyncio puede cancelar comandos aún activos: `wait=True` interno no garantiza que sus efectos hayan terminado ni que el comando haya retornado éxito. El cierre espera trabajo del backend y listeners pendientes, establece `STOPPED` y limpia los conjuntos de tareas activas/pausadas. Un `boot()` posterior reconstruye el backend y limpia el estado de cierre. Llamar a `boot()` mientras el cierre continúa produce `RuntimeError`. Varias llamadas a `shutdown()` comparten la tarea de cierre existente.
 
@@ -444,37 +578,101 @@ Llámalo después de un arranque correcto y una sola vez por ciclo. Tras el retr
 
 Espera la finalización del cierre, incluido el trabajo administrado del backend y los listeners. Sin una solicitud de cierre puede esperar indefinidamente. Devuelve `None` al terminar correctamente y vuelve a lanzar un fallo de cierre registrado, incluida la cancelación. No devuelve los resultados individuales de los comandos.
 
+Dentro del comando acotado de abajo, llama a `await schedule.wait()`.
+
+<a id="bounded-command-integration"></a>
+
+<a id="integración-acotada-desde-un-comando"></a>
+
+## Comprobación opcional: Integración acotada desde un comando
+
+Guarda este comando completo en `app/console/commands/scheduler_demo_command.py`, junto al [comando del informe](/es/console/task-scheduling#1-crear-el-comando-que-se-ejecutará). Declara su propio informe en este proceso CLI; no carga ni reemplaza la agenda normal `tasks()` de la aplicación. Exige que ya esté seleccionado el store en memoria y rechaza los persistentes: iniciar una demostración independiente con ellos también podría ejecutar tareas ya almacenadas.
+
 ```python
-await schedule.wait()
-```
+"""Configure the application scheduler example."""
 
-## Integración acotada desde un comando
-
-Este comando registra una sola tarea y ejecuta el scheduler durante tres segundos. Necesita el comando `reports:build` de [la guía inicial](/es/console/task-scheduling) y una instancia de `ISchedule` que todavía no haya arrancado:
-
-```python
 import asyncio
 
 from orionis.console.base import BaseCommand
 from orionis.console.contracts import ISchedule
+from orionis.console.contracts.store import IScheduleStore
+from orionis.console.entities import TaskEvent as TaskEventData
+from orionis.console.enums import TaskEvent
 
 
 class SchedulerDemoCommand(BaseCommand):
-    signature = "scheduler:demo"
-    description = "Run a bounded scheduler demonstration."
+    """Run one observed report in this command's scheduler."""
 
-    async def handle(self, schedule: ISchedule) -> int:
-        schedule.command("reports:build").everySeconds(1)
+    signature: str = "docs:scheduler-demo"
+    description: str = "Run a bounded scheduler demonstration."
+
+    async def handle(self, schedule: ISchedule, stores: IScheduleStore) -> int:
+        """Start the demonstration and await its result and shutdown.
+
+        Parameters
+        ----------
+        schedule : ISchedule
+            Stopped scheduler owned by this CLI process.
+        stores : IScheduleStore
+            Validated scheduler configuration.
+
+        Returns
+        -------
+        int
+            Status returned by the report command.
+
+        Raises
+        ------
+        RuntimeError
+            If the scheduler uses persistence or has already started.
+        TimeoutError
+            If no execution finishes within five seconds.
+        """
+        if stores.store != "memory" or not schedule.isStopped():
+            message = "Use a stopped memory scheduler for this demo."
+            raise RuntimeError(message)
+        finished = asyncio.Event()
+        status = 1
+
+        async def record_result(event: TaskEventData) -> None:
+            """Capture the command status and signal completion.
+
+            Parameters
+            ----------
+            event : TaskEventData
+                Execution outcome supplied by the scheduler.
+
+            Returns
+            -------
+            None
+                Record the outcome for the command owner.
+            """
+            nonlocal status
+            status = int(event.retval)
+            finished.set()
+
+        (
+            schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"])
+            .on(TaskEvent.EXECUTED, record_result)
+            .maxInstances(1)
+            .everySeconds(1)
+        )
         await schedule.boot()
         try:
-            await asyncio.sleep(3)
+            await asyncio.wait_for(finished.wait(), timeout=5)
         finally:
             schedule.shutdown(wait=0)
             await schedule.wait()
-        return 0
+        return status
 ```
 
-No llama a `app.getScheduler()`: declara su propia tarea en ese proceso. Para cargar la agenda normal usa `schedule:work` o la función `load_agenda()` anterior. En producción, el proceso que aloja la agenda debe permanecer activo durante sus horarios; arrancar un scheduler breve dentro de una petición no sustituye ese proceso.
+Ejecútalo desde la raíz de la aplicación:
+
+```shell
+uv run orionis docs:scheduler-demo
+```
+
+En cinco segundos imprime el informe JSON de diciembre, captura `EXECUTED.retval`, solicita el apagado, espera su limpieza y termina con el estado del informe. El timeout limita la espera del resultado; el apagado también espera callbacks administrados y finalizadores. Un listener bloqueado puede retrasar la limpieza. La CLI nativa se encarga del arranque y cierre de la aplicación; aquí `asyncio` solo espera dentro de su loop existente. En un despliegue permanente, utiliza `uv run orionis schedule:work` para cargar la agenda y sus hooks normales.
 
 ## Errores de operación y arranque
 

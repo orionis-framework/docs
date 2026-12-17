@@ -5,11 +5,20 @@ editUrl: true
 lastUpdated: false
 ---
 
+Utiliza este helper dentro de los servicios y handlers de tu **aplicación Orionis existente**. Conserva el entorno, la configuración y el runtime actuales. Las operaciones de referencia siguientes actúan sobre valores que tu aplicación ya posee; los comandos y las pruebas del final son diagnósticos opcionales.
+
+En un servicio de reportes que ya recibe opciones dinámicas validadas, envuelve el mapping de esa operación con `DotDict(options)` y consulta sus registros anidados mediante atributos. Comprueba la pertenencia de la clave cuando debas distinguir ausencia de un `None` explícito, y usa corchetes para claves como `items` que coinciden con métodos. Este registro local no reconfigura el framework. Expórtalo deliberadamente en el límite de la API y consulta el [patrón de integración con el controlador existente](/es/utilities#utilities-controller) para invocar un servicio de dominio desde una acción.
+
+Utiliza `DotDict` para datos dinámicos de diccionario con acceso por atributos; no valida ni convierte tipos escalares.
+
 `DotDict` amplía el `dict` de Python con consulta, asignación y eliminación mediante atributos. Úsalo para registros dinámicos pequeños cuando sigas necesitando las operaciones de diccionario. Conserva los valores recibidos; no valida datos ni convierte tipos escalares.
 
 ## Importación y uso directo
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 settings = DotDict({"server": {"port": 8000}})
@@ -20,27 +29,9 @@ assert settings["server"]["port"] == 9000
 
 ## Inyección de dependencias
 
-La clase no depende de servicios del framework. Basta con construirla directamente. Orionis también puede inyectar un `DotDict` vacío en el constructor de otra clase; llénalo explícitamente para la operación que lo necesite. La construcción automática no carga datos de peticiones ni configuraciones de la aplicación.
+La clase no depende de servicios del framework. Constrúyela donde la operación reciba sus valores. El diagnóstico opcional pasa esa instancia poblada explícitamente a `app.build()`. Una anotación no selecciona datos de peticiones ni ajustes de configuración.
 
-```python
-import asyncio
-from orionis.container.container import Container
-from orionis.support.types import DotDict
-
-class Report:
-    def __init__(self, values: DotDict) -> None:
-        self.values = values
-
-async def main() -> None:
-    class LocalContainer(Container):
-        pass
-
-    report = await LocalContainer().make(Report)
-    report.values.name = "Orionis"
-    assert report.values["name"] == "Orionis"
-
-asyncio.run(main())
-```
+Utiliza la aplicación inyectada en el handler actual cuando una construcción explícita necesite `app.build()`, o entrega valores ordinarios directamente a la operación del servicio. Una anotación no hidrata entrada externa. El comando opcional del final ilustra una comprobación aislada del contenedor, no una integración obligatoria en producción.
 
 <a id="dotdict-method-init"></a>
 
@@ -49,6 +40,8 @@ asyncio.run(main())
 `DotDict()`, `DotDict(mapping, /, **kwargs)` y `DotDict(iterable, /, **kwargs)` crean un diccionario mutable. Los argumentos de palabra clave sobrescriben las claves repetidas del origen. La construcción no envuelve anticipadamente los diccionarios anidados ni los que están dentro de listas. Las entradas inválidas siguen a `dict`: por ejemplo, pares de clave/valor mal formados producen `ValueError` y claves no hashables producen `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict([("name", "old")], name="Orionis", config={"debug": True})
@@ -64,6 +57,8 @@ assert DotDict() == {}
 El acceso por atributo utiliza este método cuando la búsqueda normal de Python no encuentra el nombre. Devuelve `None` si falta la clave. Un valor de tipo exacto `dict` se convierte en `DotDict` y el reemplazo se guarda en el padre. Los demás valores, incluidas las subclases de diccionario y los diccionarios dentro de listas, permanecen sin cambios. Los métodos existentes, como `items`, tienen prioridad sobre las claves; accede a esas claves con corchetes. Como los atributos ausentes devuelven `None`, `hasattr(data, "missing")` es `True`; comprueba la pertenencia de la clave.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(config={"debug": True}, items="stored value")
@@ -83,6 +78,8 @@ assert data["items"] == "stored value"
 `data.name = value` guarda una entrada del diccionario y el método devuelve `None`. Un `dict` exacto se envuelve una vez; los niveles internos se envuelven cuando se accede a ellos por atributo. La operación reemplaza una entrada existente. No crea un atributo de instancia independiente.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict()
@@ -101,6 +98,9 @@ assert data["name"] == "Updated"
 `del data.name` elimina la entrada correspondiente. El método devuelve `None` y produce `AttributeError` si la clave no existe, encadenando el `KeyError` original.
 
 ```python
+# ruff: noqa: PT017, S101
+# Check native exception chaining without adding a pytest dependency.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(name="Orionis")
@@ -119,6 +119,9 @@ except AttributeError as error:
 Devuelve el valor almacenado o el predeterminado recibido. Una clave ausente devuelve ese valor sin modificarlo ni insertar nada, incluso si es un diccionario. Los valores existentes de tipo exacto `dict` se envuelven como `DotDict` y se guardan bajo su clave.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(config={"debug": True})
@@ -138,6 +141,8 @@ assert fallback["port"] == 8000
 Devuelve un nuevo diccionario estándar y convierte recursivamente los valores que son diccionarios. No modifica el origen. Solo recorre valores de diccionario: listas, tuplas, objetos personalizados y su contenido conservan sus referencias. Las subclases de diccionario se normalizan. No hay caché de ciclos; un ciclo alcanzado a través de valores de diccionario produce `RecursionError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 rows = [DotDict(id=1)]
@@ -158,6 +163,8 @@ assert data.config.debug is True
 Devuelve una copia profunda mediante `copy.deepcopy`: los valores mutables anidados, incluidas listas, son independientes del origen. Conserva referencias compartidas y ciclos dentro del grafo copiado. El resultado es `DotDict` y los mapas anidados se copian como valores `DotDict`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(config={"debug": True}, rows=[1])
@@ -178,6 +185,8 @@ assert result.rows == [1, 2]
 Elimina todas las entradas y devuelve `None`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(a=1)
@@ -192,6 +201,8 @@ assert data == {}
 El método de clase heredado devuelve un nuevo `DotDict` y asigna la misma referencia de `value` a todas las claves. Su valor predeterminado es `None`; no envuelve diccionarios. Las claves no hashables producen `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 shared = []
@@ -209,6 +220,8 @@ assert DotDict.fromkeys(["unset"])["unset"] is None
 Devuelve una vista dinámica de pares `(clave, valor)` sin envolver valores anidados. No modifica el diccionario. Cambiar su tamaño durante la iteración puede producir `RuntimeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(a=1)
@@ -224,6 +237,8 @@ assert list(view) == [("a", 1), ("b", 2)]
 Devuelve una vista dinámica de claves en orden de inserción, sin modificar el diccionario. Iterar mientras cambia su tamaño puede producir `RuntimeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(a=1)
@@ -239,6 +254,9 @@ assert list(view) == ["a", "b"]
 Devuelve una vista dinámica de los valores almacenados sin envolver diccionarios ni modificar el origen. Iterar mientras cambia su tamaño puede producir `RuntimeError`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(config={"debug": True})
@@ -255,6 +273,8 @@ assert len(view) == 2
 Elimina y devuelve una entrada sin convertir su valor. Si la clave está ausente, devuelve el valor predeterminado indicado; si no se indicó ninguno, produce `KeyError`. No hay un valor predeterminado implícito de `None`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(config={"debug": True})
@@ -273,6 +293,8 @@ except KeyError:
 Elimina y devuelve el par `(clave, valor)` insertado más recientemente. Produce `KeyError` si está vacío y no envuelve el valor devuelto.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(a=1, b=2)
@@ -287,6 +309,8 @@ assert data == {"a": 1}
 Devuelve un valor existente o inserta y devuelve `default` si la clave no existe. Ninguna ruta envuelve valores de diccionario. El valor predeterminado es `None`. Las claves no hashables producen `TypeError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict()
@@ -304,6 +328,9 @@ assert data.setdefault("unset") is None
 Añade o reemplaza entradas y devuelve `None`. Los argumentos de palabra clave tienen prioridad sobre el origen posicional. No envuelve diccionarios. Las entradas inválidas pueden producir `TypeError` o `ValueError`; las entradas procesadas antes del error pueden quedar guardadas.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(a=1)
@@ -335,8 +362,10 @@ Estas operaciones se heredan de `dict` y de sus protocolos de objeto, sin conver
 | <a id="dotdict-method-repr"></a>`__repr__(self) -> str` | `repr(data)` utiliza la representación de un diccionario. |
 | <a id="dotdict-method-str"></a>`__str__(self) -> str` | `str(data)` también muestra el contenido del diccionario. |
 
-
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import DotDict
 
 data = DotDict(a=1, b=2)
@@ -346,23 +375,30 @@ assert data["a"] == 1
 del data["config"]
 assert list(data) == ["a", "b"]
 assert list(reversed(data)) == ["b", "a"]
-assert len(data) == 2 and bool(data)
+assert len(data) == 2
+assert bool(data)
 assert "a" in data
 assert data == {"a": 1, "b": 2}
 assert data != {"a": 9}
 merged = data | {"b": 3}
-assert type(merged) is dict and merged["b"] == 3
+assert type(merged) is dict
+assert merged["b"] == 3
 reverse_merged = {"b": 0} | data
-assert type(reverse_merged) is dict and reverse_merged["b"] == 2
+assert type(reverse_merged) is dict
+assert reverse_merged["b"] == 2
 original = data
 data |= [("c", 3)]
-assert data is original and data.c == 3
+assert data is original
+assert data.c == 3
 assert repr(data) == "{'a': 1, 'b': 2, 'c': 3}"
 assert str(data) == repr(data)
 try:
     data["missing"]
 except KeyError:
     pass
+else:
+    message = "Expected KeyError"
+    raise AssertionError(message)
 ```
 
 <a id="dotdict-method-hash"></a>
@@ -378,6 +414,9 @@ try:
     hash(DotDict(a=1))
 except TypeError:
     pass
+else:
+    message = "Expected TypeError"
+    raise AssertionError(message)
 ```
 
 <a id="dotdict-protocol-copy-serialization"></a>
@@ -387,6 +426,9 @@ except TypeError:
 `copy.copy()` es superficial y comparte los contenidos anidados. La implementación de `__deepcopy__` copia recursivamente los contenidos compatibles y conserva referencias compartidas y ciclos. Pickle conserva el tipo `DotDict` para valores serializables. JSON admite el mapa, pero decodifica a diccionarios ordinarios, con sus restricciones habituales de valores y ciclos.
 
 ```python
+# ruff: noqa: S101, S301
+# Keep executable assertions in the documented reference checks.
+# Deserialize only the value serialized by this same trusted reference check.
 import copy
 import json
 import pickle
@@ -396,8 +438,122 @@ data = DotDict(rows=[1])
 shallow = copy.copy(data)
 deep = copy.deepcopy(data)
 restored = pickle.loads(pickle.dumps(data))
-assert type(shallow) is DotDict and shallow["rows"] is data["rows"]
-assert type(deep) is DotDict and deep["rows"] is not data["rows"]
-assert type(restored) is DotDict and restored == data
+assert type(shallow) is DotDict
+assert shallow["rows"] is data["rows"]
+assert type(deep) is DotDict
+assert deep["rows"] is not data["rows"]
+assert type(restored) is DotDict
+assert restored == data
 assert json.loads(json.dumps(data)) == {"rows": [1]}
+```
+
+
+## Opcional: comprobar un caso sintético con un comando
+
+Si quieres una comprobación aislada, añade este módulo completo solo cuando su ruta esté libre y el descubrimiento de comandos existente incluya ese directorio. Usa datos sintéticos mediante el despacho normal del CLI; no es necesario instalarlo para utilizar el helper en un servicio.
+
+```python title="app/console/commands/helper_dot_dict_command.py"
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
+"""Inspect dynamic report options inside the existing application."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.support.types import DotDict
+
+
+class DynamicReport:
+    """Consume the explicitly supplied dynamic settings."""
+
+    def __init__(self, values: DotDict) -> None:
+        """Store the dynamic settings used for the report.
+
+        Parameters
+        ----------
+        values : DotDict
+            Settings populated by this operation.
+
+        Returns
+        -------
+        None
+            Keep the supplied mapping.
+        """
+        self.values = values
+
+
+class DotDictReportCommand(BaseCommand):
+    """Inspect lazy wrapping, missing values and independent copies."""
+
+    signature: str = "docs:helper-dot-dict"
+    description: str = "Check dynamic report options."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Build the report with explicit application data.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native console.
+
+        Returns
+        -------
+        int
+            Return zero after the option checks.
+        """
+        values = DotDict(report={"name": "Weekly"}, tags=["internal"])
+        report = await app.build(DynamicReport, values=values)
+        assert report.values.report.name == "Weekly"
+        assert report.values.missing is None
+        copied = values.copy()
+        copied.tags.append("copy-only")
+        assert values.tags == ["internal"]
+        self.writeLine(report.values.report.name)
+        return 0
+```
+
+```shell
+uv run orionis docs:helper-dot-dict
+```
+
+El comando verifica datos de demostración propios y termina con código `0`. Los fragmentos de la referencia son operaciones independientes sobre valores locales: no sustituyen configuración ni cargan datos de una petición o de la base de datos. La prueba completa al final permite comprobar el contrato desde el runner nativo.
+
+## Comprobar el contrato en la aplicación
+
+Si quieres una comprobación de regresión automatizada, añade este módulo opcional a las pruebas existentes de la aplicación. No necesita otro contenedor ni conexiones externas.
+
+```python title="tests/utility_value_docs/test_dot_dict.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify the documented dot-dict rules through the existing application."""
+
+from orionis.support.types import DotDict, MISSING
+from orionis.test import TestCase
+
+
+class TestDotDictHelper(TestCase):
+    """Check ownership and boundary behavior of the helper."""
+
+    def testDocumentedBehavior(self) -> None:
+        """Check the helper's documented results and error cases.
+
+        Returns
+        -------
+        None
+            Complete the native assertions without external side effects.
+        """
+        values = DotDict(options={"enabled": True}, tags=["source"])
+        self.assertTrue(values.options.enabled)
+        self.assertIsNone(values.missing)
+        self.assertNotIn("missing", values)
+        copied = values.copy()
+        copied.tags.append("copy")
+        self.assertEqual(values.tags, ["source"])
+        exported = values.export()
+        self.assertIs(exported["tags"], values.tags)
+        self.assertIs(values.get("absent", MISSING), MISSING)
+```
+
+```shell
+uv run orionis tests --start-dir tests/utility_value_docs/test_dot_dict.py --no-panel --verbosity 1
 ```

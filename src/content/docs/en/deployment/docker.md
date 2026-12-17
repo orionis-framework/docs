@@ -5,7 +5,10 @@ editUrl: true
 lastUpdated: false
 ---
 
-This guide runs an Orionis application in Linux containers: Caddy receives HTTPS and Granian listens exclusively within the Compose network. Use the application created by the [installer](/en/getting-started/installation), including its `pyproject.toml`, `uv.lock`, `bootstrap/app.py` and `reactor` file. Do not copy the framework repository into your application.
+Integrate the Docker, Compose and proxy recipes into the deployment files your application already uses. Add a shown file only when absent; otherwise merge the required fields, retaining existing mounts, secrets and services. This packages the current application rather than generating another project.
+
+
+This guide runs an Orionis application in Linux containers: Caddy receives HTTPS and Granian listens exclusively within the Compose network. Use your existing application, with its configured `pyproject.toml`, `uv.lock` and `bootstrap/app.py`. Do not copy the framework repository into your application.
 
 ```mermaid
 flowchart TD
@@ -51,6 +54,7 @@ COPY . .
 RUN uv sync --locked --no-default-groups --no-editable
 
 FROM ${PYTHON_IMAGE} AS runtime
+COPY --from=uv_binary /uv /usr/local/bin/uv
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -70,11 +74,11 @@ STOPSIGNAL SIGTERM
 CMD ["python", "-B", "-m", "granian", "--interface", "asgi", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--loop", "uvloop", "--no-reload", "--workers-kill-timeout", "30", "--log-level", "info", "--static-path-mount", "/app/storage/app/public", "--static-path-route", "/static", "--static-path-dir-to-file", "index.html", "bootstrap.app:app"]
 ```
 
-The interpreter and environment libraries are built on the same base image that will run them. `uv sync --locked` rejects an outdated lockfile; `--no-default-groups` excludes default development groups. The final stage does not need uv. The build pattern follows [the official uv Docker integration](https://docs.astral.sh/uv/guides/integration/docker/).
+The interpreter and environment libraries are built on the same base image that will run them. `uv sync --locked` rejects an outdated lockfile; `--no-default-groups` excludes default development groups. The final stage retains uv for administrative operations through `uv run --no-sync orionis ...`. The build pattern follows [the official uv Docker integration](https://docs.astral.sh/uv/guides/integration/docker/).
 
 Image arguments let you replace the tools without changing your application. In your pipeline, pin approved base images by digest and retain the resulting release image tag or digest; a mutable tag alone does not identify an immutable artifact.
 
-The image runs Granian against `bootstrap.app:app`. The server receives container signals and runs Orionis ASGI startup and shutdown. Setting the production worker count explicitly keeps it independent of the CPUs available to the container. See [common preparation](/en/deployment) for the RSGI alternative and [server entry points](/en/application/server-entrypoints) for lifecycle details.
+The `CMD` runs Granian directly against the real `bootstrap.app:app` entry point. Its process receives container signals and executes Orionis ASGI startup and shutdown. The single worker is deliberate: `uv run orionis serve` selects the CPU count on Linux in production and exposes no `--workers` option. The RSGI alternative uses the same application object and is covered in [common preparation](/en/deployment). See [server entry points](/en/application/server-entrypoints).
 
 The static mount reproduces the public disk defaults. If you change its path or URL in `config/filesystems.py`, change these arguments too. This does not expose the private disk.
 
@@ -99,7 +103,7 @@ database/*.sqlite-*
 
 Secrets, local environments, user files and runtime caches stay outside the image. It creates an **empty** `.env` because the environment component prepares that file during initialization even when all values come from process variables. User 10001 can access it and write to `storage`; code and `.venv` remain owned by root.
 
-**SSR or Master with bundled CSS and JavaScript.** These stacks keep release assets in `storage/app/public`. The rules above exclude them, and the Compose volume mounts over that directory. To serve the release assets from the image, create a directory called `release-public` alongside your Dockerfile in a clean checkout. Copy the contents of the tracked `storage/app/public/` into it, including `css/`, `js/`, `fonts/`, `images/` and the root files. Set `PUBLIC_PATH=/app/release-public` in `.runtime.env` and change `--static-path-mount` in the Dockerfile to `/app/release-public`. Keep `--static-path-route /static`. Each new image then ships its own resources. Use this variant when the public disk holds release files only. Keep user uploads on a separate persistent disk. [Docker volume mounts](https://docs.docker.com/engine/storage/volumes/#mounting-a-volume-over-existing-data).
+If your frontend generates assets, compile them before publishing and explicitly add them to the appropriate image stage or asset publication mechanism. This `.dockerignore` excludes all of `storage`, including its public contents; it does not depend on local files on the build machine.
 
 <a id="docker-environment"></a>
 
@@ -126,7 +130,7 @@ LOG_LEVEL=info
 LOG_RETENTION=int:14
 ```
 
-Replace `APP_KEY` with the application's real private key and preserve it across recreations. The installer already generates it; for a project without a key, run `python -B reactor key:generate` once from its prepared environment and store the generated value in your secret manager. Do not generate a new key at every container startup.
+Replace `APP_KEY` with the application's real private key and preserve it across recreations. Preserve the existing key; if this installation has none yet, run `uv run --no-sync orionis key:generate` once from its prepared environment and store the generated value in your secret manager. Do not generate a new key at every container startup.
 
 `format: raw` passes values literally: do not surround each value with outer quotes. Preserve the internal list quotes and the key's `base64:` prefix, if present. Orionis interprets the `bool:`, `int:` and `list:` prefixes when reading configuration. Do not simultaneously mount another `.env` with different values: the framework loader prioritizes that file over process variables. See [Environment](/en/environment).
 
@@ -224,8 +228,8 @@ Run these commands from the directory containing all four files. Silent validati
 ```shell
 docker compose config --quiet
 docker compose build app
-docker compose run --rm --no-deps app python -B reactor about
-docker compose run --rm --no-deps app python -B reactor route:list
+docker compose run --rm --no-deps app uv run --no-sync orionis about
+docker compose run --rm --no-deps app uv run --no-sync orionis route:list
 docker compose run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
@@ -234,13 +238,13 @@ Validate Caddy before its first startup. If the proxy is already running, use `d
 If your project uses migrations, take a backup and run them **once per deployment** before admitting traffic. This command neither generates nor runs seeders unless you request those separately:
 
 ```shell
-docker compose run --rm --no-deps app python -B reactor migrate
+docker compose run --rm --no-deps app uv run --no-sync orionis migrate
 docker compose up -d --wait
 docker compose ps
 docker compose logs --tail 100 app proxy
 ```
 
-Open `https://app.example.com/up`, then an actual application route. For the SSR assets above, also request `/static/css/styles.css` and confirm HTTP 200 with the new stylesheet. `/up` checks Orionis HTTP state and returns 503 during maintenance; it does not automatically test database, Redis or queue connectivity. If you changed `withRouting(health=...)`, update the Compose check too.
+Open `https://app.example.com/up`, then an actual application route. `/up` checks Orionis HTTP state and returns 503 during maintenance; it does not automatically test database, Redis or queue connectivity. If you changed `withRouting(health=...)`, update the Compose check too.
 
 The check marks the container `healthy` or `unhealthy`; `restart: unless-stopped` restarts an exited process, not a living process that merely becomes `unhealthy`. Investigate the logs or integrate your recovery orchestrator. [Docker restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/). Granian's shutdown timeout is 30 seconds in this example and Compose allows 40; a long connection that has not finished may close when that budget expires.
 
@@ -265,7 +269,7 @@ With the approved source, lockfile and image for the next release:
 
 ```shell
 docker compose build app
-docker compose run --rm --no-deps app python -B reactor migrate
+docker compose run --rm --no-deps app uv run --no-sync orionis migrate
 docker compose up -d --force-recreate --wait app
 docker compose exec proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 docker compose ps

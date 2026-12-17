@@ -9,17 +9,17 @@ An MCP prompt constructs reusable conversation messages. It exposes a name, desc
 
 ## Generate a prompt
 
-From the project root, run either alternative:
+Integrate the prompt with the server the application already publishes. If a new prompt module is required, the following generator is optional:
 
 ```bash
-orionis make:mcp-prompt greeting
-python -B reactor make:mcp-prompt greeting
+uv run orionis make:mcp-prompt greeting
 ```
 
-The required argument is `name`; `-h`/`--help` displays help and there are no additional generator-specific flags. It creates `app/mcp/prompts/greeting_prompt.py` with `GreetingPrompt`. The actual template is:
+The required argument is `name`; `-h`/`--help` displays help and there are no additional generator-specific flags. It creates `app/mcp/prompts/greeting_prompt.py` with `GreetingPrompt`. The generated module has this structure, with its documentation completed:
 
 ```python
 from orionis.mcp import McpResponse, Prompt
+
 
 class GreetingPrompt(Prompt):
     """Return application-defined messages for an MCP prompt."""
@@ -42,13 +42,15 @@ The stub declares no arguments. Its asynchronous `handle()` returns a text block
 
 ## Required and optional arguments
 
-Replace `app/mcp/prompts/greeting_prompt.py` with:
+The class below adds arguments to a new, unused greeting prompt. For an existing component, integrate the fields and handler deliberately or choose another name; retain its other behavior and the rest of `Server.prompts`.
 
 ```python
 from orionis.mcp import Completion, McpRequest, McpResponse, Prompt, PromptArgument
 
 
 class GreetingPrompt(Prompt):
+    """Build reusable greeting messages."""
+
     name = "greeting"
     title = "Prepare a greeting"
     description = "Create a greeting request for the conversation."
@@ -58,9 +60,37 @@ class GreetingPrompt(Prompt):
     )
 
     async def handle(self, name: str, style: str = "friendly") -> McpResponse:
+        """
+        Build a greeting request for the conversation.
+
+        Parameters
+        ----------
+        name : str
+            Name supplied by the client or extracted from the resource URI.
+        style : str
+            Greeting style, using the default when omitted.
+
+        Returns
+        -------
+        McpResponse
+            User message containing the greeting request.
+        """
         return McpResponse.text(f"Greet {name} in a {style} way.").asUser()
 
     def complete(self, request: McpRequest) -> Completion:
+        """
+        Suggest values matching the requested prefix.
+
+        Parameters
+        ----------
+        request : McpRequest
+            Current MCP call and its trusted execution context.
+
+        Returns
+        -------
+        Completion
+            Matching argument suggestions.
+        """
         argument = request.params["argument"]
         values = (
             ("friendly", "formal", "brief")
@@ -68,7 +98,9 @@ class GreetingPrompt(Prompt):
             else ("Ada", "Alan", "Grace")
         )
         prefix = argument["value"].casefold()
-        matches = tuple(value for value in values if value.casefold().startswith(prefix))
+        matches = tuple(
+            value for value in values if value.casefold().startswith(prefix)
+        )
         return Completion(values=matches)
 ```
 
@@ -94,7 +126,7 @@ The resulting message has the `user` role and text `Greet Ada in a formal way.`.
 | `name: str` parameter | Receives the declared argument with the same name. |
 | `style: str = "friendly"` parameter | Supplies a value when an optional argument is omitted. `required=False` alone does not create that value. |
 
-Prompt argument values are **strings**. They are not arbitrary payloads or a `Tool[Input]` schema: use a tool for complex operation data. Unknown arguments, nontext values or missing required arguments produce invalid parameters. Declare every public argument in `arguments`; adding a primitive method parameter alone is insufficient.
+Prompt argument values are **strings**. They are not arbitrary payloads or a `Tool[Input]` schema: use a tool for complex operation data. Unknown arguments, nontext values or missing required arguments produce invalid parameters. `required=True` requires presence but accepts an empty string; apply domain rules when nonempty text is required. Declare every public argument in `arguments`; adding a primitive method parameter alone is insufficient.
 
 ## Construct messages and preserve roles
 
@@ -105,10 +137,25 @@ from orionis.mcp import McpResponse, Prompt, PromptArgument
 
 
 class ReviewPrompt(Prompt):
+    """Build ordered user and assistant review messages."""
+
     name = "review"
     arguments = (PromptArgument(name="code", required=True),)
 
     async def handle(self, code: str) -> tuple[McpResponse, ...]:
+        """
+        Build an ordered conversation for reviewing code.
+
+        Parameters
+        ----------
+        code : str
+            Code supplied as text by the MCP client.
+
+        Returns
+        -------
+        tuple[McpResponse, ...]
+            User and assistant messages in conversation order.
+        """
         return (
             McpResponse.text("Help me review this Python code.").asUser(),
             McpResponse.text("I will examine correctness and clarity.").asAssistant(),
@@ -124,7 +171,7 @@ The result uses `messages`, not a tool call's `content` or a resource's `content
 
 The greeting example's `complete()` suggests values through `completion/complete`. Clients reference `{"type": "ref/prompt", "name": "greeting"}` and send an `argument` with `name` and its partial `value`.
 
-The hook reads those fields from `McpRequest.params` and returns `Completion(values=(...))`. A list or tuple of strings is also accepted. At most 100 suggestions are allowed; `total` and `hasMore` are optional `Completion` fields. Other previously selected arguments supplied by the client appear at `request.params["context"]["arguments"]`.
+The hook reads those fields from `McpRequest.params` and returns `Completion(values=(...))`. A list or tuple of strings is also accepted. At most 100 suggestions are allowed; `total` and `hasMore` are optional `Completion` fields. Other previously selected arguments supplied by the client appear at `request.params["context"]["arguments"]`. The hook filters suggestions; the core does not automatically apply the prefix or restrict `prompts/get` arguments to suggested values.
 
 Primitive authorization is checked before `complete()` executes. Unknown references or argument names are rejected. A server without resource or prompt completion hooks does not advertise completions. See the [HTTP completion example](/en/mcp/http-and-clients) for a complete JSON-RPC envelope.
 
@@ -138,6 +185,8 @@ from orionis.mcp import Server
 
 
 class GreetingServer(Server):
+    """Publish the reusable greeting prompt."""
+
     name = "Greeting"
     prompts = (GreetingPrompt,)
 ```
@@ -151,7 +200,7 @@ from orionis.support.facades import Mcp
 Mcp.web("/mcp/greeting", GreetingServer)
 ```
 
-Alternatively, add `GreetingPrompt` to `DemoServer.prompts` to use the quick start's `/mcp/demo` endpoint.
+Alternatively, add `GreetingPrompt` to `DemoServer.prompts` to use the quick start's `/mcp/demo` endpoint. Register `routes/ai.py` through `app.withRouting(ai=...)` following [servers and routes](/en/mcp/servers-and-routes); creating the file does not make bootstrap load it automatically.
 
 `prompts/list` returns descriptors and arguments without executing `handle()`. Listings are ordered, access-filtered and paginated: follow `nextCursor` without creating it yourself or reusing it for another method. `prompts/get` constructs messages for a particular name and arguments. Both use HTTP JSON-RPC POST requests, as shown by [HTTP and clients](/en/mcp/http-and-clients).
 
@@ -162,6 +211,8 @@ Prompts support constructor and `handle()` services, plus `McpRequest` context a
 `shouldRegister()` controls availability and `authorize()` access during listing, message retrieval and argument completion. Identity comes from trusted transport context rather than a client-supplied `user_id` argument. If you need the native HTTP request, remember that `Request` is unavailable over STDIO.
 
 Invalid arguments and authorization failures produce protocol errors. Unexpected failures are reported and return a sanitized internal error. `McpResponse.error()` expresses a tool error; it does not replace the `prompts/get` error contract.
+
+Use [the shared permission and role policy](/en/mcp/http-and-clients#mcp-component-authorization) when a prompt contains restricted guidance. The complete `ReviewReportPrompt` checks reviewer membership **and** `reports.read` within the token's scope, for listing and direct retrieval. Prompt message roles such as `user` and `assistant` describe content; they are not application authorization roles. Protect the HTTP endpoint separately if its discovery metadata must also be private.
 
 ## Metadata and catalog changes
 

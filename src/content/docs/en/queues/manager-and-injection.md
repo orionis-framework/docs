@@ -9,68 +9,13 @@ lastUpdated: false
 
 ## One service, two access patterns
 
-Import the facade from the public module:
+Import the facade with `from orionis.support.facades import Queue`, or inject the contract with `from orionis.queues.contracts.manager import IQueueManager`.
 
-```python
-from app.jobs.process_record_job import ProcessRecordJob
-from orionis.support.facades import Queue
+`Queue` delegates to the `IQueueManager` singleton. The native provider registers it together with `IJobSerializer`, discovers job classes under the configured `app_jobs` path (normally `app/jobs`) during startup, and pins the facade before use. No additional provider is needed for normal use. Startup does not launch workers or open every connection: each driver and the failure repository are resolved when requested.
 
-
-async def submit_record(record_id: int) -> str:
-    return await Queue.dispatch(ProcessRecordJob(record_id))
-```
-
-`Queue` delegates to the `IQueueManager` singleton. The native provider registers it together with `IJobSerializer`, discovers job classes under `app/jobs` during startup, and pins the facade before use. No additional provider is needed for normal use. Startup does not launch workers or open every connection: each driver and the failure repository are resolved when requested.
-
-The examples run inside a controller, command, or another async component of a booted application. `dispatch()` constructs a pending operation; **submission happens when you `await` it**. See [the example job](/en/queues).
+The examples run inside a controller, command, or another async component of a booted application. `dispatch()` constructs a pending operation; **submission happens when you `await` it**. See [the complete application example](/en/queues#queues-demo).
 
 ## Constructor and method injection
-
-For a service used by several actions, receive `IQueueManager` through the constructor. For example, save this class in `app/http/controllers/record_controller.py`:
-
-```python
-from app.jobs.process_record_job import ProcessRecordJob
-from orionis.http import JSONResponse
-from orionis.queues.contracts.manager import IQueueManager
-
-
-class RecordController:
-    def __init__(self, queue: IQueueManager) -> None:
-        self.queue = queue
-
-    async def store(self, record_id: int) -> JSONResponse:
-        job_id = await self.queue.dispatch(ProcessRecordJob(record_id))
-        return JSONResponse({"job_id": job_id}, status_code=202)
-```
-
-You can also request it only in the action that needs it:
-
-```python
-from app.jobs.process_record_job import ProcessRecordJob
-from orionis.http import JSONResponse
-from orionis.queues.contracts.manager import IQueueManager
-
-
-class RecordController:
-    async def store(
-        self, record_id: int, queue: IQueueManager,
-    ) -> JSONResponse:
-        job_id = await queue.dispatch(ProcessRecordJob(record_id))
-        return JSONResponse({"job_id": job_id}, status_code=202)
-```
-
-In either case, register the action with a route parameter of the same name:
-
-```python
-from app.http.controllers.record_controller import RecordController
-from orionis.support.facades import Route
-
-Route.post("/records/{record_id:int}/process", [RecordController, "store"])
-```
-
-The container resolves the annotated contract; the router supplies `record_id`. The example's `202` response states that you accepted the work. To execute it later, select a persistent driver: with `sync`, the action waits for the job to finish before returning that response.
-
-The same service injection works in components invoked through the container, including commands and job `handle()` methods. **A restored job constructor does not receive dependencies**: the job is rebuilt from serialized state without running `__init__`. Inject its services into `handle()`; see [job data and injection](/en/queues/jobs-and-dispatch).
 
 ## Manager construction
 
@@ -84,21 +29,13 @@ The container supplies `orionis.queues.manager.QueueManager`. Its constructor va
 
 ## Discover jobs: boot()
 
-```python
+```text
 async def boot(self) -> None: ...
 ```
 
 Imports modules from the `app_jobs` application path, finds concrete `BaseJob` classes defined in those modules, and registers them with the serializer. The path must be a `Path`; an import failure becomes `QueueConfigurationError`. Classes must also satisfy the serializer's requirements. The producer registers a class during dispatch, but a separate consumer must discover or register it in its own process.
 
-The provider calls this method automatically. For an application that explicitly manages startup:
-
-```python
-from orionis.queues.manager import QueueManager
-
-
-async def discover_jobs(manager: QueueManager) -> None:
-    await manager.boot()
-```
+The provider calls this method automatically. Application code normally leaves discovery to that provider.
 
 It does not reread configuration or start consumers. Avoid job modules with import-time side effects: discovery imports them during each process's startup.
 
@@ -106,25 +43,11 @@ It does not reread configuration or start consumers. Avoid job modules with impo
 
 ## Prepare and submit: dispatch()
 
-```python
+```text
 def dispatch(self, job: BaseJob) -> PendingDispatch: ...
 ```
 
 Accepts a `BaseJob` **instance**; passing a class or another object raises `QueueConfigurationError`. Returns a configurable operation without I/O. When awaited, it registers and serializes the class, applies job policy or worker defaults, and sends the envelope to the driver. The result is a `str` containing the job ID.
-
-```python
-from app.jobs.process_record_job import ProcessRecordJob
-from orionis.support.facades import Queue
-
-
-async def enqueue_record(record_id: int) -> str:
-    return await (
-        Queue.dispatch(ProcessRecordJob(record_id))
-        .onConnection("database")
-        .onQueue("records")
-        .delay(5.0)
-    )
-```
 
 `onConnection()` selects a configured connection, `onQueue()` a logical channel, and `delay()` the seconds before availability. The `sync` driver rejects nonzero delay. Configuration, serialization, or storage errors occur while preparing or awaiting the operation, depending on the validation. With `sync`, an exception from `handle()` may also propagate; persistent drivers handle it later in the worker.
 
@@ -132,20 +55,11 @@ async def enqueue_record(record_id: int) -> str:
 
 ## Get a driver: connection()
 
-```python
+```text
 async def connection(self, name: str | None = None) -> IQueueDriver: ...
 ```
 
-`None` selects `queue.default`; an empty string is invalid. Valid names contain 1–128 ASCII characters: they start with a letter or digit and continue with letters, digits, `_`, `.`, or `-`. An unknown connection raises `QueueConfigurationError`. Creation is protected by an async lock, and the manager reuses the driver.
-
-```python
-from orionis.support.facades import Queue
-
-
-async def pending_records() -> int:
-    driver = await Queue.connection("database")
-    return await driver.size("records")
-```
+`None` selects `queue.default`; an empty string is invalid. Valid names contain 1–128 ASCII characters: they start with a letter or digit and continue with letters, digits, `_`, `.`, or `-`. An unknown connection raises `QueueConfigurationError`. Creation is protected by an async lock, and the manager reuses the driver. Resolving Redis constructs a client; it does not verify connectivity.
 
 `size()` includes ready, delayed, and reserved messages; it does not count only those available for a worker to reserve now. `clear()` removes all these states and must be used according to [each driver's semantics](/en/queues/api-reference#driver-clear). There is no native `extend()` method for registering additional drivers.
 
@@ -153,7 +67,7 @@ async def pending_records() -> int:
 
 ## Create a worker: worker()
 
-```python
+```text
 async def worker(
     self,
     connection: str | None = None,
@@ -164,38 +78,17 @@ async def worker(
 
 `IQueueManager` annotates its return as `IWorker`; the implementation returns `Worker`. `None` arguments use, respectively, the default connection, its configured channel, and `queue.worker.concurrency`. `queues` must be a nonempty tuple of valid names in priority order; `concurrency` must be a positive integer other than `bool`. `sync` does not support consuming workers.
 
-```python
-from orionis.queues.contracts.manager import IQueueManager
-
-
-async def process_batch(queue: IQueueManager) -> int:
-    worker = await queue.worker(
-        connection="database", queues=("urgent", "records"), concurrency=2,
-    )
-    return await worker.run(stop_when_empty=True, max_jobs=100)
-```
-
 Creating a worker does not run it. `run()` returns the number of processed reservations, including failed or released attempts; it does not certify business success. Invalid configuration may raise `QueueConfigurationError` or `WorkerOptions` validation errors. See [workers and their limits](/en/queues/workers).
 
 <a id="manager-failed"></a>
 
 ## Get failures: failed()
 
-```python
+```text
 async def failed(self) -> IFailedJobRepository: ...
 ```
 
 Resolves and retains the SQL repository defined by `queue.failed`. It may use a database connection different from the message store. It is also required when the primary backend is Redis or `sync`. Resolution does not turn a SQL failure into an in-memory record.
-
-```python
-from orionis.support.facades import Queue
-
-
-async def inspect_failures() -> tuple[tuple[str, str], ...]:
-    repository = await Queue.failed()
-    failures = await repository.all()
-    return tuple((item.id, item.exception_message) for item in failures)
-```
 
 The failure record ID differs from the job ID. The [failure repository](/en/queues/failures-and-retries#failed-repository) documents query and deletion methods, their errors, and traceback data.
 
@@ -203,7 +96,7 @@ The failure record ID differs from the job ID. The [failure repository](/en/queu
 
 ## Prepare SQL storage: migrate()
 
-```python
+```text
 async def migrate(self) -> None: ...
 ```
 
@@ -211,33 +104,17 @@ Creates missing tables for every queue connection using the `database` driver an
 
 A custom implementation of `IQueueManager` must implement the asynchronous `migrate()` method. Application services may also call it on an injected `IQueueManager`.
 
-```python
-from orionis.support.facades import Queue
-
-
-async def prepare_queue_storage() -> None:
-    await Queue.migrate()
-```
-
 The application must be booted. The method accepts no connection selection and returns `None`, without a count. It neither creates drivers, opens Redis clients, nor starts consumers. It requires enforced unique constraints and propagates Database or storage errors. The [`queue:migrate` command](/en/queues/drivers-and-configuration#command-migrate) runs the same preparation before workers start. Lazy creation on first use remains available.
 
 <a id="manager-retryfailed"></a>
 
 ## Requeue a failure: retryFailed()
 
-```python
+```text
 async def retryFailed(self, failed_id: str) -> str: ...
 ```
 
 Finds the record, decodes its envelope, checks `retry_until`, submits to the original connection and channel, and then deletes the failure. Returns the requeued job ID, preserving the same envelope, policy, and ID; the backend resets its attempts. A missing record or expired deadline raises `QueueRetryError`; invalid payload data or backend errors may also prevent the operation.
-
-```python
-from orionis.support.facades import Queue
-
-
-async def retry_failure(failed_id: str) -> str:
-    return await Queue.retryFailed(failed_id)
-```
 
 Submission and failure deletion do not form a shared transaction. If submission succeeds and deletion fails, the job may already be queued while the record remains visible. Keep business operations repeatable and inspect the state before manually retrying again.
 
@@ -245,19 +122,117 @@ Submission and failure deletion do not form a shared transaction. If submission 
 
 ## Release resources: close()
 
-```python
+```text
 async def close(self) -> None: ...
 ```
 
-The manager detaches its cached drivers and failure repository, then attempts to close each one. If a resource raises an ordinary exception, cleanup continues and the manager raises the first error after the remaining attempts. Cancellation takes precedence over ordinary errors. The Redis driver closes clients it owns. Shared SQL connections stay available to their owner.
+Waits for admitted initialization, detaches cached drivers and the failure repository, then attempts **every** owned cleanup. Redis clients are closed only when owned; shared SQL services remain managed by the application. Cancellation takes precedence among cleanup failures; otherwise the first error is raised after all resources are attempted and secondary errors are reported centrally. Caller cancellation waits for owned cleanup to finish. A resource cannot close its own manager while initializing; this raises `QueueConfigurationError`.
 
 The provider registers `close()` for application shutdown. **Do not call it after each request**. It also does not automatically stop and wait for every worker it created: request their stop and await their tasks before closing services still used by `handle()`.
 
+Closing does not stop and drain workers, delete messages, or permanently disable the manager. Stop consumers and await their running tasks first; a later resolution can create a fresh driver. Application commands need no manual `boot()`, `close()` or second `Application`.
+
+## Optional check: inspect queue services
+
+Complete [the existing-application demo](/en/queues#queues-demo), then save `app/console/commands/queues_inspect_demo_command.py` below. The command uses action injection for `IQueueManager`; its monitor demonstrates constructor injection. It validates the reserved SQL file and routing before opening the demo connection. Console discovery uses the existing `app_commands` path.
+
 ```python
-from orionis.queues.manager import QueueManager
+"""Inspect the queue demo through the existing application command runner."""
 
+from pathlib import Path
 
-async def close_owned_manager(manager: QueueManager) -> None:
-    # Only for a manager whose lifecycle this component owns.
-    await manager.close()
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.foundation.contracts.application import IApplication
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.support.facades import Queue
+
+class QueuesDemoMonitor:
+    """Inspect the demo channel through a constructor-injected manager."""
+
+    def __init__(self, queue: IQueueManager) -> None:
+        """Retain the application queue service.
+
+        Parameters
+        ----------
+        queue : IQueueManager
+            Shared queue manager resolved by the container.
+
+        Returns
+        -------
+        None
+            Retain the service for channel inspection.
+        """
+        self.queue = queue
+
+    async def count(self) -> int:
+        """Count ready, delayed and reserved demo messages.
+
+        Returns
+        -------
+        int
+            Number of messages stored in the demo channel.
+        """
+        driver = await self.queue.connection("queues_demo")
+        return await driver.size("queues_demo")
+
+class QueuesInspectDemoCommand(BaseCommand):
+    """Inspect the reserved demo namespace using application injection."""
+
+    signature: str = "queues:inspect-demo"
+    description: str = "Inspect the isolated queues demo channel."
+    timestamps: bool = False
+
+    async def handle(
+        self, app: IApplication, queue: IQueueManager, monitor: QueuesDemoMonitor,
+        databases: IConnectionManager,
+    ) -> int:
+        """Check routing and inspect the demo with the existing runtime.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplying queue and database settings.
+        queue : IQueueManager
+            Shared queue manager injected into this command action.
+        monitor : QueuesDemoMonitor
+            Service constructed with the same manager.
+        databases : IConnectionManager
+            Application SQL service containing the provider's dedicated connection.
+
+        Returns
+        -------
+        int
+            Zero after inspecting the demo namespace.
+        """
+        options = app.config("queue.connections.queues_demo")
+        expected = {
+            "driver": "database", "connection": "queues_demo_db",
+            "table": "queues_demo_jobs", "queue": "queues_demo",
+        }
+        if not isinstance(options, dict) or any(
+            options.get(key) != value for key, value in expected.items()
+        ):
+            raise RuntimeError("Configure the isolated queues demo first.")
+        database = databases.configFor("queues_demo_db")
+        target = app.path("storage") / "framework" / "queues-demo" / "queue.sqlite"
+        if (
+            not isinstance(database, dict)
+            or database.get("driver") != "sqlite"
+            or database.get("url") != "sqlite:///" + str(database.get("database", ""))
+            or Path(database.get("database", "")).resolve() != target.resolve()
+            or database.get("prefix", "") != ""
+        ):
+            raise RuntimeError("Use the demo's dedicated SQLite file.")
+        assert queue is monitor.queue
+        assert queue is await Queue.resolve()
+        assert await queue.connection("queues_demo") is await Queue.connection("queues_demo")
+        self.info(f"Demo messages: {await monitor.count()}")
+        return 0
 ```
+
+```shell
+uv run orionis queues:inspect-demo
+```
+
+The count includes ready, delayed and reserved messages; it may change as producers and consumers run. This command creates the demo jobs table lazily if absent, without querying failures or clearing messages. The provider owns startup and shutdown. A controller route and a job's `handle()` can request the same runtime-visible contract. Job constructors only receive serializable state; restoration does not run `__init__`.

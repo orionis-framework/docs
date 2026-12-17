@@ -1,276 +1,500 @@
 ---
 title: "Reglas de aplicación y validación con I/O"
-description: "Crea reglas personalizadas con Rule y ejecuta comprobaciones locales o con I/O dentro del pipeline asíncrono de validación."
+description: "Implementa reglas asíncronas reutilizables, consulta hermanos y comprueba unicidad SQL con un comando SQLite completo."
 editUrl: true
 lastUpdated: false
 ---
 
-Una regla de aplicación comprueba una condición sobre un valor ya convertido al tipo declarado. Se añade a la metadata de un campo mediante `Field[T, ...]`, junto a sus restricciones estructurales. Para las comprobaciones incluidas en Orionis, consulta la [referencia completa de reglas y restricciones](/es/validation/constraints-and-reference).
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
-En una acción HTTP, declara el schema como parámetro: el contenedor valida el cuerpo de la petición y espera las reglas antes de inyectar la instancia. La acción sólo se ejecuta si esa validación termina correctamente. El mismo pipeline combina restricciones estructurales, reglas locales y reglas con I/O asíncrono. Los schemas no dependen de los controladores: puedes reutilizar sus reglas en [MCP, Realtime y otros puntos de entrada](/es/validation/integrations).
+
+Una regla de aplicación comprueba una condición sobre un valor con un tipo declarado compatible. Una constraint estructural nativa, como `GreaterThanOrEqual(1)`, describe un límite compilado en la conversión. Combina ambas mediante `Field[T, ...]`; una regla no reemplaza el tipo del campo.
+
+Usa la [aplicación actual](/es/validation#validation-demo). Los ejercicios emplean cantidades y emails ficticios. No registran usuarios ni conceden acceso.
 
 <a id="empty-and-no-empty"></a>
 
+Integra estas reglas en los campos de tu schema actual y úsalo desde el controlador o servicio que recibe los datos. Las pruebas CLI y tablas SQLite aisladas comprueban contratos de forma opcional; no sustituyen el modelo ni requieren migrar tu base de datos de negocio.
+
 ## Valores vacíos y no vacíos
 
-Importa `Empty` y `NoEmpty` desde `orionis.schemas.rules` para exigir un valor vacío o presente. Son opuestas exactas y comparten esta definición:
+`Empty()` y `NoEmpty()` de `orionis.schemas.rules` son opuestos exactos. Inspeccionan valores sin recortarlos ni cambiar la instancia.
 
-| Categoría del valor | Se considera vacío cuando |
-| --- | --- |
-| Nulo | El valor es `None`. |
-| Texto | La cadena es `""` o contiene sólo espacios en blanco, incluidos tabuladores y saltos de línea. |
-| Números y booleanos | El valor es un cero numérico, incluidos `0`, `0.0`, ceros equivalentes de `Decimal` o `Fraction`, o `False`. |
-| Colecciones con longitud y datos binarios | La longitud es cero: listas, tuplas, diccionarios, sets, arrays, `bytes` y otros valores con longitud. |
-| Archivos subidos | El tamaño del archivo en bytes es cero. Las comprobaciones utilizan sus metadatos sin leer el contenido. |
+| Valor | Empty acepta | NoEmpty acepta |
+| --- | --- | --- |
+| `None`, `""`, texto solo con espacios | Sí | No |
+| Cero numérico o `False` | Sí | No |
+| Contenedores con longitud cero o uploads de cero bytes | Sí | No |
+| `"0"`, `"false"`, `[None]`, `{"key": None}` | No | Sí |
 
-`"0"` es una cadena no vacía. `[None]`, `{"key": None}` y `b" "` tampoco están vacíos: contienen elementos o bytes. Las reglas no inspeccionan recursivamente los elementos de las colecciones ni recortan las cadenas almacenadas. Un iterador sin longitud se considera presente; ninguna regla lo consume para descubrir si produce valores.
+La colección está vacía según su propia longitud, no el contenido de sus elementos. Los iteradores sin longitud se consideran presentes sin consumirlos. En uploads se utiliza el tamaño en bytes sin leer contenido. El tipo declarado sigue decidiendo si admite `None` o ese contenedor. Los campos faltantes dependen del requisito de presencia del schema, no de estas reglas.
 
-| Declaración | Valor aceptado | Código de error | Mensaje predeterminado |
-| --- | --- | --- | --- |
-| `Empty(*, message=None)` | Cualquier valor clasificado como vacío. | `empty` | `Value must be empty.` |
-| `NoEmpty(*, message=None)` | Cualquier valor no clasificado como vacío. | `no_empty` | `Value must not be empty.` |
-
-Ambas admiten `message: str | None = None` como argumento por nombre. Por ejemplo:
-
-```python
-from orionis.schemas import Schema
-from orionis.schemas.fields import Field
-from orionis.schemas.rules import Empty, NoEmpty
-from orionis.schemas.validator import Schema as Validator
-
-
-class ReservationInput(Schema):
-    name: Field[str, NoEmpty(message="Nombre obligatorio.")]
-    reserved: Field[str | None, Empty(message="Deja este campo vacío.")] = None
-
-
-async def validate_reservation() -> ReservationInput:
-    payload = {"name": " Libro ", "reserved": "   "}
-    result = await Validator.validate(payload, ReservationInput)
-    assert result.name == " Libro "
-    assert result.reserved == "   "
-    assert payload == {"name": " Libro ", "reserved": "   "}
-    return result
-```
-
-Un `name` compuesto sólo por espacios falla con `no_empty` y el mensaje personalizado; un texto en `reserved` falla con `empty`. Los espacios alrededor de un valor aceptado permanecen sin cambios.
-
-Estas reglas no hacen que un campo sea opcional ni omiten la comprobación de su tipo. Un campo obligatorio ausente sigue produciendo `missing`; un `None` para `Field[int, Empty()]` produce `type`. Si el tipo permite `None`, `Empty()` lo acepta y `NoEmpty()` lo rechaza. Un valor predeterminado como `reserved = None` controla la omisión por separado.
-
-Cuando un campo utiliza [`Coerce()`](/es/validation/declaring-schemas#field-coercion), las reglas reciben su valor convertido. Por ejemplo, `Field[int, Coerce(), NoEmpty()]` rechaza la entrada `"0"` con `no_empty` después de convertirla en `0`, mientras que `Field[str, NoEmpty()]` acepta esa misma cadena. Una conversión fallida sigue siendo un error de tipo. Consulta el [ejemplo combinado y las rutas de errores anidados](/es/validation/validation-and-errors#coercion-and-empty-rules).
+Después de `Coerce()`, reciben el valor convertido: `"0"` como texto está presente, mientras el cero entero convertido está vacío. Consulta el [ejercicio de coerción y valores vacíos](/es/validation/validation-and-errors#coercion-and-empty-rules).
 
 ## Contrato de una regla personalizada
 
-Importa `Rule` desde `orionis.schemas.rule` y crea una subclase. El ejecutor reconoce instancias de `Rule`; implementar únicamente el contrato `IRule` no basta para incorporarlas a un schema.
+Hereda de `Rule` en `orionis.schemas.rule`; implementar únicamente `IRule` no hace ejecutable un objeto de metadatos. Declara `enforce()` asíncrono incluso si el cálculo es local y no necesita `await` interno.
 
-| Componente | Responsabilidad |
+| Parte | Responsabilidad |
 | --- | --- |
-| `async def enforce(field, value, instance) -> bool` | Único método de comprobación, tanto para condiciones locales como para I/O: devuelve `True` si el valor es válido o `False` si debe producir un error. |
-| `field: str` | Ruta del campo, por ejemplo `address.code`, `contacts[0].email` o `contacts['primary'].email`. |
-| `value: object` | Contiene el valor convertido del campo actual. |
-| `instance: object` | Permite consultar otros campos disponibles del mismo objeto. |
-| `__code__` | Identificador publicado en `errors[field][i]["rule"]` y en `ValidationFailure.rule`. Si se omite, se usa el nombre de la clase en minúsculas. |
-| `__message__` | Mensaje predeterminado para un valor inválido. Define un texto útil para quien recibe el error. |
-| `Rule(message=...)` | Sustituye el mensaje predeterminado para esa declaración. El argumento se pasa por nombre. |
+| `async enforce(field, value, instance) -> bool` | Devolver true para aceptar o false para añadir un fallo. No devolver un valor transformado. |
+| `field` | Ruta actual completa, incluidos padres y selectores de colección. |
+| `value` | Valor convertido actual. |
+| `instance` | Registro propietario o campos hermanos convertidos disponibles en recuperación de errores. |
+| `__code__` | Identificador estable para clientes; si falta, nombre de clase en minúsculas. |
+| `__message__` | Mensaje predeterminado. `Rule(message="...")` lo sobrescribe para esa declaración. |
 
-No necesitas sobrescribir `async validate()`: la implementación heredada ejecuta `await self.enforce(field, value, instance)`. Cuando la comprobación devuelve `False`, construye un `ValidationFailure` con el campo, el código y el mensaje; si es válida, devuelve `None`.
+El método heredado `await rule.validate(...)` devuelve `None` o `ValidationFailure`; lo invoca el ejecutor del schema. Normalmente la aplicación llama una vez al validador en lugar de invocar cada regla. Un override síncrono de `enforce` produce `TypeError` al declarar la clase. Devolver false añade un error de campo; una excepción inesperada o cancelación se propaga.
 
-`enforce()` debe declararse con `async def` incluso si su cálculo no contiene `await`. Una sobrescritura síncrona con `def enforce(...)` provoca un `TypeError` al definir la clase. No existe un método alternativo `enforceAsync()` ni una adaptación automática de reglas síncronas; también puedes heredar una implementación asíncrona de otra regla.
+### Generar una regla con la CLI
 
-Una regla informa un valor inválido con `False`. Una excepción lanzada desde su lógica se propaga y no se convierte automáticamente en un fallo de validación.
-
-### Generar una regla con el CLI
-
-Desde la raíz del proyecto, utiliza una de estas alternativas:
-
-```bash
-orionis make:http-schema-rule EvenRule
+```shell
+uv run orionis make:http-schema-rule even
+uv run orionis make:http-schema-rule --help
 ```
 
-```bash
-python -B reactor make:http-schema-rule EvenRule
-```
-
-El comando crea `app/http/schemas/rules/evenrule.py` con una subclase de `Rule`, `__code__ = "custom_rule"`, `__message__ = "The value is invalid."` y `async def enforce(self, field, value, instance) -> bool`. La ruta corresponde a `app_http_schemas_rules`; el sufijo `Rule` se añade si falta. No sobrescribe un archivo existente.
-
-Sustituye el código y el mensaje por los de tu condición e implementa `enforce`: la plantilla lanza `NotImplementedError` hasta completar esa lógica. Para el ejemplo siguiente, puedes nombrar la clase `EvenRule` y usar `EvenRule()` en el campo, o conservar el ejemplo autónomo con la clase `Even`.
+El generador crea `app/http/schemas/rules/even_rule.py` con `EvenRule`, según `app_http_schemas_rules`. Su stub incluye código/mensaje iniciales y un método asíncrono que lanza `NotImplementedError`. Completa su lógica antes de usarlo. Los archivos existentes se conservan. Los ejemplos siguientes utilizan su propio `batch_rules.py` completo, por lo que no dependen de ese stub.
 
 ## Ejemplo completo: cantidades pares
 
-Esta regla se combina con una restricción numérica. El tipo y el límite se comprueban durante la conversión; después se espera la condición de paridad. Su `async def enforce()` no necesita un `await` interno porque sólo calcula una condición local.
+Crea los directorios necesarios y guarda este módulo completo como `app/http/schemas/rules/batch_rules.py`:
 
 ```python
-from orionis.http.base import BaseController
-from orionis.schemas import Schema
-from orionis.schemas.constraints import GreaterThanOrEqual
-from orionis.schemas.fields import Field
+"""Define reusable local and sibling-field checks."""
+
 from orionis.schemas.rule import Rule
 
 
 class Even(Rule):
-    __slots__ = ()
+    """Require an even integer without storing invocation state."""
 
+    __slots__ = ()
     __code__ = "even"
     __message__ = "Quantity must be even."
 
-    async def enforce(
-        self,
-        field: str,
-        value: object,
-        instance: object,
-    ) -> bool:
-        return isinstance(value, int) and value % 2 == 0
+    # Retain the parameter names required by the native hook or accessor contract.
+    async def enforce(self, field: str, value: object, instance: object) -> bool:  # noqa: ARG002
+        """Check the converted integer's parity.
+
+        Parameters
+        ----------
+        field : str
+            Current field path supplied by the validator.
+        value : object
+            Converted value for this invocation.
+        instance : object
+            Available fields on the owning record.
+
+        Returns
+        -------
+        bool
+            Return true only for an even integer.
+        """
+        return type(value) is int and value % 2 == 0
+
+
+class AtLeastMinimum(Rule):
+    """Compare quantity with an available sibling minimum."""
+
+    __slots__ = ()
+    __code__ = "at_least_minimum"
+    __message__ = "Quantity must meet the minimum."
+
+    # Retain the parameter names required by the native hook or accessor contract.
+    async def enforce(self, field: str, value: object, instance: object) -> bool:  # noqa: ARG002
+        """Compare integers while allowing a missing sibling's own error.
+
+        Parameters
+        ----------
+        field : str
+            Current field path supplied by the validator.
+        value : object
+            Converted quantity for this invocation.
+        instance : object
+            Available sibling fields, possibly only partially converted.
+
+        Returns
+        -------
+        bool
+            Return true when no comparison is possible or quantity is sufficient.
+        """
+        minimum = getattr(instance, "minimum", None)
+        if type(minimum) is not int:
+            return True
+        return type(value) is int and value >= minimum
+```
+
+`Even` solo utiliza datos locales y no bloquea por I/O. `AtLeastMinimum` lee el hermano `minimum` de forma defensiva. Si falta o su tipo es inválido, deja que el error de ese hermano describa el problema en lugar de inventar un resultado de comparación.
+
+Guarda el ejecutable como `app/console/commands/docs_try_custom_rules_command.py`:
+
+```python
+"""Run custom rules using synthetic local inputs."""
+
+from app.http.schemas.rules.batch_rules import AtLeastMinimum, Even
+from orionis.schemas import Schema
+from orionis.schemas.constraints import GreaterThanOrEqual
+from orionis.schemas.exceptions import ValidationException
+from orionis.schemas.fields import Field
+from orionis.schemas.validator import Schema as Validator
+from orionis.console.base import BaseCommand
 
 
 class Batch(Schema):
-    quantity: Field[int, GreaterThanOrEqual(1), Even()]
+    """Apply bounds, parity and a sibling comparison to a quantity."""
+
+    minimum: Field[int, GreaterThanOrEqual(1)]
+    quantity: Field[int, GreaterThanOrEqual(1), Even(), AtLeastMinimum()]
 
 
-class PreviewBatchController(BaseController):
-    async def __call__(self, payload: Batch) -> Batch:
-        return payload
+async def main() -> None:
+    """Check valid data and independent failures on compatible fields.
+
+    Returns
+    -------
+    None
+        Print the accepted quantity and grouped machine-readable codes.
+    """
+    result = await Validator.validate({"minimum": 2, "quantity": 4}, Batch)
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"quantity={result.quantity}")  # noqa: T201
+    for payload in ({"minimum": 4, "quantity": 3}, {"minimum": "bad", "quantity": 3}):
+        try:
+            await Validator.validate(payload, Batch)
+        except ValidationException as error:
+            # Print only synthetic demonstration results through the CLI output stream.
+            print(  # noqa: T201
+                {
+                    path: [item["rule"] for item in items]
+                    for path, items in error.errors.items()
+                },
+            )
+        else:
+            message = "Invalid batch was accepted"
+            raise AssertionError(message)
+
+
+class DocsTryCustomRulesCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-custom-rules"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        await main()
+        return 0
 ```
 
-Para seguir el ejemplo, guarda las clases anteriores en `app/http/controllers/preview_batch_controller.py`. Se muestran juntas para facilitar la lectura; puedes separar la regla y el schema en sus propios módulos. Registra el controlador en el archivo de rutas API configurado:
+Ejecútalo como módulo para que la raíz del proyecto, incluido el paquete `app`, esté en la ruta de importación de Python:
 
-```python
-from app.http.controllers.preview_batch_controller import PreviewBatchController
-from orionis.support.facades import Route
-
-Route.post("/batches/preview", PreviewBatchController)
+```shell
+uv run orionis docs:try-custom-rules
 ```
 
-Envía un `POST /batches/preview` con `Content-Type: application/json`:
-
-- `{"quantity": 4}`: el controlador recibe `payload.quantity == 4` y devuelve el schema como JSON con estado `200`.
-- `{"quantity": 3}`: `Even` devuelve `False`; el controlador no se ejecuta y el manejo API predeterminado responde con estado `422` y el siguiente cuerpo:
-
-```json
-{
-  "message": "Quantity must be even.",
-  "errors": {
-    "quantity": [
-      {"rule": "even", "message": "Quantity must be even."}
-    ]
-  }
-}
+```text
+quantity=4
+{'quantity': ['even', 'at_least_minimum']}
+{'minimum': ['type'], 'quantity': ['even']}
 ```
 
-No necesitas recibir `Request` ni invocar manualmente al validador: la anotación `payload: Batch` activa la inyección y la validación del cuerpo. La respuesta anterior corresponde a rutas API; consulta las [diferencias de manejo API y WEB](/es/validation/controllers-and-http#errores-de-validación-http).
+La primera cantidad rechazada tiene tipo entero correcto, pero incumple dos reglas. En la segunda entrada, el hermano inválido no oculta el fallo de paridad de la cantidad válida. Las reglas no se detienen ante el primer false.
 
-`__slots__ = ()` evita añadir un diccionario de atributos a esta subclase sin configuración propia; no modifica la condición de validación. Si la regla recibe configuración en su constructor, declara sus atributos y llama a `super().__init__(message=message)` para conservar el código y el mensaje.
+## Inspeccionar otros campos
 
-Puedes cambiar el texto en otro schema con `Even(message="Use an even quantity.")`. `Field` es un alias de `typing.Annotated`: las reglas son metadata, no argumentos de una función que construya el campo.
+Después de convertir correctamente el objeto completo, `instance` es el schema propietario de ese campo. En la conversión parcial puede ser un namespace con solo los campos convertidos. Usa `getattr` para los valores que puedan faltar; no exijas una clase concreta ni supongas que todos los defaults están disponibles allí. El contexto de un hijo es ese hijo, no su colección padre.
+
+Las reglas siguen el orden declarado. El recorrido de hijos precede a las reglas de su campo contenedor. Los hermanos y elementos válidos siguen ejecutando reglas cuando falla otro tipo. No dependas de que una regla previa transforme los datos: la evaluación es un predicado.
 
 ## Reglas con I/O asíncrono
 
-Implementa el mismo `async def enforce()` y utiliza `await` sobre la API asíncrona real. Este ejemplo consulta el resolver mediante `getaddrinfo()` del loop; la entrada válida usa `localhost` y la inválida se rechaza antes de consultar DNS.
+Declarar `async` no convierte llamadas de red síncronas en operaciones no bloqueantes. Espera una operación asíncrona nativa del servicio. Este ejercicio local completo utiliza el resolver del event loop y no envía peticiones HTTP. Guárdalo como `app/console/commands/docs_try_schema_dns_command.py`:
 
 ```python
+"""Demonstrate awaited resolver I/O with a local hostname."""
+
 import asyncio
 import socket
-
-from orionis.http.base import BaseController
 from orionis.schemas import Schema
+from orionis.schemas.exceptions import ValidationException
 from orionis.schemas.fields import Field
 from orionis.schemas.rule import Rule
+from orionis.schemas.validator import Schema as Validator
+from orionis.console.base import BaseCommand
 
 
-class ResolvableHost(Rule):
+class NameResolves(Rule):
+    """Require a hostname that the operating system can resolve."""
+
     __slots__ = ()
+    __code__ = "name_resolves"
+    __message__ = "The hostname could not be resolved."
 
-    __code__ = "resolvable_host"
-    __message__ = "Host must resolve through DNS."
+    # Retain the parameter names required by the native hook or accessor contract.
+    async def enforce(self, field: str, value: object, instance: object) -> bool:  # noqa: ARG002
+        """Await name resolution without fetching an HTTP resource.
 
-    async def enforce(
-        self,
-        field: str,
-        value: object,
-        instance: object,
-    ) -> bool:
+        Parameters
+        ----------
+        field : str
+            Current field path supplied by the validator.
+        value : object
+            Hostname already checked by the schema's string type.
+        instance : object
+            Owning record or available sibling fields.
+
+        Returns
+        -------
+        bool
+            Return false for an empty name or a resolver lookup failure.
+        """
         if not isinstance(value, str) or not value:
             return False
         try:
-            await asyncio.get_running_loop().getaddrinfo(
-                value,
-                None,
-                family=socket.AF_UNSPEC,
-                type=socket.SOCK_STREAM,
-            )
-        except (OSError, UnicodeError):
+            await asyncio.get_running_loop().getaddrinfo(value, None)
+        except socket.gaierror:
             return False
         return True
 
 
-class Server(Schema):
-    host: Field[str, ResolvableHost()]
+class HostInput(Schema):
+    """Apply the asynchronous resolver rule to one hostname."""
+
+    hostname: Field[str, NameResolves()]
 
 
-class CheckServerController(BaseController):
-    async def __call__(self, payload: Server) -> Server:
-        return payload
+async def main() -> None:
+    """Resolve localhost and reject an empty name without external services.
+
+    Returns
+    -------
+    None
+        Print the two resolver-check outcomes.
+    """
+    result = await Validator.validate({"hostname": "localhost"}, HostInput)
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"resolved={result.hostname}")  # noqa: T201
+    try:
+        await Validator.validate({"hostname": ""}, HostInput)
+    except ValidationException as error:
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(f"empty={error.errors['hostname'][0]['rule']}")  # noqa: T201
+
+
+class DocsTrySchemaDnsCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-schema-dns"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        await main()
+        return 0
 ```
 
-En `app/http/controllers/check_server_controller.py`, el controlador recibe `Server` de la misma manera que `Batch`. Registra su endpoint API:
+```shell
+uv run orionis docs:try-schema-dns
+```
+
+```text
+resolved=localhost
+empty=name_resolves
+```
+
+El sistema operativo debe poder resolver su entrada local. `socket.gaierror` es un fallo de resolución conocido en este ejemplo; otras excepciones operativas y la cancelación permanecen visibles. Resolver no prueba que exista el recurso HTTP de una URL, que sea confiable o que sea seguro descargarlo. La regla nativa `ActiveUrl` también comprueba DNS, no acceso al recurso. Define políticas independientes antes de descargar recursos externos.
+
+<a id="unique-with-sqlite"></a>
+
+### Unique con una tabla SQLite aislada
+
+`Unique` necesita el servicio de base de datos arrancado y una tabla existente. Sus identificadores y conexión deben proceder de código de confianza. Es una comprobación previa, no un bloqueo ni un sustituto de una constraint de unicidad en SQL.
+
+Este comando nativo prepara y elimina **su propia conexión y tabla temporales**, sin tocar tablas de la aplicación. Añade una conexión runtime llamada `validation_demo`; elige otro nombre fijo si tu aplicación ya lo reserva. Guarda el módulo completo en `app/console/commands/unique_demo_command.py`:
 
 ```python
-from app.http.controllers.check_server_controller import CheckServerController
-from orionis.support.facades import Route
+"""Exercise uniqueness checks on an isolated SQLite connection."""
 
-Route.post("/servers/check", CheckServerController)
-```
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.console.base import BaseCommand
+from orionis.database import QueryException
+from orionis.database.contracts import IConnectionManager
+from orionis.schemas import Schema
+from orionis.schemas.exceptions import ValidationException
+from orionis.schemas.fields import Field
+from orionis.schemas.rules import Email, Unique
+from orionis.schemas.validator import Schema as Validator
 
-Con `Content-Type: application/json`, `POST /servers/check` acepta `{"host": "localhost"}` si el resolver local lo resuelve; devuelve `{"host": "localhost"}` con estado `200`. Con `{"host": ""}`, la regla rechaza el valor antes de consultar DNS y la acción no se ejecuta. La respuesta API predeterminada tiene estado `422`:
 
-```json
-{
-  "message": "Host must resolve through DNS.",
-  "errors": {
-    "host": [
-      {"rule": "resolvable_host", "message": "Host must resolve through DNS."}
+class NewContact(Schema):
+    """Check email uniqueness against the demonstration connection."""
+
+    email: Field[
+        str,
+        Email(),
+        Unique("contacts", "email", connection="validation_demo"),
     ]
-  }
-}
+
+
+class ExistingContact(Schema):
+    """Exclude the trusted current record from its uniqueness check."""
+
+    email: Field[
+        str,
+        Unique("contacts", "email", ignore=42, connection="validation_demo"),
+    ]
+
+
+class OptionalContact(Schema):
+    """Permit a null value without querying uniqueness."""
+
+    email: Field[str | None, Unique("contacts", "email", connection="validation_demo")]
+
+
+class UniqueDemoCommand(BaseCommand):
+    """Separate validation-time prechecks from database uniqueness enforcement."""
+
+    signature: str = "validation:unique-demo"
+    description: str = "Verify Unique with temporary SQLite data."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Check synthetic records and demonstrate a persistence conflict.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application.
+
+        Returns
+        -------
+        int
+            Zero when every isolated check succeeds; one otherwise.
+        """
+        checks: dict[str, bool] = {}
+        with TemporaryDirectory(prefix="orionis-unique-demo-") as directory:
+            manager.addConnection(
+                "validation_demo",
+                {
+                    "driver": "sqlite",
+                    "database": str(Path(directory) / "contacts.sqlite"),
+                },
+            )
+            connection = manager.connection("validation_demo")
+            try:
+                await connection.statement(
+                    (
+                        "CREATE TABLE contacts (id INTEGER PRIMARY KEY, email TEXT "
+                        "NOT NULL UNIQUE)"
+                    ),
+                )
+                await connection.execute(
+                    "INSERT INTO contacts (id, email) VALUES (:id, :email)",
+                    {"id": 42, "email": "ada@example.com"},
+                )
+                accepted = await Validator.validate(
+                    {"email": "grace@example.com"},
+                    NewContact,
+                )
+                checks["new value"] = accepted.email == "grace@example.com"
+                try:
+                    await Validator.validate({"email": "ada@example.com"}, NewContact)
+                except ValidationException as error:
+                    checks["duplicate rejected"] = (
+                        error.errors["email"][0]["rule"] == "unique"
+                    )
+                else:
+                    checks["duplicate rejected"] = False
+                current = await Validator.validate(
+                    {"email": "ada@example.com"},
+                    ExistingContact,
+                )
+                checks["trusted exclusion"] = current.email == "ada@example.com"
+                checks["null skipped"] = (
+                    await Validator.validate({"email": None}, OptionalContact)
+                ).email is None
+                first = await Validator.validate(
+                    {"email": "race@example.com"},
+                    NewContact,
+                )
+                second = await Validator.validate(
+                    {"email": "race@example.com"},
+                    NewContact,
+                )
+                checks["both prechecks pass"] = first.email == second.email
+                await connection.execute(
+                    "INSERT INTO contacts (email) VALUES (:email)",
+                    {"email": first.email},
+                )
+                try:
+                    await connection.execute(
+                        "INSERT INTO contacts (email) VALUES (:email)",
+                        {"email": second.email},
+                    )
+                except QueryException:
+                    checks["database rejects conflict"] = True
+                else:
+                    checks["database rejects conflict"] = False
+            finally:
+                await manager.disconnect("validation_demo")
+        for label, passed in checks.items():
+            self.writeLine(f"{label}: {'OK' if passed else 'FAILED'}")
+        return 0 if all(checks.values()) else 1
 ```
 
-`ResolvableHost` utiliza el mismo contrato que `Even`: `Rule.validate()` espera su `enforce()`. Orionis ya incluye `ActiveUrl` para comprobar el hostname de una URL; este ejemplo muestra cómo aplicar el contrato a un campo que contiene únicamente un hostname.
+```shell
+uv run orionis validation:unique-demo
+```
 
-Declarar `async def` no convierte una operación bloqueante en asíncrona. **El pipeline espera la regla en el loop actual, sin trasladar automáticamente su método a un hilo**. Utiliza APIs asíncronas para I/O; si necesitas una API síncrona bloqueante, debes adaptar expresamente esa operación. Las condiciones locales breves, como la paridad, se calculan directamente.
+```text
+new value: OK
+duplicate rejected: OK
+trusted exclusion: OK
+null skipped: OK
+both prechecks pass: OK
+database rejects conflict: OK
+```
 
-Los campos y las reglas se procesan en orden. Cada comprobación asíncrona se espera antes de comenzar la siguiente; el validador no lanza todas las consultas en paralelo.
+El registro actual `ignore=42` es dato de aplicación de confianza; no permitas que quien solicita excluya filas arbitrarias. `ignore_column` vale `id` por defecto. Un valor nulo omite la consulta; el tipo/default del schema sigue definiendo presencia y nulabilidad. La comprobación es una consulta de tabla sin scopes de modelos ORM. Se ejecuta en la conexión seleccionada y conserva el loop y la transacción del llamador.
 
-Una excepción inesperada de la regla interrumpe ese recorrido y se propaga. La cancelación de una validación suspendida también se propaga; no se transforma en un fallo por campo. Captura únicamente los fallos que tu regla considere datos inválidos, como los errores del resolver capturados en el ejemplo.
+Las dos comprobaciones de `race@example.com` pasan antes de insertar, reproduciendo el intervalo entre validar y persistir. La segunda inserción falla por SQL `UNIQUE`. Una operación real debe tratar el conflicto de base de datos apropiado en su límite de persistencia. Las caídas SQL y cancelaciones no son fallos de validación por duplicados. Este ejercicio corresponde a SQLite; no valida otros backends SQL.
 
-### Reglas nativas con servicios externos
+### Reglas nativas que utilizan servicios externos
 
-`ActiveUrl` comprueba que el hostname de una URL resuelva mediante DNS; no solicita el recurso HTTP ni comprueba su contenido. Dentro del pipeline utiliza el resolver del loop.
+| Familia | Comportamiento real y requisitos |
+| --- | --- |
+| `Unique` | Espera I/O SQL en una tabla configurada; exige también la constraint correspondiente en la base de datos. |
+| `ActiveUrl` | Espera resolución de hostname sin descargar ni autorizar el recurso. |
+| `File`, `MimeTypes`, `Encoding`, `Image`, `Dimensions` | Utiliza objetos compatibles con uploads, no rutas del filesystem del servidor suministradas por el cliente. |
 
-`Unique` consulta la base de datos mediante la conexión del loop actual y conserva su transacción. Necesita una conexión configurada y acceso a la tabla indicada. La comprobación no sustituye una restricción de unicidad en la base de datos frente a escrituras concurrentes.
-
-Las reglas que leen el contenido de archivos, como `Image`, `Dimensions` y la comprobación de archivos de `Encoding`, esperan un helper que ejecuta el `read()` síncrono del archivo en un hilo. Es una adaptación específica de esa lectura; no implica que todas las reglas se ejecuten en hilos.
-
-Consulta sus firmas, parámetros y ejemplos en la [referencia nativa](/es/validation/constraints-and-reference).
-
-## Consultar otros campos
-
-Después de una conversión completa, `instance` es el schema al que pertenece el campo. Si otro valor falla la conversión, el recolector todavía ejecuta las reglas de los campos válidos: en ese recorrido entrega un objeto con los campos convertidos correctamente, que puede no incluir campos ausentes, inválidos o sus valores predeterminados.
-
-Para una regla entre campos, utiliza una lectura defensiva como `getattr(instance, "other_field", None)` y decide expresamente cómo tratar un valor no disponible. No dependas de que `instance` siempre tenga una clase concreta ni de que una regla anterior haya transformado otro campo.
-
-Las reglas de un campo se ejecutan en el orden declarado y pueden aportar varios errores. El ejecutor no se detiene en el primer `False`. Una regla también recibe `None` si ese es un valor permitido por el tipo; decide si debe aceptarlo.
+Las reglas toman prestado el upload y no lo cierran. Los lectores de contenido adaptan las llamadas síncronas `read()` mediante workers; cancelar espera a que termine una lectura activa. El matching MIME usa el content type declarado y las reglas de imagen inspeccionan cabeceras reconocidas sin decodificar la imagen completa. Aplica límites de tamaño antes de leer y conserva propiedad/limpieza en el ciclo de vida del upload HTTP. La [referencia nativa](/es/validation/constraints-and-reference) documenta medidas exactas, formatos de imagen y parámetros.
 
 ## Reutilizar y organizar reglas
 
-Orionis no exige una carpeta para las reglas personalizadas. Puedes organizarlas por responsabilidad, por ejemplo en `app/validation/rules/`, e importar la clase desde los schemas que la necesitan. Crear una regla es independiente de [generar un schema](/es/validation/declaring-schemas).
+Los objetos de reglas en metadatos y sus planes compilados se reutilizan entre validaciones. Conserva solo configuración estable en una regla; usa variables locales de `enforce` para datos de petición, resultados de servicios y contadores mutables. Los constructores de reglas en declaraciones son llamadas Python normales: no reciben inyección automática del contenedor. Resuelve I/O mediante entradas de servicio soportadas o proporciona colaboradores estables deliberadamente, sin retener servicios de scope de petición en metadatos compartidos.
 
-Las instancias declaradas como metadata y sus planes se reutilizan. Guarda sólo configuración estable en una regla; no almacenes la petición, el valor actual ni resultados de una validación anterior en atributos compartidos. Usa las variables locales de cada invocación para esos datos.
-
-El ejecutor espera las reglas de schemas hijos directos y de los elementos anidados en listas, diccionarios, tuplas, conjuntos y conjuntos inmutables compatibles con la conversión. También atraviesa anotaciones y uniones compatibles: un valor `None` permitido se omite como hijo. En los diccionarios recorre los valores; en conjuntos, los índices reflejan el orden de iteración y no una posición estable. Consulta los [ejemplos de colecciones y errores](/es/validation/validation-and-errors#schemas-en-colecciones).
-
-Las comprobaciones entre campos de cada hijo reciben los campos de ese hijo, no los del padre ni los de otro elemento de la colección. Si un elemento falla la conversión, el recolector conserva ese fallo y continúa esperando las reglas de los campos y elementos que pudo convertir.
-
-La [integración con controladores y HTTP](/es/validation/controllers-and-http) explica cómo se espera este mismo pipeline al declarar un schema como argumento de una acción.
+Los planes se cachean por tipo: declara clases reutilizables en lugar de crear una por petición. El paquete no incluye batching de consultas, una política de timeout ni ejecución paralela de todas las reglas. Cada comprobación esperada tiene coste y debe respetar la política operativa de la aplicación.
 
 ## Usar reglas fuera de HTTP
 
-Los schemas y las reglas también sirven para datos recibidos mediante MCP, Realtime, tareas o servicios. La [guía de integraciones](/es/validation/integrations) distingue la inyección disponible en cada contexto y la validación explícita. Para esta última, importa `Schema as Validator` desde `orionis.schemas.validator` y usa `await Validator.validate(datos, Batch)` dentro de un método asíncrono. En una acción con `payload: Batch`, el contenedor ya realiza ese trabajo; no lo repitas. La [guía de errores](/es/validation/validation-and-errors) muestra cuándo capturar `ValidationException`.
+La misma llamada `await Validator.validate(payload, TargetSchema)` funciona en comandos, servicios, importaciones o adaptadores explícitos. En un event loop activo, espérala directamente; utiliza el runtime nativo solo en la entrada síncrona de un script. Una acción HTTP tipada ya valida antes de entrar: no repitas la validación allí. Consulta [integraciones de transporte](/es/validation/integrations) y [manejo de errores](/es/validation/validation-and-errors).
+
+<!-- Retain historical section links. -->
+<a id="generar-una-regla-con-el-cli"></a>
+<a id="reglas-nativas-con-servicios-externos"></a>
+<a id="consultar-otros-campos"></a>

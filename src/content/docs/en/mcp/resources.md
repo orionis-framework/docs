@@ -9,17 +9,17 @@ An MCP resource exposes readable content identified by a URI: documentation, a d
 
 ## Generate a resource
 
-Run either alternative:
+Add the resource to a server already registered by the application. If its component module does not yet exist, this generator is optional:
 
 ```bash
-orionis make:mcp-resource guide
-python -B reactor make:mcp-resource guide
+uv run orionis make:mcp-resource guide
 ```
 
-The `name` argument is required. The default file is `app/mcp/resources/guide_resource.py`, containing `GuideResource`. `-h`/`--help` displays help; there are no additional generation flags. The actual template contains:
+The `name` argument is required. The default file is `app/mcp/resources/guide_resource.py`, containing `GuideResource`. `-h`/`--help` displays help; there are no additional generation flags. The generated module has this structure:
 
 ```python
 from orionis.mcp import McpResponse, Resource
+
 
 class GuideResource(Resource):
     """Serve a resource chosen explicitly by the application."""
@@ -44,13 +44,15 @@ The initial URI is an explicit placeholder to replace. `Resource` does not inter
 
 ## A fixed-URI resource
 
-Replace `app/mcp/resources/guide_resource.py` with:
+For a new, unused example module, the following class implements a fixed-URI resource. In an existing resource module, integrate its handler or choose a distinct class and URI, preserving the application's other resources and updating the selected `Server.resources` tuple.
 
 ```python
 from orionis.mcp import McpResponse, Resource
 
 
 class GuideResource(Resource):
+    """Read application guidance from a fixed URI."""
+
     name = "guide"
     uri = "demo://guide"
     title = "Greeting service guide"
@@ -58,6 +60,14 @@ class GuideResource(Resource):
     mime_type = "text/plain"
 
     async def handle(self) -> McpResponse:
+        """
+        Read the application guidance.
+
+        Returns
+        -------
+        McpResponse
+            Text resource containing application guidance.
+        """
         return McpResponse.resource(
             self.uri,
             "Use greet with a name; read demo://greetings/{name} for a greeting.",
@@ -76,15 +86,43 @@ from orionis.mcp import Completion, McpRequest, McpResponse, Resource
 
 
 class GreetingResource(Resource):
+    """Read a greeting from a declared URI template."""
+
     name = "greeting"
     uri_template = "demo://greetings/{name}"
     description = "A greeting for the name contained in the URI."
     mime_type = "text/plain"
 
     async def handle(self, name: str) -> McpResponse:
+        """
+        Read a greeting for the requested name.
+
+        Parameters
+        ----------
+        name : str
+            Name supplied by the client or extracted from the resource URI.
+
+        Returns
+        -------
+        McpResponse
+            Text resource for the requested URI.
+        """
         return McpResponse.text(f"Hello, {name}!")
 
     def complete(self, request: McpRequest) -> Completion:
+        """
+        Suggest values matching the requested prefix.
+
+        Parameters
+        ----------
+        request : McpRequest
+            Current MCP call and its trusted execution context.
+
+        Returns
+        -------
+        Completion
+            Matching argument suggestions.
+        """
         argument = request.params["argument"]
         prefix = argument["value"].casefold()
         names = ("Ada", "Alan", "Grace")
@@ -92,7 +130,9 @@ class GreetingResource(Resource):
         return Completion(values=matches)
 ```
 
-`demo://greetings/Ada` produces `Hello, Ada!`. Simple variables are decoded as strings and supplied by name to `handle()`; use `name: str` in this example. They are not HTTP converters such as `{id:int}`. An `int` annotation alone does not coerce a string segment to an integer: validate and convert explicitly when your domain requires it.
+`demo://greetings/Ada` produces `Hello, Ada!`. Simple variables are decoded as strings and supplied by name to `handle()`; use `name: str` in this example. Encode values when constructing a URI: `demo://greetings/caf%C3%A9` supplies `name="café"`. The decoded variable remains client input; do not use it directly as a file path or as proof of authorization.
+
+Templates are not HTTP converters such as `{id:int}`. An `int` annotation alone does not coerce a string segment to an integer: validate and convert explicitly when your domain requires it.
 
 `McpResponse.text()` is normalized into resource content using the requested URI and declared MIME type. You can also inject `McpRequest` for `uri`, `uri_variables` and identity context. Constructor and method services work as shown by the [component injection example](/en/mcp/tools#services-in-the-constructor-and-method).
 
@@ -102,7 +142,7 @@ Declare exactly **one** of `uri` or `uri_template`. A fixed URI must be absolute
 
 The example's `complete()` responds to `completion/complete` with `{"type": "ref/resource", "uri": "demo://greetings/{name}"}` as its reference. It does not automatically receive an incomplete `name` parameter: read `request.params["argument"]`, containing the argument name and entered fragment. The example filters names by that fragment.
 
-Return `Completion(values=(...))` or a list/tuple of strings, with at most 100 suggestions. `Completion` also accepts `total` and `hasMore`. Optional context for other arguments is at `request.params["context"]["arguments"]` when supplied by the client. References must use the literal template and an existing argument; authorization is checked before suggestions are computed. The [HTTP guide](/en/mcp/http-and-clients) shows the full envelope.
+Return `Completion(values=(...))` or a list/tuple of strings, with at most 100 suggestions. `Completion` also accepts `total` and `hasMore`. Optional context for other arguments is at `request.params["context"]["arguments"]` when supplied by the client. References must use the literal template and an existing argument; authorization is checked before suggestions are computed. Orionis does not automatically filter by prefix or turn suggestions into a read constraint: the hook and resource policy define those rules. The [HTTP guide](/en/mcp/http-and-clients) shows the full envelope.
 
 ### Templates with RFC 6570 operators
 
@@ -115,11 +155,26 @@ from orionis.mcp import McpResponse, Resource
 
 
 class SearchResource(Resource):
+    """Resolve a query through an explicit URI matcher."""
+
     uri_template = "demo://search{?q}"
     mime_type = "text/plain"
 
     @staticmethod
     def match(uri: str) -> dict[str, object] | None:
+        """
+        Extract one query argument from a search URI.
+
+        Parameters
+        ----------
+        uri : str
+            Complete resource URI to match.
+
+        Returns
+        -------
+        dict[str, object] | None
+            Declared query variable, or None when the URI does not match.
+        """
         parts = urlsplit(uri)
         if (
             parts.scheme != "demo"
@@ -137,6 +192,19 @@ class SearchResource(Resource):
         return {"q": pairs[0][1]}
 
     async def handle(self, q: str) -> McpResponse:
+        """
+        Read the resource for the matched search term.
+
+        Parameters
+        ----------
+        q : str
+            Search term extracted from the URI.
+
+        Returns
+        -------
+        McpResponse
+            Text containing the requested search term.
+        """
         return McpResponse.text(f"Search term: {q}")
 ```
 
@@ -151,11 +219,29 @@ from orionis.mcp import McpRequest, McpResponse, Resource
 
 
 class GreetingJsonResource(Resource):
+    """Read a greeting as a JSON resource."""
+
     name = "greeting-json"
     uri_template = "demo://greetings-json/{name}"
     mime_type = "application/json"
 
     async def handle(self, name: str, request: McpRequest) -> McpResponse:
+        """
+        Read a greeting using the requested resource URI.
+
+        Parameters
+        ----------
+        name : str
+            Name supplied by the client or extracted from the resource URI.
+        request : McpRequest
+            Current MCP call and its trusted execution context.
+
+        Returns
+        -------
+        McpResponse
+            JSON resource containing the name and greeting.
+        """
+        assert request.uri is not None
         return McpResponse.resource(
             request.uri,
             {"name": name, "greeting": f"Hello, {name}!"},
@@ -172,10 +258,20 @@ from orionis.mcp import McpResponse, Resource
 
 
 class BinaryResource(Resource):
+    """Read a small binary resource."""
+
     uri = "demo://samples/binary"
     mime_type = "application/octet-stream"
 
     async def handle(self) -> McpResponse:
+        """
+        Read the binary sample.
+
+        Returns
+        -------
+        McpResponse
+            Binary resource encoded as Base64 on the wire.
+        """
         return McpResponse.resource(self.uri, bytes([0, 1, 2]), self.mime_type)
 ```
 
@@ -192,6 +288,8 @@ from orionis.mcp import Server
 
 
 class DirectoryServer(Server):
+    """Publish fixed and parameterized greeting resources."""
+
     name = "Directory"
     resources = (GuideResource, GreetingResource)
 ```
@@ -205,7 +303,7 @@ from orionis.support.facades import Mcp
 Mcp.web("/mcp/directory", DirectoryServer)
 ```
 
-You can instead add the classes to `DemoServer.resources` to retain one endpoint.
+You can instead add the classes to `DemoServer.resources` to retain one endpoint. Register `routes/ai.py` through `app.withRouting(ai=...)`, as explained in [servers and routes](/en/mcp/servers-and-routes). `Mcp.web()` publishes a protocol POST route; it does not create a GET route for every resource URI.
 
 | Operation | Result |
 | --- | --- |
@@ -225,13 +323,36 @@ from orionis.mcp import McpRequest, McpResponse, Resource
 
 
 class PrivateGuideResource(Resource):
+    """Restrict application guidance to authenticated callers."""
+
     uri = "demo://private-guide"
     mime_type = "text/plain"
 
     def authorize(self, request: McpRequest) -> bool:
+        """
+        Require an authenticated identity for access.
+
+        Parameters
+        ----------
+        request : McpRequest
+            Current MCP call and its trusted execution context.
+
+        Returns
+        -------
+        bool
+            Whether the current caller may access the primitive.
+        """
         return request.identity is not None
 
     async def handle(self) -> McpResponse:
+        """
+        Read guidance after authorization succeeds.
+
+        Returns
+        -------
+        McpResponse
+            Text containing authenticated application guidance.
+        """
         return McpResponse.text("Authenticated application guidance.")
 ```
 
@@ -241,12 +362,17 @@ An unknown or malformed URI produces a protocol error. Unexpected handler failur
 
 Besides `uri` or `uri_template`, you can declare `name`, `title`, `description`, `icons`, `meta`, `cache`, `mime_type`, `size` and `annotations`. `size` must be a nonnegative integer; it is metadata, not an automatic read limit. `ContentAnnotations` accepts `audience`, `priority` between 0 and 1, and `last_modified`. Exact URIs and templates share unique names within a server; templates with detectably identical inverse patterns are also rejected during compilation.
 
+For effective permissions rather than identity alone, use the [shared MCP access policy](/en/mcp/http-and-clients#mcp-component-authorization) from the resource's `authorize()` hook. It protects listings and direct access; completion also checks access before computing suggestions. A collection/template listing has no selected record, so keep per-record checks in the validated read flow. Knowing a URI or setting `uri_variables` in a client request does not grant access. Keep identity-dependent results private in cache hints.
+
 ## Changes and subscriptions
 
 To advertise changes, explicitly configure the server:
 
 ```python
+
 class DirectoryServer(Server):
+    """Publish fixed and parameterized greeting resources."""
+
     name = "Directory"
     resources = (GuideResource, GreetingResource)
     list_changed = True
@@ -256,13 +382,26 @@ class DirectoryServer(Server):
 This fragment replaces the earlier class while retaining its imports. After committing a data change, your application operation can publish the updated URI:
 
 ```python
+from urllib.parse import quote
+
 from app.mcp.servers.directory_server import DirectoryServer
 from orionis.support.facades import Mcp
 
 
 async def publish_greeting_change(name: str) -> None:
-    from urllib.parse import quote
+    """
+    Notify listeners after a greeting changes.
 
+    Parameters
+    ----------
+    name : str
+        Name supplied by the client or extracted from the resource URI.
+
+    Returns
+    -------
+    None
+        Publish the notification without changing the resource.
+    """
     uri = f"demo://greetings/{quote(name, safe='')}"
     await Mcp.resourceUpdated(DirectoryServer, uri)
 ```

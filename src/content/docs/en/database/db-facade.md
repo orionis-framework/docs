@@ -5,259 +5,293 @@ editUrl: true
 lastUpdated: false
 ---
 
-`DB` resolves `orionis.orm.contracts.query_builder.IQueryBuilder`, implemented by `QueryBuilder`. It is a singleton gateway without query state: `connection()` returns another gateway and `table()` creates a fresh builder. It is not `ConnectionManager`.
+The `DB` facade is the application's model-less query entry point. It resolves a gateway backed by the registered connection manager. It does not represent an ORM model or a physical SQL checkout. Use it after application startup, for example inside a command or controller invoked by Orionis.
 
-This page documents all gateway methods. Methods chained after `table()` belong to the [query builder](/en/database/query-builder). Methods exclusive to `IConnection` are documented in [runtime](/en/database/runtime-api#connection).
+Start with the [existing application](/en/database#database-demo). This chapter creates its own temporary SQLite file and named connection. It needs no user model, migration or pre-existing table and does not modify the default database.
+
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
+
+## Distinguish gateway, builder and connection
+
+| Entry | Object / result |
+| --- | --- |
+| `await DB.resolve()` or injected `IQueryBuilder` | Application singleton gateway. |
+| `DB.connection(name)` | New gateway scoped to a registered name; no global default mutation. |
+| `DB.table(name, alias=None, connection=None)` | Fresh `IRawQueryBuilder`, with no SQL execution yet. |
+| `manager.connection(name)` | Cached native `IConnection` with engine checkout and transaction ownership. |
+| `await db.select(sql, bindings)` | Materialized `list[dict]` for handwritten SQL. |
+| `await db.execute(sql, bindings)` | Driver row count; not a new record or portable inserted-ID API. |
+| `await db.statement(sql, bindings)` | Success `bool` when the result can be discarded. |
+
+For application code, inject `IQueryBuilder` from `orionis.orm.contracts.query_builder` or use `DB`; no custom provider is needed. Inject `IConnectionManager` when connection registry/lifecycle operations are genuinely required. Direct Python calls do not inject dependencies automatically.
+
+## Connection precedence
+
+Raw `select(sql, bindings=None, name=None)`, `execute(...)` and `statement(...)` accept an explicit `name` that overrides the gateway. `table(name, *, alias=None, connection=None)` uses `connection`. Without it, a table builder captures the gateway name, active migration connection or manager default **when constructed**. Later changing the default does not retarget that existing builder.
+
+Entering a named transaction does not change the connection of unrelated unnamed `DB` calls. Keep the named gateway for every participating query. `setDefaultName(name)` changes the manager's default for other consumers; do not use it for per-request tenant routing. `connection(name)` returns a scoped gateway instead.
+
+`DB.getDefaultName() -> str` reads the current default name. `DB.setDefaultName(name: str) -> None` changes it globally for the manager. `DB.connection("missing")` can construct a gateway before registration is checked; resolution by an operation then raises `ConnectionNotFoundException`. Query construction can raise `InvalidQueryException`; SQL failures can become sanitized `QueryException`, while transaction ownership/control failures use `TransactionException`. Do not expose SQL, bindings or credentials in public responses.
+
+## Table names and typed columns
+
+`table()` accepts a logical name, including `"sales.products"`, or a `TableDefinition` with declared columns. The compiler preserves the schema and applies configured prefixes to the table component. SQL written by hand uses the physical identifiers you supply. SQL aliases are separate; qualify references consistently.
+
+Named-table builders reflect physical temporal types on the executing connection. SQLite `DATE`, `TIME`, `DATETIME` and `TIMESTAMP` declarations can return Python dates, times or application-local datetimes. Text/untyped expressions retain their native representation. A standalone date/time keeps its civil value; an untyped Python datetime binding uses offset-less application-local time. Handwritten SQL follows the engine's own rules.
+
+An explicit `TableDefinition` supplies column types without relying on a named table's catalog inference. On a booted application, this complete helper can be saved as `app/services/event_queries.py`; it assumes an existing `events(occurred_at)` table and does not create it:
 
 ```python
+"""Query an existing event table with an explicit datetime column type."""
+
+from datetime import datetime
+
+from orionis.orm import DateTime
+from orionis.orm.schema import TableDefinition
 from orionis.support.facades import DB
+from orionis.support.types.collection import Collection
+
+EVENTS = TableDefinition(name="events", columns={"occurred_at": DateTime()})
+
+
+async def events_from(start: datetime) -> Collection[dict[str, object]]:
+    """Return events at or after an application datetime.
+
+    Parameters
+    ----------
+    start : datetime
+        Lower bound for the existing event table.
+
+    Returns
+    -------
+    Collection[dict[str, object]]
+        Matching typed rows for the caller.
+    """
+    return await DB.table(EVENTS).where("occurred_at", ">=", start).get()
 ```
 
-## Connection and table selection
-
-### connection()
-
-```text
-def connection(self, name: str | None = None) -> Self:
-```
-
-Returns another `QueryBuilder` for the selected name; `None` returns to default selection. Does not mutate the original, open a physical connection or yet check registration. Later resolution raises `ConnectionNotFoundException` for unknown names.
-
-SQL and transaction precedence is: operation `name` argument → gateway name → active migration connection → manager default. Empty strings are treated as absent.
-
-```python
-async def reporting_notes():
-    reporting = DB.connection("reporting")
-    return await reporting.table("notes").orderBy("id").get()
-```
-
-### table()
-
-```text
-def table(self, name: str, *, alias: str | None = None,
-          connection: str | None = None) -> IRawQueryBuilder:
-```
-
-`name` is the required logical table: use `"products"` or `"sales.products"` for a table inside a schema. Compilation prefixes the table name while preserving its schema. `alias` is an SQL alias and `connection` overrides gateway selection for that builder. Without explicit selection, it captures the migration connection or default **at construction**, not execution.
-
-For example, `DB.connection("reporting").table("sales.products", alias="p")` selects a registered connection, a table in the `sales` schema and alias `p`. Reference columns as `p.id`. See the [schema query guide](/en/database/query-builder) for an executable chain.
-
-Returns a fresh `RawQueryBuilder` without I/O. A missing table fails on execution; invalid identifiers/clauses may fail during construction or compilation. `get()` returns a `Collection` of dictionaries; `first()` returns a dictionary or `None`.
-
-```python
-async def recent_notes():
-    return await (
-        DB.table("notes", alias="n", connection="sqlite")
-        .select("n.id", "n.body")
-        .orderBy("n.id", "desc")
-        .limit(10)
-        .get()
-    )
-```
-
-To inspect SQL, call `toSql()` on the returned builder, synchronously and without executing it:
-
-```python
-query = DB.table("products").where("active", True).limit(10)
-sql = query.toSql()
-debug_sql = query.toSql(literal_binds=True)
-```
-
-This preserves the query and uses the selected connection's dialect and table prefix. The default keeps placeholders; `literal_binds=True` renders supported values for debugging. It creates no engine and opens no database connection. See the [complete builder reference](/en/database/query-builder#api-tosql) for setup, errors and literal-output limits. `toSql()` belongs to the table builder, rather than being a `DB.toSql()` gateway operation.
-
-### getDefaultName()
-
-```text
-def getDefaultName(self) -> str:
-```
-
-Returns the manager's global default, even from a gateway selected with `connection("reporting")`; not necessarily that gateway's target.
-
-```python
-def default_name() -> str:
-    return DB.getDefaultName()
-```
-
-### setDefaultName()
-
-```text
-def setDefaultName(self, name: str) -> None:
-```
-
-Changes the global default to a registered name or raises `ConnectionNotFoundException`. Returns no gateway and does not retarget existing builders. Use during setup: per-request changes affect concurrent consumers.
-
-```python
-def choose_default() -> None:
-    DB.setDefaultName("sqlite")
-    assert DB.getDefaultName() == "sqlite"
-```
-
-## Parameterized SQL
-
-### select()
-
-```text
-async def select(self, sql: str, bindings: dict[str, object] | None = None,
-                 name: str | None = None) -> list[dict[str, object]]:
-```
-
-Buffers every row as dictionaries keyed by column name/alias; no matches returns `[]`. Does not return cursors or models.
-
-`sql` is required; `bindings=None` accepts a value dictionary and `name=None` selects a connection. These are async methods: SQL execution/compilation can raise `QueryException`; resolution/startup can raise `ConnectionNotFoundException`, `UnsupportedDriverException` or `MissingDatabaseDependencyException`. Raw SQL adds neither prefixes nor model casts. See [SQL and results](/en/database/raw-queries).
-
-```python
-async def find_by_body(body: str):
-    return await DB.select(
-        "SELECT id, body FROM notes WHERE body = :body", {"body": body}
-    )
-```
-
-### execute()
-
-```text
-async def execute(self, sql: str, bindings: dict[str, object] | None = None,
-                 name: str | None = None) -> int:
-```
-
-Returns driver `rowcount`, not a generated key. It may count matched rows rather than changed values; driver `-1` is preserved.
-
-`sql` is required; `bindings=None` accepts a value dictionary and `name=None` selects a connection. These are async methods: SQL execution/compilation can raise `QueryException`; resolution/startup can raise `ConnectionNotFoundException`, `UnsupportedDriverException` or `MissingDatabaseDependencyException`. Raw SQL adds neither prefixes nor model casts. See [SQL and results](/en/database/raw-queries).
-
-```python
-async def rename_note(note_id: int, body: str) -> int:
-    return await DB.execute(
-        "UPDATE notes SET body = :body WHERE id = :id",
-        {"body": body, "id": note_id},
-    )
-```
-
-### statement()
-
-```text
-async def statement(self, sql: str, bindings: dict[str, object] | None = None,
-                 name: str | None = None) -> bool:
-```
-
-Executes DDL or maintenance and discards its result. Returns `True` after execution and cleanup succeed; does not report affected rows.
-
-`sql` is required; `bindings=None` accepts a value dictionary and `name=None` selects a connection. These are async methods: SQL execution/compilation can raise `QueryException`; resolution/startup can raise `ConnectionNotFoundException`, `UnsupportedDriverException` or `MissingDatabaseDependencyException`. Raw SQL adds neither prefixes nor model casts. See [SQL and results](/en/database/raw-queries).
-
-```python
-async def ensure_audit_table() -> bool:
-    return await DB.statement(
-        "CREATE TABLE IF NOT EXISTS audit_log (message TEXT NOT NULL)"
-    )
-```
+Catalog metadata is reused on a checked-out connection until catalog/search-path changes invalidate it. A wildcard follows visible catalog columns; an engine-accessible hidden column may be requested explicitly. The final SQL can differ from a logical preview. A binary column read by name is not implicitly unpickled; only decode explicitly typed, trusted pickle storage.
 
 ## Transaction control
 
-### transaction()
+`transaction(name=None)` → `ITransaction`; `await beginTransaction(name=None)`, `await commit(name=None)`, `await rollback(name=None)` → `None`.
 
-```text
-def transaction(self, name: str | None = None) -> ITransaction:
-```
+Keep the same connection and task. See the complete [transaction example](/en/database/transactions). Do not dispose the application singleton after a request; dispose only connections/resources you own.
 
-Returns an unentered context. Entry starts a transaction/savepoint; exit commits on success and rolls back if an exception escapes. `as transaction` yields the context, not a connection. Exceptions are not suppressed.
+<!-- Preserve established links to this chapter. -->
+<a id="connection-and-table-selection"></a>
+<a id="connection"></a>
+<a id="table"></a>
+<a id="getdefaultname"></a>
+<a id="setdefaultname"></a>
+<a id="parameterized-sql"></a>
+<a id="select"></a>
+<a id="execute"></a>
+<a id="statement"></a>
+<a id="transaction"></a>
+<a id="begintransaction"></a>
+<a id="commit"></a>
+<a id="rollback"></a>
+<a id="injection-and-construction"></a>
+<a id="db"></a>
+<a id="querybuilder"></a>
 
-`name=None` follows gateway selection; keep the same name throughout the unit. Control failures, unsupported nesting and cross-task use raise `TransactionException`. Internal SQL failures raise `QueryException`. Redshift does not support nesting.
+## Prepare reusable example data
 
-```python
-async def record_note(body: str) -> None:
-    async with DB.transaction():
-        await DB.execute("INSERT INTO notes (body) VALUES (:body)", {"body": body})
-        await DB.execute(
-            "INSERT INTO audit_log (message) VALUES (:message)",
-            {"message": "note created"},
-        )
-```
+**Optional isolated verification.** This command and helper only reproduce reference data. Use the preceding operations directly from services with their current connection. Do not change the default connection, run business migrations or prepare another project for this check.
 
-### beginTransaction()
+Create `app/services/query_demo.py` with this complete module. The later query chapters reuse it. Its fixed connection name is reserved for the demonstration; it refuses to replace an existing registration. Run each command through a fresh CLI invocation.
 
-```text
-async def beginTransaction(self, name: str | None = None) -> None:
-```
-
-Begins the first level or a savepoint in the current task. Returning from your method does not automatically commit: settle every level. Prefer contexts.
-
-`name=None` follows gateway selection; keep the same name throughout the unit. Control failures, unsupported nesting and cross-task use raise `TransactionException`. Internal SQL failures raise `QueryException`. Redshift does not support nesting.
-
-```python
-async def manual_insert(body: str) -> None:
-    await DB.beginTransaction()
-    try:
-        await DB.execute("INSERT INTO notes (body) VALUES (:body)", {"body": body})
-    except BaseException:
-        await DB.rollback()
-        raise
-    else:
-        await DB.commit()
-```
-
-### commit()
-
-```text
-async def commit(self, name: str | None = None) -> None:
-```
-
-Commits only the innermost level. A released savepoint still depends on the outer commit; only settling the final level releases the connection. No active level raises `TransactionException`.
-
-`name=None` follows gateway selection; keep the same name throughout the unit. Control failures, unsupported nesting and cross-task use raise `TransactionException`. Internal SQL failures raise `QueryException`. Redshift does not support nesting.
+<a id="query-demo-data"></a>
 
 ```python
-async def confirmed_insert(body: str) -> None:
-    await DB.beginTransaction()
-    try:
-        await DB.execute("INSERT INTO notes (body) VALUES (:body)", {"body": body})
-    except BaseException:
-        await DB.rollback()
-        raise
-    else:
-        await DB.commit()
-```
+"""Prepare isolated SQLite data for the database query chapters."""
 
-### rollback()
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-```text
-async def rollback(self, name: str | None = None) -> None:
-```
-
-Rolls back only the innermost level; at root level discards changes and releases the resource. Cannot undo completed commits. No active level raises `TransactionException`.
-
-`name=None` follows gateway selection; keep the same name throughout the unit. Control failures, unsupported nesting and cross-task use raise `TransactionException`. Internal SQL failures raise `QueryException`. Redshift does not support nesting.
-
-```python
-async def preview_insert(body: str) -> None:
-    await DB.beginTransaction()
-    try:
-        await DB.execute("INSERT INTO notes (body) VALUES (:body)", {"body": body})
-    finally:
-        await DB.rollback()
-```
-
-The [transaction guide](/en/database/transactions) covers cancellation and concurrency. `DB` does not expose `disconnect()`, `inTransaction()`, `scalar()` or `raw()`: disposal/state belong to `IConnectionManager`/`IConnection`; use the builder or SQL for aggregates.
-
-## Injection and construction
-
-### DB
-
-The facade class implements classmethod `getFacadeAccessor(cls) -> type`: `DB.getFacadeAccessor()` returns `IQueryBuilder`. This is resolution metadata, not a query. It inherits `async resolve(*args, **kwargs) -> object`, `async pin() -> None` and `unpin() -> None` from facade infrastructure: they resolve a booted application's service, retain it for dispatch or clear the retained reference. Providers manage these during boot; do not use them for table selection, connection disposal or per-request credential changes.
-
-### QueryBuilder
-
-```python
-from orionis.http import JSONResponse
+from orionis.database.contracts import IConnectionManager
 from orionis.orm.contracts.query_builder import IQueryBuilder
+from orionis.support.facades import DB
 
 
-class NoteController:
-    def __init__(self, db: IQueryBuilder) -> None:
-        self.db = db
+@asynccontextmanager
+async def query_demo_database(
+    manager: IConnectionManager,
+) -> AsyncIterator[IQueryBuilder]:
+    """Yield a named gateway with synthetic tables and dispose its database.
 
-    async def index(self) -> JSONResponse:
-        return JSONResponse({"notes": (await self.db.table("notes").limit(20).get()).all()})
+    Parameters
+    ----------
+    manager : IConnectionManager
+        Application registry supplied by the container.
 
-    async def show(self, note_id: int, db: IQueryBuilder) -> JSONResponse:
-        return JSONResponse({"note": await db.table("notes").where("id", note_id).first()})
+    Yields
+    ------
+    IQueryBuilder
+        Gateway restricted to the temporary demonstration connection.
+    """
+    name = "docs_queries"
+    if manager.hasConnection(name):
+        message = "The demonstration connection name is already registered."
+        raise ValueError(message)
+    with TemporaryDirectory(prefix="orionis-query-demo-") as directory:
+        manager.addConnection(
+            name,
+            {
+                "driver": "sqlite",
+                "database": str(Path(directory) / "queries.sqlite"),
+                "prefix": "",
+            },
+        )
+        connection = manager.connection(name)
+        try:
+            await connection.statement(
+                (
+                    "CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT "
+                    "NOT NULL, parent_id INTEGER)"
+                ),
+            )
+            await connection.statement(
+                (
+                    "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT "
+                    "NOT NULL, price INTEGER NOT NULL DEFAULT 0, stock INTEGER "
+                    "NOT NULL DEFAULT 0, reserved INTEGER NOT NULL DEFAULT 0, "
+                    "active BOOLEAN NOT NULL DEFAULT 1, category_id INTEGER, "
+                    "description TEXT DEFAULT 'fallback', created_at DATETIME)"
+                ),
+            )
+            await connection.statement(
+                "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)",
+            )
+            for category in (
+                {"id": 1, "name": "Books", "parent_id": None},
+                {"id": 2, "name": "Accessories", "parent_id": 1},
+                {"id": 3, "name": "Unused", "parent_id": None},
+            ):
+                await connection.execute(
+                    (
+                        "INSERT INTO categories (id, name, parent_id) VALUES (:id, "
+                        ":name, :parent_id)"
+                    ),
+                    category,
+                )
+            records = (
+                (1, "Orionis kit", 20, 5, 1, True, 1, None),
+                (2, "Python guide", 15, 0, 0, True, 1, "paper"),
+                (3, "Orionis pro", 100, 8, 2, False, 2, "digital"),
+                (4, "Plain pack", 5, 2, 3, False, None, None),
+            )
+            for (
+                identifier,
+                title,
+                price,
+                stock,
+                reserved,
+                active,
+                category_id,
+                description,
+            ) in records:
+                await connection.execute(
+                    (
+                        "INSERT INTO products (id, name, price, stock, reserved, "
+                        "active, category_id, description, created_at) VALUES (:id, "
+                        ":name, :price, :stock, :reserved, :active, :category_id, "
+                        ":description, :created_at)"
+                    ),
+                    {
+                        "id": identifier,
+                        "name": title,
+                        "price": price,
+                        "stock": stock,
+                        "reserved": reserved,
+                        "active": active,
+                        "category_id": category_id,
+                        "description": description,
+                        "created_at": "2026-01-01 12:00:00",
+                    },
+                )
+            yield DB.connection(name)
+        finally:
+            await manager.disconnect(name)
 ```
 
-The container supports constructor and method injection. Explicit construction uses `QueryBuilder(db_manager: IConnectionManager, connection_name: str | None = None)`; controllers do not need it. Builders use the resolver installed by ORM provider boot.
+The temporary file contains only the synthetic tables below. It is removed after the owned connection is disposed; application databases are not dropped or truncated. This is a learning fixture, not an application connection-management pattern.
+
+Save `app/console/commands/db_facade_demo_command.py`:
+
+```python
+"""Check db:facade-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from datetime import datetime
+from orionis.support.facades import DB
+
+ACTIVE_FILTER = True
+
+
+class DbFacadeDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:facade-demo"
+    description: str = "Run the isolated db:facade-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            before = DB.getDefaultName()
+            rows = await db.select(
+                "SELECT id FROM products WHERE stock > :minimum ORDER BY id",
+                {"minimum": 0},
+            )
+            self.writeLine(f"raw_ids={[row['id'] for row in rows]}")
+            items = (
+                await db.table("products")
+                .where("active", ACTIVE_FILTER)
+                .orderBy("id")
+                .get()
+            )
+            self.writeLine(f"builder_ids={[row['id'] for row in items]}")
+            self.writeLine(
+                (
+                    "gateway_is_not_connection="
+                    f"{db is not manager.connection('docs_queries')}"
+                ),
+            )
+            self.writeLine(f"default_unchanged={before == DB.getDefaultName()}")
+            typed = await db.table("products").where("id", 1).first()
+            self.writeLine(
+                f"reflected_datetime={isinstance(typed['created_at'], datetime)}",
+            )
+        return 0
+```
+
+```shell
+uv run orionis db:facade-demo
+```
+
+Expected output:
+
+```text
+raw_ids=[1, 3, 4]
+builder_ids=[1, 2]
+gateway_is_not_connection=True
+default_unchanged=True
+reflected_datetime=True
+```

@@ -17,9 +17,17 @@ Las conexiones no reciben indiscriminadamente todas las claves de configuración
 
 ### Columnas temporales
 
-Al inicializar cada conexión MySQL se fija la zona de sesión en `+00:00`. El compilador genera `DATETIME(6)` y `TIMESTAMP(6)` para los tipos de columna correspondientes. Una tabla existente mantiene su precisión declarada hasta que se modifica su esquema.
+Las sesiones de PostgreSQL, MySQL, Oracle y Redshift usan la zona configurada en `config/app.py`. Para usar una zona IANA como `America/Bogota` en MySQL, el servidor debe tener cargadas sus tablas de zonas horarias. La configuración `UTC` funciona con el desplazamiento `+00:00`.
 
-En Oracle, `StrictTimestamp(timezone=True)` utiliza parámetros tipados que convierten las fechas a UTC e interpretan las fechas sin zona en la zona de la aplicación. Una proyección tipada devuelve una fecha con zona UTC. El SQL escrito a mano omite este adaptador. La hidratación aplica además la [regla de fechas del modelo](/es/orm/models-and-attributes#datetime-storage).
+PostgreSQL `TIMESTAMP WITH TIME ZONE` y MySQL `TIMESTAMP` representan un instante. Al consultarlo desde un cliente SQL externo, la hora que muestra depende de la zona horaria de esa sesión.
+
+En MySQL 8.0.19 y posteriores, una columna tipada `StrictTimestamp(timezone=True)` conserva los dos instantes de una hora repetida y sus microsegundos. Por ejemplo, `2026-11-01T01:30:00-04:00` y `2026-11-01T01:30:00-05:00` se leen y filtran por separado en `America/New_York`. En MySQL anterior a 8.0.19 y MariaDB, la escritura usa la hora local y puede perder esa distinción. Al leer un `TIMESTAMP` con SQL directo, el driver devuelve la hora local sin desplazamiento. `UNIX_TIMESTAMP(columna)` recupera el instante.
+
+El compilador genera `TIME(6)`, `DATETIME(6)` y `TIMESTAMP(6)` en MySQL. Una tabla existente mantiene su precisión declarada hasta que se modifica su esquema.
+
+En Oracle, `StrictTimestamp(timezone=True)` conserva el instante, los microsegundos y el desplazamiento numérico de la aplicación en esa fecha. Las operaciones tipadas interpretan las fechas sin desplazamiento en la zona de la aplicación y devuelven la hora local con su desplazamiento para esa fecha. Una columna Oracle `DateTime` usa `DATE`, con precisión de segundos. [Almacenamiento de fechas en el modelo](/es/orm/models-and-attributes#datetime-storage).
+
+SQLite y SQL Server carecen de una zona de sesión equivalente. Las funciones nativas de SQL y los defaults que ejecuta el servidor siguen las reglas del motor. Por ejemplo, `CURRENT_TIMESTAMP` en SQLite produce UTC.
 
 ## Amazon Redshift
 
@@ -72,3 +80,83 @@ La [cancelación](/es/database/transactions#aislamiento-y-cancelación) espera t
 Todas las lecturas materializan datos completos: filtra, selecciona columnas, pagina y divide lotes. No presupongas cursores en streaming. Para observar producción registra operación de negocio, nombre de conexión, latencia y recuento sin credenciales ni bindings. Los errores SQL se sanitizan y no hay reintentos automáticos generales.
 
 `db:show`, `db:table` y `db:wipe` disponen de introspección de catálogos, incluido Redshift. Sus métricas Redshift utilizan bloques asignados de 1 MB; tablas vacías/permisos limitados pueden dejar tamaño desconocido. Las restricciones mostradas son declaraciones, no prueba de enforcement.
+
+## Comparar compilación en local
+
+Guarda `app/console/commands/database_dialects_demo_command.py` en [el entorno instalado](/es/database#database-demo). Utiliza cinco dialectos incorporados en SQLAlchemy sin abrir sockets. Solo prueba compilación; el dialecto opcional separado de Redshift queda fuera del ejercicio.
+
+```python
+"""Compare dialect compilation without contacting external database servers."""
+
+from orionis.console.base import BaseCommand
+from orionis.database import Connection
+from orionis.orm.query.expressions import LockMode, SelectPlan, WhereClause
+from orionis.orm.schema.table import TableDefinition
+
+
+def main() -> None:
+    """Verify placeholders, prefixes and supported SQL Server lock hints.
+
+    Returns
+    -------
+    None
+        Print compiler results without requiring optional DBAPI connectors.
+    """
+    for driver in ("sqlite", "mysql", "pgsql", "oracle", "sqlserver"):
+        connection = Connection("preview", {"driver": driver, "prefix": "app_"})
+        plan = SelectPlan(
+            table=TableDefinition(name="jobs"),
+            columns=("id",),
+            wheres=[WhereClause("status", value="private-pending-value")],
+        )
+        sql = connection.toSql(plan)
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(  # noqa: T201
+            (
+                f"{driver}"
+                ":prefix="
+                f"{'app_jobs' in sql}"
+                ",bound="
+                f"{'private-pending-value' not in sql}"
+            ),
+        )
+    plan.lock = LockMode.UPDATE
+    sql = connection.toSql(plan)
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"sqlserver_update_lock={'WITH (UPDLOCK, ROWLOCK)' in sql}")  # noqa: T201
+
+
+class DatabaseDialectsDemoCommand(BaseCommand):
+    """Inspect SQL compilation inside the current application runtime."""
+
+    signature: str = "db:dialects-demo"
+    description: str = "Check SQL compilation without executing database statements."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the synchronous preview checks without opening a connection.
+
+        Returns
+        -------
+        int
+            Zero after the compilation checks complete.
+        """
+        main()
+        return 0
+```
+
+```shell
+uv run orionis db:dialects-demo
+```
+
+Cada motor muestra `prefix=True,bound=True`; la última línea de SQL Server muestra `True`. SQLite omite el bloqueo de fila; SQL Server compila `UPDLOCK`/`ROWLOCK` (o `HOLDLOCK`/`ROWLOCK` para shared). Solo una prueba transaccional en el servidor demuestra el comportamiento real de los locks.
+
+## Modos Oracle y conteos SQL Server
+
+Oracle Thin usa async nativo. Con `DB_ORACLE_THICK_MODE=bool:true`, Orionis inicializa Oracle Client y utiliza un motor Core bloqueante con un worker reservado por checkout. Las conexiones Oracle del proceso deben coincidir en el modo. Es independiente del conector Redshift, aunque ambos usan el adaptador con threads.
+
+Los UPDATE/DELETE planificados de SQL Server consultan el conteo en la misma conexión inmediatamente después del statement; añade un round trip y trata `NOCOUNT` y conteos afectados por triggers. Un `execute()` SQL directo conserva el resultado del driver, sin esa garantía de escritura planificada. `StrictTimestamp` en SQL Server es TIMESTAMP/rowversion nativo, no una fecha; para fechas y horas utiliza `DateTime`.
+
+## Comprobaciones del despliegue
+
+Valida conector y bibliotecas del sistema, confianza TLS, migraciones, identidades, constraints, bloqueos, precisión temporal y cancelación en una instancia de pruebas identificada. Comprueba permisos con las credenciales de aplicación y la recuperación de transacciones fallidas. Conserva backups y prueba restauración antes de comandos destructivos. No publiques credenciales, previews SQL literales ni configuración compilada en logs. Ningún ejemplo local de este bloque acredita validación real de Oracle, SQL Server o Redshift.

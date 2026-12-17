@@ -5,49 +5,106 @@ editUrl: true
 lastUpdated: false
 ---
 
-Esta referencia reúne los **49 nombres públicos** de `orionis.schemas.constraints`: **10 restricciones estructurales** y **39 reglas ejecutables**. Las categorías siguientes organizan su consulta; no representan módulos internos separados.
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
-## Cómo leer los ejemplos
 
-Cada uno de los **49 elementos** incluye un schema, un método de controlador con **inyección del schema** y entradas aceptadas/rechazadas. Las tablas conservan sus firmas, valores predeterminados y tipos.
+<a id="cómo-leer-los-ejemplos"></a>
 
-Para probar un ejemplo, copia estos imports y el bloque del elemento elegido a `app/http/controllers/rule_example_controller.py`:
+Usa las declaraciones del catálogo en los schemas que tus controladores o servicios ya validan. El runner interactivo siguiente es una comprobación opcional para comparar un caso aceptado o rechazado; los tipos, reglas y requisitos de I/O no dependen de crear ese comando.
+
+## Leer los ejemplos
+
+Esta referencia cubre los **49 nombres públicos** exportados por `orionis.schemas.constraints`: **10 restricciones estructurales** y **39 reglas ejecutables**. Los grupos organizan el catálogo; no son módulos distintos de importación. Cada elemento incluye su declaración, valores aceptados y rechazados, opciones del constructor y código de fallo.
+
+Comienza con la [aplicación actual y el entorno instalado](/es/validation#validation-demo). El siguiente runner no necesita modelo de usuario, base de datos ni servidor HTTP. `ActiveUrl` sigue utilizando el resolver del sistema; la IP numérica de loopback del ejemplo evita consultar un hostname remoto. Cuatro reglas de archivos requieren objetos multipart y `Unique` requiere una conexión SQL arrancada; esos ejercicios separados aparecen más adelante.
+
+Usa el directorio de comandos configurado. Forma `app/console/commands/docs_try_constraint_command.py` en este orden:
+
+1. Copia los imports siguientes.
+2. Copia **un** bloque de schema del catálogo, comenzando por `GreaterThanSchema`.
+3. Añade el runner siguiente, cambiando `TARGET_SCHEMA` por el nombre de la clase elegida.
 
 ```python
-from datetime import date, datetime
+"""Check one selected schema using synthetic JSON input."""
 
-from orionis.http.base import BaseController
+from orionis.console.base import BaseCommand
+
+import json
+import sys
+
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
+from orionis.schemas.exceptions import ValidationException
 from orionis.schemas.fields import Field
+from orionis.schemas.validator import Schema as Validator
 ```
 
-Registra el controlador en el archivo de rutas API configurado en tu aplicación. Este registro usa el primer ejemplo; cambia `GreaterThanController` por el controlador que quieras probar:
+Añade esto después del schema elegido:
 
 ```python
-from app.http.controllers.rule_example_controller import GreaterThanController
-from orionis.support.facades import Route
+TARGET_SCHEMA: type[Schema] = GreaterThanSchema
 
-Route.post("/validation/example", GreaterThanController)
+
+async def main(data: object) -> int:
+    """Validate decoded JSON without exposing the submitted contents.
+
+    Parameters
+    ----------
+    data : object
+        JSON input read before entering the asynchronous validation loop.
+
+    Returns
+    -------
+    int
+        Return zero for accepted input or one for validation errors.
+    """
+    try:
+        await Validator.validate(data, TARGET_SCHEMA)
+    except ValidationException as error:
+        sys.stdout.write(json.dumps(error.error(), ensure_ascii=False) + "\n")
+        return 1
+    sys.stdout.write("VALID\n")
+    return 0
+
+
+class DocsTryConstraintCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-constraint"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        try:
+            payload = json.loads(self.ask("JSON> "))
+        except json.JSONDecodeError:
+            sys.stdout.write("Invalid JSON syntax.\n")
+            return 2
+        return await main(payload)
 ```
 
-Envía el cuerpo JSON válido o inválido indicado en cada apartado a `POST /validation/example`, con `Content-Type: application/json`. Por ejemplo, para `GreaterThan`:
+El runner lee el JSON sintético mediante el prompt nativo `self.ask()`. Sigue siendo un comando interactivo secuencial y no crea otro event loop ni un worker para la entrada.
 
-```bash
-curl -X POST http://localhost:8000/validation/example -H "Content-Type: application/json" -H "Accept: application/json" --data '{"value":1}'
+Ejecútalo desde la raíz de la aplicación y pega un objeto JSON cuando lo solicite. Son ejemplos ficticios: no introduzcas contraseñas ni secretos reales.
+
+```shell
+uv run orionis docs:try-constraint
 ```
 
-El contenedor obtiene el cuerpo de la petición, espera la validación asíncrona e **inyecta la instancia validada** en `payload` antes de ejecutar `__call__()`. Con una entrada válida, estos controladores devuelven JSON con estado 200; una entrada inválida produce la respuesta API 422 y el método no se ejecuta. No necesitas recibir `Request`, invocar el validador ni iniciar un event loop en estas acciones.
+Con `GreaterThanSchema`, `{"value": 1}` imprime `VALID` y termina con `0`. Ejecútalo otra vez con `{"value": 0}`: imprime los errores agrupados con la regla `gt` y termina con `1`. Un JSON con sintaxis incorrecta termina con `2`. El runner no muestra los valores aceptados. Un validador no produce estados HTTP; el adaptador HTTP convierte la entrada rechazada en su respuesta correspondiente.
 
-Los ejemplos utilizan HTTP para mostrar cómo probar cada condición; **las reglas pertenecen al schema, no al controlador**. Un mismo schema puede reutilizarlas en herramientas MCP, métodos remotos de Realtime y validación explícita en servicios u otros puntos de entrada. Cada integración obtiene su payload y trata los errores de forma distinta; consulta [schemas en los distintos puntos de entrada](/es/validation/integrations) para elegir el flujo correspondiente.
+Los ejemplos son alternativas, no un archivo que deba contener todos los controladores o schemas. Conserva los campos hermanos del schema: por ejemplo, `minimum`, `maximum`, `password`, `start` y `end` son necesarios para sus respectivas comparaciones. El [capítulo HTTP](/es/validation/controllers-and-http) muestra inyección de entrada, validación de salida y respuestas API/WEB; [integraciones](/es/validation/integrations) explica los otros puntos de entrada.
 
-Los ejemplos de archivos utilizan `multipart/form-data`, como se muestra en su apartado. `Unique` requiere además la conexión y los datos indicados. La [guía de integración HTTP](/es/validation/controllers-and-http) explica la inyección en controladores y sus respuestas.
+Todos los constructores admiten **`message: str | None = None` como argumento por nombre**. Solo cambia el texto de fallo de esa condición. Las tablas omiten este argumento común; `—` significa que no hay otras opciones. Los parámetros sin valor predeterminado son obligatorios; `*` introduce argumentos por nombre. Los prefijos, sufijos, formatos, valores prohibidos y tipos MIME variádicos requieren al menos un valor.
 
-Cada campo de las tablas se declara dentro de una clase `Schema`. Las referencias a `minimum`, `maximum`, `password`, `start` o `end` necesitan también ese campo hermano; los ejemplos correspondientes lo incluyen.
-
-Todos los constructores admiten **`message: str | None = None` como argumento por nombre**. Este argumento sustituye el mensaje de fallo de esa restricción o regla; no altera la condición validada. Para evitar repetirlo, las tablas muestran el resto de sus parámetros. Los parámetros sin valor predeterminado son obligatorios. `—` significa que sólo se admite `message`; `*` introduce argumentos por nombre. Los argumentos variádicos `*prefixes`, `*suffixes`, `*formats`, `*values` y `*mime_types` requieren al menos un elemento.
-
-Las restricciones estructurales se compilan para la conversión de tipos. Las clases derivadas de `Rule` comprueban los valores convertidos: **no reemplazan la anotación de tipo ni transforman datos**. Muchas reglas de texto no añaden errores si reciben otro tipo; declara `str` cuando esperas texto. Permitir `None` en el tipo tampoco desactiva automáticamente todas las reglas.
+Las anotaciones de tipo siguen siendo necesarias. Las restricciones estructurales se compilan para comprobar la conversión; las reglas ejecutables examinan los valores convertidos y no los transforman. Muchas reglas de texto ignoran valores que no son cadenas: declara `str` en lugar de asumir que `Email()` comprueba el tipo. Un campo nullable no omite automáticamente todas las reglas. Las declaraciones estructurales inválidas o incompatibles fallan al crear la clase; son errores de programación, no payloads rechazados.
 
 ### Ejecución asíncrona y schemas anidados
 
@@ -57,13 +114,13 @@ Las reglas de un schema hijo también se aplican cuando el hijo está dentro de 
 
 ## Restricciones numéricas
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `GreaterThan` | Número `int`/`float` estrictamente mayor que el límite; la igualdad falla. | `value: int \| float` | `value: Field[int, C.GreaterThan(0)]` |
-| `GreaterThanOrEqual` | Número `int`/`float` mayor o igual al límite. | `value: int \| float` | `value: Field[int, C.GreaterThanOrEqual(18)]` |
-| `LessThan` | Número `int`/`float` estrictamente menor que el límite; la igualdad falla. | `value: int \| float` | `value: Field[float, C.LessThan(100)]` |
-| `LessThanOrEqual` | Número `int`/`float` menor o igual al límite. | `value: int \| float` | `value: Field[int, C.LessThanOrEqual(100)]` |
-| `MultipleOf` | Número `int`/`float` divisible por `value`, que debe ser positivo. Para un campo `int`, usa un divisor entero. | `value: int \| float` | `value: Field[int, C.MultipleOf(5)]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `GreaterThan` | `gt` | Número `int`/`float` estrictamente mayor que el límite; la igualdad falla. | `value: int \| float` | `value: Field[int, constraints.GreaterThan(0)]` |
+| `GreaterThanOrEqual` | `ge` | Número `int`/`float` mayor o igual al límite. | `value: int \| float` | `value: Field[int, constraints.GreaterThanOrEqual(18)]` |
+| `LessThan` | `lt` | Número `int`/`float` estrictamente menor que el límite; la igualdad falla. | `value: int \| float` | `value: Field[float, constraints.LessThan(100)]` |
+| `LessThanOrEqual` | `le` | Número `int`/`float` menor o igual al límite. | `value: int \| float` | `value: Field[int, constraints.LessThanOrEqual(100)]` |
+| `MultipleOf` | `multiple_of` | Número `int`/`float` divisible por `value`, que debe ser positivo. Para un campo `int`, usa un divisor entero. | `value: int \| float` | `value: Field[int, constraints.MultipleOf(5)]` |
 
 Las cinco son restricciones estructurales para `int` y `float`; no son reglas de negocio aplicables a cualquier objeto. `Decimal` no admite estos metadatos numéricos. `MultipleOf` exige un divisor mayor que cero. Evita declarar límites incompatibles: no combines `GreaterThan` con `GreaterThanOrEqual`, ni `LessThan` con `LessThanOrEqual` en el mismo campo.
 
@@ -73,21 +130,18 @@ Las cinco son restricciones estructurales para `int` y `float`; no son reglas de
 
 ```python
 class GreaterThanSchema(Schema):
-    value: Field[int, C.GreaterThan(0)]
+    """Validate inputs for ``GreaterThan``."""
 
-
-class GreaterThanController(BaseController):
-    async def __call__(self, payload: GreaterThanSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.GreaterThan(0)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": 1}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": 0}
@@ -99,21 +153,18 @@ Cuerpo inválido (422):
 
 ```python
 class GreaterThanOrEqualSchema(Schema):
-    value: Field[int, C.GreaterThanOrEqual(18)]
+    """Validate inputs for ``GreaterThanOrEqual``."""
 
-
-class GreaterThanOrEqualController(BaseController):
-    async def __call__(self, payload: GreaterThanOrEqualSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.GreaterThanOrEqual(18)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": 18}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": 17}
@@ -125,21 +176,18 @@ Cuerpo inválido (422):
 
 ```python
 class LessThanSchema(Schema):
-    value: Field[float, C.LessThan(100)]
+    """Validate inputs for ``LessThan``."""
 
-
-class LessThanController(BaseController):
-    async def __call__(self, payload: LessThanSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[float, constraints.LessThan(100)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": 99.5}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": 100.0}
@@ -151,21 +199,18 @@ Cuerpo inválido (422):
 
 ```python
 class LessThanOrEqualSchema(Schema):
-    value: Field[int, C.LessThanOrEqual(100)]
+    """Validate inputs for ``LessThanOrEqual``."""
 
-
-class LessThanOrEqualController(BaseController):
-    async def __call__(self, payload: LessThanOrEqualSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.LessThanOrEqual(100)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": 100}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": 101}
@@ -177,21 +222,18 @@ Cuerpo inválido (422):
 
 ```python
 class MultipleOfSchema(Schema):
-    value: Field[int, C.MultipleOf(5)]
+    """Validate inputs for ``MultipleOf``."""
 
-
-class MultipleOfController(BaseController):
-    async def __call__(self, payload: MultipleOfSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.MultipleOf(5)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": 15}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": 12}
@@ -200,13 +242,13 @@ Cuerpo inválido (422):
 
 ## Longitud y patrones
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `MinLength` | Longitud mínima inclusiva de `str`, `bytes` o colección; menos caracteres, bytes o elementos falla. | `value: int` | `value: Field[str, C.MinLength(1)]` |
-| `MaxLength` | Longitud máxima inclusiva de `str`, `bytes` o colección; superar el límite falla. | `value: int` | `value: Field[list[str], C.MaxLength(10)]` |
-| `Pattern` | Busca una coincidencia de la expresión regular en un `str`; no exige abarcar todo el texto. | `regex: str` | `value: Field[str, C.Pattern(r"^[A-Z]{3}$")]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `MinLength` | `min_length` | Longitud mínima inclusiva de `str`, `bytes` o colección; menos caracteres, bytes o elementos falla. | `value: int` | `value: Field[str, constraints.MinLength(1)]` |
+| `MaxLength` | `max_length` | Longitud máxima inclusiva de `str`, `bytes` o colección; superar el límite falla. | `value: int` | `value: Field[list[str], constraints.MaxLength(10)]` |
+| `Pattern` | `pattern` | Busca una coincidencia de la expresión regular en un `str`; no exige abarcar todo el texto. | `regex: str` | `value: Field[str, constraints.Pattern(rr"\A[A-Z]{3}\Z")]` |
 
-Son restricciones estructurales. `MinLength` y `MaxLength` aceptan valores no negativos y se aplican a `str`, `bytes`, listas, tuplas de longitud variable (`tuple[str, ...]`), conjuntos, conjuntos inmutables y diccionarios. No se admiten sobre tuplas de longitud fija como `tuple[str, str]`. En un diccionario cuentan entradas; no validan por sí solas los valores interiores. `Pattern` opera sólo sobre `str`: usa anclas como `^...$` cuando necesites cubrir todo el texto.
+Son restricciones estructurales. `MinLength` y `MaxLength` aceptan valores no negativos y se aplican a `str`, `bytes`, listas, tuplas de longitud variable (`tuple[str, ...]`), conjuntos, conjuntos inmutables y diccionarios. No se admiten sobre tuplas de longitud fija como `tuple[str, str]`. En un diccionario cuentan entradas; no validan por sí solas los valores interiores. `Pattern` opera sólo sobre `str`: usa anclas estrictas como `\A...\Z` cuando necesites cubrir todo el texto. El ancla `$` de Python por sí sola también puede coincidir antes de un salto de línea final.
 
 Cada tipo de metadato estructural puede aparecer una sola vez por campo. Un mínimo superior al máximo o un patrón incompatible con el tipo genera un error de definición/configuración, no un fallo normal del valor recibido.
 
@@ -216,21 +258,18 @@ Tres caracteres cumplen el mínimo de dos; uno no.
 
 ```python
 class MinLengthSchema(Schema):
-    value: Field[str, C.MinLength(2)]
+    """Validate inputs for ``MinLength``."""
 
-
-class MinLengthController(BaseController):
-    async def __call__(self, payload: MinLengthSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.MinLength(2)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "Ada"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "A"}
@@ -242,21 +281,18 @@ Dos elementos cumplen el máximo; tres lo superan.
 
 ```python
 class MaxLengthSchema(Schema):
-    value: Field[list[str], C.MaxLength(2)]
+    """Validate inputs for ``MaxLength``."""
 
-
-class MaxLengthController(BaseController):
-    async def __call__(self, payload: MaxLengthSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[list[str], constraints.MaxLength(2)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": ["api", "web"]}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": ["api", "web", "console"]}
@@ -268,21 +304,18 @@ Las anclas exigen tres letras mayúsculas; el dígito de AB1 falla.
 
 ```python
 class PatternSchema(Schema):
-    value: Field[str, C.Pattern(r"^[A-Z]{3}$")]
+    """Validate inputs for ``Pattern``."""
 
-
-class PatternController(BaseController):
-    async def __call__(self, payload: PatternSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Pattern(r"\A[A-Z]{3}\Z")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "ABC"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "AB1"}
@@ -291,21 +324,21 @@ Cuerpo inválido (422):
 
 ## Contenido de texto
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `Alpha` | `str` no vacío formado por letras Unicode y marcas combinantes. Con `ascii_only=True`, sólo letras ASCII. | `*, ascii_only: bool = False` | `value: Field[str, C.Alpha(ascii_only=True)]` |
-| `Ascii` | `str` cuyos caracteres son ASCII de 7 bits; permite la cadena vacía. | — | `value: Field[str, C.Ascii()]` |
-| `Lowercase` | `str` igual a `value.lower()`. Permite números, signos y texto vacío; no transforma el valor. | — | `value: Field[str, C.Lowercase()]` |
-| `Uppercase` | `str` igual a `value.upper()`. Permite caracteres sin mayúscula/minúscula y texto vacío; no transforma. | — | `value: Field[str, C.Uppercase()]` |
-| `StartsWith` | `str` que comienza por al menos uno de los prefijos; la comparación distingue mayúsculas. | `*prefixes: str` | `value: Field[str, C.StartsWith("orionis-", "app-")]` |
-| `EndsWith` | `str` que termina en al menos uno de los sufijos; la comparación distingue mayúsculas. | `*suffixes: str` | `value: Field[str, C.EndsWith(".json", ".txt")]` |
-| `DoesntStartWith` | `str` que no comienza por ninguno de los prefijos prohibidos. | `*prefixes: str` | `value: Field[str, C.DoesntStartWith("admin-", "root-")]` |
-| `DoesntEndWith` | `str` que no termina en ninguno de los sufijos prohibidos. | `*suffixes: str` | `value: Field[str, C.DoesntEndWith(".exe", ".bat")]` |
-| `Encoding` | `str` que puede codificarse con el codec indicado; en archivos, bytes que pueden decodificarse con él. No convierte el contenido. | `encoding: str = "utf-8"` | `value: Field[str, C.Encoding("ascii")]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `Alpha` | `alpha` | `str` no vacío formado por letras Unicode y marcas combinantes. Con `ascii_only=True`, sólo letras ASCII. | `*, ascii_only: bool = False` | `value: Field[str, constraints.Alpha(ascii_only=True)]` |
+| `Ascii` | `ascii` | `str` cuyos caracteres son ASCII de 7 bits; permite la cadena vacía. | — | `value: Field[str, constraints.Ascii()]` |
+| `Lowercase` | `lowercase` | `str` igual a `value.lower()`. Permite números, signos y texto vacío; no transforma el valor. | — | `value: Field[str, constraints.Lowercase()]` |
+| `Uppercase` | `uppercase` | `str` igual a `value.upper()`. Permite caracteres sin mayúscula/minúscula y texto vacío; no transforma. | — | `value: Field[str, constraints.Uppercase()]` |
+| `StartsWith` | `starts_with` | `str` que comienza por al menos uno de los prefijos; la comparación distingue mayúsculas. | `*prefixes: str` | `value: Field[str, constraints.StartsWith("orionis-", "app-")]` |
+| `EndsWith` | `ends_with` | `str` que termina en al menos uno de los sufijos; la comparación distingue mayúsculas. | `*suffixes: str` | `value: Field[str, constraints.EndsWith(".json", ".txt")]` |
+| `DoesntStartWith` | `doesnt_start_with` | `str` que no comienza por ninguno de los prefijos prohibidos. | `*prefixes: str` | `value: Field[str, constraints.DoesntStartWith("admin-", "root-")]` |
+| `DoesntEndWith` | `doesnt_end_with` | `str` que no termina en ninguno de los sufijos prohibidos. | `*suffixes: str` | `value: Field[str, constraints.DoesntEndWith(".exe", ".bat")]` |
+| `Encoding` | `encoding` | `str` que puede codificarse con el codec indicado; en archivos, bytes que pueden decodificarse con él. No convierte el contenido. | `encoding: str = "utf-8"` | `value: Field[str, constraints.Encoding("ascii")]` |
 
 Los prefijos y sufijos son literales; no son expresiones regulares. Las variantes negativas también distinguen mayúsculas. Un prefijo o sufijo vacío tiene la semántica de `str.startswith()`/`str.endswith()` de Python.
 
-`Encoding()` usa `utf-8` por defecto y rechaza un nombre de codec desconocido al construir la regla. Para texto comprueba si es representable en ese codec, no cuál fue su codificación original. Para un objeto de archivo intenta decodificar los bytes que devuelve `read()`. Si no obtiene contenido y el valor no es texto, no añade un fallo: combínala con `File()` cuando debas exigir un archivo.
+`Encoding()` usa `utf-8` por defecto y rechaza un nombre de codec desconocido al construir la regla. Para texto comprueba si es representable en ese codec, no cuál fue su codificación original. Para un objeto de archivo intenta decodificar los bytes que devuelve `read()`. Los valores no textuales que no son objetos de archivo no añaden errores. Un objeto de archivo cuyo contenido no se puede leer falla; combínala con `File()` cuando debas exigir un upload no vacío.
 
 ### Alpha
 
@@ -313,21 +346,18 @@ Con ascii_only=True, Ada pasa y José falla por é.
 
 ```python
 class AlphaSchema(Schema):
-    value: Field[str, C.Alpha(ascii_only=True)]
+    """Validate inputs for ``Alpha``."""
 
-
-class AlphaController(BaseController):
-    async def __call__(self, payload: AlphaSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Alpha(ascii_only=True)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "Ada"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "José"}
@@ -339,21 +369,18 @@ Orionis sólo contiene ASCII; café incluye é.
 
 ```python
 class AsciiSchema(Schema):
-    value: Field[str, C.Ascii()]
+    """Validate inputs for ``Ascii``."""
 
-
-class AsciiController(BaseController):
-    async def __call__(self, payload: AsciiSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Ascii()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "Orionis"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "café"}
@@ -365,21 +392,18 @@ La variante en minúsculas pasa; la O mayúscula falla.
 
 ```python
 class LowercaseSchema(Schema):
-    value: Field[str, C.Lowercase()]
+    """Validate inputs for ``Lowercase``."""
 
-
-class LowercaseController(BaseController):
-    async def __call__(self, payload: LowercaseSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Lowercase()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "orionis-1"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "Orionis-1"}
@@ -391,21 +415,18 @@ La variante en mayúsculas pasa; las letras minúsculas fallan.
 
 ```python
 class UppercaseSchema(Schema):
-    value: Field[str, C.Uppercase()]
+    """Validate inputs for ``Uppercase``."""
 
-
-class UppercaseController(BaseController):
-    async def __call__(self, payload: UppercaseSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Uppercase()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "ORIONIS-1"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "Orionis-1"}
@@ -417,21 +438,18 @@ app-blog comienza con uno de los prefijos; blog-app no.
 
 ```python
 class StartsWithSchema(Schema):
-    value: Field[str, C.StartsWith("orionis-", "app-")]
+    """Validate inputs for ``StartsWith``."""
 
-
-class StartsWithController(BaseController):
-    async def __call__(self, payload: StartsWithSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.StartsWith("orionis-", "app-")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "app-blog"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "blog-app"}
@@ -443,21 +461,18 @@ La extensión .json pasa; .yaml no está en los sufijos permitidos.
 
 ```python
 class EndsWithSchema(Schema):
-    value: Field[str, C.EndsWith(".json", ".txt")]
+    """Validate inputs for ``EndsWith``."""
 
-
-class EndsWithController(BaseController):
-    async def __call__(self, payload: EndsWithSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.EndsWith(".json", ".txt")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "settings.json"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "settings.yaml"}
@@ -469,21 +484,18 @@ user-report pasa; admin-report utiliza un prefijo prohibido.
 
 ```python
 class DoesntStartWithSchema(Schema):
-    value: Field[str, C.DoesntStartWith("admin-", "root-")]
+    """Validate inputs for ``DoesntStartWith``."""
 
-
-class DoesntStartWithController(BaseController):
-    async def __call__(self, payload: DoesntStartWithSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.DoesntStartWith("admin-", "root-")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "user-report"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "admin-report"}
@@ -495,21 +507,18 @@ report.pdf pasa; run.exe utiliza un sufijo prohibido.
 
 ```python
 class DoesntEndWithSchema(Schema):
-    value: Field[str, C.DoesntEndWith(".exe", ".bat")]
+    """Validate inputs for ``DoesntEndWith``."""
 
-
-class DoesntEndWithController(BaseController):
-    async def __call__(self, payload: DoesntEndWithSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.DoesntEndWith(".exe", ".bat")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "report.pdf"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "run.exe"}
@@ -521,21 +530,18 @@ cafe se representa en ASCII; café no. La regla no elimina acentos.
 
 ```python
 class EncodingSchema(Schema):
-    value: Field[str, C.Encoding("ascii")]
+    """Validate inputs for ``Encoding``."""
 
-
-class EncodingController(BaseController):
-    async def __call__(self, payload: EncodingSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Encoding("ascii")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "cafe"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "café"}
@@ -544,15 +550,15 @@ Cuerpo inválido (422):
 
 ## Formatos e identificadores
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `Email` | `str` con formato local de correo ASCII, dominio con punto, hasta 254 caracteres y parte local de hasta 64. No consulta DNS. | — | `value: Field[str, C.Email()]` |
-| `ActiveUrl` | `str` del que se pueda extraer un host y resolverlo mediante el resolver del sistema. Falla sin host o si la resolución falla. | — | `value: Field[str, C.ActiveUrl()]` |
-| `IpAddress` | `str` con una dirección de la familia seleccionada. Por defecto exige IPv4; `6` exige IPv6 y `None` permite ambas. | `version: int \| None = 4` | `value: Field[str, C.IpAddress(version=None)]` |
-| `MacAddress` | `str` con seis pares hexadecimales separados por `:` o `-`, o tres grupos de cuatro separados por puntos. | — | `value: Field[str, C.MacAddress()]` |
-| `Json` | `str` que contiene JSON sintácticamente válido, incluidos escalares. No convierte el texto en un objeto. | — | `value: Field[str, C.Json()]` |
-| `Uuid` | `str` hexadecimal con guiones en formato `8-4-4-4-12`. Si se especifica versión, comprueba además su dígito y los bits de variante. | `version: int \| None = None` | `value: Field[str, C.Uuid(version=4)]` |
-| `Ulid` | `str` de 26 caracteres del alfabeto Crockford, sin distinguir mayúsculas, cuyo primer carácter es como máximo `7`. | — | `value: Field[str, C.Ulid()]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `Email` | `email` | `str` con formato local de correo ASCII, dominio con punto, hasta 254 caracteres y parte local de hasta 64. No consulta DNS. | — | `value: Field[str, constraints.Email()]` |
+| `ActiveUrl` | `active_url` | `str` del que se pueda extraer un host y resolverlo mediante el resolver del sistema. Falla sin host o si la resolución falla. | — | `value: Field[str, constraints.ActiveUrl()]` |
+| `IpAddress` | `ip` | `str` con una dirección de la familia seleccionada. Por defecto exige IPv4; `6` exige IPv6 y `None` permite ambas. | `version: int \| None = 4` | `value: Field[str, constraints.IpAddress(version=None)]` |
+| `MacAddress` | `mac_address` | `str` con seis pares hexadecimales separados por `:` o `-`, o tres grupos de cuatro separados por puntos. | — | `value: Field[str, constraints.MacAddress()]` |
+| `Json` | `json` | `str` que contiene JSON sintácticamente válido, incluidos escalares. No convierte el texto en un objeto. | — | `value: Field[str, constraints.Json()]` |
+| `Uuid` | `uuid` | `str` hexadecimal con guiones en formato `8-4-4-4-12`. Si se especifica versión, comprueba además su dígito y los bits de variante. | `version: int \| None = None` | `value: Field[str, constraints.Uuid(version=4)]` |
+| `Ulid` | `ulid` | `str` de 26 caracteres del alfabeto Crockford, sin distinguir mayúsculas, cuyo primer carácter es como máximo `7`. | — | `value: Field[str, constraints.Ulid()]` |
 
 `Email` comprueba una forma concreta de correo: no admite nombres para mostrar, partes locales entre comillas ni un dominio sin punto. No verifica que exista la cuenta ni que el servidor reciba correo.
 
@@ -560,7 +566,7 @@ Cuerpo inválido (422):
 
 `IpAddress` sólo acepta `version=4`, `6` o `None`. `Uuid` sólo permite seleccionar `1`, `3`, `4`, `5`, `6`, `7`, `8` o `None`. Con `Uuid()` sin versión se comprueba el formato hexadecimal con guiones, sin exigir bits concretos de versión o variante. `Json`, `Uuid` y `Ulid` conservan un `str`; usa el tipo Python correspondiente cuando necesites una representación distinta.
 
-Las expresiones usadas por `Email`, `MacAddress`, `Uuid` e `Integer` emplean un ancla final `$` que también permite un salto de línea final de Python. No asumas que estas reglas eliminan espacios o normalizan la entrada; agrega una condición propia si tu formato debe prohibir expresamente ese carácter.
+`Email`, `MacAddress`, `Uuid` e `Integer` exigen una coincidencia completa y rechazan un salto de línea final. No eliminan espacios ni normalizan el valor aceptado.
 
 ### Email
 
@@ -568,21 +574,18 @@ El dominio con punto pasa; el dominio sin punto falla.
 
 ```python
 class EmailSchema(Schema):
-    value: Field[str, C.Email()]
+    """Validate inputs for ``Email``."""
 
-
-class EmailController(BaseController):
-    async def __call__(self, payload: EmailSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Email()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "ada@example.com"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "ada@localhost"}
@@ -590,25 +593,22 @@ Cuerpo inválido (422):
 
 ### ActiveUrl
 
-El ejemplo requiere que el resolver del sistema resuelva localhost. El segundo valor no tiene host.
+El resolver acepta la IP numérica de loopback sin que exista un servidor web escuchando. El valor rechazado no tiene host. La regla no hace una petición HTTP, limita los esquemas, comprueba TLS ni protege un cliente de salida contra SSRF.
 
 ```python
 class ActiveUrlSchema(Schema):
-    value: Field[str, C.ActiveUrl()]
+    """Validate inputs for ``ActiveUrl``."""
 
-
-class ActiveUrlController(BaseController):
-    async def __call__(self, payload: ActiveUrlSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.ActiveUrl()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
-{"value": "https://localhost/"}
+{"value": "https://127.0.0.1/"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "not-a-url"}
@@ -620,21 +620,18 @@ version=None permite IPv6; la segunda dirección no es una IP válida.
 
 ```python
 class IpAddressSchema(Schema):
-    value: Field[str, C.IpAddress(version=None)]
+    """Validate inputs for ``IpAddress``."""
 
-
-class IpAddressController(BaseController):
-    async def __call__(self, payload: IpAddressSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.IpAddress(version=None)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "2001:db8::1"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "999.1.1.1"}
@@ -646,21 +643,18 @@ Los seis pares hexadecimales pasan; ZZ no es hexadecimal.
 
 ```python
 class MacAddressSchema(Schema):
-    value: Field[str, C.MacAddress()]
+    """Validate inputs for ``MacAddress``."""
 
-
-class MacAddressController(BaseController):
-    async def __call__(self, payload: MacAddressSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.MacAddress()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "00:1A:2B:3C:4D:5E"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "00:1A:2B:3C:4D:ZZ"}
@@ -672,21 +666,18 @@ El primer texto contiene JSON válido; al segundo le falta un valor.
 
 ```python
 class JsonSchema(Schema):
-    value: Field[str, C.Json()]
+    """Validate inputs for ``Json``."""
 
-
-class JsonController(BaseController):
-    async def __call__(self, payload: JsonSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Json()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "{\"active\": true}"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "{\"active\": }"}
@@ -698,21 +689,18 @@ El primero declara versión 4; el segundo declara versión 1.
 
 ```python
 class UuidSchema(Schema):
-    value: Field[str, C.Uuid(version=4)]
+    """Validate inputs for ``Uuid``."""
 
-
-class UuidController(BaseController):
-    async def __call__(self, payload: UuidSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Uuid(version=4)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "550e8400-e29b-41d4-a716-446655440000"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "550e8400-e29b-11d4-a716-446655440000"}
@@ -724,21 +712,18 @@ El primero cabe en el rango; el segundo comienza con 8 y lo excede.
 
 ```python
 class UlidSchema(Schema):
-    value: Field[str, C.Ulid()]
+    """Validate inputs for ``Ulid``."""
 
-
-class UlidController(BaseController):
-    async def __call__(self, payload: UlidSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Ulid()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "01ARZ3NDEKTSV4RRFFQ69G5FAV"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "81ARZ3NDEKTSV4RRFFQ69G5FAV"}
@@ -747,26 +732,28 @@ Cuerpo inválido (422):
 
 ## Representaciones numéricas
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `Integer` | Acepta `int` salvo `bool`, `float` sin fracción o `str` de dígitos con signo opcional. No convierte el valor. | — | `value: Field[str, C.Integer()]` |
-| `DecimalPlaces` | `int`, `float`, `str` o `Decimal` finito con entre `minimum` y `maximum` decimales. Rechaza `bool` y texto no numérico. | `minimum: int, maximum: int \| None = None` | `value: Field[str, C.DecimalPlaces(2)]` |
-| `MaxDigits` | `int` o `str` cuya representación, descontando el signo inicial, tiene como máximo `maximum` caracteres. Rechaza `bool` y `float`. | `maximum: int` | `value: Field[int, C.MaxDigits(6)]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `Integer` | `integer` | Acepta `int` salvo `bool`, `float` sin fracción o `str` de dígitos con signo opcional. No convierte el valor. | — | `value: Field[str, constraints.Integer()]` |
+| `DecimalPlaces` | `decimal` | `int`, `float`, `str` o `Decimal` finito con entre `minimum` y `maximum` decimales. Rechaza `bool` y texto no numérico. | `minimum: int, maximum: int \| None = None` | `value: Field[str, constraints.DecimalPlaces(2)]` |
+| `MaxDigits` | `max_digits` | Magnitud de un `int` o `str` de dígitos decimales con signo opcional y hasta `maximum` dígitos. Rechaza `bool`, `float` y texto no numérico. | `maximum: int` | `value: Field[int, constraints.MaxDigits(6)]` |
 
 `Integer()` es una comprobación de representación, no una conversión a `int`. Si declaras `str`, `"+12"` continúa siendo texto después de validar.
 
 `DecimalPlaces(minimum, maximum=None)` exige exactamente `minimum` decimales cuando se omite `maximum`. Los límites deben ser no negativos y estar ordenados. Cuenta a partir de `Decimal(str(value))`: un texto como `"12.50"` conserva dos decimales; un `float` puede haber perdido ceros finales antes de llegar a la regla. Los valores infinitos y `NaN` fallan. Para usar el tipo `Decimal`, impórtalo desde `decimal`.
 
-`MaxDigits` exige `maximum >= 1`. En texto **cuenta caracteres, no verifica que sean dígitos**: combina `Integer()` y `MaxDigits()` si necesitas ambas condiciones:
+`MaxDigits` exige `maximum >= 1`. El texto debe contener dígitos decimales después de un `+` o `-` inicial opcional; fallan el texto no numérico, los signos mal colocados y un signo solo. Los ceros iniciales cuentan para el límite de una cadena. En enteros se utiliza su magnitud sin signo. La declaración siguiente comprueba tanto la representación de dígitos como su longitud:
 
 ```python
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 
 
 class ReferenceSchema(Schema):
-    reference: Field[str, C.Integer(), C.MaxDigits(6)]
+    """Validate inputs for ``Reference``."""
+
+    reference: Field[str, constraints.MaxDigits(6)]
 ```
 
 ### Integer
@@ -775,21 +762,18 @@ El entero con signo pasa y sigue siendo str; el texto decimal falla.
 
 ```python
 class IntegerSchema(Schema):
-    value: Field[str, C.Integer()]
+    """Validate inputs for ``Integer``."""
 
-
-class IntegerController(BaseController):
-    async def __call__(self, payload: IntegerSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Integer()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "+12"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "12.5"}
@@ -801,21 +785,18 @@ Al omitir maximum, se exigen exactamente dos decimales.
 
 ```python
 class DecimalPlacesSchema(Schema):
-    value: Field[str, C.DecimalPlaces(2)]
+    """Validate inputs for ``DecimalPlaces``."""
 
-
-class DecimalPlacesController(BaseController):
-    async def __call__(self, payload: DecimalPlacesSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.DecimalPlaces(2)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "12.50"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "12.5"}
@@ -827,21 +808,18 @@ El signo no cuenta: -1234 pasa y 12345 tiene cinco dígitos.
 
 ```python
 class MaxDigitsSchema(Schema):
-    value: Field[int, C.MaxDigits(4)]
+    """Validate inputs for ``MaxDigits``."""
 
-
-class MaxDigitsController(BaseController):
-    async def __call__(self, payload: MaxDigitsSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.MaxDigits(4)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": -1234}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": 12345}
@@ -850,12 +828,12 @@ Cuerpo inválido (422):
 
 ## Medidas y comparación entre campos
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `Between` | Medida dentro de los límites inclusivos; falla por debajo de `minimum` o por encima de `maximum`. | `minimum: float, maximum: float` | `value: Field[list[str], C.Between(1, 5)]` |
-| `Size` | Medida exactamente igual a `size`, que debe ser no negativo. | `size: float` | `value: Field[list[str], C.Size(3)]` |
-| `GreaterThanOrEqualField` | Medida mayor o igual que la del campo hermano indicado. Si alguna medida no puede obtenerse, no añade un error. | `other_field: str` | `value: Field[int, C.GreaterThanOrEqualField("minimum")]` |
-| `LessThanOrEqualField` | Medida menor o igual que la del campo hermano indicado. Si alguna medida no puede obtenerse, no añade un error. | `other_field: str` | `value: Field[int, C.LessThanOrEqualField("maximum")]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `Between` | `between` | Medida dentro de los límites inclusivos; falla por debajo de `minimum` o por encima de `maximum`. | `minimum: float, maximum: float` | `value: Field[list[str], constraints.Between(1, 5)]` |
+| `Size` | `size` | Medida exactamente igual a `size`, que debe ser no negativo. | `size: float` | `value: Field[list[str], constraints.Size(3)]` |
+| `GreaterThanOrEqualField` | `gte` | Medida mayor o igual que la del campo hermano indicado. Si alguna medida no puede obtenerse, no añade un error. | `other_field: str` | `value: Field[int, constraints.GreaterThanOrEqualField("minimum")]` |
+| `LessThanOrEqualField` | `lte` | Medida menor o igual que la del campo hermano indicado. Si alguna medida no puede obtenerse, no añade un error. | `other_field: str` | `value: Field[int, constraints.LessThanOrEqualField("maximum")]` |
 
 Estas cuatro reglas usan la misma medida:
 
@@ -867,17 +845,19 @@ Un valor sin medida no produce un fallo de estas reglas; la anotación de tipo s
 
 ```python
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 
 
 class RangeSchema(Schema):
+    """Validate inputs for ``Range``."""
+
     minimum: int
     maximum: int
     value: Field[
         int,
-        C.GreaterThanOrEqualField("minimum"),
-        C.LessThanOrEqualField("maximum"),
+        constraints.GreaterThanOrEqualField("minimum"),
+        constraints.LessThanOrEqualField("maximum"),
     ]
 ```
 
@@ -889,21 +869,18 @@ Dos elementos están entre 1 y 3; una lista vacía queda por debajo.
 
 ```python
 class BetweenSchema(Schema):
-    value: Field[list[str], C.Between(1, 3)]
+    """Validate inputs for ``Between``."""
 
-
-class BetweenController(BaseController):
-    async def __call__(self, payload: BetweenSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[list[str], constraints.Between(1, 3)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": ["api", "web"]}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": []}
@@ -915,21 +892,18 @@ Se exigen exactamente dos elementos.
 
 ```python
 class SizeSchema(Schema):
-    value: Field[list[str], C.Size(2)]
+    """Validate inputs for ``Size``."""
 
-
-class SizeController(BaseController):
-    async def __call__(self, payload: SizeSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[list[str], constraints.Size(2)]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": ["api", "web"]}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": ["api"]}
@@ -941,22 +915,19 @@ El campo value se compara con el atributo minimum, cuyo valor es 10.
 
 ```python
 class GreaterThanOrEqualFieldSchema(Schema):
+    """Validate inputs for ``GreaterThanOrEqualField``."""
+
     minimum: int
-    value: Field[int, C.GreaterThanOrEqualField("minimum")]
-
-
-class GreaterThanOrEqualFieldController(BaseController):
-    async def __call__(self, payload: GreaterThanOrEqualFieldSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.GreaterThanOrEqualField("minimum")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"minimum": 10, "value": 10}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"minimum": 10, "value": 9}
@@ -968,22 +939,19 @@ El campo value se compara con el atributo maximum, cuyo valor es 10.
 
 ```python
 class LessThanOrEqualFieldSchema(Schema):
+    """Validate inputs for ``LessThanOrEqualField``."""
+
     maximum: int
-    value: Field[int, C.LessThanOrEqualField("maximum")]
-
-
-class LessThanOrEqualFieldController(BaseController):
-    async def __call__(self, payload: LessThanOrEqualFieldSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[int, constraints.LessThanOrEqualField("maximum")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"maximum": 10, "value": 10}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"maximum": 10, "value": 11}
@@ -992,33 +960,34 @@ Cuerpo inválido (422):
 
 ## Fechas, horas y zonas horarias
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `TimezoneAware` | Campo `datetime` o `time` con información de zona horaria. Un valor sin zona falla. | — | `value: Field[datetime, C.TimezoneAware()]` |
-| `TimezoneNaive` | Campo `datetime` o `time` sin información de zona horaria. Un valor con zona falla. | — | `value: Field[datetime, C.TimezoneNaive()]` |
-| `After` | Fecha estrictamente posterior a la referencia. La igualdad falla. | `reference: object = None` | `value: Field[date, C.After("2025-01-01")]` |
-| `AfterOrEqual` | Fecha posterior o igual a la referencia. | `reference: object = None` | `value: Field[date, C.AfterOrEqual("start")]` |
-| `Before` | Fecha estrictamente anterior a la referencia. La igualdad falla. | `reference: object = None` | `value: Field[date, C.Before("2030-01-01")]` |
-| `BeforeOrEqual` | Fecha anterior o igual a la referencia. | `reference: object = None` | `value: Field[date, C.BeforeOrEqual("end")]` |
-| `DateFormat` | `str` interpretable mediante al menos uno de los formatos de la fachada `DateTime`. Si ninguno sirve, falla. | `*formats: str` | `value: Field[str, C.DateFormat("YYYY-MM-DD", "DD/MM/YYYY")]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `TimezoneAware` | `tz_aware` | Campo `datetime` o `time` con información de zona horaria. Un valor sin zona falla. | — | `value: Field[datetime, constraints.TimezoneAware()]` |
+| `TimezoneNaive` | `tz_naive` | Campo `datetime` o `time` sin información de zona horaria. Un valor con zona falla. | — | `value: Field[datetime, constraints.TimezoneNaive()]` |
+| `After` | `after` | Fecha estrictamente posterior a la referencia. La igualdad falla. | `reference: object = None` | `value: Field[date, constraints.After("2025-01-01")]` |
+| `AfterOrEqual` | `after_or_equal` | Fecha posterior o igual a la referencia. | `reference: object = None` | `value: Field[date, constraints.AfterOrEqual("start")]` |
+| `Before` | `before` | Fecha estrictamente anterior a la referencia. La igualdad falla. | `reference: object = None` | `value: Field[date, constraints.Before("2030-01-01")]` |
+| `BeforeOrEqual` | `before_or_equal` | Fecha anterior o igual a la referencia. | `reference: object = None` | `value: Field[date, constraints.BeforeOrEqual("end")]` |
+| `DateFormat` | `date_format` | `str` interpretable mediante al menos uno de los formatos de la fachada `DateTime`. Si ninguno sirve, falla. | `*formats: str` | `value: Field[str, constraints.DateFormat("YYYY-MM-DD", "DD/MM/YYYY")]` |
 
 `TimezoneAware` y `TimezoneNaive` son restricciones estructurales para `datetime` y `time`, no para `date`, y son mutuamente excluyentes.
 
 `After`, `AfterOrEqual`, `Before` y `BeforeOrEqual` aceptan valores `date`, `datetime` o texto interpretable por `DateTime`. El parámetro `reference` puede ser uno de esos valores o un nombre de campo hermano. Si el atributo existe y no es `None`, se utiliza antes de intentar interpretar el texto como fecha. `None` compara con el momento actual. También se reconocen los textos `now`, `today`, `tomorrow` y `yesterday`; los tres últimos representan el inicio del día correspondiente.
 
-Estas cuatro reglas rechazan el texto que no se puede interpretar y las referencias que no se pueden resolver. Otros valores que no representan fechas quedan sujetos a la validación de tipos. Una fecha de calendario representa la medianoche en `app.timezone`. Un datetime sin desplazamiento usa la misma zona. La comparación se hace entre instantes UTC. Por ejemplo, `01:30-05:00` ocurre una hora después de `01:30-04:00` en la misma fecha. Por eso conviene declarar `date` o `datetime`, o agregar `DateFormat` si se conserva texto. Los formatos de `DateFormat` usan tokens de `DateTime`, como `YYYY-MM-DD`, **no** directivas de `strptime` como `%Y-%m-%d`.
+Estas cuatro reglas rechazan el texto que no se puede interpretar y las referencias que no se pueden resolver. Otros valores que no representan fechas quedan sujetos a la validación de tipos. Una fecha de calendario representa la medianoche en `app.timezone`. Un datetime sin desplazamiento usa la misma zona. La comparación se hace entre instantes UTconstraints. Por ejemplo, `01:30-05:00` ocurre una hora después de `01:30-04:00` en la misma fecha. Por eso conviene declarar `date` o `datetime`, o agregar `DateFormat` si se conserva texto. Los formatos de `DateFormat` usan tokens de `DateTime`, como `YYYY-MM-DD`, **no** directivas de `strptime` como `%Y-%m-%d`.
 
 ```python
 from datetime import date
-
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 
 
 class BookingSchema(Schema):
+    """Validate inputs for ``Booking``."""
+
     start: date
-    end: Field[date, C.AfterOrEqual("start")]
+    end: Field[date, constraints.AfterOrEqual("start")]
 ```
 
 ### TimezoneAware
@@ -1026,22 +995,22 @@ class BookingSchema(Schema):
 El texto con Z se convierte en datetime con zona; el otro no tiene zona.
 
 ```python
+from datetime import datetime
+
+
 class TimezoneAwareSchema(Schema):
-    value: Field[datetime, C.TimezoneAware()]
+    """Validate inputs for ``TimezoneAware``."""
 
-
-class TimezoneAwareController(BaseController):
-    async def __call__(self, payload: TimezoneAwareSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[datetime, constraints.TimezoneAware()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "2030-06-01T12:00:00Z"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "2030-06-01T12:00:00"}
@@ -1052,22 +1021,22 @@ Cuerpo inválido (422):
 Se acepta la fecha sin zona; el sufijo Z hace fallar esta restricción.
 
 ```python
+from datetime import datetime
+
+
 class TimezoneNaiveSchema(Schema):
-    value: Field[datetime, C.TimezoneNaive()]
+    """Validate inputs for ``TimezoneNaive``."""
 
-
-class TimezoneNaiveController(BaseController):
-    async def __call__(self, payload: TimezoneNaiveSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[datetime, constraints.TimezoneNaive()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "2030-06-01T12:00:00"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "2030-06-01T12:00:00Z"}
@@ -1078,22 +1047,22 @@ Cuerpo inválido (422):
 El día posterior pasa; la igualdad falla.
 
 ```python
+from datetime import date
+
+
 class AfterSchema(Schema):
-    value: Field[date, C.After("2025-01-01")]
+    """Validate inputs for ``After``."""
 
-
-class AfterController(BaseController):
-    async def __call__(self, payload: AfterSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[date, constraints.After("2025-01-01")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "2025-01-02"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "2025-01-01"}
@@ -1104,23 +1073,23 @@ Cuerpo inválido (422):
 La igualdad con start pasa; un día anterior falla.
 
 ```python
+from datetime import date
+
+
 class AfterOrEqualSchema(Schema):
+    """Validate inputs for ``AfterOrEqual``."""
+
     start: date
-    value: Field[date, C.AfterOrEqual("start")]
-
-
-class AfterOrEqualController(BaseController):
-    async def __call__(self, payload: AfterOrEqualSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[date, constraints.AfterOrEqual("start")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"start": "2025-01-01", "value": "2025-01-01"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"start": "2025-01-01", "value": "2024-12-31"}
@@ -1131,22 +1100,22 @@ Cuerpo inválido (422):
 El día anterior pasa; la igualdad falla.
 
 ```python
+from datetime import date
+
+
 class BeforeSchema(Schema):
-    value: Field[date, C.Before("2030-01-01")]
+    """Validate inputs for ``Before``."""
 
-
-class BeforeController(BaseController):
-    async def __call__(self, payload: BeforeSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[date, constraints.Before("2030-01-01")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "2029-12-31"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "2030-01-01"}
@@ -1157,23 +1126,23 @@ Cuerpo inválido (422):
 La igualdad con end pasa; un día posterior falla.
 
 ```python
+from datetime import date
+
+
 class BeforeOrEqualSchema(Schema):
+    """Validate inputs for ``BeforeOrEqual``."""
+
     end: date
-    value: Field[date, C.BeforeOrEqual("end")]
-
-
-class BeforeOrEqualController(BaseController):
-    async def __call__(self, payload: BeforeOrEqualSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[date, constraints.BeforeOrEqual("end")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"end": "2030-01-01", "value": "2030-01-01"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"end": "2030-01-01", "value": "2030-01-02"}
@@ -1185,21 +1154,18 @@ El segundo formato permite día/mes/año; los guiones no coinciden con ninguno.
 
 ```python
 class DateFormatSchema(Schema):
-    value: Field[str, C.DateFormat("YYYY-MM-DD", "DD/MM/YYYY")]
+    """Validate inputs for ``DateFormat``."""
 
-
-class DateFormatController(BaseController):
-    async def __call__(self, payload: DateFormatSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.DateFormat("YYYY-MM-DD", "DD/MM/YYYY")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "19/10/2026"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "19-10-2026"}
@@ -1214,8 +1180,8 @@ Estas reglas comparten una definición de vacío y son opuestas exactas. La [gu�
 
 | Regla | Condición y tipos | Parámetros adicionales | Campo de ejemplo | Código de error |
 | --- | --- | --- | --- | --- |
-| `Empty` | Acepta `None`, cadenas vacías o sólo con espacios en blanco, ceros numéricos, `False`, valores de longitud cero y archivos subidos de cero bytes. | — | `value: Field[str \| None, C.Empty()]` | `empty` |
-| `NoEmpty` | Rechaza exactamente los valores aceptados por `Empty`. | — | `value: Field[str, C.NoEmpty()]` | `no_empty` |
+| `Empty` | `empty` | Acepta `None`, cadenas vacías o sólo con espacios en blanco, ceros numéricos, `False`, valores de longitud cero y archivos subidos de cero bytes. | — | `value: Field[str \| None, constraints.Empty()]` | `empty` |
+| `NoEmpty` | `no_empty` | Rechaza exactamente los valores aceptados por `Empty`. | — | `value: Field[str, constraints.NoEmpty()]` | `no_empty` |
 
 Ambas admiten el argumento compartido `message=`. No recortan texto, inspeccionan recursivamente elementos de colecciones, leen contenido de archivos ni consumen iteradores sin longitud. El tipo y la obligatoriedad del campo siguen aplicándose: un campo obligatorio ausente produce `missing` y un tipo incompatible produce `type` antes de que la regla pueda inspeccionarlo.
 
@@ -1225,21 +1191,18 @@ El campo nullable acepta `null` y cadenas compuestas sólo por espacios. Un text
 
 ```python
 class EmptySchema(Schema):
-    value: Field[str | None, C.Empty(message="Deja este campo vacío.")]
+    """Validate inputs for ``Empty``."""
 
-
-class EmptyController(BaseController):
-    async def __call__(self, payload: EmptySchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str | None, constraints.Empty(message="Leave this field empty.")]
 ```
 
-Cuerpo válido (200), conservando los espacios:
+Entrada aceptada (), conservando los espacios:
 
 ```json
 {"value": "   "}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "text"}
@@ -1251,21 +1214,18 @@ La cadena `"0"` se considera presente. Una cadena compuesta sólo por espacios f
 
 ```python
 class NoEmptySchema(Schema):
-    value: Field[str, C.NoEmpty(message="Proporciona un valor.")]
+    """Validate inputs for ``NoEmpty``."""
 
-
-class NoEmptyController(BaseController):
-    async def __call__(self, payload: NoEmptySchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.NoEmpty(message="Provide a value.")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "0"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "   "}
@@ -1273,12 +1233,12 @@ Cuerpo inválido (422):
 
 ## Aceptación, valores y contraseñas
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `Accepted` | Acepta `True`, el entero `1` o los textos `yes`, `on`, `1`, `true` sin distinguir mayúsculas. No elimina espacios. | — | `value: Field[bool, C.Accepted()]` |
-| `Different` | El valor debe ser distinto de todos los valores literales indicados, mediante la comparación de Python. | `*values: object` | `value: Field[str, C.Different("admin", "root")]` |
-| `StrongPassword` | `str` de al menos 8 caracteres, con una mayúscula ASCII, una minúscula ASCII y un dígito ASCII. No exige símbolos. | — | `value: Field[str, C.StrongPassword()]` |
-| `ConfirmPassword` | Valor igual al del campo hermano `other_field`; se coloca en el campo de confirmación. Si el hermano no existe, no añade error. | `other_field: str = "password"` | `value: Field[str, C.ConfirmPassword()]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `Accepted` | `accepted` | Acepta `True`, el entero `1` o los textos `yes`, `on`, `1`, `true` sin distinguir mayúsculas. No elimina espacios. | — | `value: Field[bool, constraints.Accepted()]` |
+| `Different` | `different` | El valor debe ser distinto de todos los valores literales indicados, mediante la comparación de Python. | `*values: object` | `value: Field[str, constraints.Different("admin", "root")]` |
+| `StrongPassword` | `strong_password` | `str` de al menos 8 caracteres, con una mayúscula ASCII, una minúscula ASCII y un dígito ASCII. No exige símbolos. | — | `value: Field[str, constraints.StrongPassword()]` |
+| `ConfirmPassword` | `confirm_password` | Valor igual al del campo hermano `other_field`; se coloca en el campo de confirmación. Si el hermano no existe, no añade error. | `other_field: str = "password"` | `value: Field[str, constraints.ConfirmPassword()]` |
 
 `Accepted` no convierte las representaciones aceptadas a booleanos. El tipo del campo decide qué representaciones pueden llegar a la regla. `Different("password")` prohíbe ese texto literal; no lo interpreta como referencia a un campo.
 
@@ -1286,13 +1246,15 @@ Cuerpo inválido (422):
 
 ```python
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 
 
 class PasswordSchema(Schema):
-    password: Field[str, C.StrongPassword()]
-    password_confirmation: Field[str, C.ConfirmPassword()]
+    """Validate inputs for ``Password``."""
+
+    password: Field[str, constraints.StrongPassword()]
+    password_confirmation: Field[str, constraints.ConfirmPassword()]
 ```
 
 ### Accepted
@@ -1301,21 +1263,18 @@ La aceptación explícita pasa; False falla.
 
 ```python
 class AcceptedSchema(Schema):
-    value: Field[bool, C.Accepted()]
+    """Validate inputs for ``Accepted``."""
 
-
-class AcceptedController(BaseController):
-    async def __call__(self, payload: AcceptedSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[bool, constraints.Accepted()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": true}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": false}
@@ -1327,21 +1286,18 @@ reader difiere de ambos valores literales; admin está prohibido.
 
 ```python
 class DifferentSchema(Schema):
-    value: Field[str, C.Different("admin", "root")]
+    """Validate inputs for ``Different``."""
 
-
-class DifferentController(BaseController):
-    async def __call__(self, payload: DifferentSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[str, constraints.Different("admin", "root")]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "reader"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "admin"}
@@ -1353,21 +1309,18 @@ El primero contiene mayúscula, minúsculas y dígitos; el segundo no tiene may�
 
 ```python
 class StrongPasswordSchema(Schema):
-    value: Field[str, C.StrongPassword()]
+    """Validate inputs for ``StrongPassword``."""
 
-
-class StrongPasswordController(BaseController):
-    async def __call__(self, payload: StrongPasswordSchema) -> dict:
-        return {"accepted": True}
+    value: Field[str, constraints.StrongPassword()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"value": "Orionis123"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"value": "orionis123"}
@@ -1379,22 +1332,19 @@ La confirmación debe coincidir exactamente con password.
 
 ```python
 class ConfirmPasswordSchema(Schema):
+    """Validate inputs for ``ConfirmPassword``."""
+
     password: str
-    value: Field[str, C.ConfirmPassword()]
-
-
-class ConfirmPasswordController(BaseController):
-    async def __call__(self, payload: ConfirmPasswordSchema) -> dict:
-        return {"accepted": True}
+    value: Field[str, constraints.ConfirmPassword()]
 ```
 
-Cuerpo válido (200):
+Entrada aceptada:
 
 ```json
 {"password": "Orionis123", "value": "Orionis123"}
 ```
 
-Cuerpo inválido (422):
+Entrada rechazada:
 
 ```json
 {"password": "Orionis123", "value": "Other123"}
@@ -1403,16 +1353,16 @@ Cuerpo inválido (422):
 
 ## Archivos e imágenes
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `File` | Objeto con atributos `read`, `size`, `filename` y `size` entero mayor que cero. Un archivo vacío falla. | — | `value: Field[object, C.File()]` |
-| `Image` | Archivo cuyo `read()` entrega bytes con una cabecera reconocible de PNG, JPEG, GIF, BMP o WebP. | — | `value: Field[object, C.Image()]` |
-| `MimeTypes` | Archivo cuyo `content_type` declarado coincide con uno de los tipos o prefijos MIME permitidos. | `*mime_types: str` | `value: Field[object, C.MimeTypes("image/png", "image/jpeg")]` |
-| `Dimensions` | Imagen reconocible con ancho y alto distintos de cero que cumple todos los límites y proporciones configurados. | `*; ver firma debajo` | `value: Field[object, C.Dimensions(min_width=100, max_width=1600)]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `File` | `file` | Objeto con atributos `read`, `size`, `filename` y `size` entero mayor que cero. Un archivo vacío falla. | — | `value: Field[object, constraints.File()]` |
+| `Image` | `image` | Archivo cuyo `read()` entrega bytes con una cabecera reconocible de PNG, JPEG, GIF, BMP o WebP. | — | `value: Field[object, constraints.Image()]` |
+| `MimeTypes` | `mimetypes` | Archivo cuyo `content_type` declarado coincide con uno de los tipos o prefijos MIME permitidos. | `*mime_types: str` | `value: Field[object, constraints.MimeTypes("image/png", "image/jpeg")]` |
+| `Dimensions` | `dimensions` | Imagen reconocible con ancho y alto distintos de cero que cumple todos los límites y proporciones configurados. | `*; ver firma debajo` | `value: Field[object, constraints.Dimensions(min_width=100, max_width=1600)]` |
 
 ### Objetos de archivo y límites de estas comprobaciones
 
-Estas reglas esperan objetos con los atributos `read`, `size` y `filename`; no reciben una ruta local ni descargan una URL. `File` comprueba los atributos y un tamaño positivo; no intenta leer el contenido. `Image`, `Dimensions` y `Encoding` requieren un `read()` síncrono invocable que devuelva `bytes`. Internamente esperan `asyncio.to_thread(read)` para evitar bloquear el event loop durante esa lectura; no esperan un `async def read()`. Un `OSError` o un resultado distinto de `bytes` se trata como contenido no disponible. En ese caso `Image` y `Dimensions` fallan; `Encoding` conserva el comportamiento indicado en su apartado. La lectura puede tener efectos sobre la posición del objeto si su implementación no la restaura.
+Estas reglas esperan objetos con los atributos `read`, `size` y `filename`; no reciben una ruta local ni descargan una URL. `File` comprueba los atributos y un tamaño positivo; no intenta leer el contenido. `Image`, `Dimensions` y `Encoding` requieren un `read()` síncrono invocable que devuelva `bytes`. Internamente esperan `asyncio.to_thread(read)` para evitar bloquear el event loop durante esa lectura; no esperan un `async def read()`. Un `OSError` o un resultado distinto de `bytes` se trata como contenido no disponible. En ese caso fallan `Image`, `Dimensions` y `Encoding`. El propietario debe mantener abierto el upload prestado hasta que termine la lectura esperada, incluida la limpieza por cancelación. La lectura puede tener efectos sobre la posición del objeto si su implementación no la restaura.
 
 `Image` y `Dimensions` inspeccionan cabeceras, sin decodificar la imagen completa ni depender de Pillow. Sus formatos reconocidos son PNG, JPEG, GIF, BMP y WebP; una extensión de archivo o un MIME correcto no bastan para esta comprobación. `MimeTypes` comprueba exclusivamente el `content_type` declarado: elimina parámetros como `; charset=...`, normaliza mayúsculas y espacios y admite un subtipo comodín como `image/*`. No detecta el MIME a partir del contenido.
 
@@ -1442,18 +1392,20 @@ Combina las comprobaciones que necesitas sobre un objeto ya recibido:
 
 ```python
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 
 
 class AvatarSchema(Schema):
+    """Validate inputs for ``Avatar``."""
+
     avatar: Field[
         object,
-        C.File(),
-        C.Image(),
-        C.MimeTypes("image/png", "image/jpeg"),
-        C.Dimensions(min_width=100, max_width=1600, ratio="1/1"),
-        C.Between(1, 2048),
+        constraints.File(),
+        constraints.Image(),
+        constraints.MimeTypes("image/png", "image/jpeg"),
+        constraints.Dimensions(min_width=100, max_width=1600, ratio="1/1"),
+        constraints.Between(1, 2048),
     ]
 ```
 
@@ -1461,7 +1413,61 @@ class AvatarSchema(Schema):
 
 ### Probar los archivos desde una petición
 
-Usa el mismo registro de ruta y el controlador de cada apartado. Los comandos siguientes requieren los archivos locales indicados y envían el campo multipart `value`; no establezcas manualmente `Content-Type`, porque `curl` debe generar el límite multipart. El parser HTTP crea el objeto de archivo antes de que se valide e inyecte el schema. El controlador devuelve sólo un resumen serializable, no el upload completo.
+Los cuatro schemas siguientes describen objetos de archivo recibidos, no nombres de archivo en JSON. Para probarlos por HTTP, crea `app/http/controllers/upload_rule_controller.py` con este primer ejemplo completo:
+
+```python
+"""Validate a received upload without serializing its contents."""
+
+from orionis.http import JSONResponse
+from orionis.http.base import BaseController
+from orionis.schemas import Schema
+from orionis.schemas import constraints
+from orionis.schemas.fields import Field
+
+
+class FileSchema(Schema):
+    """Require a nonempty uploaded file."""
+
+    value: Field[object, constraints.File()]
+
+
+class UploadRuleController(BaseController):
+    """Accept a file only after its schema rules pass."""
+
+    async def __call__(self, payload: FileSchema) -> JSONResponse:
+        """Return a public acknowledgement for a validated upload.
+
+        Parameters
+        ----------
+        payload : FileSchema
+            Received file validated before the action executes.
+
+        Returns
+        -------
+        JSONResponse
+            Acknowledge acceptance without returning file contents.
+        """
+        return JSONResponse({"accepted": True})
+```
+
+Regístralo en tu `routes/api.py` existente y conserva su registro en bootstrap:
+
+```python
+"""Register the local upload-validation demonstration."""
+
+from app.http.controllers.upload_rule_controller import UploadRuleController
+from orionis.support.facades import Route
+
+
+Route.post("/validation/upload", UploadRuleController)
+```
+
+Comprueba opcionalmente las cargas con el servidor y origen actuales de la aplicación. La ruta explícita es **`POST /validation/upload`**; sustituye el origen de muestra `http://127.0.0.1:8000` de los comandos curl por el existente. Para `Image`, `MimeTypes` o `Dimensions`, sustituye únicamente la declaración `FileSchema` por el schema elegido más abajo y cambia la anotación `payload` del método por esa clase. El controlador y la ruta permanecen iguales. Registrar un archivo como `api=` selecciona su categoría de middleware; no añade `/api` a sus rutas. Añade un prefijo explícito si tu aplicación lo necesita.
+
+Prepara los archivos indicados antes de cada petición: cualquier archivo local no vacío como `notes.txt`, una imagen raster real como `avatar.png`, una imagen de 800×800 como `square-800.png` y otra de 800×400 como `wide-800x400.png`. Ejecuta curl desde su directorio (en PowerShell de Windows, utiliza `curl.exe` si `curl` resuelve a otro comando). curl genera el boundary multipart: no establezcas manualmente el `Content-Type` de la petición. El parser crea y es propietario del upload antes de validar; las reglas lo toman prestado y nunca lo cierran ni persisten. Copia/guarda lo necesario durante la petición; consulta [propiedad de los archivos](/es/http/requests).
+
+Las peticiones aceptadas devuelven `200` con `{"accepted": true}`; las rechazadas producen la respuesta API `422` antes de ejecutar la acción. Otros middleware o límites de transporte pueden rechazarlas antes. Estas comprobaciones no analizan malware ni garantizan que una imagen completa se pueda decodificar. Reconocer cabeceras y comprobar el MIME declarado son condiciones distintas.
+
 
 
 ### File
@@ -1470,24 +1476,21 @@ Un archivo no vacío se acepta; un campo de texto en su lugar falla.
 
 ```python
 class FileSchema(Schema):
-    value: Field[object, C.File()]
+    """Validate inputs for ``File``."""
 
-
-class FileController(BaseController):
-    async def __call__(self, payload: FileSchema) -> dict:
-        return {"filename": payload.value.filename, "size": payload.value.size}
+    value: Field[object, constraints.File()]
 ```
 
 Petición válida (200):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@document.pdf;type=application/pdf"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@document.pdf;type=application/pdf"
 ```
 
 Petición inválida (422):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=not-a-file"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=not-a-file"
 ```
 
 
@@ -1497,24 +1500,21 @@ Usa un PNG real en avatar.png y texto en notes.txt. La cabecera PNG pasa; declar
 
 ```python
 class ImageSchema(Schema):
-    value: Field[object, C.Image()]
+    """Validate inputs for ``Image``."""
 
-
-class ImageController(BaseController):
-    async def __call__(self, payload: ImageSchema) -> dict:
-        return {"filename": payload.value.filename, "size": payload.value.size}
+    value: Field[object, constraints.Image()]
 ```
 
 Petición válida (200):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@avatar.png;type=image/png"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@avatar.png;type=image/png"
 ```
 
 Petición inválida (422):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@notes.txt;type=image/png"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@notes.txt;type=image/png"
 ```
 
 
@@ -1524,24 +1524,21 @@ El mismo archivo se acepta con MIME declarado image/png y falla si se declara te
 
 ```python
 class MimeTypesSchema(Schema):
-    value: Field[object, C.MimeTypes("image/png", "image/jpeg")]
+    """Validate inputs for ``MimeTypes``."""
 
-
-class MimeTypesController(BaseController):
-    async def __call__(self, payload: MimeTypesSchema) -> dict:
-        return {"filename": payload.value.filename, "size": payload.value.size}
+    value: Field[object, constraints.MimeTypes("image/png", "image/jpeg")]
 ```
 
 Petición válida (200):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@avatar.png;type=image/png"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@avatar.png;type=image/png"
 ```
 
 Petición inválida (422):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@avatar.png;type=text/plain"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@avatar.png;type=text/plain"
 ```
 
 
@@ -1551,32 +1548,29 @@ Usa una imagen real de 800×800 en square-800.png y otra de 800×400 en wide-800
 
 ```python
 class DimensionsSchema(Schema):
-    value: Field[object, C.Dimensions(width=800, height=800, ratio="1/1")]
+    """Validate inputs for ``Dimensions``."""
 
-
-class DimensionsController(BaseController):
-    async def __call__(self, payload: DimensionsSchema) -> dict:
-        return {"filename": payload.value.filename, "size": payload.value.size}
+    value: Field[object, constraints.Dimensions(width=800, height=800, ratio="1/1")]
 ```
 
 Petición válida (200):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@square-800.png;type=image/png"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@square-800.png;type=image/png"
 ```
 
 Petición inválida (422):
 
 ```bash
-curl -X POST http://localhost:8000/validation/example -H "Accept: application/json" -F "value=@wide-800x400.png;type=image/png"
+curl -X POST http://127.0.0.1:8000/validation/upload -H "Accept: application/json" -F "value=@wide-800x400.png;type=image/png"
 ```
 
 
 ## Base de datos
 
-| Regla o restricción | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
-| --- | --- | --- | --- |
-| `Unique` | El valor no debe existir en la columna indicada, excluyendo la fila `ignore` cuando se configura. `None` no consulta la base de datos. | `table: str, column: str; ver firma debajo` | `value: Field[str, C.Unique("users", "email")]` |
+| Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
+| --- | --- | --- | --- | --- |
+| `Unique` | `unique` | El valor no debe existir en la columna indicada, excluyendo la fila `ignore` cuando se configura. `None` no consulta la base de datos. | `table: str, column: str; ver firma debajo` | `value: Field[str, constraints.Unique('contacts', 'email', connection='validation_demo')]` |
 
 ### Parámetros y consulta de `Unique`
 
@@ -1592,23 +1586,37 @@ Unique(
 )
 ```
 
-`table` es la tabla y `column` la columna consultada por igualdad. `ignore` excluye las filas cuyo `ignore_column` coincide con ese valor; omitirlo no excluye ninguna. `connection=None` utiliza la conexión predeterminada; para otra conexión utiliza su nombre configurado.
+`table` es la tabla y `column` la columna consultada por igualdad. `ignore` excluye las filas cuyo `ignore_column` coincide con ese valor; omitirlo no excluye ninguna. `connection=None` sigue la conexión contextual o predeterminada; selecciona otra por su nombre configurado. El valor de `ignore` debe proceder del registro autorizado que se actualiza, nunca directamente de una petición no confiable. Los metadatos compartidos no deducen el identificador de la ruta.
 
 ```python
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 
 
-class CreateUserSchema(Schema):
-    email: Field[str, C.Email(), C.Unique("users", "email")]
+class CreateContactSchema(Schema):
+    """Validate inputs for ``CreateUser``."""
 
-
-class UpdateUserSchema(Schema):
     email: Field[
         str,
-        C.Email(),
-        C.Unique("users", "email", ignore=42, ignore_column="id"),
+        constraints.Email(),
+        constraints.Unique("contacts", "email", connection="validation_demo"),
+    ]
+
+
+class UpdateContactSchema(Schema):
+    """Validate inputs for ``UpdateUser``."""
+
+    email: Field[
+        str,
+        constraints.Email(),
+        constraints.Unique(
+            "contacts",
+            "email",
+            connection="validation_demo",
+            ignore=42,
+            ignore_column="id",
+        ),
     ]
 ```
 
@@ -1618,28 +1626,29 @@ La regla ejecuta una consulta de lectura limitada a una fila mediante el ORM. La
 
 ### Unique
 
-El controlador se ejecuta sólo si el correo no aparece en `users.email`. Configura antes la conexión de la aplicación y prepara una fila con `registered@example.com`; `new@example.com` debe estar libre. El ejemplo comprueba la condición, pero no crea tablas ni guarda al usuario.
+Este schema necesita una base de datos arrancada y no funciona únicamente con el runner JSON independiente. Sigue el [ejercicio completo con SQLite temporal](/es/validation/application-rules#unique-with-sqlite), que prepara su conexión nombrada `validation_demo`, tabla `contacts` y registros. Ese comando es propietario de su base temporal y la elimina al terminar; no prepara una base persistente para comandos posteriores.
+
+El ejercicio prepara el contacto `42` con `ada@example.com`; `grace@example.com` está libre. Las declaraciones siguientes muestran la misma tabla y conexión nombrada. Para reutilizarlas fuera de ese comando, configura antes la conexión y crea esa tabla/registro en tu aplicación. La validación comprueba disponibilidad sin insertar el contacto; conserva una restricción única en la base para las escrituras.
 
 ```python
 class UniqueSchema(Schema):
-    value: Field[str, C.Unique("users", "email")]
+    """Validate inputs for ``Unique``."""
 
-
-class UniqueController(BaseController):
-    async def __call__(self, payload: UniqueSchema) -> dict:
-        return {"value": payload.value}
+    value: Field[
+        str, constraints.Unique("contacts", "email", connection="validation_demo")
+    ]
 ```
 
-Cuerpo válido (200, correo libre):
+Entrada aceptada (correo libre):
 
 ```json
-{"value": "new@example.com"}
+{"value": "grace@example.com"}
 ```
 
-Cuerpo inválido (422, correo existente):
+Entrada rechazada (correo existente):
 
 ```json
-{"value": "registered@example.com"}
+{"value": "ada@example.com"}
 ```
 
 
@@ -1663,22 +1672,24 @@ Los siguientes objetos se importan de `orionis.schemas.metadata`, no de `constra
 
 ```python
 from orionis.schemas import Schema
-from orionis.schemas import constraints as C
+from orionis.schemas import constraints
 from orionis.schemas.fields import Field
 from orionis.schemas.metadata import Description, Message, Title
 
 
 class QuantitySchema(Schema):
+    """Validate inputs for ``Quantity``."""
+
     quantity: Field[
         int,
-        C.GreaterThanOrEqual(1, message="Quantity must be positive."),
+        constraints.GreaterThanOrEqual(1, message="Quantity must be positive."),
         Message("Quantity must be an integer."),
         Title("Quantity"),
         Description("Number of items requested."),
     ]
 ```
 
-Con `Field[int, Coerce(), C.GreaterThan(0, message="La cantidad debe ser positiva.")]`, la entrada `"0"` se convierte en `0` e informa `gt` con el mensaje declarado. Una entrada numérica inválida como `"abc"` sigue produciendo `type`; el `message` de una restricción no sustituye ese error de tipo.
+Con `Field[int, Coerce(), constraints.GreaterThan(0, message="La cantidad debe ser positiva.")]`, la entrada `"0"` se convierte en `0` e informa `gt` con el mensaje declarado. Una entrada numérica inválida como `"abc"` sigue produciendo `type`; el `message` de una restricción no sustituye ese error de tipo.
 
 Consulta la [creación de reglas personalizadas](/es/validation/application-rules) para extender estas comprobaciones.
 

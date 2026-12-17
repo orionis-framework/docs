@@ -17,23 +17,7 @@ El punto de entrada del proyecto es **`bootstrap.app:app`**:
 - `app` es la instancia creada y exportada por ese módulo.
 - La última llamada `app.create()` prepara configuración y registro de providers. El servidor completa el startup HTTP.
 
-El siguiente es un bootstrap mínimo, como alternativa a la configuración del proyecto, para mostrar la relación entre módulo y objeto. Conserva las demás opciones del `bootstrap/app.py` generado cuando trabajes en tu aplicación real:
-
-```python
-from pathlib import Path
-from orionis import Application
-
-
-app = Application(base_path=Path(__file__).parent.parent)
-app.withRouting(
-    api="routes/api.py",
-    web="routes/web.py",
-    health="/up",
-)
-app.create()
-```
-
-Los archivos de rutas indicados deben existir. No añadas otro objeto `Application` en los controladores ni sustituyas la instancia por una función factory si utilizas el punto de entrada generado.
+Revisa el `bootstrap/app.py` de la aplicación existente: conserva su instancia exportada `app`, el `create()` final y las rutas, providers y opciones que ya utiliza. No necesitas un bootstrap alternativo para probar esta guía. Las rutas registradas deben existir. Usa [el controlador completo](/es/application#application-example) para observar la instancia que atiende peticiones.
 
 <a id="entry-point-property"></a>
 
@@ -50,29 +34,33 @@ El método no descubre cualquier nombre de variable: el sufijo es siempre `:app`
 Ejecuta una de las dos alternativas desde la raíz del proyecto:
 
 ```shell
-orionis serve
-python -B reactor serve
+uv run orionis serve
 ```
 
 La interfaz efectiva predeterminada es `rsgi`. Para elegir ASGI explícitamente:
 
 ```shell
-orionis serve --interface asgi --port 8001
-python -B reactor serve --interface asgi --port 8001
+uv run orionis serve --interface asgi --port 8001
 ```
 
 Para seleccionar RSGI explícitamente:
 
 ```shell
-orionis serve --interface rsgi
-python -B reactor serve --interface rsgi
+uv run orionis serve --interface rsgi
 ```
 
-`--interface` tiene el alias `-i`; solo admite `asgi` o `rsgi`. `--port` tiene el alias `-p`. `--host` permite seleccionar la dirección de escucha. Las otras opciones específicas son `--log` y `--export`. Consulta sus efectos y las diferencias de plataforma en la [referencia completa de `serve`](/es/console/built-in-application#command-serve).
+`--interface` tiene el alias `-i`; solo admite `asgi` o `rsgi`. `--port` tiene el alias `-p`. `--host` permite seleccionar la dirección de escucha. Las otras opciones específicas son `--log`, `--no-reload` y `--export`. Consulta sus efectos y las diferencias de plataforma en la [referencia completa de `serve`](/es/console/built-in-application#command-serve).
 
-`serve` inicia Granian con `app.entryPoint`. El host y el puerto indicados en la CLI tienen prioridad sobre `app.host` y `app.port`. Si faltan ambos niveles de configuración, el puerto es 8000 y la dirección de escucha es `127.0.0.1` en desarrollo o `0.0.0.0` en producción.
+`serve` prepara Granian usando `app.entryPoint`. Las opciones explícitas prevalecen sobre `app.host` y `app.port`; sin valores de aplicación, los fallbacks son puerto `8000` y host `127.0.0.1` fuera de producción o `0.0.0.0` en producción. `--no-reload` desactiva la recarga, que también está desactivada en producción. Las rutas con espacios siguen siendo válidas.
 
-La ejecución normal usa un subproceso administrado en Windows y sustituye el proceso en Unix. El supervisor nativo gestiona la recarga en desarrollo, también cuando las rutas del proyecto o las observadas contienen espacios. Con un depurador conectado en Windows, `--no-reload` selecciona el worker integrado y ejecuta el inicio y cierre de RSGI en el bucle activo. [Opciones del comando serve](/es/console/built-in-application#command-serve)
+```shell
+uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload --export
+uv run orionis serve --interface rsgi --host 127.0.0.1 --port 8001 --no-reload --export
+```
+
+`--export` permite revisar el comando sin abrir un socket. Elige una interfaz y omite `--export` para iniciar un servidor, o usa el que ya está corriendo. Consulta `/api/demo/application-info` del [ejemplo completo](/es/application#application-example), enviando las cabeceras que exija tu aplicación; en ambos protocolos verás las mismas claves y la misma inyección.
+
+El launcher mantiene el ciclo CLI mientras supervisa el worker HTTP. Windows usa un worker; otros sistemas usan uno en desarrollo y el número de CPU disponible en producción. En Windows, con depurador adjunto y recarga desactivada, puede servir dentro del proceso. Su variante RSGI espera las operaciones de inicio y cierre desde el loop activo sin anidar `run_until_complete()`. El launcher coordina el cierre del worker antes de terminar; Ctrl+C solicita ese cierre. Revisa [serve](/es/console/built-in-application#command-serve) para todas las opciones y [despliegue](/es/deployment) para producción.
 
 <a id="asgi"></a>
 
@@ -80,7 +68,7 @@ La ejecución normal usa un subproceso administrado en Windows y sustituye el pr
 
 La firma implementada por la aplicación es:
 
-```python
+```text
 async def __call__(
     self,
     scope: dict,
@@ -118,7 +106,7 @@ Al recibir `lifespan.startup`, Orionis espera providers eager, ejecuta callbacks
 
 `lifespan.shutdown` ejecuta los callbacks de cierre, responde `lifespan.shutdown.complete` y termina. Un error ordinario produce `lifespan.shutdown.failed`. Un startup repetido dentro de la misma conversación de lifespan se confirma sin repetir sus callbacks. `lifespan.disconnect` termina esa conversación y los tipos no reconocidos se ignoran.
 
-Si invocas ASGI desde un cliente de pruebas o un servidor propio, mantén abierta la conversación de lifespan, envía `lifespan.startup` y espera `lifespan.startup.complete` antes de la primera petición. El despacho HTTP directo puede intentar construir el kernel antes de que arranquen los providers asíncronos. Por ejemplo, cargar una ruta que llama a `Route.get(...).name(...)` requiere que el provider del router haya fijado la fachada. Al terminar, envía `lifespan.shutdown` y espera la confirmación.
+Ese control de repetición pertenece a la conversación de lifespan; no es un bloqueo global de todos los arranques posibles. Si tu servidor o tus pruebas omiten lifespan, el primer despacho puede preparar el kernel, pero no reemplaza los callbacks del arranque HTTP.
 
 <a id="rsgi"></a>
 
@@ -126,7 +114,7 @@ Si invocas ASGI desde un cliente de pruebas o un servidor propio, mantén abiert
 
 RSGI utiliza los métodos especiales de la misma instancia:
 
-```python
+```text
 async def __rsgi__(
     self,
     scope: Scope,

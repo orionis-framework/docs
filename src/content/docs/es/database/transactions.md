@@ -5,145 +5,151 @@ editUrl: true
 lastUpdated: false
 ---
 
-Una transacción agrupa lecturas y escrituras en una unidad confirmable. Usa el mismo nombre de conexión y la misma tarea de asyncio. `DB`, SQL crudo y modelos con esa conexión comparten el estado transaccional. No hay coordinador distribuido entre conexiones o servidores.
+Una transacción agrupa trabajo SQL en una conexión y en la tarea asyncio que la posee. La salida normal del contexto confirma los cambios; una excepción que sale del bloque revierte ese nivel y se propaga. Captura fuera del contexto cuyo trabajo debas descartar. Capturar dentro hace que una salida normal intente confirmar.
 
-## Contexto asíncrono
+Usa estas operaciones en el [servicio o controlador de tu aplicación](/es/database#consultar-desde-el-servicio-y-controlador-actuales), con la conexión ya configurada. En los fragmentos de referencia, `db` representa ese gateway (`IQueryBuilder` o `DB.connection(nombre_existente)`), y `connection` una conexión resuelta por el `IConnectionManager` actual; elige el nivel cuyo contrato se describe. Adapta las tablas y columnas a tu dominio, conserva sus filtros y autorización. Los fixtures y comandos completos son comprobaciones opcionales para reproducir datos sintéticos exactos, no pasos previos para usar la API.
 
-```python
-from orionis.support.facades import DB
+## Contexto y control manual
 
+`async with db.transaction() as transaction` devuelve el contexto de transacción, no un builder ni una conexión física. Continúa utilizando `db`. No confirmes ni reviertas manualmente el mismo nivel que posee el contexto. El nivel raíz posee una conexión; los niveles anidados solicitan savepoints, no transacciones independientes. Redshift rechaza anidación.
 
-async def transfer(source_id: int, target_id: int, amount: int) -> None:
-    if source_id == target_id or amount <= 0:
-        raise ValueError("Invalid transfer")
-    async with DB.transaction():
-        debited = await DB.execute(
-            "UPDATE accounts SET balance = balance - :amount "
-            "WHERE id = :id AND balance >= :amount",
-            {"amount": amount, "id": source_id},
-        )
-        if debited != 1:
-            raise ValueError("Account missing or insufficient funds")
-        credited = await DB.execute(
-            "UPDATE accounts SET balance = balance + :amount WHERE id = :id",
-            {"amount": amount, "id": target_id},
-        )
-        if credited != 1:
-            raise ValueError("Target account missing")
-```
+Los métodos del gateway/fachada `beginTransaction(name=None)`, `commit(name=None)` y `rollback(name=None)` llevan `await` y devuelven `None`. Una `IConnection` directa empieza con `begin()`. Inicia antes del try del cuerpo: si falla el inicio no existe un nivel propio que deshacer. Sin nivel activo, confirmar o revertir lanza `TransactionException`. Tras fallar un commit, no presupongas que queda otro nivel para rollback.
 
-Requiere `accounts` con `id` único y `balance` entero. La condición de débito se evalúa en la base de datos y evita depender de una lectura anterior que podría quedar obsoleta.
+La demostración usa `finally: rollback()` porque su preview nunca debe confirmarse. En un flujo que confirma, prefiere el contexto o captura `BaseException` alrededor del cuerpo, revierte y relanza, dejando commit en `else`. Los errores de limpieza no deben ocultar el fallo de negocio original.
 
-Al entrar se abre una conexión dedicada y un nivel transaccional. Al salir normalmente se espera `commit()`. Si escapa cualquier `BaseException`, incluida cancelación, se espera `rollback()` y la excepción se propaga. Si ocultas una excepción **dentro** del bloque, el contexto ve una salida correcta y confirma: vuelve a lanzarla o captura por fuera.
+## Misma conexión y misma tarea
 
-`async with DB.transaction() as transaction` entrega el contexto, no un builder ni conexión SQL. Sigue consultando mediante `DB` o modelos; no cierres manualmente el mismo nivel administrado por el contexto.
+Un gateway nombrado restringe sus llamadas, no todas las llamadas del bloque. Un `DB.table(...)` ajeno sin nombre sigue usando el predeterminado o la conexión de migración. Utiliza `db` coherentemente o el mismo nombre explícito en cada operación. No hay transacción distribuida entre conexiones nombradas.
 
-```mermaid
-flowchart TD
-    A["Enter async with"] --> B["Acquire connection + BEGIN"]
-    B --> C["Await operations in owner task"]
-    C --> D{"Exception escapes?"}
-    D -->|"No"| E["Await COMMIT"]
-    D -->|"Yes"| F["Await ROLLBACK"]
-    E --> G["Release root connection"]
-    F --> G
-    F --> H["Propagate exception"]
-```
-
-## Control manual equivalente
-
-```python
-from orionis.support.facades import DB
-
-
-async def record_event(message: str) -> None:
-    await DB.beginTransaction()
-    try:
-        await DB.execute(
-            "INSERT INTO audit_log (message) VALUES (:message)", {"message": message}
-        )
-    except BaseException:
-        await DB.rollback()
-        raise
-    else:
-        await DB.commit()
-```
-
-`beginTransaction(name=None)`, `commit(name=None)` y `rollback(name=None)` son async y devuelven `None`. El inicio está antes de `try`: si no pudo abrirse no hay un nivel propio que revertir. El commit está en `else`: si falla no presupongas que continúa existiendo un nivel activo que se pueda revertir.
-
-Un cierre termina el nivel interno; sin transacción activa, `commit()`/`rollback()` producen `TransactionException`. Mantén el mismo nombre al iniciar, consultar y cerrar. Consulta [las firmas de DB](/es/database/db-facade#control-de-transacciones).
-
-`finally` sirve para liberar recursos que tú creaste. No cierres el gestor singleton al terminar operaciones de negocio. Para una prueba o previsualización que deba revertirse siempre, utiliza `try/finally` y `rollback()` sin una rama de commit.
-
-## Selección de conexión
-
-```python
-from orionis.support.facades import DB
-
-
-async def report_event(message: str) -> None:
-    reporting = DB.connection("reporting")
-    async with reporting.transaction():
-        await reporting.execute(
-            "INSERT INTO audit_log (message) VALUES (:message)", {"message": message}
-        )
-```
-
-El gateway no crea un predeterminado implícito para todo el bloque. `DB.table("...")` sin nombre sigue resolviendo el predeterminado del gestor, salvo el contexto específico de migración. Usa el gateway seleccionado o `connection="reporting"` en cada builder para participar en esa transacción.
-
-## Savepoints y anidamiento
-
-```python
-from orionis.support.facades import DB
-
-
-async def save_with_optional_event() -> None:
-    async with DB.transaction():
-        await DB.execute(
-            "INSERT INTO notes (body) VALUES (:body)", {"body": "retained"}
-        )
-        try:
-            async with DB.transaction():
-                await DB.execute(
-                    "INSERT INTO notes (body) VALUES (:body)", {"body": "discarded"}
-                )
-                raise ValueError("Discard only inner work")
-        except ValueError:
-            pass
-```
-
-El primer nivel inicia una transacción raíz; los siguientes crean savepoints en la misma conexión. La excepción se captura después de salir del contexto interior, por lo que su fila se revierte y la exterior puede confirmarse. Si escapa del bloque exterior, se revierte todo.
-
-Redshift rechaza anidamiento con `TransactionException`. En otros drivers se solicitan savepoints, sujetos a la compatibilidad de su DDL. No son transacciones independientes ni hay parámetros de nombre de savepoint o aislamiento en `DB.transaction()`.
-
-## Concurrencia y propiedad de tareas
-
-Un `ContextVar` conserva la pila y la tarea propietaria. Una tarea hija hereda el contexto, pero no la propiedad: intentar usar ese estado activo produce `TransactionException`. No compartas una transacción mediante `asyncio.gather()` o `create_task()`; espera operaciones secuencialmente en su tarea.
-
-Fuera de una transacción, tareas independientes pueden adquirir conexiones físicas distintas. Crea un builder por consulta: compartir builders mutables puede mezclar condiciones. SQLite en memoria usa un pool de una conexión con checkout exclusivo, por lo que sus operaciones se serializan al adquirirla.
-
-`IConnection.inTransaction()` devuelve `True` sólo para la tarea propietaria con niveles activos. Una hija recibe `False`, pero eso no la autoriza a usar la transacción heredada. El estado heredado ya finalizado se limpia al resolverlo.
-
-La paginación ORM hace recuento y lectura secuencialmente dentro de una transacción y puede hacerlos concurrentemente fuera. Sin transacción no hay garantía de instantánea común entre ambos resultados.
+Una tarea asyncio hija hereda contexto pero no la propiedad de la transacción activa. Consultar con ese estado heredado activo lanza `TransactionException`; `inTransaction()` solo es true en su tarea propietaria. No uses `gather()` o `create_task()` para compartirla. El ejemplo demuestra deliberadamente el rechazo; el trabajo real debe esperar secuencialmente en la tarea propietaria. SQLite en memoria serializa adquisiciones de su única conexión física.
 
 ## Aislamiento y cancelación
 
-El motor y su configuración determinan el aislamiento. No se añade una política universal ni reintentos de deadlocks. `lockForUpdate()`/`sharedLock()` pertenecen al builder, se aplican al ejecutar y dependen del dialecto; Redshift los rechaza y SQLite no proporciona los mismos locks de fila que un servidor relacional.
+El aislamiento procede del backend/configuración: esta API no añade una política universal, reintentos de deadlock, parámetro de nombre de savepoint ni coordinador distribuido. SQLite omite bloqueos de fila y Redshift los rechaza. Crear tablas puede solicitar BEGIN IMMEDIATE en SQLite cuando posee una transacción temporal; eso no cambia una transacción existente del trabajo ordinario.
 
-`Connection.createTable()` solicita `BEGIN IMMEDIATE` en SQLite cuando crea una transacción temporal propia. No cambia el modo de una transacción existente; una operación normal utiliza `BEGIN`.
-
-Adquirir una conexión del pool continúa siendo cancelable. El control transaccional y la limpieza esperan al driver antes de propagar cancelación; Oracle protege también la ejecución nativa y Redshift drena el worker. Esto protege recursos, pero no garantiza detener SQL en el servidor inmediatamente.
-
-Un `COMMIT` solicitado puede haber persistido cambios aunque el llamador reciba `CancelledError`. Cancelar no demuestra rollback. Verifica el resultado mediante una identidad estable o idempotencia antes de reintentar.
+Adquirir una conexión sigue siendo cancelable. El control transaccional y la limpieza enviados esperan al trabajo del driver antes de propagar la cancelación; esto no detiene SQL instantáneamente en el servidor. Si COMMIT se envió, los cambios pueden persistir aunque se reciba `CancelledError`. Comprueba el resultado duradero mediante una identidad estable antes de reintentar.
 
 ## Efectos externos y DDL
 
-Mantén bloques breves. Correo, archivos y llamadas HTTP no se revierten con SQL. Una cola database puede participar en su conexión; Redis no comparte esa transacción. No hay API general `afterCommit` en esta capa.
+Rollback SQL no retira correos, revierte archivos ni cancela operaciones HTTP externas. Una cola SQL participa solo si usa la misma conexión y tarea; Redis no comparte esa transacción. No hay una API general `afterCommit()` aquí.
 
-DDL puede producir commits implícitos según el motor. Una migración envuelta en transacción no garantiza reversión de toda su estructura: comprueba los errores, locks y DDL contra una base de pruebas del motor elegido.
+DDL puede confirmar implícitamente o tener rollback/savepoints limitados. Envolver una migración en transacción no demuestra rollback estructural. Prueba sus fallos en el motor de destino: este capítulo comprueba transacciones de datos SQLite. Consulta [migraciones](/es/database/migrations).
 
-### Transaction
+`Transaction(connection)` implementa `ITransaction`: su entrada asíncrona abre un nivel y devuelve el contexto; la salida confirma o revierte sin suprimir la excepción del cuerpo. Si también falla rollback/limpieza mientras sale un error del cuerpo, los fallos secundarios se informan internamente con SQL/parámetros ocultos y el error del cuerpo sigue siendo principal.
 
-`Transaction(connection: IConnection)` implementa `ITransaction`. `async __aenter__() -> ITransaction` abre un nivel y devuelve `self`. `async __aexit__(exc_type: type[BaseException] | None, exc: BaseException | None, traceback: TracebackType | None) -> bool` confirma o revierte según `exc_type` y devuelve siempre `False`. No suprime excepciones. Utiliza `async with connection.transaction()` en lugar de invocar manualmente estos métodos especiales.
+<!-- Preserve established links to this chapter. -->
+<a id="contexto-asíncrono"></a>
+<a id="control-manual-equivalente"></a>
+<a id="selección-de-conexión"></a>
+<a id="savepoints-y-anidamiento"></a>
+<a id="concurrencia-y-propiedad-de-tareas"></a>
+<a id="transaction"></a>
 
-Si ya se propaga un error del cuerpo de la transacción, un fallo de rollback o limpieza no lo sustituye. Los fallos SQL secundarios o tardíos se reportan mediante el runtime de fallos con SQL y bindings ocultos. Mantén el rollback en la tarea propietaria de la transacción.
+## Comprobar rollback, savepoints y propiedad de la tarea
+
+**Comprobación aislada opcional.** Este comando y su helper solo reproducen los datos de referencia. Las operaciones anteriores se usan directamente desde tus servicios, con su conexión actual. No cambies la conexión predeterminada, ejecutes migraciones de negocio ni prepares otro proyecto para esta comprobación.
+
+Prepara el [helper de base aislada](/es/database/db-facade#query-demo-data). Este comando completo no crea registros duraderos de la aplicación. Muestra un rollback interno con confirmación externa, el rechazo de una tarea hija y rollback automático y manual.
+Guarda `app/console/commands/transactions_demo_command.py`:
+
+```python
+"""Check db:transaction-demo using isolated synthetic database records."""
+
+from app.services.query_demo import query_demo_database
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+import asyncio
+from orionis.database import TransactionException
+
+
+class DbTransactionDemoCommand(BaseCommand):
+    """Run an isolated database example without altering application tables."""
+
+    signature: str = "db:transaction-demo"
+    description: str = "Run the isolated db:transaction-demo example."
+    timestamps: bool = False
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Execute the documented example with an application-managed connection.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with query_demo_database(manager) as db:
+            async with db.transaction():
+                await db.table("notes").insert({"body": "outer"})
+                try:
+                    async with db.transaction():
+                        await db.table("notes").insert({"body": "inner"})
+                        message = "Discard inner preview"
+                        raise ValueError(message)
+                except ValueError:
+                    pass
+                try:
+                    await asyncio.create_task(db.select("SELECT body FROM notes"))
+                except TransactionException:
+                    self.writeLine("child_rejected=True")
+                else:
+                    message = "A child used its parent's active transaction."
+                    raise AssertionError(
+                        message,
+                    )
+            self.writeLine(
+                # Format diagnostic output around a bound SQL result; do not build SQL
+                # here.
+                f"after_savepoint={await db.select('SELECT body FROM notes')}",  # noqa: S608
+            )
+            try:
+                async with db.transaction():
+                    await db.table("products").where("id", 1).update({"stock": 0})
+                    message = "Discard this stock preview"
+                    raise ValueError(message)
+            except ValueError:
+                pass
+            self.writeLine(
+                (
+                    "rollback_stock="
+                    f"{await db.table('products').where('id', 1).value('stock')}"
+                ),
+            )
+            await db.beginTransaction()
+            try:
+                await db.table("notes").insert({"body": "manual preview"})
+            finally:
+                await db.rollback()
+            self.writeLine(f"after_manual_rollback={await db.table('notes').count()}")
+        return 0
+```
+
+```shell
+uv run orionis db:transaction-demo
+```
+
+Salida esperada:
+
+```text
+child_rejected=True
+after_savepoint=[{'body': 'outer'}]
+rollback_stock=5
+after_manual_rollback=1
+```
+
+```mermaid
+flowchart TD
+    accTitle: Poseer y cerrar un nivel transaccional
+    accDescr: La tarea propietaria ejecuta las sentencias; el contexto intenta commit al salir normalmente o rollback cuando sale una excepción.
+    A["Entrar al contexto transaccional"] --> B["Poseer conexión o savepoint"]
+    B --> C["Esperar sentencias en la tarea propietaria"]
+    C --> D{"¿Sale una excepción?"}
+    D -- No --> E["Esperar commit"]
+    D -- Sí --> F["Esperar rollback y propagar"]
+    E --> G["Liberar recursos cerrados"]
+    F --> G
+```

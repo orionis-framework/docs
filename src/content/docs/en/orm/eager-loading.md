@@ -5,99 +5,153 @@ editUrl: true
 lastUpdated: false
 ---
 
-N+1 occurs when a list query is followed by one relationship query for every row. With N teams, this code runs 1 team SELECT and N player SELECTs. Latency grows even when each individual query looks inexpensive. Use the models from [relationships](/en/orm/relationships).
+N+1 means one query for the parent list followed by one query per parent to load the same relation. With N teams, a loop awaiting `team.players()` performs 1 + N SELECTs, including teams with no players. Use eager loading from the current application service with its existing models and relations. Only to reproduce the following optional query-count check, use the complete [relationship fixture](/en/orm/relationships#complete-example-models) and its owned temporary database; no overview migration or setup command must run first.
+### `app/console/commands/orm_eager_command.py`
+
+```python
+"""Build explicit responses from batch-loaded relationship results."""
+
+from app.services.orm_relationship_demo import Tag, Team, relation_fixture
+from orionis.console.base.command import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.orm.exceptions import RelationNotFoundException
+
+
+class OrmEagerCommand(BaseCommand):
+    """Verify direct-name eager loading and explicit serialization."""
+
+    signature = "docs:orm-eager"
+    description = "Verify eager loading and its cached results."
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Compare lazy reads with a complete batch-loaded response.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected by the application.
+
+        Returns
+        -------
+        int
+            Zero after every assertion succeeds.
+        """
+        async with relation_fixture(manager):
+            team = await Team.create({"name": "Orion"})
+            await Team.create({"name": "Empty"})
+            await team.profile().create({"motto": "Build together"})
+            await team.players().create({"name": "Ada"})
+            tag = await Tag.create({"name": "Python"})
+            await team.tags().attach(tag)
+            lazy = [
+                [player.name for player in await parent.players()]
+                for parent in await Team.orderBy("id").get()
+            ]
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert lazy == [["Ada"], []]  # noqa: S101
+            teams = (
+                await Team.withRelations("players", "profile", "tags")
+                .orderBy("id")
+                .get()
+            )
+            response = []
+            for parent in teams:
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert parent.relationLoaded("players")  # noqa: S101
+                profile = parent.getRelation("profile")
+                response.append(
+                    {
+                        "name": parent.name,
+                        "players": [
+                            player.name for player in parent.getRelation("players")
+                        ],
+                        "profile": profile.motto if profile is not None else None,
+                        "tags": [tag.name for tag in parent.getRelation("tags")],
+                    },
+                )
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert "players" not in parent.toDict()  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert response == [  # noqa: S101
+                {
+                    "name": "Orion",
+                    "players": ["Ada"],
+                    "profile": "Build together",
+                    "tags": ["Python"],
+                },
+                {"name": "Empty", "players": [], "profile": None, "tags": []},
+            ]
+            alias = await Team.query().load("players").findOrFail(team.id)
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert alias.getRelation("players")[0].name == "Ada"  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert (  # noqa: S101
+                Team({"name": "Unsaved"}).getRelation("players", "unloaded")
+                == "unloaded"
+            )
+            try:
+                await Team.withRelations("players.team").get()
+            except RelationNotFoundException:
+                pass
+            else:
+                message = "Dotted relationship paths must be rejected"
+                raise AssertionError(message)
+            # Print only synthetic demonstration results through the CLI output stream.
+            print("eager loading: direct names, cache, absence and response verified")  # noqa: T201
+        return 0
+```
+
+```shell
+uv run orionis docs:orm-eager
+```
+
+```text
+eager loading: direct names, cache, absence and response verified
+```
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
 
 ## Recognizing the pattern
 
-```python
-async def roster_with_extra_queries():
-    teams = await Team.orderBy("id").get()
-    result = []
-    for team in teams:
-        players = await team.players().get()
-        result.append({"team": team.name, "players": players.serialize()})
-    return result
-```
-
-```mermaid
-sequenceDiagram
-    participant C as Controller
-    participant D as Database
-    C->>D: SELECT teams
-    D-->>C: N teams
-    loop One query per team
-        C->>D: SELECT players WHERE team_id = ?
-    end
-    Note over C,D: Lazy: 1 + N queries
-    C->>D: SELECT teams
-    C->>D: SELECT players WHERE team_id IN (...)
-    Note over C,D: Eager: 2 queries for this relation
-```
+The lazy loop in the command executes 3 SELECTs for 2 teams. Eager loading **players only** takes 2 SELECTs for this nonempty dataset: one parent SELECT and one `team_id IN (...)` child SELECT. The full example loads three relation names and uses 5 SELECTs: teams + players + profiles + pivot + tags. If no pivot IDs exist, it skips the tag SELECT; a batch with no usable keys skips its related lookup. Relationship loading is sequential in declaration order.
 
 ## Batch loading and reuse
 
-```python
-async def roster_batched():
-    teams = await Team.withRelations("players", "profile", "tags").orderBy("id").get()
-    return [
-        {
-            "team": team.toDict(),
-            "players": team.getRelation("players").serialize(),
-            "profile": (
-                team.getRelation("profile").toDict()
-                if team.getRelation("profile") is not None else None
-            ),
-            "tags": team.getRelation("tags").serialize(),
-        }
-        for team in teams
-    ]
-```
-
-For a nonempty batch with the required keys, this runs 1 team query + 1 player query + 1 profile query + 2 tag queries (pivot and related models): **5**, independent of team count. Without pivot ids it skips the tag query; keyless batches skip related queries. Relationships load in declaration order, not through `gather`.
-
-`getRelation` reads the stored result; calling `team.players()` again creates another builder and may reintroduce N+1. `relationLoaded("profile")` distinguishes an unloaded relation from a loaded relation without a match (`None`). There is no automatic relationship property loading.
+Use `getRelation(name)` to read the already loaded result without SQL. Calling `team.players()` again builds a fresh query rather than reading that store. `relationLoaded("profile")` distinguishes not loaded from loaded-but-missing (`None`). A loaded to-many absence is an empty `Collection`. There is no automatic property loading, and `toDict`/collection serialization does not include stored relations: build a response explicitly, as the command does. Cached results can become stale after writes; fetch again when current data matters.
 
 ## API
-
 
 <a id="modelquerybuilder-withrelations"></a>
 
 ### `withRelations`
 
 ```text
-def withRelations(self, *names: str) -> Self
+withRelations(*names: str) -> Self
 ```
 
-Registers unique relationship method names in order. Returns the same builder without SQL. After hydration, each name builds a relation without its individual constraint, gathers batch keys, queries and assigns through `setRelation`. Missing names or methods not returning `Relation` raise `RelationNotFoundException` when rows exist; empty results do not validate names.
-
-```python
-async def teams_with_players():
-    return await Team.withRelations("players").get()
-```
+Registers unique direct relationship method names in order and returns the same builder synchronously. SQL executes at a terminal such as `get`, `first` or `findOrFail`. The batch loader builds each relation without its individual parent constraint, adds all matching keys, fetches and assigns results. Missing methods or methods returning another type raise `RelationNotFoundException` when parent rows exist; an empty parent result does not validate names.
 
 <a id="modelquerybuilder-load"></a>
 
 ### `load`
 
 ```text
-def load(self, *names: str) -> Self
+load(*names: str) -> Self
 ```
 
-Synchronous fluent alias of `withRelations`. It belongs to the builder, not an already retrieved instance: `await team.load(...)` is not an available API. Accepts direct names as separate arguments.
-
-```python
-async def teams_with_profiles():
-    return await Team.query().load("profile").get()
-```
+Synchronous builder alias of `withRelations`, demonstrated by `Team.query().load("players")`. An already fetched `team` has no instance `load()` API.
 
 ## Projections, filters and deeper levels
 
-- Keep local/foreign keys needed for grouping in SELECT. `Team.select("name").withRelations("players")` omits `id` and cannot associate its players correctly.
-- Dotted paths such as `"players.team"` and mapping/callback arguments to `withRelations` are not interpreted. Declare direct relationship methods for read variants or query further levels explicitly.
-- Filters declared in a relationship method apply to the batch. A `limit` there limits the entire related batch query; it does not mean “N rows per parent”.
-- Related-model scopes and soft deletion visibility still apply. The cache belongs to each instance and can become stale after writes; query again for updated data.
-- Confirm the pattern by counting SELECT calls with a connection wrapper in tests or examining SQL observed by your infrastructure. Compare several parents, not just one. No automatic N+1 detector is exposed here.
+- Keep parent and related matching keys in SELECT projections: team `id`, player/profile `team_id`, and tag `id` in this schema. Omitting them prevents correct grouping.
+- Supply direct names separately: `withRelations("players", "profile")`. Dotted paths, mapping arguments and callbacks are not a nested-loader API. The command verifies rejection of `"players.team"` on actual rows.
+- Filters defined in a relation method apply to the whole eager batch. A relation-level limit limits the entire batch query, not N children per parent.
+- Related scopes, soft-delete visibility and connection rules still apply. Many-to-many results preserve related-query order and do not multiply a model because of duplicate pivot links; use actual UNIQUE constraints to prevent duplicates.
+- Deeper levels require explicit queries and deliberate response assembly; model serialization will not traverse them. Page large parent lists with [pagination](/en/orm/collections-and-pagination).
 
-See [collections and pagination](/en/orm/collections-and-pagination) to load only the needed page. In the [SQLite relationship test](/en/orm/testing#database-test-fixture), `testRelationshipsAndEagerLoading` checks the loaded profile, players and tags and verifies attachment and detachment of a pivot row.
-
-Many-to-many eager loading preserves the related query's result order and does not multiply a related row simply because duplicate pivot links exist. Define database uniqueness for links when duplicates are invalid in your application.
+Measure query counts across several parents using test instrumentation or your database observability. Orionis exposes no automatic N+1 detector here. See the [native tests](/en/orm/testing) for executable assertions about loading and missing results.

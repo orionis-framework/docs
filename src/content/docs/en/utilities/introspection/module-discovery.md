@@ -5,9 +5,12 @@ editUrl: true
 lastUpdated: false
 ---
 
+These guides run inside your **existing Orionis application**, using its current environment and bootstrap. Run commands from its root. They create no second application or event loop and do not change providers or dependencies.
+
+
 `ModuleInspector` provides four operations to discover modules, filter files by imports, and retrieve classes or dataclasses from importable modules. Call each operation directly on the class; no inspector instance is needed. Orionis uses these operations when discovering application configuration and components.
 
-```python
+```text
 from orionis.introspection import ModuleInspector
 ```
 
@@ -28,7 +31,7 @@ Discovering a file does not establish that its module is importable. Loading dep
 
 ### `discoverModules`
 
-```python
+```text
 @staticmethod
 def discoverModules(base_path: Path, target_path: Path) -> set[str]: ...
 ```
@@ -39,18 +42,6 @@ This does not import files or validate that directory names are Python identifie
 
 Skip directories named `__pycache__` or `site-packages`, case-insensitively. Also skip `.env`, `.venv`, `env` and `venv` when they contain `pyvenv.cfg`; a normal `env` directory is still traversed. The same check applies to directories leading from the base to the target. Merely containing the word `env` does not exclude a directory.
 
-```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from orionis.introspection import ModuleInspector
-
-with TemporaryDirectory() as directory:
-    base = Path(directory)
-    package = base / "plugins"
-    package.mkdir()
-    (package / "catalog.py").write_text("", encoding="utf-8")
-    assert ModuleInspector.discoverModules(base, package) == {"plugins.catalog"}
-```
 
 ## Filter imports using the AST
 
@@ -58,7 +49,7 @@ with TemporaryDirectory() as directory:
 
 ### `fileImportsAny`
 
-```python
+```text
 @staticmethod
 def fileImportsAny(file_path: Path, target_modules: set[str], *, allow_empty: bool=False) -> bool: ...
 ```
@@ -69,21 +60,6 @@ The AST walk includes imports inside functions, conditions and `TYPE_CHECKING` b
 
 Returns `False` for an empty target set, a missing/non-file path, syntax errors or undecodable source. Python encoding cookies and UTF-8 BOMs are supported. With nonempty target modules, `allow_empty=True` accepts whitespace-only files; comments alone do not count. Other read errors, such as permission failures, propagate.
 
-```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from orionis.introspection import ModuleInspector
-
-with TemporaryDirectory() as directory:
-    file = Path(directory) / "plugin.py"
-    file.write_text("from orionis.introspection import Reflection\n", encoding="utf-8")
-    assert ModuleInspector.fileImportsAny(file, {"orionis.introspection"})
-    assert not ModuleInspector.fileImportsAny(file, {"orionis"})
-
-    file.write_text("   \n", encoding="utf-8")
-    assert ModuleInspector.fileImportsAny(file, {"orionis"}, allow_empty=True)
-    assert not ModuleInspector.fileImportsAny(file, set(), allow_empty=True)
-```
 
 ## Load a class
 
@@ -91,7 +67,7 @@ with TemporaryDirectory() as directory:
 
 ### `loadClass`
 
-```python
+```text
 @classmethod
 def loadClass(cls: type, module_path: str | None=None, class_name: str | None=None, *, metadata: dict[str, str] | None=None) -> type: ...
 ```
@@ -107,19 +83,6 @@ An unknown module raises `ImportError`; an absent name raises `AttributeError`; 
 
 There is no separate retained class cache: replacing the class in the module is visible on the next call. Python's module import cache still applies; the method does not automatically reload source files.
 
-```python
-from types import MappingProxyType
-from orionis.introspection import ModuleInspector
-from orionis.support.types import Stringable
-
-klass = ModuleInspector.loadClass("orionis.support.types", "Stringable")
-assert klass is Stringable
-assert str(klass("hello").upper()) == "HELLO"
-
-metadata = {"module": "orionis.support.types", "class": "Stringable"}
-assert ModuleInspector.loadClass(metadata=metadata) is klass
-assert ModuleInspector.loadClass(metadata=MappingProxyType(metadata)) is klass
-```
 
 ## Discover frozen dataclasses
 
@@ -127,7 +90,7 @@ assert ModuleInspector.loadClass(metadata=MappingProxyType(metadata)) is klass
 
 ### `discoverFrozenDataclasses`
 
-```python
+```text
 @staticmethod
 def discoverFrozenDataclasses(modules: set[str]) -> set[tuple[str, str, str, type[Any]]]: ...
 ```
@@ -138,71 +101,11 @@ Return a set of `(file_stem, module_path, attribute_name, class_type)` tuples. `
 
 Any exception during a module’s import or inspection is wrapped in `RuntimeError`, preserving its cause; the operation does not silently continue with the remaining modules.
 
-```python
-from orionis.introspection import ModuleInspector
-
-found = ModuleInspector.discoverFrozenDataclasses({
-    "orionis.introspection.dependencies.entities.argument",
-})
-assert any(name == "Argument" for _, _, name, _ in found)
-assert ModuleInspector.discoverFrozenDataclasses(set()) == set()
-```
 
 ## Complete example: discover and load a plugin
 
-This example creates an isolated temporary module, discovers its name without executing it, filters its imports, loads a class and discovers its frozen configuration. It adds the temporary root to `sys.path` only while importing, then removes it. The project is not modified.
+The complete native case below demonstrates the stages used to inspect an application plugin: find the shared module under the existing application's services directory, inspect its imports through AST, load `ReportService` by trusted metadata and discover the frozen `ReportOptions` dataclass. A separate temporary Python file raises an error if executed: file discovery and AST inspection succeed without importing it. The case does not modify `sys.path` or import that temporary file.
 
-```python
-import importlib
-from pathlib import Path
-import sys
-from tempfile import TemporaryDirectory
-from uuid import uuid4
-from orionis.introspection import ModuleInspector
-
-source = """from dataclasses import dataclass
-
-@dataclass(frozen=True)
-class PluginSettings:
-    name: str = "catalog"
-
-class CatalogPlugin:
-    def run(self) -> str:
-        return "catalog ready"
-"""
-
-with TemporaryDirectory() as directory:
-    base = Path(directory)
-    package_name = f"orionis_demo_{uuid4().hex}"
-    package = base / package_name
-    package.mkdir()
-    file = package / "catalog.py"
-    file.write_text(source, encoding="utf-8")
-
-    modules = ModuleInspector.discoverModules(base, package)
-    assert modules == {f"{package_name}.catalog"}
-    assert ModuleInspector.fileImportsAny(file, {"dataclasses"})
-
-    sys.path.insert(0, str(base))
-    importlib.invalidate_caches()
-    try:
-        plugin_type = ModuleInspector.loadClass(
-            f"{package_name}.catalog",
-            "CatalogPlugin",
-        )
-        assert plugin_type().run() == "catalog ready"
-
-        frozen = ModuleInspector.discoverFrozenDataclasses(modules)
-        for file_stem, module_name, class_name, settings_type in frozen:
-            assert file_stem == "catalog"
-            assert class_name == "PluginSettings"
-            assert settings_type().name == "catalog"
-    finally:
-        sys.path.remove(str(base))
-        for module_name in tuple(sys.modules):
-            if module_name == package_name or module_name.startswith(package_name + "."):
-                sys.modules.pop(module_name, None)
-```
 
 In a real project, the application root must already be importable. Explicitly sort sets with `sorted()` if you need reproducible registration; the utility does not assign plugin priority. A class returned by `loadClass()` still needs registration or construction according to the application’s contract.
 
@@ -210,20 +113,77 @@ In a real project, the application root must already be importable. Explicitly s
 
 `ModuleInspector` needs no construction data: its methods are static or class methods. It can be a concrete parameter of a container-resolved component, but Python’s import cache remains process-wide. Direct use is usually sufficient for initialization work. There is no exported `IModuleInspector` interface or mechanism for injecting module names.
 
-```python
-from orionis.introspection import ModuleInspector
-from orionis.support.types import Stringable
-
-
-class ExtensionLoader:
-    def __init__(self, inspector: ModuleInspector) -> None:
-        self.inspector = inspector
-
-    def stringType(self) -> type:
-        return self.inspector.loadClass("orionis.support.types", "Stringable")
-
-
-assert ExtensionLoader(ModuleInspector()).stringType() is Stringable
-```
 
 [Inspect an imported module](/en/utilities/introspection/modules) · [Application and container](/en/application).
+
+
+## Complete example inside the existing application
+
+First save the shared `app/services/introspection_examples.py` module shown in [the introduction](/en/utilities/introspection#shared-application-module). It contains the importable classes and functions used by this case. If those names already exist in your project, choose different names and adjust imports; do not overwrite existing code.
+
+```python title="tests/introspection_docs/test_module_discovery.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Check module discovery within the existing application."""
+
+from orionis.test import TestCase
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import MappingProxyType
+from orionis.foundation.contracts.application import IApplication
+from orionis.introspection import ModuleInspector
+from app.services.introspection_examples import ReportOptions, ReportService
+
+
+class TestIntrospectionModuleDiscovery(TestCase):
+    """Verify the documented module discovery workflow."""
+
+    def testBehavior(self, app: IApplication) -> None:
+        """Check metadata and preserve the state owned by this example.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native test runner.
+
+        Returns
+        -------
+        None
+            Complete the reflection assertions and restore any local mutation.
+        """
+        name = "app.services.introspection_examples"
+        source = app.basePath / "app/services/introspection_examples.py"
+        candidates = ModuleInspector.discoverModules(app.basePath, source.parent)
+        self.assertIn(name, candidates)
+        self.assertTrue(ModuleInspector.fileImportsAny(source, {"dataclasses"}))
+        self.assertFalse(
+            ModuleInspector.fileImportsAny(source, {"dataclasses.dataclass"}),
+        )
+        metadata = MappingProxyType({"module": name, "class": "ReportService"})
+        self.assertIs(ModuleInspector.loadClass(metadata=metadata), ReportService)
+        expected = ("introspection_examples", name, "ReportOptions", ReportOptions)
+        self.assertIn(expected, ModuleInspector.discoverFrozenDataclasses({name}))
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "plugins"
+            target.mkdir()
+            file = target / "candidate.py"
+            file.write_text(
+                "raise RuntimeError('must not execute')\n", encoding="utf-8",
+            )
+            self.assertEqual(
+                ModuleInspector.discoverModules(root, target), {"plugins.candidate"},
+            )
+            self.assertFalse(ModuleInspector.fileImportsAny(file, {"dataclasses"}))
+            self.assertEqual(
+                ModuleInspector.discoverModules(root, root / "absent"), set(),
+            )
+```
+
+Run the case using the same application’s CLI:
+
+```shell
+uv run orionis tests --start-dir tests/introspection_docs/test_module_discovery.py --no-panel --verbosity 1
+```
+
+It should execute **one passing case**. The CLI provides the application and its services; `unittest.main()` does not perform that startup. The case inspects known code, keeps source in importable files and restores its mutations. Do not use reflection to accept or execute client-supplied code.

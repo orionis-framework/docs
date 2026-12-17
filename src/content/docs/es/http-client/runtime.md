@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Un controlador puede reutilizar el cliente que devuelve `Http.client("catalog")` para varias operaciones. Cada envío tiene su propio plazo y su propia respuesta. Cuando el ciclo de vida de Orionis está activo, las llamadas compatibles del mismo bucle de eventos reutilizan conexiones. Configura la [integración del catálogo](/es/http-client/configuration) antes de probar estos ejemplos.
+Un controlador puede reutilizar el cliente que devuelve `Http.client("catalog")` para varias operaciones. Cada envío tiene su propio plazo y su propia respuesta. Cuando el ciclo de vida de Orionis está activo, las llamadas compatibles del mismo bucle de eventos reutilizan conexiones. Usa la [integración ya configurada en tu aplicación](/es/http-client/configuration), adaptando el perfil y las rutas ilustrativas y conservando su entorno y bootstrap.
 
 ## Identificar quién arranca y cierra el cliente
 
@@ -13,35 +13,46 @@ Un controlador puede reutilizar el cliente que devuelve `Http.client("catalog")`
 | --- | --- |
 | Controlador HTTP o middleware con lifespan ASGI | Orionis prepara el cliente al arrancar la aplicación y lo cierra al apagarla. El primer envío real inicializa el grupo de conexiones o *pool*. Las peticiones entrantes de ese worker pueden reutilizarlo. |
 | Aplicación RSGI con Granian | Los hooks de arranque y cierre asocian el pool al bucle de eventos del worker. |
-| Comando Reactor | El entorno CLI gestiona los recursos durante el comando. Inyecta el gestor o usa la fachada dentro de la ejecución. Espera a las tareas hijas antes de salir. |
-| Script independiente o proceso en segundo plano que arrancas tú | Llama a `await app.boot()` y ejecuta `await app.aclose()` en un `finally` en el mismo bucle de eventos. |
+| Comando nativo de la aplicación (`uv run orionis ...`) | El entorno CLI gestiona los recursos durante el comando. Inyecta el gestor o usa la fachada dentro de la ejecución. Espera a las tareas hijas antes de salir. |
+| Servicio, comando, job o prueba nativa de la aplicación existente | Deja la propiedad al runtime Orionis activo. El modo headless independiente es una [integración de ciclo de vida](/es/application/lifecycle) separada, no preparación para estos ejemplos. |
 | Despacho HTTP directo sin el ciclo de vida del servidor | Un envío sin ciclo de vida activo puede usar un transporte temporal que se cierra al terminar la operación. Usa el ciclo de vida habitual de la aplicación para reutilizar conexiones. |
 
 Cada pool pertenece a una aplicación, un proceso y un bucle de eventos. Los procesos worker del servidor tienen sus propios pools y límites. Usa el cliente de la aplicación que ejecuta el trabajo. Los [ejemplos de integración](/es/http-client/integrations) muestran cómo inyectar el gestor.
 
-### Ejecutar un script desde la terminal
+<a id="ejecutar-un-script-desde-la-terminal"></a>
+### Ejecutar un comando de la aplicación
 
-Guarda este archivo como `read_product.py` junto a `reactor` y ejecuta `python read_product.py` con el entorno del proyecto activo. Usa el perfil de un catálogo real que controles y que devuelva `{"data":{"name":"Notebook"}}`. También puedes sustituir el envío por una [simulación](/es/http-client/testing) para probarlo localmente. El script imprime el nombre del producto.
+Como comprobación CLI opcional, guarda el siguiente comando en una ruta libre `app/console/commands/read_product_command.py` y ejecuta `uv run orionis catalog:read-product`. Utiliza la integración existente y el ciclo de vida gestionado por el CLI. Conserva el descubrimiento de comandos y bootstrap actuales. Usa un catálogo que controles y que devuelva `{"data":{"name":"Notebook"}}`, o comprueba la misma llamada mediante una [simulación en un test nativo](/es/http-client/testing) sin tráfico de red.
 
 ```python
-import asyncio
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
 
-from bootstrap.app import app
+from orionis.console.base import BaseCommand
 from orionis.http.client import IHttpManager
 
 
-async def main() -> None:
-    await app.boot()
-    try:
-        http = await app.make(IHttpManager)
+class ReadProductCommand(BaseCommand):
+    """Read a catalog product through the application's native command."""
+
+    signature = "catalog:read-product"
+    description = "Read a product through the configured catalog integration."
+
+    async def handle(self, http: IHttpManager) -> None:
+        """Read and display the product within the native CLI lifecycle.
+
+        Parameters
+        ----------
+        http : IHttpManager
+        Application-managed outbound client supplied by the container.
+
+        Returns
+        -------
+        None
+        Complete the operation within the existing application runtime.
+        """
         result = await http.client("catalog").get("/products/42")
-        print(result.throw().json("data.name"))
-    finally:
-        await app.aclose()
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+        self.info(str(result.throw().json("data.name")))
 ```
 
 ## Limitar el trabajo concurrente
@@ -49,23 +60,47 @@ if __name__ == "__main__":
 Por ejemplo, puedes consultar productos con identificadores distintos en grupos de cuatro. Este servicio se invoca después del arranque. Cada grupo termina antes de iniciar el siguiente, de modo que incluso una lista de miles de identificadores crea como máximo cuatro tareas de petición a la vez. Con la respuesta anterior, `await product_names(http, [42])` devuelve `{42: "Notebook"}`.
 
 ```python
+# Preserve native TestCase assertions and runtime dependency-injection annotations.
+"""Use the existing application's configured outbound HTTP integration."""
+
 import asyncio
 from itertools import batched
-
 from orionis.http.client import IHttpManager
 
 
 async def product_names(http: IHttpManager, ids: list[int]) -> dict[int, str]:
-    catalog = http.client("catalog").acceptJson().connectTimeout(1).deadline(4)
+    """Read product names in batches owned by the current task.
+
+    Parameters
+    ----------
+    http : IHttpManager
+    Application-managed outbound client supplied by the container.
+    ids : list[int]
+    Product identifiers to read in bounded batches.
+
+    Returns
+    -------
+    dict[int, str]
+    Validated names indexed by the requested product identifiers.
+
+    Raises
+    ------
+    TypeError
+    If a returned name is not a string.
+    """
+    catalog = http.client("catalog").acceptJson()
     names = {}
     for batch in batched(ids, 4):
         async with asyncio.TaskGroup() as group:
             tasks = {
-                key: group.create_task(catalog.get(f"/products/{key}"))
-                for key in batch
+                key: group.create_task(catalog.get(f"/products/{key}")) for key in batch
             }
         for key, task in tasks.items():
-            names[key] = task.result().throw().json("data.name")
+            name = task.result().throw().json("data.name")
+            if not isinstance(name, str):
+                message = "Expected a product name string."
+                raise TypeError(message)
+            names[key] = name
     return names
 ```
 
@@ -114,6 +149,6 @@ El gestor nativo crea el transporte HTTPX directamente. Registrar un binding de 
 
 ### Comportamiento de HTTPX
 
-- **TLS y proxies.** El transporte HTTPX usa HTTPS, verifica el certificado del servidor y se comunica por HTTP/1.1. Tanto el contexto TLS como el transporte usan `trust_env=False`. La configuración pública de Orionis no permite seleccionar un proxy, proporcionar un certificado de cliente para TLS mutuo, desactivar la verificación de certificados ni habilitar HTTP/2.
+- **TLS y proxies.** El transporte HTTPX acepta destinos HTTP y HTTPS autorizados y utiliza HTTP/1.1. En HTTPS verifica el certificado del servidor; usa HTTPS para credenciales remotas. Tanto el contexto TLS como el transporte usan `trust_env=False`. La configuración pública de Orionis no permite seleccionar un proxy, proporcionar un certificado de cliente para TLS mutuo, desactivar la verificación de certificados ni habilitar HTTP/2.
 - **Compresión y tamaño.** Orionis fija la cabecera `Accept-Encoding: identity`. Al recibir una respuesta con cuerpo, admite que falte `Content-Encoding` o que valga `identity`. Por ejemplo, si recibe `Content-Encoding: gzip`, el propio envío lanza `HttpDecodeException`. El cliente almacena la descarga completa dentro del límite configurado. Para una exportación grande, usa un endpoint paginado o acotado. Esta versión no ofrece descarga en streaming ni subida multipart.
 - **Redirecciones, cookies e intentos.** Cada envío realiza un intento. La aplicación recibe directamente el 3xx y su cabecera `Location`. Los valores de `Set-Cookie` siguen disponibles como cabeceras. El cliente no guarda las cookies ni reintenta los envíos automáticamente. [Peticiones](/es/http-client/requests) · [Respuestas y errores](/es/http-client/responses)

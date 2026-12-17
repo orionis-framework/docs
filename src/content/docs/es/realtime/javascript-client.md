@@ -5,16 +5,16 @@ editUrl: true
 lastUpdated: false
 ---
 
-El paquete [`@orionis-framework/realtime-client` en npm](https://www.npmjs.com/package/@orionis-framework/realtime-client) proporciona `RealtimeClient` para conectar con las rutas `Route.hub(...)` de Orionis. Implementa el protocolo Realtime JSON en un módulo ESM sin dependencias de ejecución, con declaraciones de TypeScript y licencia MIT. Consulta su [repositorio oficial](https://github.com/orionis-framework/realtime-client) para el código, los tipos y las guías del cliente.
+El paquete [`@orionis-framework/realtime-client` en npm](https://www.npmjs.com/package/@orionis-framework/realtime-client) proporciona `RealtimeClient` para conectar con las rutas `Route.hub(...)` de Orionis. Esta guía corresponde al cliente **1.0.2** y a Orionis Framework **1.16.0**. El cliente implementa el protocolo Realtime JSON en un módulo ESM sin dependencias de ejecución, con declaraciones TypeScript y licencia MIT. Consulta su [repositorio oficial](https://github.com/orionis-framework/realtime-client) para el código y los tipos.
 
 Este cliente corresponde a **hubs Realtime**. Para `Route.websocket(...)` y SSE, utiliza las APIs descritas en [WebSocket](/es/realtime/websocket) y [Server-Sent Events](/es/realtime/streaming-and-sse). Una ruta `protocol="msgpack"` requiere otro codec; este paquete procesa únicamente texto JSON.
 
 ## Instalar desde npm
 
-Desde el proyecto de tu frontend, o desde la raíz de Orionis si vas a servir JavaScript directamente, instala el paquete:
+Utiliza el paquete Realtime ya gestionado por el frontend de la aplicación y su lockfile. Solo si ese frontend todavía no proporciona el cliente, añade la versión documentada mediante su flujo normal de dependencias. El comando npm es una referencia opcional de instalación, no un paso para inicializar otro frontend ni reemplazar dependencias existentes.
 
 ```bash
-npm install @orionis-framework/realtime-client@1.0.1
+npm install @orionis-framework/realtime-client@1.0.2
 ```
 
 En una aplicación con bundler, importa las exportaciones nombradas desde la raíz del paquete:
@@ -25,11 +25,11 @@ import { RealtimeClient, RemoteError } from "@orionis-framework/realtime-client"
 
 El paquete utiliza ESM e incluye sus tipos; no requiere instalar un paquete adicional de declaraciones. No dispone de una exportación predeterminada ni una entrada CommonJS para `require()`. Importarlo no abre conexiones: estas comienzan al ejecutar `connect()`.
 
-Utiliza un navegador moderno con módulos ESM, `WebSocket`, `AbortController`, `TextEncoder` e iteradores asíncronos. La versión 1.0.1 declara Node.js 22 o posterior en `engines` y requiere esas APIs al ejecutarse en Node.js. En el navegador, el nombre npm necesita la resolución del frontend; un HTML sin bundler debe importar una URL de archivo servido, como se muestra a continuación.
+Utiliza un navegador moderno con módulos ESM, `WebSocket`, `AbortController`, `TextEncoder` e iteradores asíncronos. La versión 1.0.2 declara Node.js 22 o posterior en `engines` y requiere esas APIs al ejecutarse en Node.js. En el navegador, el nombre npm necesita la resolución del frontend. Un HTML sin bundler importa una URL de archivo servido, como se muestra a continuación.
 
 ### Servir el módulo desde Orionis
 
-Después de instalar el paquete desde la raíz de Orionis, copia `node_modules/@orionis-framework/realtime-client/orionis-realtime.js` a `storage/app/public/js/orionis-realtime.js`. Esta es la ubicación predeterminada del disco `public`; si cambiaste su raíz en `config/filesystems.py`, ajusta el destino. El módulo del paquete se puede servir directamente, sin compilarlo.
+Si el frontend actual ya incluye o sirve este módulo, conserva esa integración y omite la copia. Para una página sin bundler, publica el módulo instalado mediante el flujo de archivos estáticos existente. El destino de ejemplo `storage/app/public/js/orionis-realtime.js` usa el disco público predeterminado; adáptalo al disco/ruta reales y conserva un asset existente que ya esté gestionado.
 
 Este comando crea el directorio y copia el archivo utilizando Node.js; funciona desde PowerShell y desde una terminal Unix:
 
@@ -37,7 +37,7 @@ Este comando crea el directorio y copia el archivo utilizando Node.js; funciona 
 node --input-type=module -e "import { mkdir, copyFile } from 'node:fs/promises'; await mkdir('storage/app/public/js', { recursive: true }); await copyFile('node_modules/@orionis-framework/realtime-client/orionis-realtime.js', 'storage/app/public/js/orionis-realtime.js');"
 ```
 
-Configurar el disco no publica automáticamente sus archivos. Este archivo servido es una copia del paquete instalado: vuelve a copiarlo cuando actualices la dependencia.
+`uv run orionis serve` monta el directorio público bajo `/static` por defecto. Con ese montaje, el módulo copiado está disponible en `/static/js/orionis-realtime.js`. La ruta explícita siguiente proporciona `/assets/orionis-realtime.js` cuando sirves el módulo mediante el enrutamiento de la aplicación. Vuelve a copiar el archivo cuando actualices la dependencia.
 
 Este registro en `routes/web.py` sirve exclusivamente el archivo del cliente:
 
@@ -47,6 +47,13 @@ from orionis.support.facades import Route, Storage
 
 
 async def realtime_client_module() -> StreamingResponse:
+    """Stream the installed Realtime client module.
+
+    Returns
+    -------
+    StreamingResponse
+        JavaScript module with its media type and cache policy.
+    """
     module = Storage.disk("public").file("js/orionis-realtime.js")
     await module.size()
     return response.stream(
@@ -481,7 +488,7 @@ try {
 }
 ```
 
-También puedes llamar `updates.cancel(reason)` sin un `AbortController`. Rechaza las lecturas con `AbortError` y conserva el motivo en `cause` local, sin transmitirlo. `return()` finaliza limpiamente y libera buffers incluso si ya hubo una terminación. `throw(error)` cancela y devuelve una promesa rechazada con ese error; captura también ese rechazo si lo utilizas.
+También puedes llamar `updates.cancel(reason)` sin un `AbortController`. Rechaza las lecturas con `AbortError` y conserva el motivo en `cause` local, sin transmitirlo. `return()` finaliza limpiamente y libera buffers incluso si ya hubo una terminación. `throw(error)` cancela y devuelve una promesa rechazada. Conserva una instancia de `Error` y envuelve otros valores en `RealtimeError` con el valor original en `cause`. Captura ese rechazo cuando utilices el método.
 
 Solo se admite **un `next()` pendiente por iterador**. No hagas `Promise.all([updates.next(), updates.next()])`: la lectura adicional rechaza con código `concurrent_next`.
 
@@ -568,7 +575,11 @@ const client = new RealtimeClient("/realtime/chat/lobby", {
 
 Con `reconnect: { enabled: false }`, una pérdida deja la instancia en `idle` y puedes decidir cuándo llamar otra vez `connect()`. `stop()` y `dispose()` siempre cancelan la recuperación automática.
 
-Se reintentan los cierres `1001`, `1006`, `1011`, `1012`, `1013` y `1014`, además de fallos de conexión, envío y heartbeat. Un cierre normal `1000`, un rechazo de política o un fallo de protocolo detienen la reconexión automática. RSGI puede comunicar cierres como `1000`; el cliente solo puede decidir con la información entregada por el transporte.
+Los códigos de cierre observados `1001`, `1006`, `1011`, `1012`, `1013` y `1014` permiten reintentos, además de fallos de conexión, envío y heartbeat. Un cierre observado normal `1000`, de política `1008`, privado `4xxx` o un mensaje de protocolo malformado termina la recuperación automática. RSGI puede comunicar cierres iniciados por el servidor como `1000`, por lo que la aplicación puede necesitar decidir cuándo llamar explícitamente a `connect()`.
+
+Un rechazo del upgrade HTTP, incluido `403`, puede aparecer ante el navegador como cierre anormal `1006`, ocultando el estado HTTP. Ese fallo sigue la política de reconexión. `reconnect.maxAttempts: 2` permite el intento inicial más dos reintentos antes de rechazar `connect()`. Revisa la política de admisión y los logs del servidor cuando una conexión rechazada repetidamente continúe reintentando.
+
+El servidor captura el contexto de autenticación durante el handshake y lo bifurca para las invocaciones. El protocolo Realtime carece de mensajes de login o renovación de credenciales. Autoriza las operaciones sensibles y aplica la expiración de credenciales en el código de aplicación. Después de renovar credenciales mediante el flujo de autenticación de la aplicación, reconecta cuando necesites una identidad de handshake actualizada. WebSocket del navegador acepta una URL y subprotocolos, mientras el navegador controla las cabeceras del handshake. [API WebSocket del navegador](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
 
 ### Recuperar el estado de la aplicación
 
@@ -672,15 +683,19 @@ Para un objeto, comprueba que sea distinto de `null`, que no sea un array y que 
 
 ## Usar el cliente desde Node.js
 
-Utiliza un entorno que cumpla `engines` del paquete y disponga de WebSocket nativo. Guarda el siguiente módulo como `client.mjs`, instala el mismo paquete y ejecútalo con `node client.mjs`. La ruta corresponde al `MathHub` ya registrado.
+Este cliente Node opcional es un diagnóstico para el `MathHub` ya registrado, no un paso de arranque de la aplicación. Utiliza el paquete instalado del proyecto y un runtime Node que cumpla `engines`. Guárdalo como `client.mjs` y pasa la URL WebSocket actual como primer argumento, o proporciona `ORIONIS_REALTIME_URL` a ese proceso cliente; no se supone un host predeterminado.
+
+Utiliza el endpoint WebSocket que esa aplicación ya publica. La [nota de cierre en Windows/Node](/es/realtime/groups-and-deployment#node-rsgi-shutdown) registra la ruta ASGI verificada y el límite observado con RSGI; cambia la interfaz de un runtime existente solo mediante su reinicio habitual. Esperar `dispose()` completa el ciclo local de este cliente, no la preparación de otro servidor.
 
 <!-- realtime-example: node -->
 
 ```javascript
 import { RealtimeClient } from "@orionis-framework/realtime-client";
 
-const endpoint = process.env.ORIONIS_REALTIME_URL
-    || "ws://127.0.0.1:8000/realtime/math";
+const endpoint = process.env.ORIONIS_REALTIME_URL || process.argv[2];
+if (!endpoint) {
+    throw new TypeError("Pass the existing application WebSocket URL as an argument or ORIONIS_REALTIME_URL.");
+}
 const client = new RealtimeClient(endpoint);
 
 try {

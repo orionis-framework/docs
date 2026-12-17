@@ -1,64 +1,159 @@
 ---
 title: "Validación HTTP con schemas"
-description: "Introducción a la validación asíncrona de payloads y a los schemas como respuestas de controladores; continúa con la guía completa de Validación."
+description: "Valida el cuerpo HTTP mediante inyección o lectura explícita y comprende la validación de salida y los errores API y WEB en Orionis 1.16.0."
 editUrl: true
 lastUpdated: false
 ---
 
-Los schemas describen los campos, tipos y reglas que acepta un payload. Una acción de controlador puede recibir directamente un schema validado, en lugar de leer y validar el cuerpo manualmente mediante `Request`.
+Los schemas describen los campos, tipos y reglas que acepta un payload. En Orionis **1.16.0**, el contenedor puede inyectar un schema validado en una función de ruta o acción de controlador. El kernel también valida una instancia de `Schema` devuelta directamente como respuesta.
 
-Esta página presenta el flujo HTTP. La [guía de Validación](/es/validation) desarrolla su funcionamiento, el generador CLI, todas las reglas nativas, las reglas personalizadas y el manejo de errores.
-
-Los mismos contratos también sirven en tools MCP, métodos remotos Realtime y otros puntos de entrada. Su [guía de integraciones](/es/validation/integrations) explica cómo se reciben los datos en cada contexto; la inyección del cuerpo que se muestra aquí es específica de HTTP.
+Esta página desarrolla el flujo HTTP. La [guía de Validación](/es/validation) cubre la declaración de schemas, el generador CLI y las reglas. Las integraciones de [MCP y Realtime](/es/validation/integrations) eligen sus propias fuentes de datos y respuestas de protocolo.
 
 ## Recibir datos validados
 
-Anota el parámetro con una clase concreta de `Schema`, sin valor predeterminado:
+Anota el parámetro con una clase concreta de `Schema`, sin valor predeterminado. El contenedor obtiene `await request.data()` y ejecuta `await Validator.validate(data, ProfileInput)`, donde `Validator` es el alias de `Schema` de `orionis.schemas.validator`. Sólo invoca la acción si la validación termina correctamente.
 
-Orionis construye e inyecta ese objeto al resolver la petición. Dentro de la acción puedes utilizar sus campos directamente; no necesitas crear el schema, leer el cuerpo ni ejecutar manualmente el validador para ese parámetro.
+Coloca este ejemplo en el archivo de rutas API registrado en `bootstrap/app.py`, normalmente `routes/api.py`. Mantén los tipos de los parámetros disponibles en ejecución para que el contenedor pueda resolverlos.
 
 ```python
 from orionis.http.base import BaseController
 from orionis.schemas import Schema
 from orionis.schemas.constraints import MinLength
 from orionis.schemas.fields import Field
+from orionis.support.facades import Route
 
 
-class ProfileInput(Schema):
-    name: Field[str, MinLength(2)]
+class ProfileInput(Schema, forbid_unknown_fields=True):
+    """Declare the accepted profile fields."""
+
+    name: Field[str, MinLength(2, message="Use at least two characters.")]
 
 
 class ProfileOutput(Schema):
+    """Declare the profile fields returned to the client."""
+
     name: str
 
 
 class ProfileController(BaseController):
+    """Handle profile previews with validated input and output."""
+
     async def __call__(self, payload: ProfileInput) -> ProfileOutput:
+        """Return the validated profile name.
+
+        Parameters
+        ----------
+        payload : ProfileInput
+            Body validated and supplied by the container.
+
+        Returns
+        -------
+        ProfileOutput
+            Profile validated by the HTTP kernel before JSON serialization.
+        """
         return ProfileOutput(name=payload.name)
+
+
+Route.post("/profiles", ProfileController)
 ```
 
-Al atender la ruta, el contenedor obtiene `await request.data()` y ejecuta `await Validator.validate(datos, ProfileInput)`, donde `Validator` es el alias de `Schema` de `orionis.schemas.validator`. Sólo después de validar entrega `payload` a la acción.
+El proceso HTTP existente invoca esta acción tras tu recarga habitual del código. Como comprobación opcional, envía la petición siguiente a su endpoint `/profiles`, sustituyendo el origen local ilustrativo por el origen actual y prefijo de despliegue de tu aplicación.
 
-Un cuerpo JSON como `{"name": "Ada"}` permite devolver `{"name": "Ada"}`. Si el nombre no cumple `MinLength(2)`, la acción no se ejecuta. La [guía de integración con controladores](/es/validation/controllers-and-http) muestra los archivos, el registro de rutas y las respuestas completas.
+```bash
+curl -X POST http://127.0.0.1:8000/profiles -H "Content-Type: application/json" --data-raw '{"name":"Ada"}'
+```
 
-La inyección valida el **cuerpo**: no mezcla automáticamente query string, parámetros de ruta ni cabeceras. Puedes recibir también `Request` cuando necesitas esos datos o controlar la lectura. Los campos fuera del alcance de `Coerce()` siguen siendo estrictos; un texto numérico no se convierte automáticamente a `int`. Un marcador en un schema o colección padre también habilita la conversión de sus valores descendientes. [`Coerce()`](/es/validation/declaring-schemas#field-coercion) habilita la conversión previa a la validación en campos seleccionados, incluidos los [campos numéricos de formularios](/es/validation/controllers-and-http#form-field-coercion). [`Empty()` y `NoEmpty()`](/es/validation/application-rules#empty-and-no-empty) inspeccionan los valores convertidos sin recortar strings ni cambiar el payload original.
+La respuesta es JSON `{"name":"Ada"}` con estado `200`. Cambia el nombre a `"A"` para producir un error `422` cuya entrada `errors.name` contiene `rule="min_length"` y `message="Use at least two characters."`. Un campo obligatorio ausente o un tipo incorrecto también impide invocar la acción. En PowerShell, utiliza `curl.exe` si `curl` es un alias de otro comando.
+
+El ejemplo utiliza `forbid_unknown_fields=True` para rechazar campos adicionales. Los schemas ignoran esos campos por defecto. Un tipo nullable permite `None`; para permitir omitir el campo debes declarar también un valor predeterminado.
+
+La inyección utiliza exclusivamente el **cuerpo**. Query string, parámetros de ruta y cabeceras se consultan mediante `Request` y se validan por separado cuando corresponda. Una anotación de schema sin entrada de cuerpo válida tampoco transforma automáticamente una consulta GET en un payload.
+
+### Formatos y coerción
+
+La inyección hereda los formatos y límites de `request.data()`.
+
+| Tipo de cuerpo | Entrada para el schema |
+| --- | --- |
+| `application/json` | Objeto JSON con campos por nombre. |
+| `application/msgpack` | Mapa MessagePack. |
+| `application/x-www-form-urlencoded` | Strings y listas para campos repetidos. |
+| `multipart/form-data` | Strings y objetos `UploadedFile`, con listas para nombres repetidos. |
+
+Los campos son estrictos salvo que estén dentro del alcance de `Coerce()`. Un campo `int` recibe un error si el formulario entrega `"36"` y no se autorizó esa conversión. Un marcador en una colección o schema padre extiende la coerción a sus valores descendientes. Consulta [coerción de campos](/es/validation/declaring-schemas#field-coercion) y [formularios tipados](/es/validation/controllers-and-http#form-field-coercion).
+
+`data()` reconoce esos media types exactos. Para JSON con sufijo `+json`, un array u otro formato, selecciona un lector adecuado y utiliza validación explícita. Consulta [Request y payloads](/es/http/requests) para los contratos de lectura.
+
+## Validar explícitamente
+
+La validación explícita permite elegir el lector y los datos que recibe el validador. Añade este handler después de las declaraciones `ProfileInput` y `ProfileOutput` del ejemplo anterior, en el mismo archivo de rutas.
+
+```python
+from orionis.http import Request
+from orionis.schemas.validator import Schema as Validator
+
+
+async def preview_profile_json(request: Request) -> ProfileOutput:
+    """Validate a JSON profile using the selected body reader.
+
+    Parameters
+    ----------
+    request : Request
+        Current HTTP request.
+
+    Returns
+    -------
+    ProfileOutput
+        Profile populated from the validated body.
+    """
+    payload = await Validator.validate(await request.json(), ProfileInput)
+    return ProfileOutput(name=payload.name)
+
+
+Route.post("/profiles/json", preview_profile_json)
+```
+
+```bash
+curl -X POST http://127.0.0.1:8000/profiles/json -H "Content-Type: application/vnd.example+json" --data-raw '{"name":"Ada"}'
+```
+
+`json()` admite ese sufijo y el validador comprueba el objeto decodificado. Espera siempre `Validator.validate(...)`, incluidas las reglas sin I/O. Construir `ProfileInput(...)` directamente confía en los argumentos suministrados y omite ese flujo de validación de entrada.
+
+Una `ValidationException` no capturada utiliza el tratamiento HTTP descrito a continuación. Si la capturas para construir una respuesta propia, consulta `errors` y `failures` o llama a `error()`, y conserva una política de respuesta consistente. Consulta [errores de validación](/es/validation/validation-and-errors).
 
 ## Devolver un schema
 
-El ejemplo devuelve una instancia de `ProfileOutput`; el framework valida sus tipos, restricciones y reglas antes de serializarla como JSON con estado `200`. Esta comprobación depende de la instancia devuelta, incluso sin anotación de retorno. `-> ProfileOutput` por sí solo no convierte un diccionario en un schema. Las respuestas que no son una instancia directa de `Schema` no pasan por esta validación.
+El kernel valida los tipos, restricciones y reglas de una instancia de `Schema` devuelta directamente antes de serializarla como JSON con estado `200`. También revalida instancias mutadas y schemas anidados.
 
-Con el manejo predeterminado, los errores de **entrada** producen JSON `422` en rutas API, con listas de objetos `{rule, message}` por campo. En WEB, producen JSON `422` para solicitudes que esperan JSON o son AJAX, y una redirección `302` con errores de sesión para la navegación habitual. Una salida Schema inválida produce un error de servidor `500`. Consulta los [detalles de entrada, salida y errores HTTP](/es/validation/controllers-and-http).
+La comprobación depende del objeto devuelto. Una anotación `-> ProfileOutput` por sí sola no convierte un diccionario en ese schema. Envolver la instancia en `JSONResponse` o `response.json(...)` utiliza la respuesta ya construida y omite esa validación automática. Usa una instancia de schema como resultado directo cuando necesites ese contrato de salida.
+
+### Errores de entrada, lectura y salida
+
+Los siguientes resultados describen el manejo incorporado con las políticas HTTP predeterminadas.
+
+| Situación | Respuesta |
+| --- | --- |
+| `ValidationException` de entrada en API | JSON `422`, con `message` y `errors`, agrupados por campo en listas de objetos `{rule, message}`. |
+| Error de validación en WEB con `Accept` JSON o `X-Requested-With: XMLHttpRequest` | JSON `422`. |
+| Error de validación en WEB ordinario, dentro de su pipeline de sesión | Redirección `302` con errores y entrada anterior filtrada en la sesión. |
+| Instancia de schema de salida inválida | Error de servidor `500`. |
+| Límite de cuerpo, buffer o multipart superado | `413`. |
+| Tipo de contenido incompatible con el lector | `415`. |
+
+Los errores de lectura son distintos de los fallos por campos. Un JSON mal formado produce `ValueError` en `json()` o `data()` y un JSON no objeto produce `TypeError` en `data()`. Esas excepciones siguen el manejo general y necesitan tratamiento específico si el endpoint debe responder `400`. Consulta [errores de lectura](/es/http/requests#errores-de-lectura-y-validación).
+
+En WEB, el destino de la redirección procede del historial de sesión, un referrer local o del mismo origen, o la URL actual. `withInput()` filtra los nombres sensibles estándar. En formularios multipart, selecciona campos de texto serializables al construir la entrada anterior en una respuesta de error propia. Los archivos pertenecen a la petición y deben enviarse otra vez o recuperarse de una copia persistida por la aplicación. Utiliza los errores y helpers de formulario documentados en [integración con controladores](/es/validation/controllers-and-http).
+
+Las políticas de endpoint y el manejador de excepciones de la aplicación pueden personalizar los resultados anteriores. Consulta [errores HTTP](/es/http/exceptions) y [respuestas](/es/http/responses).
 
 ## Guía completa de Validación
 
-- [Funcionamiento y arquitectura](/es/validation): schemas, restricciones, reglas y ejecución asíncrona.
-- [Declaración y generador CLI](/es/validation/declaring-schemas): `make:http-schema`, campos, valores predeterminados y metadatos.
-- [Integraciones y puntos de entrada](/es/validation/integrations): HTTP, MCP, Realtime, WebSockets y servicios.
-- [Todas las restricciones y reglas nativas](/es/validation/constraints-and-reference): firmas y ejemplos de código para cada una.
-- [Reglas personalizadas](/es/validation/application-rules): contrato y comprobaciones propias, incluidas operaciones con I/O asíncrono.
-- [Errores de validación](/es/validation/validation-and-errors): mensajes y fallos por campo.
-- [Controladores y respuestas](/es/validation/controllers-and-http): ejemplo completo de inyección, validación de salida y errores API/WEB.
+- [Funcionamiento y arquitectura](/es/validation) explica schemas, restricciones, reglas y ejecución asíncrona.
+- [Declaración y generador CLI](/es/validation/declaring-schemas) cubre `make:http-schema`, campos, valores predeterminados y metadatos.
+- [Integraciones y puntos de entrada](/es/validation/integrations) presenta HTTP, MCP, Realtime, WebSockets y servicios.
+- [Todas las restricciones y reglas nativas](/es/validation/constraints-and-reference) detalla firmas y ejemplos.
+- [Reglas personalizadas](/es/validation/application-rules) define comprobaciones propias, incluidas operaciones con I/O asíncrono.
+- [Errores de validación](/es/validation/validation-and-errors) documenta mensajes y fallos por campo.
+- [Controladores y respuestas](/es/validation/controllers-and-http) amplía la inyección, la validación de salida y los errores API/WEB.
 
 Para las APIs HTTP complementarias, consulta [controladores](/es/http/controllers), [Request y payloads](/es/http/requests) y [respuestas](/es/http/responses).
-
-En servicios o handlers WebSocket simples, utiliza validación explícita con los datos ya leídos. MCP y Realtime incorporan sus propios mecanismos de validación e inyección; consulta los [ejemplos de cada integración](/es/validation/integrations).

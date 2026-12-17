@@ -5,170 +5,29 @@ editUrl: true
 lastUpdated: false
 ---
 
-Una factory construye modelos de ejemplo a partir de una definición de atributos. `make()` genera instancias sin guardar; `create()` ejecuta `save()` para persistirlas. Sirve para seeders y pruebas que necesitan conjuntos coherentes de datos.
+Una factory construye modelos de ejemplo coherentes mediante su constructor normal. `make()` es síncrono y deja los modelos sin guardar; `await create()` guarda cada uno. No migra tablas, cifra contraseñas, crea relaciones ni se descubre automáticamente. Importa la clase explícitamente: no existe `Model.factory()`. Usa la factory que ya pertenece a la [aplicación actual](/es/orm); la factory sintética completa del final es un fixture opcional de comprobación.
 
-Cada factory mantiene su propio generador de datos, estados, cantidad e índice de secuencia. Importa la clase de factory explícitamente: el modelo no ofrece `factory()` ni descubre una factory por convención.
-
-## Generar el archivo
-
-[Referencia de comandos de Database](/es/database/commands): sintaxis, argumentos y opciones para migraciones de aplicación, almacenamiento interno, inspección y borrado.
-
-```bash
-orionis make:factory ProductFactory --model Product
-```
-
-```bash
-python -B reactor make:factory ProductFactory --model Product
-```
-
-| Argumento u opción | Obligatorio | Predeterminado y comportamiento |
-| --- | --- | --- |
-| `name` | Sí | Clase o nombre de archivo. Normaliza módulos a snake_case y añade el sufijo `Factory` si falta. |
-| `--model`, `-m` | No | Si se omite, deriva el modelo quitando `Factory` al nombre y conserva los subdirectorios. |
-| `-h`, `--help` | No | Muestra la ayuda del comando. |
-
-`sales/OrderFactory --model sales/Order` genera una factory en `database/factories/sales/order_factory.py` que importa `app.models.sales.order.Order` con las rutas predeterminadas del proyecto. Se admiten separadores `/` y `\`; se rechazan rutas absolutas, segmentos vacíos o inválidos y palabras reservadas. Los directorios se crean, pero un archivo existente no se sobrescribe. No existe una opción `--force` en este generador.
-
-El comando no genera el modelo ni su tabla. Con `ProductFactory --model Product`, el contenido inicial es:
-
-```python
-from typing import Any
-from app.models.product import Product
-from orionis.orm.factories import Factory
-
-class ProductFactory(Factory[Product]):
-    """Define default attributes for generated Product models."""
-
-    __slots__ = ()
-
-    model = Product
-
-    def definition(self) -> dict[str, Any]:
-        """
-        Define the model's default attributes.
-
-        Returns
-        -------
-        dict[str, Any]
-            Explicit mass-assignable attributes, using ``self.fake`` as needed.
-        """
-        return {}
-```
-
-La definición vacía es un punto de partida: complétala con los campos requeridos por tu modelo.
-
-## Modelo y factory completos
-
-En `app/models/product.py`, el modelo siguiente coincide con las columnas del [escenario de pruebas](/es/orm/testing):
-
-```python
-from typing import ClassVar
-from orionis.orm import Boolean, Integer, Model, String
-
-
-class Product(Model):
-    table = "products"
-    timestamps = False
-    id = Integer().primary().autoIncrement()
-    name = String(120)
-    price = Integer()
-    stock = Integer()
-    reserved = Integer()
-    active = Boolean()
-    category_id = Integer().nullable()
-    description = String(255).nullable()
-    fillable: ClassVar[list[str]] = [
-        "name", "price", "stock", "reserved", "active", "category_id", "description",
-    ]
-    casts: ClassVar[dict[str, str]] = {"active": "bool"}
-```
-
-Sustituye la definición vacía de `database/factories/product_factory.py` por:
-
-```python
-from typing import Any
-from app.models.product import Product
-from orionis.orm.factories import Factory
-
-
-class ProductFactory(Factory[Product]):
-    model = Product
-
-    def definition(self) -> dict[str, Any]:
-        return {
-            "name": self.fake.word(),
-            "price": self.fake.randomInt(min=10, max=100),
-            "stock": self.fake.randomInt(min=0, max=20),
-            "reserved": 0,
-            "active": True,
-            "category_id": None,
-            "description": None,
-        }
-```
-
-`model` debe ser una clase concreta derivada de `Model`, no un string ni una instancia. `definition()` es síncrona y devuelve un `dict` con claves de texto. Los atributos se asignan mediante el constructor normal del modelo: se aplican `fillable`, casts y mutadores. Los defaults SQL de las columnas no son una definición de factory.
+Aplica esta API al modelo que tu aplicación ya declara, desde sus [servicios y controladores actuales](/es/orm#consultar-el-modelo-existente-desde-un-servicio). Conserva su conexión, tabla, permisos y filtros de tenant. Los nombres `DemoRecord`, `DemoArticle` y los modelos de relaciones representan fixtures de referencia, no modelos que debas crear para usar la API. Solo para reproducir exactamente las comprobaciones opcionales, copia sus helpers completos y utiliza sus alias reservados; eso no exige el proveedor ni la migración SQLite de la introducción.
 
 ## Orden de composición
 
-Se combinan en este orden: `definition()` → estados, en su orden de registro → secuencia → overrides de la operación. Cada capa reemplaza las claves repetidas de la anterior. Los diccionarios y contenedores anidados se copian para evitar compartir atributos entre registros.
+La mezcla sigue definición → estados en orden de registro → secuencia → argumentos finales del terminal. Después se aplican `fillable`, mutators y casts mediante el constructor; el comando verifica el cast booleano de active. Las columnas obligatorias requieren atributos explícitos salvo que exista un default SQL utilizable. Un cast personalizado funciona igual que en una asignación normal; la factory no lo omite ni transforma especialmente los valores del proveedor.
 
-```python
-from database.factories.product_factory import ProductFactory
-from orionis.orm.factories import Sequence
+Un callback de estado recibe síncronamente una copia independiente de los atributos actuales y devuelve un diccionario. `Sequence(*entries)` alterna diccionarios o callbacks síncronos: el callback recibe el índice absoluto del factory, comenzando en cero, no la posición dentro del ciclo. Cada factory mantiene su índice, que avanza entre llamadas y se reinicia con `sequence(...)`. Los diccionarios y contenedores anidados se copian entre registros. La cantidad, estados, posición de secuencia y estado Faker permanecen en la instancia.
 
+## Faker y reproducibilidad
 
-products = (
-    ProductFactory(seed=7)
-    .count(3)
-    .state({"stock": 10})
-    .state(lambda attributes: {"price": attributes["price"] + 5})
-    .sequence(Sequence({"active": True}, {"active": False}))
-    .make(reserved=0)
-)
-assert [product.active for product in products] == [True, False, True]
-```
-
-La cantidad predeterminada es uno: `make()` devuelve un modelo. Con `count(0)` o una cantidad mayor que uno devuelve `Collection`. La cantidad cero no llama a `definition()` ni persiste registros.
+`self.fake` es la fachada tipada camelCase de Orionis (`word`, `firstName`, `safeEmail`, `randomInt`). El `locale="es_CO"` explícito prevalece; de lo contrario lee `app.locale` sin inicializar otra aplicación. Normaliza nombres y usa `en_US` si el locale no está disponible. Cada factory tiene un generador aleatorio independiente; una misma semilla reproduce valores solamente con las mismas versiones de proveedores, locale y orden de llamadas. No garantiza unicidad en la base de datos. `clearUnique()` reinicia valores recordados sin reiniciar aleatoriedad ni secuencia. Consulta [Faker](/es/faker) para proveedores, valores opcionales, proveedores personalizados y zonas horarias. Los datos falsos no son secretos de producción.
 
 ## Persistencia y relaciones
 
-Con la tabla preparada, utiliza las factories dentro del flujo asíncrono de un seeder, controlador o prueba:
+Cantidad uno devuelve un modelo; cualquier otra devuelve `Collection`, vacía para cero. `create` ejecuta eventos normales de guardado y lanza `FactoryPersistenceException` ante un veto; `Model.create` puede devolver una instancia sin guardar. Errores de asignación y consulta conservan su tipo original. **No hay transacción de lote automática** ni inserción masiva; filas anteriores pueden sobrevivir a un fallo posterior. El comando usa una transacción sobre la conexión del modelo; [testing](/es/orm/testing) demuestra rollback ante un error UNIQUE real.
 
-```python
-from database.factories.product_factory import ProductFactory
-from orionis.support.facades import DB
+Para datos relacionados crea primero el padre, pasa explícitamente su clave y usa la misma conexión transaccional. No existen helpers automáticos `has`/`for_`. Una consulta asíncrona no pertenece a `definition()` síncrono. Resuelve dependencias del constructor con `await app.build(MyFactory, seed=7)` o argumentos explícitos; la factory no las infiere.
 
+## Iteración y concurrencia
 
-async def create_catalog(category_id: int):
-    async with DB.transaction():
-        return await (
-            ProductFactory(seed=7)
-            .count(20)
-            .create(category_id=category_id, active=True)
-        )
-```
-
-La categoría debe existir si tu esquema exige la clave foránea. La factory no genera asociaciones automáticamente ni ofrece `has()`/`for_()` para relaciones: crea primero el padre y pasa su clave, o utiliza la [API de relaciones](/es/orm/relationship-operations) explícitamente. Una `definition()` síncrona no debe intentar crear registros con `await`.
-
-`create()` no abre una transacción. Si un registro falla, los anteriores pueden quedar guardados; el contexto del ejemplo permite revertir el conjunto. La conexión de la transacción y la del modelo deben coincidir. `save()` aplica eventos y puede ser vetado; la factory traduce ese resultado a `FactoryPersistenceException`.
-
-## Iteración y uso concurrente
-
-`iterMake()` devuelve un iterador síncrono; `iterCreate()` un iterador asíncrono que guarda un modelo antes de producirlo. Ambos evitan construir una colección completa, pero no son un cursor de lectura SQL.
-
-```python
-from contextlib import aclosing
-from database.factories.product_factory import ProductFactory
-
-
-async def create_first_product():
-    factory = ProductFactory(seed=7).count(100)
-    async with aclosing(factory.iterCreate()) as models:
-        async for model in models:
-            return model
-```
-
-El ejemplo guarda solo el primero y cierra el iterador. Para `iterMake()` utiliza `close()` o `contextlib.closing` si interrumpes la iteración. Una factory ocupada rechaza otra generación o reconfiguración con `FactoryConcurrencyException`; utiliza una instancia por tarea. La protección se activa al empezar la iteración, no al crear un iterador todavía sin consumir.
+`iterMake` es un generador síncrono; `iterCreate`, uno asíncrono que guarda antes de cada yield. Cierra streams parciales con `closing`/`aclosing` como arriba. El cierre libera la factory pero no revierte filas guardadas. Ninguno es un cursor de lectura SQL. Usa una instancia por tarea: generación simultánea o reconfiguración mientras itera lanza `FactoryConcurrencyException`; crear un iterador sin consumir todavía no inicia la generación.
 
 ## API completa de Factory
 
@@ -178,12 +37,6 @@ El ejemplo guarda solo el primero y cierra el iterador. Para `iterMake()` utiliz
 
 Define la clase concreta de Model que la factory construye. Es una opción de clase obligatoria en la subclase; el valor None de la base no es utilizable. Se valida y captura en el constructor: modificar model después no cambia una instancia de factory ya creada.
 
-```python
-from app.models.product import Product
-from database.factories.product_factory import ProductFactory
-
-assert ProductFactory.model is Product
-```
 
 <a id="factory-init"></a>
 
@@ -195,11 +48,6 @@ __init__(*, locale: str | None=None, seed: int | None=None) -> None
 
 Construye una factory con cantidad 1, sin estados ni secuencia. locale=None usa app.locale; un locale no disponible vuelve a en_US. seed=None usa entropía y un RNG independiente.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(locale="es_CO", seed=7)
-```
 
 <a id="factory-fake"></a>
 
@@ -211,11 +59,6 @@ factory.fake: Fake
 
 Propiedad que devuelve el mismo Fake de esta instancia; no lo recrea en cada registro.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(seed=7).fake.safeEmail()
-```
 
 <a id="factory-definition"></a>
 
@@ -227,11 +70,6 @@ definition() -> dict[str, Any]
 
 Override obligatorio y síncrono que devuelve dict[str, Any]. La implementación base lanza FactoryDefinitionException.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(seed=7).definition()
-```
 
 <a id="factory-count"></a>
 
@@ -243,11 +81,6 @@ count(count: int) -> Self
 
 Cambia la cantidad para llamadas posteriores. Acepta int >=0; bool, negativos y otros tipos producen FactoryConfigurationException. Devuelve la misma factory.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(seed=7).count(2).make()
-```
 
 <a id="factory-state"></a>
 
@@ -259,11 +92,6 @@ state(state: State) -> Self
 
 Añade un dict copiado o callback síncrono que recibe atributos actuales separados y devuelve otro dict. Los campos devueltos se combinan. Un callable async o entrada inválida produce FactoryConfigurationException; un resultado inválido produce FactoryDefinitionException.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(seed=7).state(lambda attributes: {"price": attributes["price"] + 10}).make()
-```
 
 <a id="factory-sequence"></a>
 
@@ -275,12 +103,6 @@ sequence(sequence: Sequence) -> Self
 
 Instala una Sequence y reinicia el índice a cero. Una entrada que no sea Sequence produce FactoryConfigurationException. Devuelve la misma factory.
 
-```python
-from database.factories.product_factory import ProductFactory
-from orionis.orm.factories import Sequence
-
-result = ProductFactory(seed=7).count(2).sequence(Sequence({"active": True}, {"active": False})).make()
-```
 
 <a id="factory-clearunique"></a>
 
@@ -292,101 +114,60 @@ clearUnique() -> Self
 
 Limpia el historial de self.fake.unique, sin volver a sembrar el RNG ni reiniciar la secuencia o los estados. Devuelve la misma factory.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(seed=7).clearUnique().make()
-```
 
 <a id="factory-make"></a>
 
 ### `make`
 
 ```text
-make(**overrides: Any) -> TModel | Collection[TModel]
+make(**overrides: Any) -> TModel | Collection
 ```
 
 Construye un modelo si count=1; en otro caso devuelve Collection. No accede a la base ni dispara eventos de persistencia. Los overrides prevalecen sobre estados y secuencia.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = ProductFactory(seed=7).make(name="Fixed name")
-```
 
 <a id="factory-create"></a>
 
 ### `create`
 
 ```text
-async create(**overrides: Any) -> TModel | Collection[TModel]
+async create(**overrides: Any) -> TModel | Collection
 ```
 
 Guarda cada modelo mediante await save(). Misma cardinalidad que make; no abre transacción ni combina las inserciones en SQL masivo. Un veto produce FactoryPersistenceException; los errores SQL se propagan.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-async def run_example():
-    return await ProductFactory(seed=7).count(2).create(active=True)
-```
 
 <a id="factory-itermake"></a>
 
 ### `iterMake`
 
 ```text
-iterMake(**overrides: Any) -> Generator[TModel]
+iterMake(**overrides: Any) -> Iterator[TModel]
 ```
 
 Devuelve Iterator[TModel]. Crea atributos al avanzar y mantiene ocupada la factory hasta agotar o cerrar el iterador.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-result = list(ProductFactory(seed=7).count(2).iterMake())
-```
 
 <a id="factory-itercreate"></a>
 
 ### `iterCreate`
 
 ```text
-async iterCreate(**overrides: Any) -> AsyncGenerator[TModel]
+async iterCreate(**overrides: Any) -> AsyncIterator[TModel]
 ```
 
 Devuelve AsyncIterator[TModel]. Espera save antes de cada yield; cerrar el stream libera la factory, pero no revierte los registros ya guardados.
 
-```python
-from database.factories.product_factory import ProductFactory
-
-async def run_example():
-    return [model async for model in ProductFactory(seed=7).count(2).iterCreate()]
-```
 
 ## Sequence
 
 `Sequence(*entries)` requiere al menos un dict o callback síncrono. `resolve(index: int) -> dict[str, Any]` exige un índice entero no negativo y devuelve una copia de `entries[index % len(entries)]`; un callback recibe el índice absoluto, no la posición módulo. El objeto no guarda un contador: cada factory conserva el suyo, que avanza entre operaciones y se reinicia al llamar sequence(). Se validan claves string y se rechazan callbacks async.
 
-```python
-from orionis.orm.factories import Sequence
-
-sequence = Sequence({"active": True}, lambda index: {"price": 10 + index})
-assert sequence.resolve(0) == {"active": True}
-assert sequence.resolve(3) == {"price": 13}
-```
 
 <a id="factory-types"></a>
 
 ### `State` / `SequenceEntry`
 
-```python
-from orionis.orm.factories.factory import State
-from orionis.orm.factories.sequence import SequenceEntry
-
-state: State = lambda attributes: {"stock": attributes["stock"] + 1}
-entry: SequenceEntry = lambda index: {"price": 10 + index}
-```
 
 `State` equivale a `dict[str, Any] | Callable[[dict[str, Any]], dict[str, Any]]`; `SequenceEntry` a `dict[str, Any] | Callable[[int], dict[str, Any]]`. Describen callbacks síncronos; no añaden conversión automática de awaitables.
 <a id="factory-errors"></a>
@@ -398,3 +179,246 @@ entry: SequenceEntry = lambda index: {"price": 10 + index}
 La semilla reproduce una secuencia para la misma configuración y orden de llamadas; no congela resultados entre futuras actualizaciones de los proveedores. Los valores simulados no son contraseñas ni credenciales de producción. Si un modelo necesita una contraseña, genera su hash explícitamente fuera de definition() o pásalo como override ya preparado.
 
 [Faker](/es/faker) · [Seeders](/es/database/seeders) · [Testing](/es/orm/testing)
+
+<a id="generar-el-archivo"></a>
+<a id="iteración-y-uso-concurrente"></a>
+
+## Genera el archivo
+
+Genera un archivo únicamente si a tu aplicación le falta esa factory. Si ya existe una, conserva su modelo y completa `definition()` con los proveedores de Faker y estados que requiera tu dominio. Los modelos y tablas sintéticos de esta página son fixtures opcionales.
+```shell
+uv run orionis make:factory FactoryProductFactory --model FactoryProduct
+```
+El generador crea `database/factories/factory_product_factory.py` en las rutas predeterminadas e importa `app.models.factory_product.FactoryProduct`. Crea directorios pero nunca sobrescribe archivos. `--model`/`-m` es opcional: sin él deriva el modelo del nombre quitando `Factory`. Acepta subdirectorios como `sales/OrderFactory --model sales/Order`; rechaza rutas absolutas/inválidas. Los directorios de modelos/factories usan las rutas resueltas de la aplicación. No crea el modelo ni la tabla, ni ofrece `--force`; reemplaza la definición vacía por los archivos completos siguientes.
+
+## Modelo y factory completos
+
+**Fixture de comprobación opcional.** La API anterior se aplica a tus modelos y factories existentes. Este módulo completo reproduce solo los datos sintéticos de referencia; su creación no es un requisito del ORM.
+### `app/models/factory_product.py`
+
+```python
+"""Define the product used by the factory guide."""
+
+from typing import ClassVar
+
+from orionis.orm import Boolean, Integer, Model, String
+
+CONNECTION = "orm_factory_demo"
+
+
+class FactoryProduct(Model):
+    """Represent a factory-generated product with normal assignment rules."""
+
+    table = "demo_factory_products"
+    connection = CONNECTION
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["name", "price", "active"]
+    casts: ClassVar[dict[str, str]] = {"active": "bool"}
+    id = Integer().primary().autoIncrement()
+    name = String(120).unique()
+    price = Integer()
+    active = Boolean()
+```
+
+### `database/factories/factory_product_factory.py`
+
+```python
+"""Generate mass-assignable product attributes through a typed factory."""
+
+from app.models.factory_product import FactoryProduct
+from orionis.orm.factories import Factory
+
+
+class FactoryProductFactory(Factory[FactoryProduct]):
+    """Define default product attributes without querying a database."""
+
+    model = FactoryProduct
+
+    def definition(self) -> dict[str, object]:
+        """Generate the product's normal constructor payload.
+
+        Returns
+        -------
+        dict[str, object]
+            Assignable attributes with an explicit price and active flag.
+        """
+        return {"name": self.fake.word(), "price": 10, "active": True}
+```
+
+### `app/services/orm_factory_demo.py`
+
+```python
+"""Create an isolated SQLite table for factory demonstrations."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from app.models.factory_product import CONNECTION, FactoryProduct
+from orionis.database.contracts import IConnectionManager
+from orionis.support.facades import Schema
+
+
+@asynccontextmanager
+async def factory_fixture(manager: IConnectionManager) -> AsyncIterator[None]:
+    """Keep an isolated product table alive for one owning task.
+
+    Parameters
+    ----------
+    manager : IConnectionManager
+        Booted application's database manager.
+
+    Yields
+    ------
+    None
+        Make the temporary product table available to the caller.
+    """
+    with TemporaryDirectory(prefix="orionis-factories-") as temporary:
+        if manager.hasConnection(CONNECTION):
+            message = "The demonstration connection name is already registered"
+            raise RuntimeError(
+                message,
+            )
+        manager.addConnection(
+            CONNECTION,
+            {
+                "driver": "sqlite",
+                "database": str(Path(temporary) / "products.sqlite"),
+            },
+        )
+        try:
+            schema = await Schema.connection(CONNECTION)
+            await schema.createFromModel(FactoryProduct)
+            yield
+        finally:
+            FactoryProduct.flushEvents()
+            await manager.disconnect(CONNECTION)
+```
+
+
+Este fixture de factories reserva su alias para una entrada por proceso de aplicación. `disconnect()` conserva el registro y una segunda entrada con el mismo manager se rechaza; ejecuta la siguiente demostración mediante otra invocación nativa del CLI. El fixture separado de relaciones sí admite métodos de prueba secuenciales de forma explícita.
+
+## Ejecuta construcción y persistencia
+
+**Fixture de comprobación opcional.** La API anterior se aplica a tus modelos y factories existentes. Este módulo completo reproduce solo los datos sintéticos de referencia; su creación no es un requisito del ORM.
+### `app/console/commands/orm_factories_command.py`
+
+```python
+"""Verify reproducible model construction and transactional persistence."""
+
+from contextlib import aclosing, closing
+
+from app.models.factory_product import CONNECTION, FactoryProduct
+from app.services.orm_factory_demo import factory_fixture
+from database.factories.factory_product_factory import FactoryProductFactory
+from orionis.console.base.command import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.orm.factories import FactoryPersistenceException, Sequence
+from orionis.support.facades import DB
+
+PERSISTED_COUNT = 4
+BATCH_SIZE = 3
+OVERRIDE_PRICE = 25
+
+
+class OrmFactoriesCommand(BaseCommand):
+    """Verify factory composition, iteration and veto behavior."""
+
+    signature = "docs:orm-factories"
+    description = "Verify model factories against isolated SQLite."
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Check unsaved models and persist an atomic product batch.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected by the application.
+
+        Returns
+        -------
+        int
+            Zero after every assertion succeeds.
+        """
+        async with factory_fixture(manager):
+            factory = FactoryProductFactory(locale="es_CO", seed=7)
+            products = (
+                factory.count(3)
+                .state({"price": 20})
+                .sequence(
+                    Sequence({"active": True}, {"active": False}),
+                )
+                .make(name="Preview", price=25)
+            )
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert [product.active for product in products] == [True, False, True]  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert all(  # noqa: S101
+                product.price == OVERRIDE_PRICE and product.id is None
+                for product in products
+            )
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await FactoryProduct.count() == 0  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert len(FactoryProductFactory().count(0).make()) == 0  # noqa: S101
+            with closing(FactoryProductFactory(seed=7).count(100).iterMake()) as stream:
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert next(stream).id is None  # noqa: S101
+            async with DB.transaction(CONNECTION):
+                records = (
+                    await FactoryProductFactory(seed=7)
+                    .count(3)
+                    .sequence(
+                        Sequence(lambda index: {"name": f"Product {index}"}),
+                    )
+                    .create(active="1")
+                )
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert len(records) == BATCH_SIZE  # noqa: S101
+                assert all(record.active is True for record in records)  # noqa: S101
+            async with aclosing(
+                FactoryProductFactory().count(100).iterCreate(name="First"),
+            ) as stream:
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert (await anext(stream)).id is not None  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await FactoryProduct.count() == PERSISTED_COUNT  # noqa: S101
+            # Retain the model parameter required by the native event callback contract.
+            FactoryProduct.registerEvent("saving", lambda model: False)  # noqa: ARG005
+            unsaved = await FactoryProduct.create(
+                {"name": "Veto", "price": 10, "active": True},
+            )
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert unsaved.id is None  # noqa: S101
+            try:
+                await FactoryProductFactory().create(name="Veto")
+            except FactoryPersistenceException:
+                pass
+            else:
+                message = "A factory must report the save veto"
+                raise AssertionError(message)
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await FactoryProduct.count() == PERSISTED_COUNT  # noqa: S101
+            # Print only synthetic demonstration results through the CLI output stream.
+            print("factories: composition, casts, iteration and save veto verified")  # noqa: T201
+        return 0
+```
+
+```shell
+uv run orionis docs:orm-factories
+```
+
+```text
+factories: composition, casts, iteration and save veto verified
+```

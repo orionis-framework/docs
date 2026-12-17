@@ -5,9 +5,9 @@ editUrl: true
 lastUpdated: false
 ---
 
-A filter transforms the value to the left of `|`. Chain filters and pass arguments: `{{ names | sort | join(", ") }}`. Orionis includes Jinja's standard filters and adds `json` and `markdown`. The examples below cover every name registered by default, including aliases.
+A filter transforms the value to the left of `|`. Chain filters and pass arguments: `{{ names | sort | join(", ") }}`. In Orionis 1.16.0 with Jinja 3.1.6, the environment contains the 54 standard filters plus `json` and `markdown`. The examples below cover all 56 names registered by default, including aliases.
 
-Combine filters that produce iterators with `|list` when you need to display or reuse their contents. These examples are fragments of files inside `resources/views/`; they do not run as Python code.
+Combine filters that produce iterators with `|list` when you need to display or reuse their contents. Consuming an iterator exhausts it; materialize it before traversing it several times. These examples are fragments of files inside `resources/views/`; they do not run as Python code. Their comments describe visible text: the HTML source may contain entities because of autoescaping.
 
 ## Filters added by Orionis
 
@@ -93,7 +93,7 @@ Removes tags and normalizes whitespace when presenting an HTML summary. Do not u
 
 ### abs, int, float, and round
 
-`abs` returns the absolute value. `int` and `float` convert text and accept a default when conversion fails; `int` supports `base`. `round` accepts precision and the methods `common`, `ceil`, and `floor`; it returns a floating-point number, so chain `|int` if you need an integer.
+`abs` returns the absolute value. `int` and `float` convert text and accept a default when conversion fails; `int` supports `base`. `round` accepts precision and the methods `common`, `ceil`, and `floor`; it can preserve an integer or return a floating-point number depending on the input and method. Chain `|int` if you need an integer.
 
 ```html
 {{ -7 | abs }}                    {# 7 #}
@@ -269,7 +269,7 @@ JavaScript can read `JSON.parse(document.getElementById("page-data").textContent
 
 ## Add your own filters
 
-Register functions through `IViewEnvironment.addFilter()` in a provider's `boot()` method. See [Providers and extensions](/en/views/providers-and-extensions) for full registration and async filters; change the environment during startup, before requests are served.
+Register functions through `IViewEnvironment.addFilter()` in a provider's `boot()` method. See [Providers and extensions](/en/views/providers-and-extensions) for the complete registration example; change the environment during startup, before requests are served.
 
 ---
 

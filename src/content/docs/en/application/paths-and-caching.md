@@ -14,21 +14,125 @@ The application resolves directories and can persist bootstrap metadata in files
 Directory(app: IApplication) -> None
 ```
 
-`orionis.foundation.directory.Directory` implements `IDirectory` and captures a copy of a configured application's path map. Before configuration is created, `app.path()` raises `RuntimeError`; construct Directory after that stage. Its methods are synchronous and return `Path`. They do not create folders or read business files.
+`Directory` from `orionis.foundation.directory` implements `IDirectory` and copies a configured application's path map. Inject the concrete `Directory` as below, or construct `Directory(app)` when you already have a configured `IApplication`. An automatic `IDirectory` binding is not guaranteed. Before configuration is committed by creation or a compiled restore, `app.path()` raises `RuntimeError`.
 
-You can receive the concrete class through DI or construct `Directory(app)` when you already have an `IApplication`. There is no automatic `IDirectory` binding here that you should assume when requesting the contract.
+Its synchronous methods return `Path` without creating folders or reading files. Save this complete command in the application's configured command directory, normally `app/console/commands/application_paths_command.py`:
 
 ```python
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Compare configured directories through a native application command."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
 from orionis.foundation.directory import Directory
-from orionis.http import JSONResponse
 
 
-class LocationsController:
-    async def __call__(self, directory: Directory) -> JSONResponse:
-        return JSONResponse({"views": str(directory.resourcesViews())})
+class ApplicationPathsCommand(BaseCommand):
+    """Check named directories and independent routing copies."""
+
+    signature: str = "docs:application-paths"
+    description: str = "Check the current application's configured directories."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, directory: Directory) -> int:
+        """Resolve paths without creating or deleting application files.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected by Reactor.
+        directory : Directory
+            Concrete directory service constructed from that application's map.
+
+        Returns
+        -------
+        int
+            Zero after checking paths and routing-copy isolation.
+        """
+        assert directory.root() == app.basePath == app.path("root")
+        assert directory.storageAppPrivate() == app.path("storage_app_private")
+        expected = app.routingPaths()
+        routes = app.routingPaths()
+        routes.clear()
+        assert app.routingPaths() == expected
+        assert app.path("missing_docs_path") is None
+        self.writeLine(f"private_storage={directory.storageAppPrivate()}")
+        self.writeLine("paths: configured root and independent route copy verified")
+        return 0
 ```
 
-A route invoking this controller lets the container construct Directory with the same application. Use [Storage](/en/storage) for file operations instead of scattering physical paths throughout business code.
+Save `tests/application_docs/test_application_paths.py`:
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+"""Verify directory snapshots through the native application test runner."""
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.foundation.directory import Directory
+from orionis.test import TestCase
+
+
+class TestApplicationPaths(TestCase):
+    """Check the configured paths without assuming the working directory."""
+
+    async def testDirectoryMap(self, app: IApplication, directory: Directory) -> None:
+        """Compare accessors with the existing read-only path registry.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected into the selected test method.
+        directory : Directory
+            Concrete directory service populated from the application.
+
+        Returns
+        -------
+        None
+            Complete the documented assertions.
+        """
+        self.assertEqual(directory.root(), app.basePath)
+        self.assertEqual(directory.config(), app.path("config"))
+        self.assertEqual(directory.storageAppPrivate(), app.path("storage_app_private"))
+        self.assertIsNone(app.path("missing_docs_path"))
+        with self.assertRaises(TypeError):
+            app.path()["root"] = directory.storageAppPrivate()
+
+    async def testRoutingCopies(self, app: IApplication) -> None:
+        """Keep bootstrap route files unchanged when a returned copy is edited.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application retaining its registered routing contexts.
+
+        Returns
+        -------
+        None
+            Complete the documented assertions.
+        """
+        expected = app.routingPaths()
+        copy = app.routingPaths()
+        copy.clear()
+        self.assertEqual(app.routingPaths(), expected)
+        for context in ("api", "web", "console", "ai", "websocket"):
+            paths = app.routingPaths(context)
+            if paths is not None:
+                paths.clear()
+                self.assertEqual(app.routingPaths(context), expected[context])
+        self.assertIsNone(app.routingPaths("health"))
+```
+
+Run from the existing application root:
+
+```shell
+uv run --no-sync orionis docs:application-paths
+uv run --no-sync orionis tests --start-dir tests/application_docs/test_application_paths.py --no-panel
+```
+
+The command prints the configured private-storage path and confirms the checks; both tests pass. It uses the configured map, so an existing bootstrap override is respected. No route registration or application construction is needed. Use [Storage](/en/storage) for business-file operations.
 
 <a id="directory-methods"></a>
 ## Complete Directory reference
@@ -86,16 +190,31 @@ Every method below has signature `name() -> Path`, with no additional arguments.
 
 `root()` always returns `basePath`. The corresponding `IDirectory` methods express the same contract. `app.path()` exposes the complete frozen registry; `app.path("key")` returns the path, or `None` when absent.
 
-Configure changes through `withConfigPaths()` before creating the application, using the keys in the table. A relative string uses the project root; a relative `Path` uses the working directory. Each key has an independent default: changing `app` does not automatically relocate `app_models`. Each call rebuilds the entire registry; see [Bootstrap options](/en/application/bootstrap#bootstrap-paths).
+Configure changes through `withConfigPaths()` before creating the application, using the keys in the table. A relative string uses the project root; a relative `Path` uses the working directory. Each key has an independent default: changing `app` does not automatically relocate `app_models`. Known values of other types raise `TypeError` without replacing the previous map; unknown keys are ignored. Each successful call rebuilds the entire registry; see [Bootstrap options](/en/application/bootstrap#bootstrap-paths).
 
 <a id="bootstrap-disk-cache"></a>
 ## What the cache stores
 
 ```python
-# bootstrap/app.py, before app.create().
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Configure compilation inside the existing bootstrap."""
+
+# Edit the existing compile() call in bootstrap/app.py, before app.create().
 app.compile(
     path="storage/framework/bootstrap",
-    invalidation_paths=["app", "bootstrap", "config", "routes", ".env"],
+    invalidation_paths=[
+        "app",
+        "bootstrap",
+        "config",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
+        "resources",
+        "routes",
+        ".env",
+    ],
 )
 ```
 
@@ -105,13 +224,13 @@ app.compile(
 |---|---|
 | `config` | Resolved configuration and metadata for directories, providers, routes, middleware, kernels, scheduler and handler. |
 | `commands` | Reactor command registry and arguments. |
-| `routes` | Compiled HTTP route registry. |
+| `routes` | Compiled HTTP, WebSocket and Hub route descriptors. |
 
 It does not store live service objects, open connections, event loops, asyncio locks, authenticated users or scoped instances. It is also separate from the business cache managed by the Cache facade.
 
-The file contains format, generation and source-hash metadata alongside serialized data. Writing uses a sibling temporary file and replaces the destination. That replacement prevents a partially written file, but is not a distributed lock coordinating every process regenerating content. [Environment: JSON persistence](/en/environment/compiled-configuration) details types, credentials, invalidation, corrupt files and why there is no `env.json`.
+The `config` snapshot can contain keys and credentials. Keep its directory private, trusted and outside version control; decoding typed references can import modules. The file contains format, generation and source-hash metadata alongside serialized data. Writing uses a sibling temporary file and replaces the destination. That replacement prevents a partially written file, but is not a distributed lock coordinating every process regenerating content. [Environment: JSON persistence](/en/environment/compiled-configuration) details types, credentials, invalidation, corrupt files and why there is no `env.json`.
 
-A `config` hit during `compile()` restores and freezes bootstrap before subsequent registrations. The `with...` methods reuse that snapshot. Lifespan callbacks are registered per process and are not saved in these files; providers register their services again in every container.
+`app.compiled` indicates that persistence is enabled, even on a miss; `app.compiledPath` identifies the actual directory. A `config` hit during `compile()` restores and freezes bootstrap before subsequent registrations. The `with...` methods reuse that snapshot. Lifespan callbacks are registered per process and are not saved in these files; providers register their services again in every container. Cold creation validates effective native configuration; a valid warm snapshot skips dataclass discovery and that native validation. Runtime `config()` edits are not persisted. Freezing turns lists and tuples into tuples; the runtime thaw turns both into lists, independently of the serializer's ability to preserve tuples.
 
 <a id="cache-deployment-scope"></a>
 ## Worker, server and Fargate task
@@ -144,15 +263,19 @@ flowchart TD
 <a id="cache-refresh"></a>
 ## Changes, invalidation and cleanup
 
-The hash considers monitored files' paths, mtime and size. Directories contribute `*.py` files; `.env` must be declared as a file and exist when `compile()` is called. Changes exclusively to system variables do not alter that fingerprint. Configuration in already running processes is not rebuilt.
+The hash uses sorted, deduplicated absolute file paths, nanosecond mtime and size. Each cache instance memoizes it for 0.5 seconds; edits preserving size and mtime can escape detection. The bootstrap always monitors `core_paths.py`, `core_config.py` and `core_providers.py`, checks the cache version and requires native configuration sections and providers. Directories contribute `*.py` files; `.env` must be declared as a file and exist when `compile()` is called. Changes exclusively to system variables do not alter that fingerprint. Configuration in already running processes is not rebuilt.
 
-To force reconstruction in the affected installation, run either alternative:
+Missing or structurally invalid decoded artifacts produce a cache miss; malformed JSON, unknown type tags or unavailable imported types can raise decoding/import errors. Remove an unusable artifact from the actual compiled directory before starting a new process. Use only trusted, deployment-owned files.
+
+To clear compiled metadata with the broader native cleanup command in the affected installation, run either alternative:
 
 ```shell
-orionis optimize:clear
-python -B reactor optimize:clear
+uv run --no-sync orionis optimize:clear
+uv run --no-sync python -B reactor optimize:clear
 ```
 
 The command removes compiled artifacts as well as bytecode and project build directories: see [its complete scope](/en/console/built-in-application#command-optimize-clear). A CLI on another filesystem does not clear a remote task's disk. Restart the workers that need to load changes; deleting a file does not remove already constructed singletons or rerun an existing application's configuration.
 
 `optimize` validates Python sources in memory; it does not warm every cache. To understand initial creation and startup with a valid snapshot, see [Lifecycle](/en/application/lifecycle).
+
+`orionis bootstrap:config [file]` restores missing configuration from release templates. Successful recovery invalidates compiled artifacts; the recovery context skips reading and writing the bootstrap snapshot. The optional file name omits `.py`. See [bootstrap commands](/en/console/built-in-application).

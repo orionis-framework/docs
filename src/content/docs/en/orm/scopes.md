@@ -5,43 +5,111 @@ editUrl: true
 lastUpdated: false
 ---
 
+After the [application setup](/en/orm#orm-demo), copy the complete `app/services/orm_query_demo.py` helper from [Querying models](/en/orm/querying#from-query-to-model). It defines `DemoRecord`, its SQL columns and four seed rows on a separate temporary SQLite connection. Every command below creates fresh data and disconnects during cleanup. No other chapter's command needs to run first. The helper also clears its demonstration-only event/scope registrations.
+
 Scopes combine reusable filters. Local scopes apply when called; global scopes are incorporated before executing every model query unless explicitly excluded. They are neither an authorization boundary nor an SQL security policy.
+
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
 
 ## Declaring and composing local scopes
 
+Create `app/console/commands/orm_scope_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run()` is needed.
+
 ```python
-from typing import TYPE_CHECKING, Self
-from orionis.orm import DateTime, Integer, Model, ModelQueryBuilder, String
+"""Exercise local and global query scopes against SQLite."""
+
+from app.services.orm_query_demo import DemoRecord, record_fixture
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.orm.contracts import IModelQueryBuilder
+from orionis.orm.exceptions import ScopeNotFoundException
+from orionis.support.facades import DB
 
 
-class Document(Model):
-    id = Integer().primary().autoIncrement()
-    title = String(180)
-    status = String(30)
-    tenant_id = Integer()
-    deleted_at = DateTime().nullable()
-    timestamps = False
-    soft_deletes = True
-    fillable = ["title", "status", "tenant_id"]
+def published_only(query: IModelQueryBuilder[DemoRecord]) -> None:
+    """Restrict a builder to published records.
 
-    if TYPE_CHECKING:
-        @classmethod
-        def forTenant(cls, tenant_id: int) -> ModelQueryBuilder[Self]: ...
+    Parameters
+    ----------
+    query : IModelQueryBuilder[DemoRecord]
+        Mutable builder to constrain.
 
-    @staticmethod
-    def scopePublished(query):
-        query.where("status", "published")
-
-    @classmethod
-    def scopeForTenant(cls, query, tenant_id: int):
-        query.where("tenant_id", tenant_id)
+    Returns
+    -------
+    None
+        Modify the supplied builder synchronously.
+    """
+    query.where("status", "published")
 
 
-async def published_for(tenant_id: int):
-    return await Document.forTenant(tenant_id).published().orderBy("id").get()
+class OrmScopeDemoCommand(BaseCommand):
+    """Run the query scope demonstration."""
+
+    signature: str = "orm:scope-demo"
+    description: str = "Demonstrate isolated local and global scopes"
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Compare local filters, global policies and explicit exemptions.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry injected by the application.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with record_fixture(manager):
+            local = await DemoRecord.query().scope("forTenant", 1).published().get()
+            self.writeLine(f"local={[item.id for item in local]}")
+            DemoRecord.addGlobalScope("published_only", published_only)
+            self.writeLine(f"global={await DemoRecord.count()}")
+            result_one_exemption = await DemoRecord.withoutGlobalScope(
+                "published_only",
+            ).count()
+            self.writeLine(
+                (f"one_exemption={result_one_exemption}"),
+            )
+            self.writeLine(
+                f"all_exemptions={await DemoRecord.withoutGlobalScopes().count()}",
+            )
+            result_raw = (
+                await DB.connection("orm_query_demo")
+                .table("orm_query_demo_records")
+                .count()
+            )
+            self.writeLine(
+                (f"raw={result_raw}"),
+            )
+            try:
+                DemoRecord.query().scope("missing")
+            except ScopeNotFoundException:
+                self.writeLine("missing_scope=ScopeNotFoundException")
+            DemoRecord.removeGlobalScope("published_only")
+            self.writeLine(f"removed={await DemoRecord.count()}")
+        return 0
 ```
 
-Built-in class-level query methods already have type declarations. For an application-defined scope, the optional `TYPE_CHECKING` block exposes its arguments and the model-specific builder result to an editor. At runtime Orionis resolves `Document.forTenant(tenant_id)` through `scopeForTenant`.
+```shell
+uv run orionis orm:scope-demo
+```
+
+Expected output (excluding CLI status lines):
+
+```text
+local=[2]
+global=2
+one_exemption=4
+all_exemptions=4
+raw=4
+missing_scope=ScopeNotFoundException
+removed=4
+```
+
+
+The helper declares synchronous `scopePublished` and `scopeForTenant` methods. `DemoRecord.query().scope("forTenant", 1).published()` is the executable, explicitly named form; `DemoRecord.forTenant(1).published()` is also supported at runtime. Optional editor-only declarations may describe dynamic shortcuts, but are not required to execute them.
 
 `scopePublished` becomes `published`; `scopeForTenant` becomes `forTenant`. The suffix must start uppercase. Declare scopes as `@staticmethod` or `@classmethod`; they receive the builder followed by custom arguments, mutate it and do not issue SQL. Their return values are not chained. Async functions are unsuitable because results are not awaited.
 
@@ -55,28 +123,24 @@ Conditions combine with existing clauses according to builder semantics, includi
 ### `addGlobalScope`
 
 ```text
-def addGlobalScope(cls, name: str, scope: Callable[[ModelQueryBuilder[Self]], None]) -> type[Self]
+def addGlobalScope(cls, name: str, scope: Callable[[ModelQueryBuilder[Any]], None]) -> type[Model]
 ```
 
 Registers/replaces a synchronous builder-mutating callback under `name`; returns the class. Affects subsequent execution for every consumer. Does not validate the callback upfront. Register once during bootstrap/provider, not per request.
 
-```python
-Document.addGlobalScope("published_only", lambda query: query.where("status", "published"))
-```
+Reference expressions: `DemoRecord.addGlobalScope("published_only", lambda query: query.where("status", "published"))`.
 
 <a id="model-removeglobalscope"></a>
 
 ### `removeGlobalScope`
 
 ```text
-def removeGlobalScope(cls, name: str) -> type[Self]
+def removeGlobalScope(cls, name: str) -> type[Model]
 ```
 
 Removes the named registration and returns the class; missing names are ignored. This is a global change, not a query-local exemption. It does not remove conditions already folded into an executed builder.
 
-```python
-Document.removeGlobalScope("published_only")
-```
+Reference expressions: `DemoRecord.removeGlobalScope("published_only")`.
 
 <a id="modelquerybuilder-withoutglobalscope"></a>
 
@@ -88,10 +152,6 @@ def withoutGlobalScope(self, name: str) -> Self
 
 Marks one name to omit for this builder. Returns the same builder; unknown names are harmless. Configure before executing because already incorporated filters are not removed.
 
-```python
-async def all_statuses():
-    return await Document.withoutGlobalScope("published_only").get()
-```
 
 <a id="modelquerybuilder-withoutglobalscopes"></a>
 
@@ -103,10 +163,7 @@ def withoutGlobalScopes(self, *names: str) -> Self
 
 With names omits those registrations; without arguments omits scopes registered at that moment. Returns the same builder. Does not automatically remove the separate soft deletion filter.
 
-```python
-query = Document.withoutGlobalScopes("published_only")
-admin_query = Document.withoutGlobalScopes()
-```
+Reference expressions: `query = DemoRecord.withoutGlobalScopes("published_only")`; `admin_query = DemoRecord.withoutGlobalScopes()`.
 
 <a id="modelquerybuilder-scope"></a>
 
@@ -118,10 +175,6 @@ def scope(self, name: str, *args: Any, **kwargs: Any) -> Self
 
 Runs the named local scope with positional/keyword arguments; returns the same builder and ignores the scope return value. Missing names raise `ScopeNotFoundException`. Scopes must be synchronous; async methods are not awaited. Use this form for names colliding with builder APIs.
 
-```python
-async def tenant_documents(tenant_id: int):
-    return await Document.query().scope("forTenant", tenant_id).published().get()
-```
 
 ## Application timing and boundaries
 

@@ -16,9 +16,7 @@ lastUpdated: false
 | `handleFailure(exception, context)` | `FailureHandling \| None` | Recibir la excepción original y seleccionar efectos diferidos una vez por incidente. |
 | `handleResult(value, context)` | `FailureHandling \| None` | Recibir un resultado declarado fallido sin fabricar una excepción. |
 
-Llamar a `handleCLI(exception, console)` o `handleHTTP(exception, request)` con `await` sobre una instancia de `BaseExceptionHandler` emite `DeprecationWarning` en 1.10.3. Al extender el handler, usa `handleFailure` para elegir la presentación en cualquiera de los dos transportes.
-
-Por compatibilidad, `await handler.report(exception, log)` también emite `DeprecationWarning`. Escribe de inmediato mediante el `ILogger` recibido y devuelve un `Throwable`, o `None` si la excepción se ignora. En un handler nuevo, devuelve un plan `FailureHandling` desde `handleFailure` para que el runtime ejecute el logging.
+Llamar a `handleCLI(exception, console)` o `handleHTTP(exception, request)` con `await` sobre una instancia de `BaseExceptionHandler` emite `DeprecationWarning` en la versión actual. Al extender el handler, usa `handleFailure` para elegir la presentación en cualquiera de los dos transportes.
 
 `BaseExceptionHandler` implementa ambos. Su `handleFailure` retorna un plan que conserva logging y presentación HTTP/CLI predeterminados; su `handleResult` retorna `None`. El helper `toThrowable(exception)` convierte argumentos a texto y conserva el traceback nativo. `isExceptionIgnored(exception)` comprueba la clase exacta en `dont_catch` y rechaza valores que no sean excepciones con `TypeError`.
 
@@ -40,7 +38,7 @@ El handler selecciona callbacks y retorna el plan. Las protecciones de reporte d
 
 `FailureContext`, `FailureReceipt` y `Throwable` se exportan desde `orionis.failure.entities`.
 
-- `FailureContext` es inmutable y contiene `flow`, `phase`, `operation`, el `correlation_id` opcional de la operación, el `event_id` del incidente y su `parent_event_id` opcional, `expected`, `reporting_allowed` y metadatos escalares acotados. No retiene objetos de transporte. El runtime deshabilita `reporting_allowed` cuando comienzan a cerrarse los recursos de reporte.
+- `FailureContext` es inmutable y contiene flujo, fase, operación, identificadores de correlación e incidente, `expected`, `reporting_allowed` y metadatos escalares acotados. No retiene objetos de transporte. El runtime deshabilita `reporting_allowed` cuando comienzan a cerrarse los recursos de reporte.
 - `FailureReceipt` contiene `event_id`, `delivered`, `reported`, `duplicate` y `degraded`. Entrega no implica logging: los fallos esperados, ignorados o de recepción sin efectos pueden entregarse sin un registro ERROR.
 - `Throwable` es una dataclass congelada, keyword-only y slotted, con `classtype`, `message`, `args` y `traceback` nativo opcional. Conserva los valores recibidos sin convertir los elementos de la tupla. `BaseExceptionHandler.toThrowable()` establece `message=str(exception)` y convierte cada argumento a texto. La entidad no se serializa ni formatea por sí sola.
 
@@ -68,7 +66,23 @@ No hay archivo de configuración dedicado. Registra la clase del handler mediant
 | `False` | Estado 500 saneado con `Internal Server Error`. |
 | `True` | Respuesta detallada con path y método del request. |
 
-Las excepciones conocidas se mapean a 401 autenticación, 403 autorización, 404 ruta no encontrada, 405 método no permitido, 413 payload demasiado grande, 415 media type no soportado y 419 discrepancia CSRF. El mapeo HTTP recorre el MRO e incluye subclases. La negociación de contenido usa `request.wantsJson()`.
+El mapeo HTTP recorre el MRO e incluye subclases. Estos son los mensajes públicos del framework, independientes del texto interno de la excepción:
+
+| Excepción | Estado | Mensaje público |
+| --- | --- | --- |
+| `JwtRequestException` | 400 | `Invalid bearer request` |
+| `JwtRefreshException` | 400 | `Invalid refresh token` |
+| `JwtAuthenticationException` / `AuthenticationException` | 401 | `Unauthenticated` |
+| `AuthorizationException` | 403 | `This action is unauthorized` |
+| `RouteNotFound` | 404 | `Route not found` |
+| `MethodNotAllowed` | 405 | `Method not allowed` |
+| `PayloadTooLargeException` | 413 | `Payload too large` |
+| `UnsupportedMediaTypeException` | 415 | `Unsupported media type` |
+| `CSRFTokenMismatchException` | 419 | `CSRF token mismatch` |
+| `JwtStorageException` | 503 | `Authentication service temporarily unavailable` |
+
+La negociación ordinaria usa `request.wantsJson()`. Los errores JWT conocidos y los errores mapeados bajo el guard `jwt` fuerzan JSON y `Cache-Control: no-store, private`. `JwtRequestException` añade `WWW-Authenticate: Bearer error="invalid_request"`; `JwtAuthenticationException`, `Bearer error="invalid_token"`. Una `AuthenticationException` ordinaria añade `Bearer` cuando el guard actual es `token` o `jwt`. El handler conserva las respuestas específicas y no debe exponer claves, tokens ni detalles internos.
+
 
 `dont_catch` es un `frozenset` de clases exactas definido en la clase. La coincidencia suprime logging y presentación predeterminados. Las subclases no se ignoran implícitamente. `context.expected=True` suprime logging ERROR predeterminado y conserva presentación. `context.reporting_allowed=False` suprime el uso predeterminado del logger durante el cierre final; los callbacks personalizados de logging deben respetarlo.
 
@@ -115,3 +129,20 @@ Orionis requiere Python 3.14+ y usa sus servicios HTTP, auth, logging, console y
 | `enums/kernel_type.py` | Marcadores de scope `CONSOLE` y `HTTP`. |
 | `contracts/` | Interfaces de Catch y del handler con dos hooks. |
 | `provider.py` | Binding singleton y fijación de fachada. |
+
+## Helpers y recibos de observación
+
+| API | Comportamiento |
+| --- | --- |
+| `with operation(app, flow="runtime", operation=None, correlation_id=None, isolated=False)` | Abre o comparte contexto; no captura. `isolated=True` separa el ledger del intento. |
+| `await capture(error, expected=False, phase="execution", ...)` | Entrega la excepción original y devuelve `FailureReceipt` o `None`. Admite `parent_event_id` para una causa observada al transferir limpieza entre tareas. |
+| `await capture_result(value, expected=True, phase="result", ...)` | Declara fallido un valor sin traceback artificial; no lo sustituye. Cada llamada puede producir otra observación. |
+| `capture_nowait(error, expected=False, phase="execution", ...)` | Programa observación desde un callback; devuelve future de asyncio, future thread-safe o `None`. |
+
+Los tres helpers aceptan `app=`, `runtime=`, `flow`, `operation`, `correlation_id` y `metadata`; un runtime explícito tiene prioridad. Los valores predeterminados de flujo, nombre y correlación pueden heredarse de la operación compatible. `capture_result` no admite `parent_event_id`. Usa [la introducción](/es/exceptions#observar-un-fallo-en-tu-aplicación) y [el callback](/es/exceptions/contexts-and-transports#observación-explícita-en-headless) como módulos ejecutables en la aplicación actual.
+
+La deduplicación está ligada al objeto excepción y al ledger vivo, no a su mensaje. Operaciones independientes o intentos con `isolated=True` pueden volver a observar la misma instancia. Un recibo `duplicate=True` puede referirse a una entrega aún en progreso; espera la captura propietaria si necesitas su estado final. `delivered=True` no implica `reported=True`, y `degraded=True` identifica degradación o fallback. No guardes el recibo como reemplazo de una respuesta o decisión de reintento.
+
+`FailureContext` conserva hasta 32 entradas de metadatos, con claves string de hasta 128 caracteres y valores string truncados a 1024. Admite `str`, `int`, `float`, `bool` y `None`; descarta objetos vivos. Las claves que contienen `password`, `secret`, `token`, `authorization` o `cookie` se redactan sin distinguir mayúsculas. Ese filtro no detecta secretos incrustados en otros valores: envía únicamente identificadores y datos diagnósticos seguros. Incluye `parent_event_id` para relacionar un incidente causal sin cambiar la cadena Python de excepciones.
+
+El timeout cooperativo predeterminado es de 5 segundos por acción protegida (hook, logging o presentación). No interrumpe código síncrono que bloquea el loop. El runtime no convierte cancelación o señales de proceso en errores HTTP normales.

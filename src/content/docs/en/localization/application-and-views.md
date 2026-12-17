@@ -11,17 +11,6 @@ The `Lang` facade, the `ITranslator` contract, and view helpers use the same tra
 
 Create these two UTF-8 JSON files. If they already exist, merge the keys without removing existing ones. Their location starts at `app.language_path`; these examples use its default, `resources/lang/`.
 
-If you started with the Blank skeleton, its `resources/lang/en.json` and `es.json` files may be empty. An empty file is invalid JSON and causes `TranslationSyntaxException` on the first lookup. Run this once from the project root (or enter `{}` in each empty file). Existing translations are preserved.
-
-```python
-from pathlib import Path
-
-for name in ("en", "es"):
-    path = Path("resources/lang") / f"{name}.json"
-    if path.is_file() and path.stat().st_size == 0:
-        path.write_text("{}\n", encoding="utf-8")
-```
-
 `resources/lang/en/dashboard.json`:
 
 ```json
@@ -54,6 +43,8 @@ from orionis.support.facades import Lang
 
 After application boot, `Lang.get()` returns a string and `Lang.choice()` selects a pluralized message. Both calls are synchronous: do not use `await`, even in an asynchronous controller. The facade requires the localization provider to have booted; importing `Lang` in a standalone script does not configure an application.
 
+When you need the instance, `await Lang.resolve()` returns the same translator that the container resolves as `ITranslator`. That `await` resolves the service; it does not translate a message.
+
 Create `app/http/controllers/localized_greeting_controller.py`:
 
 ```python
@@ -63,7 +54,22 @@ from orionis.support.facades import Lang
 
 
 class LocalizedGreetingController(BaseController):
+    """Return localized greeting data through the language facade."""
+
     async def __call__(self, language: str) -> JSONResponse:
+        """
+        Translate the greeting for an application-supported language.
+
+        Parameters
+        ----------
+        language : str
+            Language supplied by the route.
+
+        Returns
+        -------
+        JSONResponse
+            Localized greeting or an unsupported-language response.
+        """
         if language not in ("en", "es"):
             return response.json({"error": "Unsupported language"}, status_code=404)
 
@@ -95,10 +101,38 @@ from orionis.support.facades import View
 
 
 class LocalizedReportController(BaseController):
+    """Render reports with constructor and action dependencies."""
+
     def __init__(self, translator: ITranslator) -> None:
-        self.translator = translator
+        """
+        Retain the application's shared translator.
+
+        Parameters
+        ----------
+        translator : ITranslator
+            Translator resolved by the application container.
+
+        Returns
+        -------
+        None
+            Store the translation dependency.
+        """
+        self.translator: ITranslator = translator
 
     async def show(self, language: str) -> Response:
+        """
+        Render the report page in a supported language.
+
+        Parameters
+        ----------
+        language : str
+            Language supplied by the route.
+
+        Returns
+        -------
+        Response
+            Localized HTML or an unsupported-language response.
+        """
         if language not in ("en", "es"):
             return response.text("Unsupported language", status_code=404)
 
@@ -118,6 +152,21 @@ class LocalizedReportController(BaseController):
         language: str,
         translator: ITranslator,
     ) -> JSONResponse:
+        """
+        Translate report data using an action-injected translator.
+
+        Parameters
+        ----------
+        language : str
+            Language supplied by the route.
+        translator : ITranslator
+            Shared translator resolved for this action.
+
+        Returns
+        -------
+        JSONResponse
+            Localized summary or an unsupported-language response.
+        """
         if language not in ("en", "es"):
             return response.json({"error": "Unsupported language"}, status_code=404)
 
@@ -163,6 +212,12 @@ Route.get(
 The file must be registered as `web` in your project’s routing configuration. The `localized.reports` name builds the language selector links. These endpoints do not change the shared locale: the route parameter only reaches the action.
 
 You can check `/greeting/en`, `/greeting/es`, `/reports/en`, `/reports/es`, and `/report-summary/es`. With this supported-language list, `/reports/fr` returns 404. To expose the JSON endpoint as an API, register its definition in your API routes file and use the prefix configured there; the translator type does not depend on the route context.
+
+Use the application's existing HTTP origin to invoke these actions after its usual reload. The route inventory query below is optional; no additional server process is required.
+
+```shell
+uv run orionis route:list
+```
 
 ## Translate from views
 
@@ -235,6 +290,26 @@ In these examples, the action validates `language`, passes it as `locale=` to ea
 
 Neither a route parameter’s name nor a client header selects the language of this code on its own. An explicit locale also does not change the configured fallback or create an automatic fallback chain between regional languages.
 
+### Dates, language, and timezone
+
+A catalog language, the locale used for month names, and a timezone are separate choices. `app.locale` initializes both the translator and the date locale during startup, so Pendulum must support it too. A custom regional catalog can be selected through `locale=` without making it the application's global default.
+
+`Lang.setLocale()` does not update application configuration or the `DateTime` locale. `DateTime.formatLocal()` uses the application's configured timezone and date locale. To format an instant for a user, explicitly select a timezone and a supported date locale:
+
+```python
+from orionis.support.facades import DateTime
+
+
+instant = "2026-01-02T02:00:00+00:00"
+local = DateTime.parse(instant, tz="America/Bogota")
+pattern = "D MMMM YYYY HH:mm"
+
+assert local.format(pattern, locale="es") == "1 enero 2026 21:00"
+assert local.format(pattern, locale="en") == "1 January 2026 21:00"
+```
+
+The input offset identifies an instant. Converting it to Bogotá changes its date to the previous day here. A date without an offset represents wall-clock time in the selected timezone. Passing `locale=` to `.format()` changes neither the translator nor shared defaults. The `now()` and `today()` globals use the application's timezone, not `page_language`. See the [date and time API](/en/utilities/extensions/runtime-utilities#date-and-time-api) for other `DateTime` operations.
+
 ## Services and other entry points
 
 Translation is not limited to HTTP. A service resolved by the application can receive `ITranslator` through its constructor or a method. The facade is also available within a booted application, even when the operation does not produce an HTTP response.
@@ -242,21 +317,53 @@ Translation is not limited to HTTP. A service resolved by the application can re
 This example obtains a translated notification subject from an application task. Save it as `app/services/report_notification.py`:
 
 ```python
-from orionis import Application
+from orionis.foundation.contracts.application import IApplication
 from orionis.localization.contracts.translator import ITranslator
 
 
 class ReportNotification:
+    """Build translated notification subjects without an HTTP request."""
+
     def subject(
         self,
         translator: ITranslator,
         language: str,
         count: int,
     ) -> str:
+        """
+        Translate the report quantity for the selected language.
+
+        Parameters
+        ----------
+        translator : ITranslator
+            Shared translator resolved by the container.
+        language : str
+            Application-supported language selected by the caller.
+        count : int
+            Report quantity to pluralize.
+
+        Returns
+        -------
+        str
+            Translated notification subject.
+        """
         return translator.choice("dashboard.reports", count, locale=language)
 
 
-async def build_notification_subject(app: Application) -> str:
+async def build_notification_subject(app: IApplication) -> str:
+    """
+    Invoke the notification service through a booted application.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application whose providers have completed startup.
+
+    Returns
+    -------
+    str
+        Spanish report subject returned by the injected service.
+    """
     notification = await app.make(ReportNotification)
     return await app.call(
         notification,
@@ -270,9 +377,51 @@ async def build_notification_subject(app: Application) -> str:
 
 You can reuse the service in commands, tasks, or MCP components running through the application. Each entry point keeps its own execution and response APIs; you do not need to simulate an HTTP request to translate a message. When constructing the service manually, provide its dependencies or invoke it through the container as shown.
 
+The controller or service above is sufficient for application usage. The complete command below is an optional CLI integration/check: add it only if that entry point is useful and the target file is free, or call the service from a command you already have. Its native dispatcher supplies the existing application and container.
+
+```python
+"""Print a translated subject using the application's existing services."""
+
+from app.services.report_notification import build_notification_subject
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+
+
+class TranslateSubjectCommand(BaseCommand):
+    """Invoke the notification service through the current application."""
+
+    signature: str = "docs:translate-subject"
+    description: str = "Print a translated report subject."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Use the booted application's container to build the subject.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application started by the native console dispatcher.
+
+        Returns
+        -------
+        int
+            Zero after printing the translated subject.
+        """
+        self.writeLine(await build_notification_subject(app))
+        return 0
+```
+
+```shell
+uv run orionis docs:translate-subject
+```
+
+The command prints `3 informes` using the catalogs declared earlier. The HTTP server and CLI have independent processes, but load the same project configuration. The dispatcher owns provider startup and shutdown; a command or controller must not call `app.boot()`, `app.aclose()` or `asyncio.run()`.
+
 ## Configuration scope
 
 The facade, controllers, and views share configuration, the missing-key handler, and the translation cache within the same process. Choosing another access style does not isolate that state. Calls may read files on first access to a locale because the repository loads messages lazily.
+
+Changing `app.config(...)` after constructing the translator does not rebuild its locale, fallback or catalog path. Catalog reload invalidates maps without rebuilding that service. Adopt deliberate configuration changes through the existing application's restart/deployment procedure; lookups and examples that use its current settings need no restart. Invalidation is not automatically distributed across workers.
 
 To configure the initial locale and message location, continue with [Messages and locales](/en/localization/messages-and-locales).
 

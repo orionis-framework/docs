@@ -5,19 +5,177 @@ editUrl: true
 lastUpdated: false
 ---
 
-<a id="relation-python-protocol"></a>
+Aplica estas operaciones a las relaciones ya declaradas en los modelos de la aplicación. Solo para el comando opcional siguiente, el [helper completo de relaciones](/es/orm/relationships#modelos-completos-de-ejemplo) aporta `Team`, `Profile`, `Player`, `Tag`, sus tablas temporales y pivote. Es un fixture autocontenido: no necesita un `User`, datos existentes, migraciones de la introducción ni preparar otro tutorial.
+### `app/console/commands/orm_relation_operations_command.py`
 
-Los ejemplos usan los modelos y tablas de [definir relaciones](/es/orm/relationships). `team`, `player` y `tag` representan instancias persistidas; importa sus clases desde los módulos de tu aplicación. Cada invocación del método de relación crea un builder nuevo.
+```python
+"""Verify relationship reads, child writes and pivot membership."""
+
+from app.services.orm_relationship_demo import (
+    CONNECTION,
+    Player,
+    Tag,
+    Team,
+    relation_fixture,
+)
+from orionis.console.base.command import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.support.facades import DB
+
+TAG_COUNT_AFTER_SYNC = 2
+ALL_TAGS_COUNT = 3
+
+
+class OrmRelationOperationsCommand(BaseCommand):
+    """Exercise relationship writes with explicit transaction ownership."""
+
+    signature = "docs:orm-relation-operations"
+    description = "Verify child writes and pivot operations."
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Verify link changes and scoped related-row updates.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected by the application.
+
+        Returns
+        -------
+        int
+            Zero after every assertion succeeds.
+        """
+        async with relation_fixture(manager):
+            async with DB.transaction(CONNECTION):
+                team = await Team.create({"name": "Orion"})
+                other = await Team.create({"name": "Other"})
+                player = (
+                    await team.players()
+                    .where("name", "Ignored")
+                    .create(
+                        {
+                            "name": "Ada",
+                            "team_id": other.id,
+                        },
+                    )
+                )
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert player.team_id == team.id  # noqa: S101
+                assert player.name == "Ada"  # noqa: S101
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert (  # noqa: S101
+                    await team.players()
+                    .where("id", player.id)
+                    .update(
+                        {
+                            "name": "Ada Lovelace",
+                        },
+                    )
+                    == 1
+                )
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert (await Player.findOrFail(player.id)).name == "Ada Lovelace"  # noqa: S101
+                python = await Tag.create({"name": "Python"})
+                async_tag = await Tag.create({"name": "Async"})
+                sqlite = await Tag.create({"name": "SQLite"})
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert await team.tags().attach(python, {"featured": 1}) == 1  # noqa: S101
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert await team.tags().attach({async_tag.id: {"featured": 0}}) == 1  # noqa: S101
+                selected = await team.tags().wherePivot("featured", 1).get()
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert [tag.name for tag in selected] == ["Python"]  # noqa: S101
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert (  # noqa: S101
+                    await DB.connection(CONNECTION)
+                    .table("demo_tag_team")
+                    .where(
+                        "team_id",
+                        team.id,
+                    )
+                    .where("tag_id", async_tag.id)
+                    .update({"featured": 1})
+                    == 1
+                )
+                changes = await team.tags().sync([async_tag.id, sqlite.id])
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert changes == {"attached": [sqlite.id], "detached": [python.id]}  # noqa: S101
+                pivot = (
+                    await DB.connection(CONNECTION)
+                    .table("demo_tag_team")
+                    .where(
+                        "team_id",
+                        team.id,
+                    )
+                    .where("tag_id", sqlite.id)
+                    .first()
+                )
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert pivot["featured"] == 0  # noqa: S101
+                changes = await team.tags().toggle([async_tag.id, python.id])
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert changes == {"attached": [python.id], "detached": [async_tag.id]}  # noqa: S101
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert (  # noqa: S101
+                    await team.tags().wherePivot("featured", 99).detach()
+                    == TAG_COUNT_AFTER_SYNC
+                )
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert await team.tags().count() == 0  # noqa: S101
+                # Assert verification outcomes; these checks do not enforce runtime
+                # authorization.
+                assert await Tag.count() == ALL_TAGS_COUNT  # noqa: S101
+            # Print only synthetic demonstration results through the CLI output stream.
+            print(  # noqa: T201
+                (
+                    "relationship operations: child writes, pivot changes and "
+                    "defaults verified"
+                ),
+            )
+        return 0
+```
+
+```shell
+uv run orionis docs:orm-relation-operations
+```
+
+```text
+relationship operations: child writes, pivot changes and defaults verified
+```
+Aplica esta API al modelo que tu aplicación ya declara, desde sus [servicios y controladores actuales](/es/orm#consultar-el-modelo-existente-desde-un-servicio). Conserva su conexión, tabla, permisos y filtros de tenant. Los nombres `DemoRecord`, `DemoArticle` y los modelos de relaciones representan fixtures de referencia, no modelos que debas crear para usar la API. Solo para reproducir exactamente las comprobaciones opcionales, copia sus helpers completos y utiliza sus alias reservados; eso no exige el proveedor ni la migración SQLite de la introducción.
+
+## Filtros, payloads y límites transaccionales
+
+La creación del hijo pasa deliberadamente otro `team_id` y un filtro de lectura que no coincide. `hasOne`/`hasMany.create()` sustituyen la FK del payload por la clave del padre; los demás filtros de consulta **no** se incorporan al payload. La FK debe ser fillable. Un veto puede devolver un hijo sin guardar, igual que `Model.create`; verifica la persistencia explícitamente cuando los listeners puedan vetar.
+
+En escrituras relacionadas, la pertenencia al padre y los predicados `where(...)` se combinan con AND: la actualización cambia únicamente a Ada dentro de este equipo. `insert()` inserta directamente en la tabla relacionada: no suministra la FK, no ejecuta asignación/eventos del modelo ni agrega vínculos. `delete()`/`forceDelete()` afectan modelos relacionados; `detach()` afecta únicamente vínculos. En `belongsTo`, `delete()` elimina al propietario; no desvincula el modelo actual.
+
+`wherePivot` filtra lecturas de pertenencia y, por tanto, las filas relacionadas consideradas por `update`/`delete`/`forceDelete`. **No** restringe `attach`, `detach`, `sync` ni `toggle`; la última aserción elimina ambos vínculos pese a `featured = 99`. Actualiza el pivot con **ambas** claves como muestra el ejemplo; omitir la clave del padre puede modificar vínculos de otro equipo. Los scopes del modelo no protegen escrituras directas con `DB.table`.
+
+`attach` acepta ID, modelo, iterable o diccionario de IDs/modelos a atributos por vínculo. Los atributos compartidos solo se aplican en la forma sin diccionario. Las dos claves del vínculo prevalecen sobre extras conflictivos. No valida IDs anticipadamente ni ignora duplicados; los errores reales FK/UNIQUE se propagan. `sync` y `toggle` reciben iterables de IDs/modelos, no actualizaciones de atributos por vínculo. `sync` conserva atributos de vínculos retenidos; los nuevos usan defaults SQL o fallan si faltan columnas obligatorias sin default. `sync([])` elimina todos los vínculos del padre; `detach([])` no elimina ninguno y `detach(None)` elimina todos.
+
+No existen `updateExistingPivot`, `withPivot`, `associate`, `saveMany` ni `createMany`. Lee campos extra del pivot con una consulta `DB` filtrada; `Tag` no recibe automáticamente un objeto `pivot`.
+
+Todas las operaciones de varios pasos se ejecutan dentro de `DB.transaction(CONNECTION)`. La relación y la transacción deben compartir conexión y tarea. `sync`/`toggle` no abren transacciones, bloqueos ni coordinación entre solicitudes: usa restricciones SQL y una estrategia de concurrencia del motor cuando varios escritores cambien los mismos vínculos. No traslades operaciones transaccionales a `asyncio.gather`. Que un método termine correctamente no confirma una transacción exterior.
+
+## Contexto de la referencia
+
+Las firmas siguientes describen el protocolo público; son declaraciones de referencia, no archivos adicionales para copiar. El comando ejecutable anterior demuestra el flujo de aplicación.
 
 ## Consultas y escrituras sobre relacionados
 
-```python
-async def roster(team_id: int):
-    team = await Team.findOrFail(team_id)
-    players = await team.players().where("name", "like", "A%").orderBy("id").get()
-    count = await team.players().count()
-    return {"team": team.toDict(), "players": players.serialize(), "count": count}
-```
 
 Las relaciones heredan [la API fluida del builder](/es/orm/querying): filtros, proyecciones, orden, agregados y paginación. `get()` devuelve colección incluso en `hasOne`; usa `getResults()`/`await relation` para su cardinalidad natural. `await team.players()` equivale a `getResults()` y ejecuta una consulta, no lee automáticamente el caché de eager loading.
 
@@ -38,10 +196,6 @@ async def create(self, attributes: dict[str, Any]) -> TRelated
 
 En `hasOne`/`hasMany`, copia atributos, establece la clave foránea del padre, construye y guarda el modelo relacionado en la conexión seleccionada por la relación. La clave foránea debe ser fillable. Devuelve el modelo aunque un evento vete el guardado. Guarda antes el padre; los filtros de lectura adicionales no se copian al payload.
 
-```python
-async def recruit(team: Team):
-    return await team.players().create({"name": "Ada"})
-```
 
 ## Resultados cargados
 
@@ -51,16 +205,11 @@ async def recruit(team: Team):
 ### `setRelation`
 
 ```text
-def setRelation(self, name: str, value: Any) -> Self
+def setRelation(self, name: str, value: Any) -> Model
 ```
 
 Guarda un resultado resuelto bajo `name` y devuelve el mismo modelo. No consulta ni valida el tipo de `value`. Sustituye el valor anterior, incluso por `None`.
 
-```python
-from orionis.orm import Collection
-
-team.setRelation("players", Collection())
-```
 
 <a id="relationsmixin-getrelation"></a>
 
@@ -72,9 +221,6 @@ def getRelation(self, name: str, default: Any=None) -> Any
 
 Lee el resultado cargado sin SQL; si falta devuelve `default=None`. Un `None` cargado es distinto de no cargado: compruébalo con `relationLoaded`.
 
-```python
-players = team.getRelation("players")
-```
 
 <a id="relationsmixin-relationloaded"></a>
 
@@ -86,18 +232,9 @@ def relationLoaded(self, name: str) -> bool
 
 Comprueba presencia en el almacén local, aunque el valor sea `None` o una colección vacía. Otra consulta/escritura no invalida automáticamente este caché.
 
-```python
-if team.relationLoaded("players"):
-    cached_players = team.getRelation("players")
-```
 
-Una relación cargada no forma parte automáticamente de `model.toDict()`. Construye una respuesta explícita:
+Una relación cargada no forma parte automáticamente de `model.toDict()`. Construye una respuesta explícita con `getRelation`, como demuestra el [comando de carga anticipada](/es/orm/eager-loading).
 
-```python
-async def team_details(team_id: int):
-    team = await Team.withRelations("players").findOrFail(team_id)
-    return {**team.toDict(), "players": team.getRelation("players").serialize()}
-```
 
 ## Operaciones de muchos a muchos
 
@@ -109,15 +246,11 @@ El padre y los relacionados deben existir antes de vincularlos. Los errores SQL,
 ### `getResults`
 
 ```text
-async def getResults(self) -> Collection[TRelated]
+async def getResults(self) -> Collection
 ```
 
 Equivale a `get`: devuelve `Collection` de modelos relacionados. Para un padre sin clave o sin vínculos devuelve colección vacía.
 
-```python
-async def related_tags(team: Team):
-    return await team.tags().getResults()
-```
 
 <a id="belongstomanyrelation-clone"></a>
 
@@ -129,25 +262,17 @@ def clone(self) -> Self
 
 Devuelve copia independiente del plan y lista de filtros pivot; usa un lock de preparación propio. No clona el padre ni los modelos relacionados.
 
-```python
-relation = team.tags().wherePivot("featured", 1)
-copy = relation.clone()
-```
 
 <a id="belongstomanyrelation-get"></a>
 
 ### `get`
 
 ```text
-async def get(self) -> Collection[TRelated]
+async def get(self) -> Collection
 ```
 
 Resuelve pivot y ejecuta SELECT de modelos; devuelve `Collection`. La primera resolución pivot se reutiliza en ese builder, hasta cambiar filtros pivot o mutar vínculos mediante él. Usa una relación nueva para observar cambios externos.
 
-```python
-async def tags_ordered(team: Team):
-    return await team.tags().orderBy("name").get()
-```
 
 <a id="belongstomanyrelation-first"></a>
 
@@ -159,10 +284,6 @@ async def first(self) -> TRelated | None
 
 Resuelve pivot y devuelve el primer modelo o `None`. Añade orden explícito si necesitas un primer resultado determinista.
 
-```python
-async def first_tag(team: Team):
-    return await team.tags().orderBy("id").first()
-```
 
 <a id="belongstomanyrelation-update"></a>
 
@@ -174,10 +295,6 @@ async def update(self, values: dict[str, Any]) -> int
 
 Actualiza **registros relacionados**, no atributos pivot; devuelve recuento. Respeta filtros y pertenencia resuelta, sin eventos por instancia. Propaga `QueryException`.
 
-```python
-async def rename_tag(team: Team, tag_id: int) -> int:
-    return await team.tags().where("id", tag_id).update({"name": "Featured"})
-```
 
 <a id="belongstomanyrelation-delete"></a>
 
@@ -189,10 +306,6 @@ async def delete(self) -> int
 
 Elimina/borra lógicamente registros relacionados según su modelo, sin desvincular automáticamente pivot. Devuelve recuento. No equivale a `detach`; las FK SQL pueden rechazar la eliminación o ejecutar sus acciones declaradas.
 
-```python
-async def delete_tag_records(team: Team, tag_id: int) -> int:
-    return await team.tags().where("id", tag_id).delete()
-```
 
 <a id="belongstomanyrelation-forcedelete"></a>
 
@@ -204,10 +317,6 @@ async def forceDelete(self) -> int
 
 Elimina físicamente registros relacionados, incluyendo soft-deleted, según pertenencia pivot. Devuelve recuento, sin eventos de instancia. Las restricciones SQL siguen vigentes.
 
-```python
-async def permanently_delete_tag(team: Team, tag_id: int) -> int:
-    return await team.tags().where("id", tag_id).forceDelete()
-```
 
 <a id="belongstomanyrelation-exists"></a>
 
@@ -219,25 +328,17 @@ async def exists(self) -> bool
 
 Resuelve pivot y comprueba existencia de registros relacionados, devolviendo bool. No basta con que exista una fila pivot si el modelo relacionado no pasa sus scopes/soft deletes.
 
-```python
-async def has_tags(team: Team) -> bool:
-    return await team.tags().exists()
-```
 
 <a id="belongstomanyrelation-wherepivot"></a>
 
 ### `wherePivot`
 
 ```text
-def wherePivot(self, column: str, *args: Any) -> Self
+def wherePivot(self, column: str, *args: Any) -> BelongsToManyRelation[TRelated]
 ```
 
 Añade un filtro sobre columnas pivot: `(column, value)` o `(column, operator, value)`. Retorna la misma relación e invalida su resolución anterior. Afecta lecturas/pertenencia, **no limita** `attach`, `detach`, `sync` o `toggle`; esos métodos mutan por padre e ids.
 
-```python
-async def featured_tags(team: Team):
-    return await team.tags().wherePivot("featured", 1).get()
-```
 
 <a id="belongstomanyrelation-attach"></a>
 
@@ -249,10 +350,6 @@ async def attach(self, ids: Any, attributes: dict[str, Any] | None=None) -> int
 
 Inserta enlaces pivote y devuelve el conteo insertado. Acepta una identidad, modelo, iterables o mapa de identidad/modelo a atributos adicionales. `attributes` aporta extras comunes cuando la entrada no es mapa. Los extras no pueden sobrescribir las identidades del padre o relacionado elegidas por `attach()`. No crea modelos ni elimina enlaces duplicados; impón la unicidad en la base de datos.
 
-```python
-async def add_tag(team: Team, tag: Tag) -> int:
-    return await team.tags().attach(tag, attributes={"featured": 1})
-```
 
 <a id="belongstomanyrelation-detach"></a>
 
@@ -264,10 +361,6 @@ async def detach(self, ids: Any=None) -> int
 
 Elimina filas pivot para el padre y los ids indicados; `ids=None` elimina todos sus vínculos y lista vacía devuelve `0`. Acepta identidad/modelo/iterable. Devuelve recuento y conserva los modelos relacionados.
 
-```python
-async def unlink_tag(team: Team, tag_id: int) -> int:
-    return await team.tags().detach(tag_id)
-```
 
 <a id="belongstomanyrelation-sync"></a>
 
@@ -279,10 +372,6 @@ async def sync(self, ids: Iterable[Any]) -> dict[str, list[Any]]
 
 Deja exactamente los ids/modelos del iterable: lee vínculos actuales, elimina sobrantes e inserta faltantes. Devuelve `{"attached": [...], "detached": [...]}` con listas ordenadas por representación textual. No actualiza extras pivot ni abre transacción; lista vacía desvincula todo.
 
-```python
-async def replace_tags(team: Team, tag_ids: list[int]):
-    return await team.tags().sync(tag_ids)
-```
 
 <a id="belongstomanyrelation-toggle"></a>
 
@@ -294,10 +383,6 @@ async def toggle(self, ids: Iterable[Any]) -> dict[str, list[Any]]
 
 Invierte los vínculos de ids/modelos del iterable y devuelve `attached`/`detached`. Las listas conservan el orden de entrada; no deduplica repetidos. No abre transacción; evita ids duplicados y usa restricción única en pivot.
 
-```python
-async def toggle_tags(team: Team, tag_ids: list[int]):
-    return await team.tags().toggle(tag_ids)
-```
 
 ## Protocolo avanzado de relaciones
 
@@ -314,11 +399,6 @@ def __init__(self, parent: Model, related: type[TRelated]) -> None
 
 Constructor de infraestructura; utiliza normalmente `hasOne`/`hasMany`/`belongsTo`/`belongsToMany` para aplicar sus valores predeterminados. `parent` es instancia y `related` clase; las claves sin default en esta firma deben pasarse explícitamente como nombre o `None`. `Relation` base no se instancia: sus operaciones abstractas lanzan `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-```
 
 <a id="relation-addconstraints"></a>
 
@@ -330,106 +410,61 @@ def addConstraints(self) -> None
 
 Añade el filtro del padre actual; se llama automáticamente al construir una relación normal. Para claves nulas fuerza resultado vacío; muchos a muchos captura la clave y difiere la consulta pivot. No lo repitas en una relación ya restringida. La clase base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-relation.addConstraints()
-```
 
 <a id="relation-addeagerconstraints"></a>
 
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: Sequence[Model]) -> None
+def addEagerConstraints(self, models: list[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-relation.addEagerConstraints([team])
-```
 
 <a id="relation-getresults"></a>
 
 ### `getResults`
 
 ```text
-async def getResults(self) -> TResult
+async def getResults(self) -> Any
 ```
 
 Ejecuta la consulta con la cardinalidad de la relación: HasOne/BelongsTo devuelve modelo o `None`; HasMany devuelve `Collection`. Con clave nula devuelve ausencia sin consultar. La implementación base `Relation` es un contrato que lanza `NotImplementedError`; utiliza una clase concreta.
 
-```python
-from orionis.orm import Relation
-
-async def resolve_relation(relation: Relation):
-    return await relation.getResults()
-```
 
 <a id="relation-geteager"></a>
 
 ### `getEager`
 
 ```text
-async def getEager(self) -> Collection[TRelated]
+async def getEager(self) -> Collection
 ```
 
 Devuelve `Collection` para el lote preparado, sin SQL cuando no hay claves; en otro caso reutiliza `get`. No asigna por sí solo resultados a los padres.
 
-```python
-from orionis.orm import Relation
-
-async def load_players(teams: list[Team]):
-    if not teams:
-        return []
-    relation = Relation.noConstraints(teams[0].players)
-    relation.addEagerConstraints(teams)
-    return await relation.getEager()
-```
 
 <a id="relation-match"></a>
 
 ### `match`
 
 ```text
-def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
+def match(self, models: list[Model], results: Collection, name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-async def load_related(parents: list[Team]):
-    if not parents:
-        return parents
-    relation = Relation.noConstraints(parents[0].players)
-    relation.addEagerConstraints(parents)
-    results = await relation.getEager()
-    relation.match(parents, results, "players")
-    return parents
-```
 
 <a id="relation-noconstraints"></a>
 
 ### `noConstraints`
 
 ```text
-def noConstraints[T](cls, callback: Callable[[], T]) -> T
+def noConstraints(cls, callback: Callable[[], Relation[Any]]) -> Relation[Any]
 ```
 
 Método de clase que ejecuta un callback síncrono sin argumentos para construir una relación sin filtro de padre individual. Restaura el ajuste mediante `finally`, aislado con `ContextVar`. Herramienta avanzada del eager loader: puede leer todos los relacionados si se ejecuta sin añadir restricciones después.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-```
 
 <a id="hasoneormanyrelation---init--"></a>
 
@@ -441,11 +476,6 @@ def __init__(self, parent: Model, related: type[TRelated], foreign_key: str | No
 
 Constructor de infraestructura; utiliza normalmente `hasOne`/`hasMany`/`belongsTo`/`belongsToMany` para aplicar sus valores predeterminados. `parent` es instancia y `related` clase; las claves sin default en esta firma deben pasarse explícitamente como nombre o `None`. `Relation` base no se instancia: sus operaciones abstractas lanzan `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-```
 
 <a id="hasoneormanyrelation-addconstraints"></a>
 
@@ -457,29 +487,17 @@ def addConstraints(self) -> None
 
 Añade el filtro del padre actual; se llama automáticamente al construir una relación normal. Para claves nulas fuerza resultado vacío; muchos a muchos captura la clave y difiere la consulta pivot. No lo repitas en una relación ya restringida. La clase base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-relation.addConstraints()
-```
 
 <a id="hasoneormanyrelation-addeagerconstraints"></a>
 
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: Sequence[Model]) -> None
+def addEagerConstraints(self, models: list[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.players)
-relation.addEagerConstraints([team])
-```
 
 <a id="hasonerelation-getresults"></a>
 
@@ -491,75 +509,39 @@ async def getResults(self) -> TRelated | None
 
 Ejecuta la consulta con la cardinalidad de la relación: HasOne/BelongsTo devuelve modelo o `None`; HasMany devuelve `Collection`. Con clave nula devuelve ausencia sin consultar. La implementación base `Relation` es un contrato que lanza `NotImplementedError`; utiliza una clase concreta.
 
-```python
-from orionis.orm import Relation
-
-async def resolve_relation(relation: Relation):
-    return await relation.getResults()
-```
 
 <a id="hasonerelation-match"></a>
 
 ### `match`
 
 ```text
-def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
+def match(self, models: list[Model], results: Collection, name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-async def load_related(parents: list[Team]):
-    if not parents:
-        return parents
-    relation = Relation.noConstraints(parents[0].profile)
-    relation.addEagerConstraints(parents)
-    results = await relation.getEager()
-    relation.match(parents, results, "profile")
-    return parents
-```
 
 <a id="hasmanyrelation-getresults"></a>
 
 ### `getResults`
 
 ```text
-async def getResults(self) -> Collection[TRelated]
+async def getResults(self) -> Collection
 ```
 
 Ejecuta la consulta con la cardinalidad de la relación: HasOne/BelongsTo devuelve modelo o `None`; HasMany devuelve `Collection`. Con clave nula devuelve ausencia sin consultar. La implementación base `Relation` es un contrato que lanza `NotImplementedError`; utiliza una clase concreta.
 
-```python
-from orionis.orm import Relation
-
-async def resolve_relation(relation: Relation):
-    return await relation.getResults()
-```
 
 <a id="hasmanyrelation-match"></a>
 
 ### `match`
 
 ```text
-def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
+def match(self, models: list[Model], results: Collection, name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-async def load_related(parents: list[Team]):
-    if not parents:
-        return parents
-    relation = Relation.noConstraints(parents[0].players)
-    relation.addEagerConstraints(parents)
-    results = await relation.getEager()
-    relation.match(parents, results, "players")
-    return parents
-```
 
 <a id="belongstorelation---init--"></a>
 
@@ -571,11 +553,6 @@ def __init__(self, parent: Model, related: type[TRelated], foreign_key: str | No
 
 Constructor de infraestructura; utiliza normalmente `hasOne`/`hasMany`/`belongsTo`/`belongsToMany` para aplicar sus valores predeterminados. `parent` es instancia y `related` clase; las claves sin default en esta firma deben pasarse explícitamente como nombre o `None`. `Relation` base no se instancia: sus operaciones abstractas lanzan `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(player.team)
-```
 
 <a id="belongstorelation-addconstraints"></a>
 
@@ -587,29 +564,17 @@ def addConstraints(self) -> None
 
 Añade el filtro del padre actual; se llama automáticamente al construir una relación normal. Para claves nulas fuerza resultado vacío; muchos a muchos captura la clave y difiere la consulta pivot. No lo repitas en una relación ya restringida. La clase base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(player.team)
-relation.addConstraints()
-```
 
 <a id="belongstorelation-addeagerconstraints"></a>
 
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: Sequence[Model]) -> None
+def addEagerConstraints(self, models: list[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(player.team)
-relation.addEagerConstraints([player])
-```
 
 <a id="belongstorelation-getresults"></a>
 
@@ -621,35 +586,17 @@ async def getResults(self) -> TRelated | None
 
 Ejecuta la consulta con la cardinalidad de la relación: HasOne/BelongsTo devuelve modelo o `None`; HasMany devuelve `Collection`. Con clave nula devuelve ausencia sin consultar. La implementación base `Relation` es un contrato que lanza `NotImplementedError`; utiliza una clase concreta.
 
-```python
-from orionis.orm import Relation
-
-async def resolve_relation(relation: Relation):
-    return await relation.getResults()
-```
 
 <a id="belongstorelation-match"></a>
 
 ### `match`
 
 ```text
-def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
+def match(self, models: list[Model], results: Collection, name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-async def load_related(parents: list[Player]):
-    if not parents:
-        return parents
-    relation = Relation.noConstraints(parents[0].team)
-    relation.addEagerConstraints(parents)
-    results = await relation.getEager()
-    relation.match(parents, results, "team")
-    return parents
-```
 
 <a id="belongstomanyrelation---init--"></a>
 
@@ -661,11 +608,6 @@ def __init__(self, parent: Model, related: type[TRelated], table: str | None, fo
 
 Constructor de infraestructura; utiliza normalmente `hasOne`/`hasMany`/`belongsTo`/`belongsToMany` para aplicar sus valores predeterminados. `parent` es instancia y `related` clase; las claves sin default en esta firma deben pasarse explícitamente como nombre o `None`. `Relation` base no se instancia: sus operaciones abstractas lanzan `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.tags)
-```
 
 <a id="belongstomanyrelation-addconstraints"></a>
 
@@ -677,49 +619,26 @@ def addConstraints(self) -> None
 
 Añade el filtro del padre actual; se llama automáticamente al construir una relación normal. Para claves nulas fuerza resultado vacío; muchos a muchos captura la clave y difiere la consulta pivot. No lo repitas en una relación ya restringida. La clase base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.tags)
-relation.addConstraints()
-```
 
 <a id="belongstomanyrelation-addeagerconstraints"></a>
 
 ### `addEagerConstraints`
 
 ```text
-def addEagerConstraints(self, models: Sequence[Model]) -> None
+def addEagerConstraints(self, models: list[Model]) -> None
 ```
 
 Prepara pertenencia de todo el lote usando claves distintas no nulas. No ejecuta SQL; establece si el lote tiene claves y añade filtro IN (o captura claves pivot). Se usa en el protocolo de eager loading, no sobre una relación ya limitada a un solo padre. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-relation = Relation.noConstraints(team.tags)
-relation.addEagerConstraints([team])
-```
 
 <a id="belongstomanyrelation-match"></a>
 
 ### `match`
 
 ```text
-def match(self, models: Sequence[Model], results: Collection[TRelated], name: str) -> None
+def match(self, models: list[Model], results: Collection, name: str) -> None
 ```
 
 Agrupa/asigna resultados mediante `setRelation(name, value)` y retorna `None`. Uno a uno/inversa guardan modelo o `None`; uno a muchos/muchos a muchos guardan `Collection`. HasOne toma la primera coincidencia; BelongsTo usa la clave propietaria; ManyToMany usa el mapa pivot previamente resuelto. La base lanza `NotImplementedError`.
 
-```python
-from orionis.orm import Relation
-
-async def load_related(parents: list[Team]):
-    if not parents:
-        return parents
-    relation = Relation.noConstraints(parents[0].tags)
-    relation.addEagerConstraints(parents)
-    results = await relation.getEager()
-    relation.match(parents, results, "tags")
-    return parents
-```
+<a id="relation-python-protocol"></a>

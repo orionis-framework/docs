@@ -5,115 +5,175 @@ editUrl: true
 lastUpdated: false
 ---
 
-La fachada `Debug` permite inspeccionar uno o varios valores mediante el servicio de volcado integrado:
+Utiliza este helper dentro de los servicios y handlers de tu **aplicación Orionis existente**. Conserva el entorno, la configuración y el runtime actuales. Las operaciones de referencia siguientes actúan sobre valores que tu aplicación ya posee; los comandos y las pruebas del final son diagnósticos opcionales.
 
-```python
-from orionis.support.facades import Debug
+Al diagnosticar un controlador o servicio local existente, llama a `Debug.dump({"report_id": 7, "status": "ready"}, show_types=True)` con valores sintéticos o redactados. El handler continúa normalmente y el volcado aparece en la consola del servidor actual. Utiliza `dd` solo cuando quieras interrumpir deliberadamente esa petición antes de transmitir la respuesta y retira después el diagnóstico del flujo de negocio. Ninguna llamada requiere una ruta nueva, otro servidor ni una configuración de debug nueva.
 
-data = {"report_id": 7, "status": "ready"}
-Debug.dump(data)
-Debug.dd(data)
-```
-
-`dump()` imprime los valores y continúa. `dd()` muestra los valores e interrumpe la ejecución según el contexto. Ninguno devuelve los datos inspeccionados ni una respuesta que debas retornar desde el controlador.
+`Debug` es la fachada pública del dumper registrado. Impórtala desde `orionis.support.facades` en el módulo que estás diagnosticando. Inspecciona solo datos sintéticos o redactados: ni el volcado de consola ni el HTML filtran secretos automáticamente. No envíes diagnósticos al stdout reservado por un protocolo, como MCP stdio.
 
 ## Disponibilidad y llamadas síncronas
 
-Usa `Debug` después de completar el arranque de la aplicación. El proveedor integrado `DumperProvider` registra `IDumper` como singleton y fija la fachada durante `boot()`: no necesitas registrar un proveedor propio ni llamar a `Debug.pin()` en tu aplicación.
-
-Los dos métodos son **síncronos**, también dentro de un controlador `async`. Llámalos sin `await`:
-
-```python
-from orionis.http import JSONResponse
-from orionis.support.facades import Debug
-
-
-class ReportController:
-    async def show(self) -> JSONResponse:
-        data = {"report_id": 7, "status": "ready"}
-        Debug.dump(data, show_types=True)
-        return JSONResponse(data)
-```
-
-El cliente recibe la respuesta JSON habitual; el volcado aparece en la consola del servidor. Antes del arranque, usa el helper autónomo descrito más abajo. Consulta [Fachadas síncronas y asíncronas](/es/application/container/facades) para el despacho general de fachadas.
+El `DumperProvider` nativo registra `IDumper` como singleton y fija `Debug` durante su boot asíncrono. Tras completar ese arranque, `Debug.dump()` y `Debug.dd()` son **síncronos**, también dentro de handlers async: no añadas `await`. Antes de fijarse, las fachadas de servicios pueden despachar de forma awaitable; el arranque nativo de la aplicación existente prepara ese servicio. No necesitas un proveedor propio ni `Debug.pin()` manual.
 
 ## `dump()`: inspeccionar y continuar
 
 <a id="debug-method-dump"></a>
 
-`Debug.dump(*args, ...) -> None` acepta varios valores posicionales, imprime su representación en consola y devuelve `None`. Conserva la ejecución del comando o de la petición HTTP y no modifica su respuesta.
-
-```python
-from orionis.support.facades import Debug
-
-Debug.dump(
-    {"report_id": 7},
-    ["api", "web"],
-    show_types=True,
-    show_index=True,
-    max_depth=3,
-)
-```
+`dump()` admite varios valores y devuelve `None`. No devuelve el dato suministrado ni una respuesta HTTP. En un controlador HTTP continúa la respuesta normal y el volcado aparece en la consola del servidor; no depende de `APP_DEBUG` para imprimir.
 
 ## `dd()`: inspeccionar y detener
 
 <a id="debug-method-dd"></a>
 
-`Debug.dd(*args, ...) -> None` acepta los mismos valores y opciones que `dump()`. Su efecto depende del contexto:
+La comprobación opcional `docs:utility-debug-stop` del final **termina deliberadamente con código 1** tras mostrar datos sintéticos. No la interpretes como un comando aprobado ni la invoques en un proceso que deba continuar. En consola, `redirect_output=False` utiliza `sys.exit(1)`; `True` utiliza `os._exit(1)`, que termina inmediatamente y omite la limpieza normal. Conserva el valor predeterminado en este ejemplo.
 
-| Contexto | Resultado |
+| Contexto | Efecto de dd |
 | --- | --- |
-| Despacho HTTP con `app.debug=True` | Interrumpe la petición y el kernel devuelve una página HTML con los valores. El servidor continúa atendiendo otras peticiones. Funciona en ASGI y RSGI. |
-| Despacho HTTP con `app.debug=False` | El kernel rechaza el volcado como `RuntimeError` y lo envía al manejador habitual de errores, sin renderizar los valores. |
-| Consola o ejecución fuera del contexto HTTP | Imprime en consola y termina el proceso con código `1`. |
+| HTTP, `app.debug=True` | El kernel devuelve HTML y termina solo la petición actual, tanto en ASGI como en RSGI. |
+| HTTP, `app.debug=False` | El handler normal recibe el error de runtime; no se renderizan los datos del volcado. |
+| Consola / fuera del scope HTTP | Imprime y termina el proceso con código 1. |
 
-Por ejemplo, durante una petición de desarrollo:
-
-```python
-from orionis.support.facades import Debug
-
-
-class ReportController:
-    async def show(self) -> None:
-        data = {"report_id": 7, "status": "ready"}
-        Debug.dd(data, show_types=True)
-```
-
-La página de diagnóstico incluye el archivo y la línea de llamada, y utiliza `Cache-Control: no-store`. No necesitas `return Debug.dd(...)`: el kernel gestiona la interrupción y la respuesta HTML. Deja que esa interrupción llegue al kernel si tu código captura excepciones.
-
-El volcado HTTP debe ocurrir durante el despacho de la petición, antes de iniciar el envío de la respuesta. No lo uses dentro de un generador de streaming cuando ya se esté transmitiendo el cuerpo. Fuera del límite de captura HTTP se propaga como un error de ejecución.
-
-En la configuración habitual, `APP_DEBUG` alimenta `app.debug`. Desactivar el modo debug bloquea la página HTML de `dd()`; `dump()` sigue escribiendo en consola. Usa estas llamadas temporalmente con datos adecuados para su destino.
+La interrupción HTTP debe ocurrir durante el despacho, antes de comenzar a enviar la respuesta. No la utilices en un generador de streaming una vez iniciado el envío; fuera del límite de excepciones del kernel, el error se propaga. Deja que llegue al kernel en lugar de ocultarla con un handler genérico. La página incluye archivo y línea y utiliza `Cache-Control: no-store`; no expongas esta ruta diagnóstica en producción. El ajuste estándar `APP_DEBUG` suministra `app.debug` al crear la aplicación.
 
 ## Opciones compartidas
 
-Todas las opciones se pasan por nombre a `dump()` o `dd()`:
+Todas las opciones son por nombre; ambos métodos devuelven `None`:
 
-| Opción | Valor predeterminado | Efecto |
+| Opción | Predeterminado | Propósito |
 | --- | --- | --- |
-| `show_types: bool` | `False` | Incluye el tipo de cada valor. |
-| `show_index: bool` | `False` | Numera los valores recibidos. |
-| `expand_all: bool` | `True` | Expande las estructuras anidadas. |
-| `max_depth: int \| None` | `None` | Limita la profundidad; `None` no impone límite. |
-| `module_path: str \| None` | `None` | Sustituye el archivo o módulo mostrado en la cabecera. En `dd()` HTTP se detecta el archivo del llamador si se omite. |
-| `line_number: int \| None` | `None` | Sustituye la línea mostrada. En `dd()` HTTP se detecta la línea de llamada si se omite. |
-| `redirect_output: bool` | `False` | Activa el manejo de los streams originales de consola. No cambia el destino HTML de `dd()` HTTP. |
-| `insert_line: bool` | `False` | Añade separación alrededor del volcado. |
-
-Con `dd()` fuera de HTTP, `redirect_output=False` termina mediante `sys.exit(1)` y `redirect_output=True` utiliza `os._exit(1)`, que finaliza inmediatamente el proceso.
+| `show_types: bool` | `False` | Incluye tipos. |
+| `show_index: bool` | `False` | Numera los valores. |
+| `expand_all: bool` | `True` | Expande estructuras anidadas. |
+| `max_depth: int \| None` | `None` | Limita profundidad de representación. |
+| `module_path: str \| None` | `None` | Sobrescribe ruta de origen; dd HTTP detecta el caller si se omite. |
+| `line_number: int \| None` | `None` | Sobrescribe línea de origen. |
+| `redirect_output: bool` | `False` | Gestiona streams originales; no elige un destino HTTP. |
+| `insert_line: bool` | `False` | Añade espaciado al volcado. |
 
 ## Scripts y depuración durante el arranque
 
-El helper `Dumper` conserva la misma API síncrona y puede utilizarse directamente sin inicializar el contenedor:
+`Dumper` sigue disponible desde `orionis.console` sin contenedor. Esto no lo convierte en un export de `orionis.support.facades`: ese namespace exporta `Debug`. Para inyección utiliza `IDumper` desde `orionis.console.debug.contracts.dumper`. El global de plantillas [`dump(*values)`](/es/views/globals#dumpvalues) devuelve HTML para la vista y es otra API.
 
-```python
-from orionis.console import Dumper
+## Opcional: comprobar un caso sintético con un comando
 
-Dumper.dump({"phase": "bootstrap"})
+Si quieres una comprobación aislada, añade este módulo completo solo cuando su ruta esté libre y el descubrimiento de comandos existente incluya ese directorio. Usa datos sintéticos mediante el despacho normal del CLI; no es necesario instalarlo para utilizar el helper en un servicio.
+
+```python title="app/console/commands/utility_debug_command.py"
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+from orionis.console.base import BaseCommand
+from orionis.support.facades import Debug
+
+
+class UtilityDebugCommand(BaseCommand):
+    """Inspect synthetic data and continue native command dispatch."""
+
+    signature: str = "docs:utility-debug"
+    description: str = "Inspect synthetic data and continue the command."
+    timestamps: bool = False
+
+    def handle(self) -> int:
+        """
+        Execute the documented operation in the existing application.
+
+        Returns
+        -------
+        int
+            Zero after completing the documented command.
+        """
+        Debug.dump({"report_id": 7, "status": "ready"}, show_types=True)
+        self.writeLine("Command continued")
+        return 0
+
+
+class UtilityDebugStopCommand(BaseCommand):
+    """Demonstrate a controlled console exit with synthetic data."""
+
+    signature: str = "docs:utility-debug-stop"
+    description: str = "Demonstrate the deliberate console exit from dd."
+    timestamps: bool = False
+
+    def handle(self) -> None:
+        """
+        Execute the documented operation in the existing application.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        Debug.dd({"report_id": 7}, show_types=True)
 ```
 
-`Dumper` sigue exportándose desde `orionis.console`; la nueva exportación de `orionis.support.facades` se llama `Debug`. Para integrar el servicio mediante inyección, el contrato es `orionis.console.debug.contracts.dumper.IDumper`.
+```shell
+uv run orionis docs:utility-debug
+```
 
-El global de plantillas [`dump(*values)`](/es/views/globals#dumpvalues) devuelve HTML para insertarlo en la vista; es una API distinta de `Debug.dump()`, que escribe en consola.
+```shell
+uv run orionis docs:utility-debug-stop
+```
 
-Implementación: [Debug](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/support/facades/debug.py), [Dumper](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/console/debug/dumper.py) y [DumperProvider](https://github.com/orionis-framework/framework/blob/v1.10.3/orionis/console/debug/provider.py).
+`docs:utility-debug` muestra el mapping sintético y `Command continued`, con código de salida `0`. La variante `docs:utility-debug-stop` termina deliberadamente con código `1`; ejecútala únicamente como proceso de diagnóstico aislado.
+
+## Comprobaciones nativas opcionales
+
+Las pruebas siguientes son comprobaciones de regresión opcionales dentro de la aplicación actual. No forman parte de la preparación del runtime del helper.
+
+Estas dos pruebas nativas completas ejercitan el servicio ya registrado y la salida síncrona. La segunda captura el `SystemExit` controlado, por lo que el runner continúa:
+
+```python title="tests/utility_runtime_docs/test_debug.py"
+# ruff: noqa: PT009, PT027
+# Preserve native TestCase assertions and explicit expected fixture values.
+"""Exercise the runtime helper inside the existing Orionis application."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+from orionis.console import Dumper
+from orionis.console.debug.contracts.dumper import IDumper
+from orionis.support.facades import Debug
+from orionis.test import TestCase
+
+
+class TestUtilityDebug(TestCase):
+    """Verify the registered dumper and controlled diagnostic output."""
+
+    async def testRegisteredService(self, dumper: IDumper) -> None:
+        """
+        Verify synchronous facade output and the registered dumper identity.
+
+        Parameters
+        ----------
+        dumper : IDumper
+            Dumper service supplied by the existing application container.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        self.assertIs(await Debug.resolve(), dumper)
+        output = StringIO()
+        with redirect_stdout(output):
+            result = Debug.dump({"utility_probe": "ready"})
+        self.assertIsNone(result)
+        self.assertIn("utility_probe", output.getvalue())
+
+    def testStandaloneConsoleHelper(self) -> None:
+        """
+        Verify the deliberate console exit from the standalone helper.
+
+        Returns
+        -------
+        None
+            Complete the assertions or documented operation.
+        """
+        output = StringIO()
+        with redirect_stdout(output), self.assertRaises(SystemExit) as stopped:
+            Dumper.dd({"synthetic": 7})
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("synthetic", output.getvalue())
+```
+
+```shell
+uv run orionis tests --start-dir tests/utility_runtime_docs/test_debug.py --no-panel --verbosity 1
+```

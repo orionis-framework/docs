@@ -5,74 +5,173 @@ editUrl: true
 lastUpdated: false
 ---
 
-Values in `.env` are stored as text, but `Env.get()` and `env()` can return Python types. Define the appropriate format in the file and read it **exclusively from `config/`**. During runtime, use resolved configuration as described in [Environment](/en/environment).
+Values in `.env` are text, but `Env.get()` and `env()` can return Python values. Resolve application settings in `config/` and consume them through `app.config()` during runtime, as in the [report example](/en/environment#reports-example). This is an application configuration policy: the environment API also supports runtime reads and operational changes. Changing a process value does not rebuild configuration or reconfigure services that already captured their settings.
+
+Consume your existing settings from a [service or controller](/en/environment#environment-service). This page explains adding new typed fields when your feature requires them; reuse an equivalent current section instead of duplicating it. The complete files below add one optional configuration section, a diagnostic command and tests; no new application or dependencies are required. The examples were checked with Orionis 1.16.0.
 
 ## A complete example
 
-This `.env` uses all ten available prefixes:
+These optional entries in the existing application’s `.env` use all ten prefixes. They belong to the independent `report_types` section and do not replace the overview’s `reports` settings:
 
 ```dotenv
-REPORTS_NAME="str:Weekly report"
-REPORTS_LIMIT=int:100
-REPORTS_TIMEOUT=float:2.5
-REPORTS_ENABLED=bool:on
-REPORTS_RECIPIENTS="list:['team@example.test', 'ops@example.test']"
-REPORTS_OPTIONS="dict:{'retries': 3, 'notify': True}"
-REPORTS_WINDOW="tuple:(8, 18)"
-REPORTS_TAGS="set:{'daily', 'internal'}"
-REPORTS_DIRECTORY=path:storage/reports
-REPORTS_BANNER=base64:SGVsbG8=
+REPORT_TYPES_NAME="str:Weekly report"
+REPORT_TYPES_LIMIT=int:100
+REPORT_TYPES_TIMEOUT=float:2.5
+REPORT_TYPES_ENABLED=bool:on
+REPORT_TYPES_RECIPIENTS="list:['team@example.test', 'ops@example.test']"
+REPORT_TYPES_OPTIONS="dict:{'retries': 3, 'notify': True}"
+REPORT_TYPES_WINDOW="tuple:(8, 18)"
+REPORT_TYPES_TAGS="set:{'daily', 'internal'}"
+REPORT_TYPES_DIRECTORY=path:storage/reports
+REPORT_TYPES_BANNER=base64:SGVsbG8=
 ```
 
-Create `config/reports.py` with the corresponding reads:
+Save this complete module as `config/report_types.py` in the existing configuration directory. It also runs with its Python defaults when none of the example variables is set:
 
 ```python
+# ruff: noqa: FBT003
+# Preserve positional values in the documented config and environment APIs.
+"""Define the application's optional typed report settings."""
+
 from dataclasses import dataclass, field
+
 from orionis.environment import env
 
 
 @dataclass(frozen=True, kw_only=True)
-class Reports:
+class ReportTypes:
+    """Collect report settings while application configuration loads."""
+
     name: str = field(
-        default_factory=lambda: env("REPORTS_NAME", "Weekly report"),
+        default_factory=lambda: env("REPORT_TYPES_NAME", "Weekly report"),
     )
     limit: int = field(
-        default_factory=lambda: env("REPORTS_LIMIT", 100),
+        default_factory=lambda: env("REPORT_TYPES_LIMIT", 100),
     )
     timeout: float = field(
-        default_factory=lambda: env("REPORTS_TIMEOUT", 2.5),
+        default_factory=lambda: env("REPORT_TYPES_TIMEOUT", 2.5),
     )
     enabled: bool = field(
-        default_factory=lambda: env("REPORTS_ENABLED", False),
+        default_factory=lambda: env("REPORT_TYPES_ENABLED", False),
     )
     recipients: list[str] = field(
-        default_factory=lambda: env("REPORTS_RECIPIENTS", []),
+        default_factory=lambda: env("REPORT_TYPES_RECIPIENTS", []),
     )
     options: dict[str, object] = field(
-        default_factory=lambda: env("REPORTS_OPTIONS", {}),
+        default_factory=lambda: env("REPORT_TYPES_OPTIONS", {}),
     )
     window: tuple[int, int] = field(
-        default_factory=lambda: env("REPORTS_WINDOW", (8, 18)),
+        default_factory=lambda: env("REPORT_TYPES_WINDOW", (8, 18)),
     )
     tags: set[str] = field(
-        default_factory=lambda: env("REPORTS_TAGS", set()),
+        default_factory=lambda: env("REPORT_TYPES_TAGS", set()),
     )
     directory: str = field(
-        default_factory=lambda: env("REPORTS_DIRECTORY", "storage/reports"),
+        default_factory=lambda: env("REPORT_TYPES_DIRECTORY", "storage/reports"),
     )
     banner: str | bytes = field(
-        default_factory=lambda: env("REPORTS_BANNER", ""),
+        default_factory=lambda: env("REPORT_TYPES_BANNER", ""),
     )
 ```
 
-The factories build values for each configuration instance. Once the application has been created, read keys such as `app.config("reports.limit")` and `app.config("reports.options")`; do not repeat environment reads from application components.
+Foundation discovers this frozen dataclass without arguments and uses the filename as the section name. Each factory reads the current environment when that instance is built. The annotations describe expected values; this application section has no built-in schema and the dataclass does not validate element types or coerce mismatched inputs. Add explicit validation when a service requires stricter constraints, as in the overview’s `Reports` class.
+
+The command below consumes the resolved `report_types.limit` and `report_types.enabled` settings. It also checks pure caster values without selecting, reading or changing a dotenv file.
+
+Save this complete command as `app/console/commands/environment_types_command.py` under the existing command discovery path. The CLI supplies the application and manages its lifecycle.
+
+```python
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Inspect selected application settings and pure caster conversions."""
+
+from pathlib import Path
+
+from orionis.console.base import BaseCommand
+from orionis.environment.dynamic.caster import EnvironmentCaster
+from orionis.environment.enums import EnvironmentValueType
+from orionis.foundation.contracts.application import IApplication
+
+
+def verify_caster_round_trips() -> int:
+    """Check one serialization and parse cycle for each supported type.
+
+    Returns
+    -------
+    int
+        Number of checked type names.
+    """
+    samples: tuple[tuple[str, object, object], ...] = (
+        ("str", "Weekly report", "Weekly report"),
+        ("int", 100, 100),
+        ("float", 2.5, 2.5),
+        ("bool", True, True),
+        ("list", ["daily", "weekly"], ["daily", "weekly"]),
+        ("dict", {"retries": 3}, {"retries": 3}),
+        ("tuple", (8, 18), (8, 18)),
+        ("set", {"daily", "internal"}, {"daily", "internal"}),
+        (
+            "path",
+            Path("storage") / "reports",
+            (Path.cwd() / "storage" / "reports").as_posix(),
+        ),
+        ("base64", b"\xff\x00", b"\xff\x00"),
+    )
+    names = frozenset(hint for hint, _, _ in samples)
+    assert names == EnvironmentCaster.supportedTypes()
+    assert names == EnvironmentCaster.OPTIONS
+    for hint, value, expected in samples:
+        stored = EnvironmentCaster(value).to(hint)
+        assert stored.startswith(f"{hint}:")
+        assert EnvironmentCaster.parseTyped(stored) == expected
+        assert EnvironmentCaster(stored).get() == expected
+    assert EnvironmentCaster("yes").to(EnvironmentValueType.BOOL) == "bool:true"
+    return len(samples)
+
+
+class EnvironmentTypesCommand(BaseCommand):
+    """Inspect application configuration and check isolated sample values."""
+
+    signature: str = "docs:environment-types"
+    description: str = "Check typed environment conversion examples."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Read selected settings and verify the converter's type catalog.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied by the native command runner.
+
+        Returns
+        -------
+        int
+            Zero after the sample conversions pass.
+        """
+        limit = app.config("report_types.limit")
+        enabled = app.config("report_types.enabled")
+        assert type(limit) is int
+        assert type(enabled) is bool
+        checked = verify_caster_round_trips()
+        self.writeLine(f"limit={limit}; enabled={enabled}; caster types={checked}")
+        return 0
+```
+
+Run from the application root:
+
+```shell
+uv run --no-sync orionis docs:environment-types
+```
+
+Without the optional variables, the selected values are `limit=100; enabled=False`; all ten pure caster round trips must pass. With the dotenv entries above, `enabled=True`. When command discovery or compiled configuration is stale, follow the existing application’s [compilation workflow](/en/environment/compiled-configuration).
 
 The results described on this page are those of environment reads. Review [compiled configuration serialization](/en/environment/compiled-configuration) before relying on preservation of types such as tuples, sets or bytes through JSON storage.
 
 <a id="env-types"></a>
 ## Supported prefixes
 
-Write the prefix in lowercase with no spaces before `:`. `int:100` is recognized; `INT:100` and `int :100` remain text when read with `Env.get()`.
+Use lowercase prefixes for consistency. Reads normalize the prefix before the first colon by stripping surrounding whitespace and lowercasing it: `int:100`, `INT:100` and `int :100` all produce `100`. Public names must match `[A-Z][A-Z0-9_]*`.
 
 | Prefix | Result type | Example result |
 |---|---|---|
@@ -108,8 +207,8 @@ Conversion removes leading whitespace from the content after the prefix. Do not 
 Use it for ports, quantities or limits:
 
 ```dotenv
-REPORTS_LIMIT=int:100
-REPORTS_OFFSET=int:-5
+REPORT_TYPES_LIMIT=int:100
+REPORT_TYPES_OFFSET=int:-5
 ```
 
 These produce `100` and `-5`. Surrounding whitespace and formats supported by `int(text)` with its default base are accepted. `int:many` and `int:2.5` raise `ValueError`; the read default does not replace them.
@@ -120,8 +219,8 @@ These produce `100` and `-5`. Surrounding whitespace and formats supported by `i
 Use it for timeouts or factors:
 
 ```dotenv
-REPORTS_TIMEOUT=float:2.5
-REPORTS_FACTOR=float:1e-3
+REPORT_TYPES_TIMEOUT=float:2.5
+REPORT_TYPES_FACTOR=float:1e-3
 ```
 
 These produce `2.5` and `0.001` through `float(text)`. The decimal separator is `.`; `float:2,5` raises `ValueError`.
@@ -132,13 +231,13 @@ These produce `2.5` and `0.001` through `float(text)`. The decimal separator is 
 Use it to enable or disable settings:
 
 ```dotenv
-REPORTS_ENABLED=bool:on
-REPORTS_NOTIFY=bool:disabled
+REPORT_TYPES_ENABLED=bool:on
+REPORT_TYPES_NOTIFY=bool:disabled
 ```
 
 `true`, `1`, `yes`, `on` and `enabled` produce `True`, ignoring case and surrounding whitespace. `false`, `0`, `no`, `off` and `disabled` produce `False`.
 
-**`Env.get()` and `env()` treat any other content after `bool:` as `False`.** For example, `bool:treu` also returns `False`; it does not validate that the value is one of the negative spellings above. Use the documented representations to avoid disabling a setting through a typo. Explicit conversion with `EnvironmentCaster(...).get()` validates both groups, as explained below.
+**Other spellings raise `ValueError`.** For example, `bool:treu` and an empty `bool:` fail in `Env.get()`, `env()`, `EnvironmentCaster.parseTyped()` and `EnvironmentCaster(...).get()`. A lookup default does not mask this failure.
 
 <a id="env-type-list"></a>
 ### `list:`: ordered lists
@@ -146,8 +245,8 @@ REPORTS_NOTIFY=bool:disabled
 Use it for recipients, origins or values whose order matters:
 
 ```dotenv
-REPORTS_RECIPIENTS="list:['team@example.test', 'ops@example.test']"
-REPORTS_EMPTY_LIST=list:[]
+REPORT_TYPES_RECIPIENTS="list:['team@example.test', 'ops@example.test']"
+REPORT_TYPES_EMPTY_LIST=list:[]
 ```
 
 These produce a list containing two strings and an empty list. The content must be a Python list literal; `list:team,ops` does not split comma-separated text. Elements are not automatically converted either: `list:['1', 2]` preserves a string and an integer.
@@ -158,7 +257,7 @@ These produce a list containing two strings and an empty list. The content must 
 Use it to group related settings:
 
 ```dotenv
-REPORTS_OPTIONS="dict:{'retries': 3, 'notify': True}"
+REPORT_TYPES_OPTIONS="dict:{'retries': 3, 'notify': True}"
 ```
 
 This produces `{"retries": 3, "notify": True}`. The inner syntax is a safe Python literal: use `True`, `False` and `None` for those values. This is not a JSON parser; `dict:{"notify": true}` fails because `true` is not a Python literal.
@@ -169,8 +268,8 @@ This produces `{"retries": 3, "notify": True}`. The inner syntax is a safe Pytho
 Use it when values represent specific positions, such as a time window:
 
 ```dotenv
-REPORTS_WINDOW="tuple:(8, 18)"
-REPORTS_SINGLE_VALUE="tuple:('daily',)"
+REPORT_TYPES_WINDOW="tuple:(8, 18)"
+REPORT_TYPES_SINGLE_VALUE="tuple:('daily',)"
 ```
 
 These produce `(8, 18)` and `("daily",)`. A single-item tuple requires the comma. `tuple:[8, 18]` is a list and is rejected; the prefix does not convert another collection type.
@@ -181,8 +280,8 @@ These produce `(8, 18)` and `("daily",)`. A single-item tuple requires the comma
 Use it for collections where membership matters rather than order:
 
 ```dotenv
-REPORTS_TAGS="set:{'daily', 'internal', 'daily'}"
-REPORTS_EMPTY_SET=set:set()
+REPORT_TYPES_TAGS="set:{'daily', 'internal', 'daily'}"
+REPORT_TYPES_EMPTY_SET=set:set()
 ```
 
 These produce `{"daily", "internal"}` and `set()`. Duplicates disappear and order is not guaranteed. `set:{}` does not create an empty set: `{}` is a dictionary and is rejected. Elements must be valid Python set members.
@@ -193,13 +292,13 @@ These produce `{"daily", "internal"}` and `set()`. Duplicates disappear and orde
 Use it for settings that contain file or directory paths:
 
 ```dotenv
-REPORTS_DIRECTORY=path:storage/reports
-REPORTS_WINDOWS_DIRECTORY='path:storage\reports'
+REPORT_TYPES_DIRECTORY=path:storage/reports
+REPORT_TYPES_WINDOWS_DIRECTORY='path:storage\reports'
 ```
 
 Both reads return `"storage/reports"`. The result is a string with POSIX separators, not a `Path` object. Reading `path:` does not create the directory, check its existence or turn a relative path into an absolute one.
 
-Explicit serialization with `EnvironmentCaster(value).to("path")` does prepend the working directory for relative values. This difference between reading and serialization matters when preparing `.env` values.
+Explicit serialization with `EnvironmentCaster(value).to("path")` expands `~` and prepends the working directory for relative values. This difference between reading and serialization matters when preparing `.env` values.
 
 <a id="env-type-base64"></a>
 ### `base64:`: encoded content
@@ -207,22 +306,22 @@ Explicit serialization with `EnvironmentCaster(value).to("path")` does prepend t
 Use it when a setting's format requires Base64-encoded content:
 
 ```dotenv
-REPORTS_BANNER=base64:SGVsbG8=
-REPORTS_BINARY=base64:/w==
+REPORT_TYPES_BANNER=base64:SGVsbG8=
+REPORT_TYPES_BINARY=base64:/w==
 ```
 
-The first read returns the string `"Hello"`; the second returns `b"\xff"` because the decoded content is not valid UTF-8 text. An invalid Base64 payload raises `ValueError`.
+The first read returns the string `"Hello"`; the second returns `b"\xff"` because the decoded content is not valid UTF-8 text. An empty `base64:` returns `""`. Decoding is strict: malformed payloads, including whitespace inside the encoded data, raise `ValueError`.
 
 The component decodes this prefix on read. Base64 does not encrypt content or protect a secret.
 
 ## Unprefixed values
 
-An unprefixed value is parsed in this order:
+A read parses present process text in this order:
 
-1. An empty string returns `None`.
+1. An exactly empty process string returns `None`. A string containing only spaces remains text if it reaches the process unchanged; dotenv may strip unquoted whitespace before this conversion.
 2. `none`, `null`, `nan` and `nil`, ignoring case and surrounding whitespace, return `None`.
 3. `true` and `false`, also ignoring case, return booleans.
-4. A Python literal is attempted through `ast.literal_eval`: numbers, quoted strings and literal collections.
+4. A recognized prefix is converted using the rules above. Otherwise a Python literal is attempted through `ast.literal_eval`: numbers, quoted strings and literal collections.
 5. If it is not a valid literal, the original string is preserved.
 
 ```dotenv
@@ -235,7 +334,7 @@ AUTO_WORD=yes
 
 The results are `100`, `True`, a dictionary, the URL as a string and `"yes"`. Without `bool:`, words such as `yes` and `off` are not boolean switches. An unknown prefix such as `json:{}` does not add a new type and normally remains text.
 
-Literals are evaluated safely; arbitrary expressions and calls are not executed. The component does not validate collection element types against a dataclass annotation.
+Literals are evaluated safely; arbitrary expressions and calls are not executed. The component does not validate collection element types against a dataclass annotation. Dotenv removes file-level quote delimiters before inference; preserving quoted string syntax in the actual process value is different from merely quoting an assignment in `.env`.
 
 ## When the default applies
 
@@ -249,22 +348,22 @@ Env.get(key: str, default: object | None = None) -> object
 Given these entries:
 
 ```dotenv
-REPORTS_EMPTY=
-REPORTS_NULL=null
-REPORTS_EMPTY_TEXT=str:
-REPORTS_ZERO=int:0
-REPORTS_DISABLED=bool:false
+REPORT_TYPES_EMPTY=
+REPORT_TYPES_NULL=null
+REPORT_TYPES_EMPTY_TEXT=str:
+REPORT_TYPES_ZERO=int:0
+REPORT_TYPES_DISABLED=bool:false
 ```
 
 | Read inside `config/` | Result |
 |---|---|
-| `env("REPORTS_MISSING", 100)` | `100`, if the key is absent from the process. |
-| `env("REPORTS_EMPTY", 100)` | `None`. |
-| `env("REPORTS_NULL", 100)` | `None`. |
-| `env("REPORTS_EMPTY_TEXT", "fallback")` | `""`. |
-| `env("REPORTS_ZERO", 100)` | `0`. |
-| `env("REPORTS_DISABLED", True)` | `False`. |
-| `env("REPORTS_MISSING", "int:100")` | `"int:100"`, with no conversion of the default. |
+| `env("REPORT_TYPES_MISSING", 100)` | `100`, if the key is absent from the process. |
+| `env("REPORT_TYPES_EMPTY", 100)` | `None`. |
+| `env("REPORT_TYPES_NULL", 100)` | `None`. |
+| `env("REPORT_TYPES_EMPTY_TEXT", "fallback")` | `""`. |
+| `env("REPORT_TYPES_ZERO", 100)` | `0`. |
+| `env("REPORT_TYPES_DISABLED", True)` | `False`. |
+| `env("REPORT_TYPES_MISSING", "int:100")` | `"int:100"`, with no conversion of the default. |
 
 A line containing only a name without `=` appears as `None` in the `Env.all()` snapshot but publishes no process value. If that variable was not already defined by the system, `Env.get()` returns the default.
 
@@ -272,95 +371,43 @@ The default is neither validation nor a correction for an invalid prefix. Supply
 
 ## Explicit conversion in configuration
 
-`EnvironmentCaster` is the utility for interpreting or serializing typed values. It implements `IEnvironmentCaster` from `orionis.environment.contracts.caster`, whose contract defines `get()` and `to()`. Its explicit use must also remain in configuration files. It does not need to be imported for ordinary `Env.get()` reads.
+`EnvironmentCaster` interprets or serializes values without accessing dotenv or the process environment. It implements `IEnvironmentCaster` from `orionis.environment.contracts.caster`, whose contract defines `get()` and `to()`. Use it in configuration when a setting needs explicit conversion, or in operational commands and tests that prepare or inspect owned values. Ordinary `Env.get()` reads do not require importing it. The complete command above demonstrates all ten round trips.
 
 <a id="caster-construction"></a>
 ### Construction
 
 ```text
-EnvironmentCaster(raw: str | object) -> None
+EnvironmentCaster(raw: object) -> None
 ```
 
-It accepts an object or a string. If a prefix is recognized, it retains the content for interpretation by `get()`; otherwise, it keeps the value without conversion. Unlike prefix recognition in `Env.get()`, the constructor normalizes the prefix by removing surrounding whitespace and lowercasing it.
+It accepts any object. For a string it removes leading whitespace, recognizes a supported prefix ignoring case and surrounding whitespace, and retains its payload for `get()`. Without a recognized prefix it keeps the string without the inference performed by `Env.get()`: `EnvironmentCaster("100").get()` returns `"100"`. Non-string values remain unchanged until a conversion is requested.
 
 <a id="caster-options"></a>
 <a id="caster-supported-types"></a>
 ### `OPTIONS` and `supportedTypes()`
 
-`OPTIONS` and `supportedTypes() -> frozenset[str]` expose the same ten type names listed in the table above. `EnvironmentValueType` contains members `STR`, `INT`, `FLOAT`, `BOOL`, `LIST`, `DICT`, `TUPLE`, `SET`, `PATH` and `BASE64`, whose values are those lowercase names.
-
-```python
-# A configuration check inside config/reports.py.
-from orionis.environment.dynamic.caster import EnvironmentCaster
-
-
-SUPPORTED_REPORT_TYPES = EnvironmentCaster.supportedTypes()
-assert "dict" in SUPPORTED_REPORT_TYPES
-assert SUPPORTED_REPORT_TYPES == EnvironmentCaster.OPTIONS
-```
+`OPTIONS` and `supportedTypes() -> frozenset[str]` expose the same ten type names listed in the table above. `EnvironmentValueType` contains members `STR`, `INT`, `FLOAT`, `BOOL`, `LIST`, `DICT`, `TUPLE`, `SET`, `PATH` and `BASE64`, whose values are those lowercase names. The command’s `verify_caster_round_trips()` checks `OPTIONS`, `supportedTypes()`, the enum and one round trip for each type.
 
 <a id="caster-get"></a>
 ### `get() -> object`
 
-Interprets the instance value. To validate a boolean explicitly, keep its input as text and convert it while constructing configuration. This alternative `config/reports.py` focuses on that case:
+Interpret the recognized type or return the untyped value. Boolean validation is already part of normal environment reads; a separate validation path is unnecessary. Both `EnvironmentCaster("bool:off").get()` and `EnvironmentCaster.parseTyped("bool:off")` return `False`, while `bool:unexpected` raises `ValueError`.
 
-```dotenv
-REPORTS_SWITCH=str:off
-```
-
-```python
-from dataclasses import dataclass, field
-from orionis.environment import env
-from orionis.environment.dynamic.caster import EnvironmentCaster
-
-
-def report_switch() -> bool:
-    value = env("REPORTS_SWITCH", "off")
-    return EnvironmentCaster(f"bool:{value}").get()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Reports:
-    enabled: bool = field(default_factory=report_switch)
-```
-
-`off` produces `False`; `str:unexpected` in `.env` makes this configuration raise `ValueError`. Keep `str:` on the entry so that its original value reaches validation: with `bool:unexpected`, the initial `env()` read would already have converted it to `False`.
-
-`get()` preserves conversion errors as `ValueError` or `TypeError`, depending on the case, and wraps other failures as `ValueError`. The empty case `EnvironmentCaster("str:").get()` fails; ordinary `env()` reading takes a different path and does return `""`.
+`get()` preserves conversion errors as `ValueError` or `TypeError`, depending on the case. Invalid collection syntax is exposed as `ValueError`. A valid literal with the wrong shape raises `TypeError` for `list:` and `ValueError` for `dict:`, `tuple:` and `set:`. Empty string payloads are supported: `EnvironmentCaster("str:").get()` returns `""`.
 
 <a id="caster-parse-typed"></a>
 ### `parseTyped(value_str: str) -> object`
 
 Directly interprets a string in `type:content` format. It normalizes the prefix and uses a fast conversion for `str`, `int`, `float` and `bool`; other types pass through a converter instance.
 
-```python
-# Conversion expressions while loading config/reports.py.
-from orionis.environment.dynamic.caster import EnvironmentCaster
-
-
-DEFAULT_LIMIT = EnvironmentCaster.parseTyped("int:100")
-DEFAULT_OPTIONS = EnvironmentCaster.parseTyped("dict:{'retries': 3}")
-```
-
-`DEFAULT_LIMIT` is `100` and `DEFAULT_OPTIONS` is `{"retries": 3}`. A string without `:` raises `ValueError`. This path has the same permissive `bool:` behavior as `Env.get()`; to validate input spellings, use `get()` as shown above.
+`EnvironmentCaster.parseTyped("int:100")` returns `100`; `EnvironmentCaster.parseTyped("dict:{'retries': 3}")` returns `{"retries": 3}`. A string without `:` raises `ValueError`. Pass a supported prefix: an unknown prefix delegates to the caster and remains text rather than gaining inference. Boolean spellings are validated by the same rule as `Env.get()`.
 
 <a id="caster-to"></a>
 ### `to(type_hint: str | EnvironmentValueType) -> str`
 
-Serializes the object to a `type:content` string. It does not save the result to `.env`; that operation belongs to [`Env.set()`](/en/environment/operations-and-reference). Use it when preparing typed values in configuration or a configuration integration:
+Serialize the object to a `type:content` string. It does not save the result to `.env`; that operation belongs to [`Env.set()`](/en/environment/operations-and-reference). The complete command uses `to()` and both parse paths for each type.
 
-```python
-# Explicit serialization in a config/ file.
-from orionis.environment.dynamic.caster import EnvironmentCaster
-from orionis.environment.enums import EnvironmentValueType
-
-
-LIMIT_LITERAL = EnvironmentCaster("12").to("int")
-OPTIONS_LITERAL = EnvironmentCaster({"retries": 3}).to("dict")
-ENABLED_LITERAL = EnvironmentCaster("yes").to(EnvironmentValueType.BOOL)
-```
-
-The results are `"int:12"`, `"dict:{'retries': 3}"` and `"bool:true"`.
+For example, `EnvironmentCaster("12").to("int")` produces `"int:12"`, and `EnvironmentCaster("yes").to(EnvironmentValueType.BOOL)` produces `"bool:true"`.
 
 | Requested type | Python value accepted for serialization | Behavior |
 |---|---|---|
@@ -369,10 +416,191 @@ The results are `"int:12"`, `"dict:{'retries': 3}"` and `"bool:true"`.
 | `float` | Float or value convertible with `float()`. | Returns its floating-point representation with a prefix. |
 | `bool` | Boolean, recognized boolean word or another object. | Validates words; for other objects, uses Python truthiness. |
 | `list`, `dict`, `tuple`, `set` | A collection of the corresponding type. | Uses its literal representation; a string containing a collection is not a replacement for the actual collection. |
-| `path` | String or `Path`. | Normalizes separators and makes relative paths absolute using the working directory. |
-| `base64` | String or bytes decodable as UTF-8. | Preserves content that is already valid Base64; otherwise encodes it. |
+| `path` | String or `Path`. | Normalizes separators, expands `~` and makes relative paths absolute using the working directory. |
+| `base64` | UTF-8 encodable string or arbitrary `bytes`. | Preserves content that is already valid Base64; otherwise encodes it. |
 
-`to()` accepts lowercase names or an enum member. An unknown name, incompatible collection or conversion failure results in `ValueError`. When serializing Base64, a string that is already valid Base64 is considered encoded and is not encoded again. Bytes that cannot be decoded as UTF-8 are not accepted by that operation, although they can be returned when decoding a `.env` value.
+`to()` accepts exact lowercase names or an enum member. `to("INT")`, an unknown name, an incompatible collection or another conversion failure raises `ValueError`. This differs from `Env.set()` string hints, which are case-insensitive.
+
+Construction consumes an existing recognized prefix before serialization. Consequently, `EnvironmentCaster("int:7").to("str")` produces `"str:7"`. To preserve the whole token, use an outer `str:`: `EnvironmentCaster("str:int:7").to("str")` produces `"str:int:7"`.
+
+For Base64, valid encoded input is preserved even when you intended plain text. For example, `"test"` is valid Base64, so `EnvironmentCaster("test").to("base64")` produces `"base64:test"`; decoding it does not return the original word. If literal text must be encoded, encode it explicitly with `base64.b64encode()` as in the test below. Arbitrary binary bytes such as `b"\xff\x00"` are supported without a UTF-8 conversion.
+
+## Verify the boundaries in the application
+
+Save the complete module below as `tests/test_environment_types.py`. It imports the command helper above and uses the native `orionis.test.TestCase` runner. Caster checks use local sample data. The process-read test owns only `ORIONIS_DOC_TYPES_VALUE`: public mutations use `only_os=True`, raw assignments deliberately test the process parser without dotenv whitespace normalization, and `finally` restores the exact original string or absence. It does not select another dotenv file, reset the shared singleton, rewrite the application’s `.env` or rebuild configuration.
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+"""Check environment read boundaries through the application's native runner."""
+
+import base64
+import os
+from pathlib import Path
+
+from app.console.commands.environment_types_command import verify_caster_round_trips
+from orionis.environment import Env, env
+from orionis.environment.dynamic.caster import EnvironmentCaster
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+class TestEnvironmentTypes(TestCase):
+    """Verify configuration access and conversions with owned sample data."""
+
+    def testApplicationConfiguration(self, app: IApplication) -> None:
+        """Read safe scalar settings from the running application's config.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application injected by the native test runner.
+
+        Returns
+        -------
+        None
+            Assert the two selected scalar types.
+        """
+        self.assertIs(type(app.config("report_types.limit")), int)
+        self.assertIs(type(app.config("report_types.enabled")), bool)
+
+    def testCasterCatalog(self) -> None:
+        """Round-trip all ten caster types using only local sample values.
+
+        Returns
+        -------
+        None
+            Assert the supported type count and conversion results.
+        """
+        self.assertEqual(verify_caster_round_trips(), 10)
+        self.assertEqual(EnvironmentCaster("100").get(), "100")
+        self.assertEqual(EnvironmentCaster("str:").get(), "")
+        self.assertEqual(EnvironmentCaster.parseTyped("base64:"), "")
+        self.assertEqual(EnvironmentCaster.parseTyped(" INT : 100"), 100)
+        self.assertEqual(EnvironmentCaster("json:{}").get(), "json:{}")
+        self.assertEqual(EnvironmentCaster("int:7").to("str"), "str:7")
+        self.assertEqual(EnvironmentCaster("str:int:7").to("str"), "str:int:7")
+
+    def testBooleanAndCollectionBoundaries(self) -> None:
+        """Validate boolean spellings and exact collection shapes.
+
+        Returns
+        -------
+        None
+            Assert valid payloads and the concrete failure classes.
+        """
+        for expected, words in (
+            (True, ("true", "1", "yes", "on", "enabled")),
+            (False, ("false", "0", "no", "off", "disabled")),
+        ):
+            for word in words:
+                entry = f"bool: {word.upper()} "
+                self.assertIs(EnvironmentCaster.parseTyped(entry), expected)
+                self.assertIs(EnvironmentCaster(entry).get(), expected)
+        for entry in ("bool:treu", "bool:", "int:many", "float:2,5", "list:[1,"):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                EnvironmentCaster.parseTyped(entry)
+        with self.assertRaises(TypeError):
+            EnvironmentCaster.parseTyped("list:{'retries': 3}")
+        for entry in ("dict:[]", "dict:{'notify': true}", "tuple:[8, 18]", "set:{}"):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                EnvironmentCaster.parseTyped(entry)
+        self.assertEqual(EnvironmentCaster.parseTyped("list:['1', 2]"), ["1", 2])
+        self.assertEqual(EnvironmentCaster.parseTyped("tuple:('daily',)"), ("daily",))
+        self.assertEqual(EnvironmentCaster.parseTyped("set:set()"), set())
+        for hint, value in (("INT", 1), ("dict", "{}"), ("str", 1), ("bool", "maybe")):
+            with self.subTest(hint=hint), self.assertRaises(ValueError):
+                EnvironmentCaster(value).to(hint)
+        with self.assertRaises(ValueError):
+            EnvironmentCaster.parseTyped("100")
+
+    def testBase64AndPathBoundaries(self) -> None:
+        """Check binary decoding, pre-encoded input and relative path behavior.
+
+        Returns
+        -------
+        None
+            Assert conversion results without reading or creating files.
+        """
+        self.assertEqual(EnvironmentCaster.parseTyped("base64:SGVsbG8="), "Hello")
+        self.assertEqual(EnvironmentCaster.parseTyped("base64:/w=="), b"\xff")
+        with self.assertRaises(ValueError):
+            EnvironmentCaster.parseTyped("base64:not-base64!")
+        self.assertEqual(EnvironmentCaster("test").to("base64"), "base64:test")
+        encoded = base64.b64encode(b"test").decode("ascii")
+        self.assertEqual(EnvironmentCaster.parseTyped(f"base64:{encoded}"), "test")
+        self.assertEqual(
+            EnvironmentCaster.parseTyped("path:storage/reports"), "storage/reports",
+        )
+        stored = EnvironmentCaster("~/orionis-doc-types").to("path")
+        self.assertEqual(
+            EnvironmentCaster.parseTyped(stored),
+            (Path.home() / "orionis-doc-types").as_posix(),
+        )
+
+    def testProcessReadsAndDefaults(self) -> None:
+        """Check inference and errors while restoring the exact owned process entry.
+
+        Returns
+        -------
+        None
+            Assert read behavior and restore the original raw process value.
+        """
+        key = "ORIONIS_DOC_TYPES_VALUE"
+        previous = os.environ.get(key)
+        default = object()
+        try:
+            Env.unset(key, only_os=True)
+            self.assertIs(env(key, default), default)
+            self.assertEqual(env(key, "int:100"), "int:100")
+            Env.set(key, "007", "str", only_os=True)
+            self.assertEqual(env(key), "007")
+            samples: tuple[tuple[str, object], ...] = (
+                ("", None),
+                (" NuLl ", None),
+                ("nan", None),
+                ("nil", None),
+                ("none", None),
+                (" TRUE ", True),
+                ("false", False),
+                ("1", 1),
+                ("100", 100),
+                ("2.5", 2.5),
+                ("yes", "yes"),
+                ("off", "off"),
+                (" ", " "),
+                ("'007'", "007"),
+                ("{'notify': True}", {"notify": True}),
+                ("json:{}", "json:{}"),
+                (" INT : 100", 100),
+                ("str:", ""),
+                ("str:  label ", "label "),
+                ("str:int:7", "int:7"),
+                ("int:0", 0),
+                ("bool:false", False),
+            )
+            for raw, expected in samples:
+                with self.subTest(raw=raw):
+                    os.environ[key] = raw
+                    self.assertEqual(Env.get(key, default), expected)
+                    self.assertEqual(env(key, default), expected)
+            for raw in ("bool:treu", "int:many", "base64:!"):
+                os.environ[key] = raw
+                with self.subTest(raw=raw), self.assertRaises(ValueError):
+                    Env.get(key, default)
+        finally:
+            if previous is None:
+                Env.unset(key, only_os=True)
+            else:
+                os.environ[key] = previous
+```
+
+```shell
+uv run --no-sync orionis tests --start-dir tests/test_environment_types.py --no-panel
+```
+
+The runner starts the existing application and injects `IApplication` into the selected test method. No manual application construction or event-loop entry point is needed.
 
 ## Continue with the guide
 

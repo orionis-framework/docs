@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Mail separates message declarations, MIME composition, and transport. The manager resolves a mailer from [config/mail.py](/en/mail/configuration), prepares every body and attachment, and only then creates and invokes its transport.
+From your existing application root, see the [application context guide](/en/mail#mail-demo) and its Orionis **1.16.0** configuration. File examples expose real results without transmitting mail to a third party.
 
 ## Mailer and driver
 
@@ -74,13 +74,27 @@ async def deliver_prepared(
     settings: SmtpSettings,
     messages: tuple[PreparedMail, ...],
 ) -> tuple[MailResult, ...]:
+    """Send an already composed batch through one SMTP connection.
+
+    Parameters
+    ----------
+    settings : SmtpSettings
+        Validated connection settings with an appropriate socket timeout.
+    messages : tuple[PreparedMail, ...]
+        At most one hundred already composed message envelopes and MIME payloads.
+
+    Returns
+    -------
+    tuple[MailResult, ...]
+        Confirmed acceptance results in input order when the whole batch succeeds.
+    """
     transport = SmtpTransport(settings)
     return await transport.sendMany(
         messages, mailer="notifications", driver="smtp",
     )
 ```
 
-Supply validated settings from `SmtpSettings.fromConfig()` with a finite socket timeout and already prepared messages. The transport opens one connection per nonempty batch, applies the configured encryption mode and authenticates once if credentials are supplied. It sends the envelopes in order, then closes the connection. Connections are not shared across batches or credentials. Empty input returns `()`; more than 100 messages raises `ValueError` before sending. An iterable is consumed only up to the limit plus one item when checking its size.
+Supply validated settings from `SmtpSettings.fromConfig()` with a finite socket timeout and already prepared messages. The transport opens one connection, negotiates TLS and authenticates once, sends envelopes in order, then closes the connection. Connections are not shared across batches or credentials. Empty input returns `()`; more than 100 messages raises `ValueError` before sending. An iterable is consumed only up to the limit plus one item when checking its size.
 
 The dedicated pool allows **4 running and 16 pending batches per process**; saturation raises `WorkQueueFullError`. A recipient-level partial acceptance still produces its normal `MailResult`. If a transaction fails, `MailBatchException.completed` contains earlier confirmed results and `failed_index` identifies the first unsuccessful or uncertain transaction; later messages are not attempted. Import that exception from `orionis.mail.exceptions`.
 
@@ -110,6 +124,13 @@ from orionis.mail.enums.encryption import MailEncryption
 
 
 def validate_smtp_options() -> SmtpSettings:
+    """Resolve effective SMTP settings without connecting.
+
+    Returns
+    -------
+    SmtpSettings
+        Immutable effective settings without opening a connection.
+    """
     settings = SmtpSettings.fromConfig({
         "url": "smtps://smtp.example.com",
         "port": 587,
@@ -145,10 +166,31 @@ from orionis.mail.entities.result import MailResult
 
 
 class LocalMailPreview:
+    """Store local MIME using an injected mail manager."""
+
     def __init__(self, mail: IMailManager) -> None:
+        """Retain the dependency supplied by the application container.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Native mail manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Store the dependency for subsequent message composition.
+        """
         self.mail = mail
 
     async def save(self) -> MailResult:
+        """Publish a local preview without contacting SMTP.
+
+        Returns
+        -------
+        MailResult
+            Local storage result including the published file path.
+        """
         return await (
             self.mail.mailer("file")
             .fromAddress("notifications@example.com", "Example")
@@ -189,41 +231,171 @@ The transport receives complete MIME, `message_id`, sender, recipients, and `smt
 
 ### Reuse file through a custom driver
 
-This factory retains `FileTransport`'s publication behavior:
+Save these helpers in `app/services/archive_mail.py`, choosing another name if that file already exists. From the asynchronous `boot()` of a provider your application already registers, import and call `await register_archive_driver(self.app)` once alongside its current work:
 
 ```python
+"""Register one archive driver from the existing provider boot hook."""
+
 from collections.abc import Mapping
-from orionis.container.providers import ServiceProvider
+
 from orionis.foundation.contracts.application import IApplication
 from orionis.mail.contracts import IMailManager, IMailTransport
-from orionis.mail.transports.file import create_file_transport
+from orionis.mail.transports import create_file_transport
 
 
-def create_archive_transport(
-    app: IApplication,
-    config: Mapping[str, object],
-) -> IMailTransport:
+def create_archive_transport(app: IApplication, config: Mapping[str, object]) -> IMailTransport:
+    """Build the archive transport from its selected configuration.
+
+    Parameters
+    ----------
+    app : IApplication
+        Existing application defining the output root.
+    config : Mapping[str, object]
+        Immutable settings supplied for the selected mailer.
+
+    Returns
+    -------
+    IMailTransport
+        Native file transport retaining atomic publication semantics.
+    """
     return create_file_transport(app, config)
 
 
-class ArchiveMailProvider(ServiceProvider):
-    async def boot(self) -> None:
-        mail: IMailManager = await self.app.make(IMailManager)
-        mail.extend("custom_archive", create_archive_transport)
+async def register_archive_driver(app: IApplication) -> None:
+    """Register the archive driver once during the existing provider boot.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application whose native mail provider has registered its services.
+
+    Returns
+    -------
+    None
+        Register the factory before concurrent sends begin.
+    """
+    mail = await app.make(IMailManager)
+    mail.extend("custom_archive", create_archive_transport)
 ```
 
-Add `ArchiveMailProvider` to the existing `app.withProviders(...)` call in `bootstrap/app.py`. Configure an entry with explicit name and driver in the `BootstrapMail.mailers` factory:
+Keep the existing provider and `bootstrap/app.py`. In your current `config/mail.py` mailers factory, pass its existing mapping through this helper, retaining every other field and entry:
 
 ```python
-def archive_mailers() -> dict:
+"""Extend the application's existing mailer mapping without replacing it."""
+
+from collections.abc import Mapping
+
+from orionis.environment import Env
+from orionis.foundation.config.mail import Mailers
+
+
+def with_archive_mailer(current: Mailers | Mapping[str, object]) -> dict[str, object]:
+    """Add a named archive entry while retaining every existing mailer.
+
+    Parameters
+    ----------
+    current : Mailers | Mapping[str, object]
+        Mailer mapping produced by the application's existing configuration factory.
+
+    Returns
+    -------
+    dict[str, object]
+        Existing entries plus the new archive destination.
+
+    Raises
+    ------
+    ValueError
+        If the example name would replace an existing mailer.
+    """
+    entries = current.toDict() if isinstance(current, Mailers) else dict(current)
+    if "docs_archive" in entries:
+        raise ValueError("Choose an unused archive mailer name")
     return {
-        "archive": {"driver": "custom_archive", "path": "storage/mail/archive"},
-        "file": {"driver": "file", "path": "storage/mail"},
+        **entries,
+        "docs_archive": {
+            "driver": "custom_archive",
+            "path": Env.get("MAIL_ARCHIVE_PATH", "storage/mail/archive"),
+        },
     }
 ```
 
-Use `archive_mailers` as that field's `default_factory` and select `MAIL_MAILER=archive`, or call `mail.mailer("archive")` for one operation. The provider registered the driver implementation; the mailer name only selects configuration.
+The existing provider registers the driver once per startup; a command or service selects `mail.mailer("docs_archive")` for that send. `MAIL_ARCHIVE_PATH` configures only the added destination. Keep `MAIL_MAILER`, the global sender and the other current mailers.
 
 Registration rejects blank names, non-callable factories, duplicates, and the built-in `smtp`/`file` drivers rather than replacing them. Register extensions once during startup, before concurrent sends. The manager adds no retry, fallback, queue, or automatic closure for custom transports; their results must represent actual evidence of acceptance or storage.
 
 See [attachments from Storage](/en/mail/attachments) for preparation before transport and the [technical reference](/en/mail/api-reference) for contracts.
+
+<a id="run-a-real-transport-through-a-custom-driver"></a>
+
+<a id="inspect-the-configured-file-transport"></a>
+
+## Optional check: Inspect the configured file transport
+
+From your existing application root, add this complete module as `app/console/commands/mail_transport_demo_command.py` (or the equivalent directory your bootstrap already discovers). Run `uv run orionis mail:transport-demo`. The command receives services from the active container; it neither starts nor closes another application. It selects the configured `file` mailer and retains its output for inspection.
+
+```python
+# ruff: noqa: S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+import asyncio
+from email import policy
+from email.parser import BytesParser
+
+from orionis.console.base import BaseCommand
+from orionis.mail import MailStatus
+from orionis.mail.contracts import IMailManager
+
+
+class MailTransportDemoCommand(BaseCommand):
+    """Inspect concurrent publications through the configured file mailer."""
+
+    signature: str = "mail:transport-demo"
+    description: str = (
+        "Inspect concurrent publications through the configured file mailer."
+    )
+    timestamps: bool = False
+
+    async def handle(self, mail: IMailManager) -> int:
+        """Inspect concurrent publications through the configured file mailer.
+
+        Parameters
+        ----------
+        mail : IMailManager
+            Native mail manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        base = (
+            mail.mailer("file")
+            .fromAddress("reports@example.com")
+            .subject("Local report")
+        )
+        first, second = await asyncio.gather(
+            base.to("ana@example.com").bcc("audit@example.com").raw("First report"),
+            base.to("bob@example.com").raw("Second report"),
+        )
+        assert first.recipients == ("ana@example.com", "audit@example.com")
+        assert second.recipients == ("bob@example.com",)
+        assert first.file_path != second.file_path
+        for result, body in ((first, "First report"), (second, "Second report")):
+            assert result.status is MailStatus.STORED
+            assert result.mailer == "file"
+            assert result.driver == "file"
+            assert result.accepted_recipients == ()
+            assert result.file_path is not None
+            parsed = BytesParser(policy=policy.default).parsebytes(
+                result.file_path.read_bytes(),
+            )
+            assert parsed["Bcc"] is None
+            assert (
+                parsed.get_body(preferencelist=("plain",)).get_content().strip() == body
+            )
+        print("file: two independent MIME files; configured mailer and Bcc verified")
+        return 0
+```
+
+Run `uv run orionis mail:transport-demo`. It should exit with code zero and print the checks described in its code. Published `.eml` files remain under your application retention policy; the command changes neither the default mailer nor SMTP settings. Composition errors occur before invoking the transport.

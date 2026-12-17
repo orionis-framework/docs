@@ -14,21 +14,125 @@ La aplicación resuelve directorios y puede persistir metadatos de arranque en a
 Directory(app: IApplication) -> None
 ```
 
-`orionis.foundation.directory.Directory` implementa `IDirectory` y captura una copia del mapa de rutas de una aplicación configurada. Antes de crear la configuración, `app.path()` lanza `RuntimeError`; construye Directory después de esa etapa. Sus métodos son síncronos y devuelven `Path`. No crean carpetas ni leen archivos de negocio.
+`Directory`, de `orionis.foundation.directory`, implementa `IDirectory` y copia el mapa de rutas de una aplicación configurada. Inyecta la clase concreta `Directory` como abajo, o construye `Directory(app)` cuando ya tienes una `IApplication` configurada. No se garantiza un binding automático de `IDirectory`. Antes de confirmar configuración mediante creación o restauración compilada, `app.path()` produce `RuntimeError`.
 
-Puedes recibir la clase concreta por DI o construir `Directory(app)` cuando ya tienes una `IApplication`. No se registra aquí un binding automático `IDirectory` que debas asumir al solicitar el contrato.
+Sus métodos síncronos devuelven `Path` sin crear carpetas ni leer archivos. Guarda este comando completo en el directorio de comandos configurado, normalmente `app/console/commands/application_paths_command.py`:
 
 ```python
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Compare configured directories through a native application command."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
 from orionis.foundation.directory import Directory
-from orionis.http import JSONResponse
 
 
-class LocationsController:
-    async def __call__(self, directory: Directory) -> JSONResponse:
-        return JSONResponse({"views": str(directory.resourcesViews())})
+class ApplicationPathsCommand(BaseCommand):
+    """Check named directories and independent routing copies."""
+
+    signature: str = "docs:application-paths"
+    description: str = "Check the current application's configured directories."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, directory: Directory) -> int:
+        """Resolve paths without creating or deleting application files.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected by Reactor.
+        directory : Directory
+            Concrete directory service constructed from that application's map.
+
+        Returns
+        -------
+        int
+            Zero after checking paths and routing-copy isolation.
+        """
+        assert directory.root() == app.basePath == app.path("root")
+        assert directory.storageAppPrivate() == app.path("storage_app_private")
+        expected = app.routingPaths()
+        routes = app.routingPaths()
+        routes.clear()
+        assert app.routingPaths() == expected
+        assert app.path("missing_docs_path") is None
+        self.writeLine(f"private_storage={directory.storageAppPrivate()}")
+        self.writeLine("paths: configured root and independent route copy verified")
+        return 0
 ```
 
-Una ruta que invoque este controlador permite que el contenedor construya Directory con la misma aplicación. Para operaciones de archivos utiliza [Storage](/es/storage), en lugar de dispersar rutas físicas en el código de negocio.
+Guarda `tests/application_docs/test_application_paths.py`:
+
+```python
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+"""Verify directory snapshots through the native application test runner."""
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.foundation.directory import Directory
+from orionis.test import TestCase
+
+
+class TestApplicationPaths(TestCase):
+    """Check the configured paths without assuming the working directory."""
+
+    async def testDirectoryMap(self, app: IApplication, directory: Directory) -> None:
+        """Compare accessors with the existing read-only path registry.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected into the selected test method.
+        directory : Directory
+            Concrete directory service populated from the application.
+
+        Returns
+        -------
+        None
+            Complete the documented assertions.
+        """
+        self.assertEqual(directory.root(), app.basePath)
+        self.assertEqual(directory.config(), app.path("config"))
+        self.assertEqual(directory.storageAppPrivate(), app.path("storage_app_private"))
+        self.assertIsNone(app.path("missing_docs_path"))
+        with self.assertRaises(TypeError):
+            app.path()["root"] = directory.storageAppPrivate()
+
+    async def testRoutingCopies(self, app: IApplication) -> None:
+        """Keep bootstrap route files unchanged when a returned copy is edited.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application retaining its registered routing contexts.
+
+        Returns
+        -------
+        None
+            Complete the documented assertions.
+        """
+        expected = app.routingPaths()
+        copy = app.routingPaths()
+        copy.clear()
+        self.assertEqual(app.routingPaths(), expected)
+        for context in ("api", "web", "console", "ai", "websocket"):
+            paths = app.routingPaths(context)
+            if paths is not None:
+                paths.clear()
+                self.assertEqual(app.routingPaths(context), expected[context])
+        self.assertIsNone(app.routingPaths("health"))
+```
+
+Ejecuta desde la raíz de la aplicación existente:
+
+```shell
+uv run --no-sync orionis docs:application-paths
+uv run --no-sync orionis tests --start-dir tests/application_docs/test_application_paths.py --no-panel
+```
+
+El comando imprime la ruta configurada del almacenamiento privado y confirma las comprobaciones; ambas pruebas pasan. Utiliza el mapa configurado y respeta las rutas sobrescritas por el bootstrap existente. No requiere registrar rutas ni construir una aplicación. Usa [Storage](/es/storage) para operaciones con archivos de negocio.
 
 <a id="directory-methods"></a>
 ## Referencia completa de Directory
@@ -84,18 +188,33 @@ Todos los métodos siguientes tienen firma `nombre() -> Path`, sin argumentos ad
 | `storageLogs()` | `storage_logs` | `storage/logs` |
 | `tests()` | `tests` | `tests` |
 
-`root()` siempre es `basePath`. Los métodos equivalentes de `IDirectory` expresan el mismo contrato. `app.path()` expone el registro congelado completo; `app.path("clave")` devuelve la ruta o `None` si no existe.
+`root()` siempre es `basePath`. Los métodos equivalentes de `IDirectory` expresan el mismo contrato. `app.path()` expone el registro de solo lectura completo; `app.path("clave")` devuelve la ruta o `None` si no existe.
 
-Configura cambios con `withConfigPaths()` antes de crear la aplicación, utilizando las claves de la tabla. Una cadena relativa usa la raíz del proyecto; un `Path` relativo usa el directorio de trabajo. Cada clave tiene su default independiente: cambiar `app` no relocaliza automáticamente `app_models`. Se reconstruye el registro entero en cada llamada; consulta [Opciones de bootstrap](/es/application/bootstrap#bootstrap-paths).
+Configura cambios con `withConfigPaths()` antes de crear la aplicación, utilizando las claves de la tabla. Una cadena relativa usa la raíz del proyecto; un `Path` relativo usa el directorio de trabajo. Cada clave tiene su default independiente: cambiar `app` no relocaliza automáticamente `app_models`. Otros tipos en claves conocidas producen `TypeError` y conservan el mapa anterior; las claves desconocidas se ignoran. Cada llamada válida reconstruye el registro entero; consulta [Opciones de bootstrap](/es/application/bootstrap#bootstrap-paths).
 
 <a id="bootstrap-disk-cache"></a>
 ## Qué guarda la caché
 
 ```python
-# bootstrap/app.py, antes de app.create().
+# ruff: noqa: F821
+# Use the app already defined in the existing bootstrap/app.py.
+"""Configure compilation inside the existing bootstrap."""
+
+# Edit the existing compile() call in bootstrap/app.py, before app.create().
 app.compile(
     path="storage/framework/bootstrap",
-    invalidation_paths=["app", "bootstrap", "config", "routes", ".env"],
+    invalidation_paths=[
+        "app",
+        "bootstrap",
+        "config",
+        "database/factories",
+        "database/migrations",
+        "database/schemas",
+        "database/seeders",
+        "resources",
+        "routes",
+        ".env",
+    ],
 )
 ```
 
@@ -105,13 +224,13 @@ app.compile(
 |---|---|
 | `config` | Configuración resuelta y metadatos de directorios, proveedores, rutas, middleware, kernels, scheduler y handler. |
 | `commands` | Registro y argumentos de comandos de Reactor. |
-| `routes` | Registro compilado de rutas HTTP. |
+| `routes` | Descriptores compilados de rutas HTTP, WebSocket y Hub. |
 
 No guarda objetos de servicios vivos, conexiones abiertas, event loops, locks de asyncio, usuarios autenticados ni instancias scoped. Tampoco es la caché de negocio administrada por la fachada Cache.
 
-El archivo contiene metadatos de formato, generación y hash de fuentes junto a los datos serializados. La escritura usa un temporal hermano y reemplaza el destino. Ese reemplazo evita un archivo parcialmente escrito, pero no es un lock distribuido que coordine todos los procesos que regeneran contenido. [Entorno: persistencia JSON](/es/environment/compiled-configuration) detalla tipos, credenciales, invalidación, archivos corruptos y por qué no hay `env.json`.
+La instantánea `config` puede contener claves y credenciales. Conserva su directorio privado, confiable y fuera del control de versiones; decodificar referencias tipadas puede importar módulos. El archivo contiene metadatos de formato, generación y hash de fuentes junto a los datos serializados. La escritura usa un temporal hermano y reemplaza el destino. Ese reemplazo evita un archivo parcialmente escrito, pero no es un lock distribuido que coordine todos los procesos que regeneran contenido. [Entorno: persistencia JSON](/es/environment/compiled-configuration) detalla tipos, credenciales, invalidación, archivos corruptos y por qué no hay `env.json`.
 
-Un acierto de `config` en `compile()` restaura y congela el bootstrap antes de los registros posteriores. Los `with...` reutilizan esa instantánea. Los callbacks de lifespan se registran por proceso y no se guardan en esos archivos; los proveedores vuelven a registrar sus servicios en cada contenedor.
+`app.compiled` indica que la persistencia está habilitada, incluso ante un miss; `app.compiledPath` identifica el directorio real. Un acierto de `config` en `compile()` restaura y congela el bootstrap antes de los registros posteriores. Los `with...` reutilizan esa instantánea. Los callbacks de lifespan se registran por proceso y no se guardan en esos archivos; los proveedores vuelven a registrar sus servicios en cada contenedor. La creación en frío valida la configuración nativa efectiva; una instantánea válida omite el descubrimiento de dataclasses y esa validación nativa. No se persisten los cambios activos de `config()`. Congelar convierte listas y tuplas en tuplas; descongelar la copia de ejecución convierte ambas en listas, independientemente de que el serializador pueda conservar tuplas.
 
 <a id="cache-deployment-scope"></a>
 ## Worker, servidor y tarea de Fargate
@@ -144,15 +263,19 @@ flowchart TD
 <a id="cache-refresh"></a>
 ## Cambios, invalidación y limpieza
 
-El hash considera rutas, mtime y tamaño de los archivos vigilados. Los directorios aportan `*.py`; `.env` debe declararse como archivo y existir cuando se llama a `compile()`. Cambios exclusivos en variables del sistema no alteran esa huella. No se reconstruye la configuración de procesos ya iniciados.
+El hash utiliza rutas absolutas ordenadas y deduplicadas, mtime en nanosegundos y tamaño. Cada instancia de caché lo memoiza durante 0.5 segundos; cambios que conserven tamaño y mtime pueden pasar inadvertidos. El bootstrap siempre vigila `core_paths.py`, `core_config.py` y `core_providers.py`, comprueba la versión de caché y exige las secciones y proveedores nativos. Los directorios aportan `*.py`; `.env` debe declararse como archivo y existir cuando se llama a `compile()`. Cambios exclusivos en variables del sistema no alteran esa huella. No se reconstruye la configuración de procesos ya iniciados.
 
-Para forzar la reconstrucción en la instalación afectada, puedes ejecutar:
+Un artefacto ausente o con estructura decodificada inválida produce un miss; JSON malformado, tags desconocidos o tipos importados no disponibles pueden producir errores de decodificación/importación. Elimina un artefacto inutilizable del directorio compilado real antes de iniciar otro proceso. Usa únicamente archivos confiables del despliegue.
+
+Para limpiar metadatos compilados mediante el comando nativo de limpieza amplia en la instalación afectada, puedes ejecutar:
 
 ```shell
-orionis optimize:clear
-python -B reactor optimize:clear
+uv run --no-sync orionis optimize:clear
+uv run --no-sync python -B reactor optimize:clear
 ```
 
 Son alternativas. El comando elimina los artefactos compilados y también bytecode y directorios de construcción del proyecto: consulta [su alcance completo](/es/console/built-in-application#command-optimize-clear). Un CLI con otro filesystem no borra el disco de una tarea remota. Reinicia los workers que deben cargar los cambios; borrar un archivo no elimina servicios singleton ya construidos ni vuelve a ejecutar la configuración de una aplicación existente.
 
 `optimize` valida fuentes Python en memoria; no es un precalentamiento de toda la caché. Para entender la primera creación y los arranques con snapshot válido consulta [Ciclo de vida](/es/application/lifecycle).
+
+`orionis bootstrap:config [file]` restaura configuración ausente desde las plantillas de la release. Una recuperación exitosa invalida los artefactos compilados; su contexto omite la lectura y escritura de la instantánea del bootstrap. El nombre opcional omite `.py`. Consulta [comandos de bootstrap](/es/console/built-in-application).

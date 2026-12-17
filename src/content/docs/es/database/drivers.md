@@ -5,24 +5,28 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis reconoce exactamente seis identificadores de driver. El extra Python instala conectores, no crea un servidor ni una base de datos. SQLite forma parte de las dependencias base. Los ejemplos siguientes no fijan versiones: el catálogo del framework determina los requisitos instalados.
+Los bloques de configuración siguientes son referencias para adaptar opciones de tu aplicación cuando esa sea tu intención. Integra únicamente los campos necesarios en sus fábricas existentes; conserva las demás conexiones, discos, credenciales y el predeterminado actual. No reemplaces un archivo de configuración completo ni cambies el backend compartido para ejecutar un ejercicio.
+
+Orionis reconoce exactamente seis identificadores de driver. El extra Python instala conectores, no crea un servidor ni una base de datos. SQLite forma parte de las dependencias base. Los requisitos de conectores proceden del manifiesto; los ejemplos describen la API 1.16.0 y conservan la versión instalada y lockfile de la aplicación.
 
 | Driver Orionis | Ruta de consultas | Paquetes del extra |
 |---|---|---|
 | `sqlite` | `sqlite+aiosqlite` | `aiosqlite` en instalación base; `sqlite3` para consumidores sync. |
 | `mysql` | `mysql+aiomysql` | `aiomysql` y `pymysql`. |
 | `pgsql` | `postgresql+asyncpg` | `asyncpg` y `psycopg2-binary`. |
-| `oracle` | `oracle+oracledb_async` | `oracledb`. |
+| `oracle` | `oracle+oracledb_async` (Thin), `oracle+oracledb` (Thick) | `oracledb`. |
 | `sqlserver` | `mssql+aioodbc` | `aioodbc` y `pyodbc`. |
 | `redshift` | `redshift+redshift_connector` | `redshift-connector` y `sqlalchemy-redshift`. |
 
 Los drivers síncronos se utilizan cuando un consumidor necesita un engine bloqueante, como el almacén persistente del scheduler. Redshift usa el conector oficial bloqueante mediante un worker reservado por conexión adquirida; no se conecta con `asyncpg`.
 
-## Instalar con Reactor
+## Instalar con `uv run orionis`
+
+**Referencia de instalación condicional.** Conserva las dependencias actuales. Instala un conector solo cuando el proyecto vaya a usar ese motor y el extra requerido no esté instalado; no cambies la versión del framework ni el lockfile para ejecutar las consultas de estas guías.
 
 ```bash
-python -B reactor packages
-orionis packages
+uv run orionis packages
+uv run orionis packages
 ```
 
 El comando carga extras de `project.optional-dependencies` y grupos de `dependency-groups` desde el manifiesto incluido con Orionis; prefiere el manifiesto del paquete, luego el checkout del framework y finalmente el de la aplicación. Muestra catálogo, intérprete destino y propósito de cada opción.
@@ -45,29 +49,27 @@ packages [options ...] [--list] [--yes | -y]
 Un nombre simple funciona si es inequívoco. Si coincide con un extra y un grupo, utiliza su namespace. Los números dependen del catálogo mostrado; para automatizar utiliza nombres.
 
 ```bash
-python -B reactor packages --list
-python -B reactor packages extra:mysql --yes
-python -B reactor packages extra:pgsql --yes
-python -B reactor packages extra:oracle --yes
-python -B reactor packages extra:sqlserver --yes
-python -B reactor packages extra:redshift --yes
-python -B reactor packages extra:database --yes
-orionis packages extra:mysql extra:pgsql -y
+uv run orionis packages --list
+uv run orionis packages extra:mysql --yes
+uv run orionis packages extra:pgsql --yes
+uv run orionis packages extra:oracle --yes
+uv run orionis packages extra:sqlserver --yes
+uv run orionis packages extra:redshift --yes
+uv run orionis packages extra:database --yes
+uv run orionis packages extra:mysql extra:pgsql -y
 ```
 
 Cada línea es una alternativa: instala sólo los motores necesarios; `extra:database` agrupa todos los conectores opcionales. Sin terminal interactiva necesitas selección explícita y `--yes` para instalar. `--yes` por sí solo no selecciona todo.
 
-El comando ejecuta `uv pip install --python <intérprete actual> -- <requisitos>`. Requiere `uv` en `PATH` e instala en el entorno que ejecuta Reactor. No utiliza `uv add` ni actualiza por sí mismo las dependencias declaradas o el lockfile del proyecto. Si quieres que el gestor de paquetes reproduzca el extra, decláralo también en tu proyecto:
+El comando ejecuta `uv pip install --python <intérprete actual> -- <requisitos>`. Requiere `uv` en `PATH` e instala en el entorno que ejecuta `uv run orionis`. No utiliza `uv add` ni actualiza por sí mismo las dependencias declaradas o el lockfile del proyecto. Si quieres que el gestor de paquetes reproduzca el extra, decláralo también en tu proyecto:
 
-```bash
-uv add "orionis[pgsql]"
-```
+Conserva, por ejemplo, la restricción de versión que ya tenga `orionis` en `pyproject.toml` y añade únicamente `pgsql` a sus extras si PostgreSQL lo requiere. Esta decisión de dependencias no forma parte de ejecutar las consultas de la guía.
 
 El código de salida es `0` en éxito, cancelación voluntaria o selección vacía; `130` en interrupción; `1` en validación inválida, falta de `uv` o confirmación no interactiva ausente. Un fallo del instalador conserva su código positivo. El comando no comprueba acceso al servidor.
 
 ## SQLite
 
-No necesita servidor separado ni extra adicional. El archivo se interpreta respecto al directorio de trabajo; ejecuta Reactor desde la raíz. El directorio padre debe existir. Activa claves foráneas si tu aplicación depende de ellas; el valor de la plantilla es `OFF`. En memoria la conexión usa checkout exclusivo para conservar una única base.
+No necesita servidor separado ni extra adicional. El archivo se interpreta respecto al directorio de trabajo; ejecuta `uv run orionis` desde la raíz. El directorio padre debe existir. Activa claves foráneas si tu aplicación depende de ellas; el valor de la plantilla es `OFF`. En memoria la conexión usa checkout exclusivo para conservar una única base.
 
 ```dotenv
 DB_CONNECTION=sqlite
@@ -112,7 +114,7 @@ DB_SSLMODE=verify-full
 
 ## Oracle
 
-Utiliza `oracledb` en su ruta async nativa. Selecciona servicio o SID; un DSN explícito tiene prioridad, seguido de TNS. Con DSN/TNS no se valida host/puerto/servicio como direccionamiento. `encoding`/`nencoding` son campos validados de compatibilidad y no se envían al conector.
+Utiliza `oracledb` async nativo en Thin por defecto, o un motor bloqueante con worker en Thick. Selecciona servicio o SID; un DSN explícito tiene prioridad, seguido de TNS. Con DSN/TNS no se valida host/puerto/servicio como direccionamiento. `encoding`/`nencoding` son campos validados de compatibilidad y no se envían al conector.
 
 ```dotenv
 DB_CONNECTION=oracle
@@ -124,8 +126,6 @@ DB_SERVICE_NAME=ORCL
 ```
 
 ## SQL Server
-
-Antes de usar este ejemplo, crea la base `orionis` en SQL Server y asocia el inicio de sesión `app_user` a un usuario de esa base. Concédele los permisos de lectura y escritura que necesiten tus consultas. Los valores de `.env` seleccionan una base y unas credenciales existentes.
 
 Además del extra Python, debe estar instalado el driver ODBC del sistema con el nombre configurado. La plantilla usa ODBC Driver 18. `DB_TRUST_SERVER_CERTIFICATE=true` acepta el certificado sin verificar su cadena: configura `false` y certificados adecuados cuando necesites validación. `charset` se valida pero no se transmite como parámetro ODBC.
 
@@ -161,8 +161,20 @@ DB_REDSHIFT_TIMEOUT=30
 
 ### InstallCommand
 
-El comando está implementado por `InstallCommand` en `orionis.console.commands.support.install`. Sus metadatos son `signature="packages"`, `timestamps=False`, `arguments: ClassVar[list[Argument]]` con las opciones anteriores y `description="Install optional Orionis features and development tools."`. `__init__(self) -> None` prepara argumentos y consola; `async handle(self, app: IApplication) -> int` ejecuta selección e instalación y devuelve los códigos descritos. En uso normal invoca Reactor; no construyas el comando para instalar dependencias desde peticiones HTTP.
+El comando está implementado por `InstallCommand` en `orionis.console.commands.support.install`. Sus metadatos son `signature="packages"`, `timestamps=False`, `arguments: ClassVar[list[Argument]]` con las opciones anteriores y `description="Install optional Orionis features and development tools."`. `__init__(self) -> None` prepara argumentos y consola; `async handle(self, app: IApplication) -> int` ejecuta selección e instalación y devuelve los códigos descritos. En uso normal invoca `uv run orionis`; no construyas el comando para instalar dependencias desde peticiones HTTP.
 
 Una construcción de `Connection` valida el identificador sin abrir sockets. La primera consulta comprueba realmente acceso al servidor. Si falta un paquete o dialecto opcional, `MissingDatabaseDependencyException` incluye la instalación necesaria. Un motor no registrado produce `UnsupportedDriverException`.
 
 Las [opciones de configuración](/es/database/configuration) incluyen todos los tipos y valores; la [guía de conexiones](/es/database/connections) muestra una comprobación desde controlador e inyección.
+
+## Empezar con un motor
+
+Conserva el motor ya utilizado por la aplicación. Un extra instala conectores Python; no crea servidor, base, cuenta, esquema ni certificado. Si falta un conector realmente necesario, añade su extra a la declaración existente conservando la restricción de versión del framework, y actualiza el lockfile mediante el flujo de dependencias del proyecto. No ejecutes una instalación fijada a otra versión para seguir esta guía. `uv run orionis packages --list` solo inspecciona el catálogo; la instalación mediante `packages` modifica el entorno sin actualizar las declaraciones.
+
+Oracle Thin no requiere bibliotecas Oracle Client. Para Thick, configura `DB_ORACLE_THICK_MODE=bool:true`, instala Oracle Client y permite localizar sus bibliotecas **antes de iniciar Python**. Orionis inicializa el modo seleccionado; no mezcles Thin y Thick en un proceso. Consulta [la inicialización de Oracle](https://python-oracledb.readthedocs.io/en/stable/user_guide/initialization.html). El URL `oracle+oracledb_async` describe Thin; Thick utiliza `oracle+oracledb` con un worker reservado por checkout.
+
+SQL Server necesita el extra Python y el [ODBC Driver for SQL Server](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server) del sistema. El nombre configurado debe coincidir con el instalado. Con `DB_ENCRYPT=yes`, utiliza `DB_TRUST_SERVER_CERTIFICATE=bool:false` y una cadena de confianza adecuada para verificar certificados. El extra no instala ese driver del sistema.
+
+Estas recetas describen los conectores configurados. Ejecutar SQLite o compilar SQL no prueba una conexión, handshake TLS, DDL ni transacción en los cinco motores externos. Comprueba sus capacidades en una base de pruebas identificada del despliegue.
+
+<a id="instalar-con-reactor"></a>

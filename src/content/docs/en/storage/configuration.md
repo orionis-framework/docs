@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+The following configuration blocks are references for deliberately adapting your application's options. Merge only the required fields into its existing factories; retain other connections, disks, credentials and the current default. Do not replace an entire configuration file or switch a shared backend just to run an exercise.
+
 `config/filesystems.py` defines `BootstrapFilesystems`, an immutable dataclass extending `Filesystems`. The Storage service reads this configuration when resolved; it constructs and caches each disk on first selection.
 
 <a id="filesystems"></a>
@@ -26,19 +28,10 @@ lastUpdated: false
 FILESYSTEM_DISK=s3
 ```
 
-Select a different disk without changing the default:
+The preceding block illustrates selecting a prepared remote backend. Keep the application's existing default for these exercises: they explicitly select `local`, as in the [introduction](/en/storage#storage-demo), and need no S3 configuration or SDK.
 
-```python
-from orionis.http import JSONResponse
-from orionis.support.facades import Storage
+Disk selection leaves the default intact. The optional command at the end verifies that selection against your local configuration.
 
-
-class ReportController:
-    async def store(self) -> JSONResponse:
-        disk = Storage.disk("local")
-        report = await disk.put("reports/latest.csv", "id,total\n1,25\n")
-        return JSONResponse({"disk": disk.name(), "path": report.path()})
-```
 
 Explicit selection uses the name as received; use `"s3"`, rather than `"S3"` or `"aws"`. An unconfigured name raises `DiskNotFoundException`. `disk(None)` and `disk("")` use the default. `disk()` and `default()` are synchronous; await the disk or file's I/O operations.
 
@@ -137,7 +130,7 @@ An empty or `None` `key_file` selects Application Default Credentials. A nonempt
 
 ## Customize config/filesystems.py
 
-Keep factories using `Env.get(...)` to resolve environment values. You can specify only changed entries and leave the rest at their defaults. This complete file customizes the two local roots:
+Keep factories using `Env.get(...)` to resolve environment values. You can specify only changed entries and leave the rest at their defaults. This complete reference shows the two root factories. Merge the required fields into your existing factories, retaining custom disk entries and other options:
 
 ```python
 from dataclasses import dataclass, field
@@ -149,6 +142,8 @@ from orionis.foundation.config.filesystems import (
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapFilesystems(Filesystems):
+    """Declare immutable application filesystem options."""
+
     default: DiskName | str = field(
         default_factory=lambda: Env.get("FILESYSTEM_DISK", DiskName.LOCAL),
     )
@@ -197,3 +192,89 @@ A nonempty `driver` can be an extension, so the entity accepts a name not yet re
 The manager retains its resolved configuration and default disk. Changing an environment variable after obtaining the service does not rebuild disks; configure them before startup. Entities are immutable. `extend()` invalidates the disk cache so later resolutions use the registered factory, but does not reread the environment.
 
 Continue with [drivers and dependencies](/en/storage/disks-and-drivers) for backend authentication and differences in publishing and temporary URLs.
+
+
+Environment values preserve types: omit unused variables to retain their defaults. `S3_KEY=` becomes `None`, not an empty string, and the entity requires `str`; use `S3_KEY=str:` for an explicit empty value. The same applies to credential/bucket fields declared as `str`. Prefix literal strings resembling numbers, booleans or null values with `str:`. Boolean options can use `S3_USE_PATH_STYLE_ENDPOINT=bool:true`. Fields declared `str | None` allow null values. Do not print complete configuration because it includes credentials.
+
+## Check validation without starting the application
+
+Save this module as `storage_configuration_check.py` and run `uv run python storage_configuration_check.py`. It accesses no backend and uses no credentials:
+
+```python
+"""Check filesystem entity validation without starting an application."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from orionis.foundation.config.filesystems import Disks, Filesystems, Local, S3
+
+
+settings = Filesystems(default=" S3 ", disks={"local": {"path": "unused"}})
+assert settings.default == "s3"
+assert isinstance(settings.disks, Disks)
+assert isinstance(settings.disks.local, Local)
+assert S3(key="", secret="", bucket="").bucket == ""
+with TemporaryDirectory(prefix="orionis-config-") as directory:
+    root = Path(directory) / "not-created"
+    entity = Local(path=str(root))
+    assert entity.path == str(root) and not root.exists()
+for invalid in ({"default": "memory"}, {"disks": {"local": None}}):
+    try:
+        Filesystems(**invalid)
+    except (TypeError, ValueError):
+        pass
+    else:
+        raise AssertionError("Invalid filesystem configuration must be rejected")
+print("normalization, mapping conversion, lazy paths and invalid values: OK")
+```
+
+## Optional check: inspect the configured local disk
+
+Start with the [existing application context](/en/storage#storage-demo). Save the following module as `app/console/commands/storage_config_command.py` and run `uv run orionis storage:config-demo`. With a writable `LOCAL_PATH`, output includes `selected=local`, `cached=True` and `bytes=19`; only its uniquely named file is removed afterwards. It prints no credentials and requires no cloud SDK.
+
+```python
+# ruff: noqa: S101
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Verify configured disk selection without leaving a demonstration file."""
+
+from uuid import uuid4
+
+from orionis.console.base import BaseCommand
+from orionis.storage.contracts import IStorageManager
+
+
+class StorageConfigCommand(BaseCommand):
+    """Inspect the configured local disk through native injection."""
+
+    signature: str = "storage:config-demo"
+    description: str = "Check local disk selection and configuration."
+    timestamps: bool = False
+
+    async def handle(self, storage: IStorageManager) -> int:
+        """Write, verify and remove one uniquely named demonstration file.
+
+        Parameters
+        ----------
+        storage : IStorageManager
+            Application singleton resolved by the command container.
+
+        Returns
+        -------
+        int
+            Zero after verifying the selected disk and persisted bytes.
+        """
+        disk = storage.disk("local")
+        file = await disk.put(
+            f"docs-storage-config-{uuid4().hex}.txt",
+            "configuration ready",
+            visibility="private",
+        )
+        try:
+            assert await file.read() == b"configuration ready"
+            self.writeLine(f"selected={disk.name()}")
+            self.writeLine(f"cached={disk is storage.disk('local')}")
+            self.writeLine(f"bytes={await file.size()}")
+        finally:
+            await file.delete()
+        return 0
+```

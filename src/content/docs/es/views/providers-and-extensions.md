@@ -54,6 +54,8 @@ Los registros por nombre sustituyen filtros, globals o tests que ya existan. Eli
 Este ejemplo añade `{% support_link %}`. Guarda la extensión en `app/views/extensions/support_link.py`:
 
 ```python
+from typing import ClassVar
+
 from jinja2 import nodes
 from jinja2.ext import Extension
 from jinja2.parser import Parser
@@ -61,9 +63,24 @@ from markupsafe import Markup
 
 
 class SupportLinkExtension(Extension):
-    tags = {"support_link"}
+    """Render a fixed support link through a template tag."""
+
+    tags: ClassVar[set[str]] = {"support_link"}
 
     def parse(self, parser: Parser) -> nodes.Output:
+        """
+        Compile the support tag into an output node.
+
+        Parameters
+        ----------
+        parser : Parser
+            Jinja parser positioned on the tag token.
+
+        Returns
+        -------
+        nodes.Output
+            Node calling the extension during rendering.
+        """
         lineno = next(parser.stream).lineno
         return nodes.Output(
             [self.call_method("_renderLink")],
@@ -71,6 +88,14 @@ class SupportLinkExtension(Extension):
         )
 
     def _renderLink(self) -> Markup:
+        """
+        Build the support link with escaped values.
+
+        Returns
+        -------
+        Markup
+            Trusted anchor markup containing the support address.
+        """
         email = "help@example.com"
         return Markup('<a href="mailto:{email}">{email}</a>').format(
             email=email,
@@ -92,20 +117,69 @@ from orionis.view.contracts.environment import IViewEnvironment
 
 
 def money(value: object) -> str:
+    """
+    Format a decimal amount as currency text.
+
+    Parameters
+    ----------
+    value : object
+        Value whose string representation is a decimal number.
+
+    Returns
+    -------
+    str
+        Amount with a currency symbol and two fractional digits.
+    """
     amount = Decimal(str(value))
     return f"${amount:,.2f}"
 
 
-def positive(value: int | float) -> bool:
+def positive(value: float) -> bool:
+    """
+    Check whether a number is greater than zero.
+
+    Parameters
+    ----------
+    value : float
+        Number evaluated by the template test.
+
+    Returns
+    -------
+    bool
+        Whether the number is positive.
+    """
     return value > 0
 
 
 async def delivery_label(country: str) -> str:
+    """
+    Select the delivery label for a country code.
+
+    Parameters
+    ----------
+    country : str
+        Destination country code.
+
+    Returns
+    -------
+    str
+        Local or international delivery label.
+    """
     return "Local delivery" if country == "CO" else "International delivery"
 
 
 class ViewHelpersProvider(ServiceProvider):
+    """Register shared template helpers during application startup."""
+
     async def boot(self) -> None:
+        """
+        Extend the application's configured template environment.
+
+        Returns
+        -------
+        None
+            Register filters, tests, globals and extensions.
+        """
         environment: IViewEnvironment = await self.app.make(IViewEnvironment)
         environment.addFilter("money", money)
         environment.addTest("positive", positive)
@@ -116,13 +190,13 @@ class ViewHelpersProvider(ServiceProvider):
         environment.addExtension("jinja2.ext.loopcontrols")
 ```
 
-`money` formatea un importe sin crear HTML; el escape habitual sigue activo. `positive` devuelve un booleano. `support_email` es un valor constante. `delivery_label` es una función asíncrona: Jinja espera su resultado automáticamente, sin escribir `await` en la plantilla. Este ejemplo no realiza I/O, pero utiliza la misma firma asíncrona que un helper que necesite esperarlo.
+`money` formatea un importe sin crear HTML; el escape habitual sigue activo. Recibe un número decimal válido: no valida importes de usuario ni aplica reglas de moneda o redondeo del negocio. `positive` devuelve un booleano. `support_email` es un valor constante. `delivery_label` es una función asíncrona: Jinja espera su resultado automáticamente, sin escribir `await` en la plantilla. Este ejemplo no realiza I/O, pero utiliza la misma firma asíncrona que un helper que necesite esperarlo.
 
 La clase base proporciona un `register()` vacío cuando el provider no necesita registrar servicios propios. Si necesita bindings adicionales, impleméntalos en `register()` síncrono; resuelve dependencias y configura vistas en `boot()` asíncrono. `boot(self)` no recibe automáticamente servicios como parámetros: resuélvelos mediante `self.app.make(...)`.
 
 ### Integrarlo en bootstrap/app.py
 
-Importa la clase y añádela a la llamada existente, **antes de `app.create()`**:
+Es preferible ampliar `boot()` del provider de vistas/helpers existente con estos registros. Si eliges el `ViewHelpersProvider` separado del ejemplo, asegúrate de registrarlo una sola vez mediante el descubrimiento o lista de providers actuales. El fragmento ilustra ese registro antes del startup; no reemplaces el bootstrap ni descartes providers actuales.
 
 ```python
 from app.providers.view_helpers_provider import ViewHelpersProvider
@@ -134,7 +208,7 @@ app.withProviders(ViewHelpersProvider)
 
 Foundation registra los servicios antes de completar los boots asíncronos. Los providers core, incluido el de vistas, se preparan antes de los providers de aplicación; por eso el provider propio puede resolver `IViewEnvironment` y ampliar los helpers nativos. Las llamadas explícitas y el descubrimiento participan en el registro final: no deduzcas un orden de dependencias entre varios providers únicamente del orden de los argumentos de `withProviders(...)`.
 
-Durante una petición normal, el runtime ya ha completado este arranque. En un proceso propio que utilice una aplicación fuera de los kernels HTTP/CLI, espera `await app.boot()` antes de usar los helpers; la llamada síncrona `app.create()` no completa por sí sola los boots asíncronos pendientes.
+Durante una petición o un comando nativo, el runtime ya ha completado el arranque de providers. Registra la extensión en el provider de tu aplicación existente y deja que su dispatcher HTTP/CLI controle el arranque y el cierre. No inicies ni cierres la aplicación desde un método de renderizado.
 
 ## Utilizar las extensiones desde un controlador
 
@@ -181,7 +255,17 @@ from orionis.support.facades import View
 
 
 class ViewHelpersController:
+    """Render a page using the registered view helpers."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Supply request-specific data to the helper demonstration.
+
+        Returns
+        -------
+        HTMLResponse
+            Page containing formatted data and extension output.
+        """
         return await View.make(
             "examples.helpers",
             total="1250.50",
@@ -211,7 +295,7 @@ La página muestra `$1,250.50`, `In stock`, `Local delivery`, el correo de sopor
 
 El entorno, el motor y la fábrica son singletons por proceso. Registra helpers durante el arranque y pasa usuario, permisos, resultados y datos variables por el contexto de `View.make()`. Un global mutable compartido no aísla datos de peticiones o tenants.
 
-Los globals y filtros se llaman como funciones de plantilla, sin inyección automática en sus parámetros: reciben los argumentos de la expresión Jinja. Si un helper necesita un servicio, resuélvelo explícitamente o utiliza una dependencia estable preparada durante el boot; no conserves una instancia de petición dentro del provider.
+Los globals y filtros se llaman como funciones de plantilla, sin inyección automática en sus parámetros: reciben los argumentos de la expresión Jinja. Si un helper necesita un servicio, resuélvelo explícitamente o utiliza una dependencia estable preparada durante el boot; no conserves una instancia de petición dentro del provider. Un helper síncrono se ejecuta en el event loop del renderizado; una consulta bloqueante no se convierte en asíncrona por registrarla como filtro. Prepara los datos con servicios apropiados antes de renderizar.
 
 Para sustituir el motor, implementa `IViewEngine.render(template, context) -> str` como método asíncrono y reemplaza su binding antes de construir la fábrica. Cambiar el registro después de resolver singletons o de fijar la fachada no reconstruye sus referencias. La ampliación habitual de una aplicación consiste en añadir helpers al entorno existente, como en el ejemplo anterior.
 

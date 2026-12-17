@@ -5,6 +5,10 @@ editUrl: true
 lastUpdated: false
 ---
 
+The following configuration blocks are references for deliberately adapting your application's options. Merge only the required fields into its existing factories; retain other connections, disks, credentials and the current default. Do not replace an entire configuration file or switch a shared backend just to run an exercise.
+
+Inspect the [existing application’s](/en/database) effective configuration without changing its engine or values to match this reference. Every connector is not required. Native configuration works without a local `config/database.py`; generate its template with `uv run orionis bootstrap:config database` only when missing and needed for customization. Preserve existing files and settings.
+
 `config/database.py` defines `BootstrapDatabase` as a frozen keyword-only dataclass extending `Database`. It reads `Env.get(...)` and constructs validated entities; this page documents the actual template.
 
 A declared field does not imply runtime automatically applies it. Retained but unconsumed settings are explicitly identified. Configuration does not open connections or verify the server contains the requested database.
@@ -88,6 +92,7 @@ The template constructs all six entities even when only one is used. `DB_HOST`, 
 | `nencoding: str \| OracleNencoding` | `DB_NENCODING` | `'AL16UTF16'` | Oracle compatibility field validated against OracleNencoding; not passed to the current connector. |
 
 Without DSN/TNS requires nonempty host, valid port and at least a service or SID. DSN/TNS bypass that addressing validation. Current encoding/nencoding choices appear in the enum catalog.
+| `thick_mode: bool` | `DB_ORACLE_THICK_MODE` | `False` | Thin is native async; True selects Oracle Client libraries and a worker-backed synchronous engine. One mode per process; restart after changing it. |
 
 ## SQLServer
 
@@ -134,6 +139,8 @@ Without DSN/TNS requires nonempty host, valid port and at least a service or SID
 Complete example defining two backends with independent credentials; other `Connections` entries retain default entities:
 
 ```python
+"""Configure independent database targets using application environment values."""
+
 from dataclasses import dataclass, field
 from orionis.environment import Env
 from orionis.foundation.config.database import (
@@ -143,6 +150,8 @@ from orionis.foundation.config.database import (
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapDatabase(Database):
+    """Declare independent database addresses and validated options."""
+
     default: str = "pgsql"
     connections: Connections = field(
         default_factory=lambda: Connections(
@@ -243,3 +252,11 @@ sqlite = SQLite(journal_mode=SQLiteJournalMode.WAL, foreign_key_constraints=True
 ```
 
 See [drivers](/en/database/drivers) for installation and `.env` examples, and [connections](/en/database/connections) for additional names. This template has no native `DB_POOL_*` variables, generic overriding URL or global isolation option.
+
+## Environment types, secrets and activation
+
+Use typed dotenv values such as `DB_PORT=int:5432`, `DB_STRICT=bool:true`, `DB_REDSHIFT_TIMEOUT=null` and `DB_FOREIGN_KEYS=ON`. A bare `DB_ENCRYPT=yes` remains an ODBC policy string, not a general Boolean setting. Numeric/boolean-looking credentials may be parsed by the environment reader: use `str:` when their exact text is required, for example `DB_PASSWORD=str:0000`. For an intentionally empty password use `DB_PASSWORD=str:`; a bare `DB_PASSWORD=` resolves to `None`, which is not the same value and is rejected by entries requiring a string. Do not trim or normalize application credentials.
+
+`DB_URL` is not a universal database URL override. The stock template reads it only for SQLite's informational `url`; the runtime builds SQLite's engine URL from `database`. Host-based backends use their own fields. Arbitrary `DB_POOL_*` environment keys do not create pool options.
+
+The template validates all six entries without opening six connections. Shared variables can therefore affect an inactive entry. For independent targets, configure their values with separate application-defined environment keys, as above. After changing settings, restart affected processes and invalidate any compiled bootstrap snapshot monitoring `.env` or the configuration files. A resolved connection/engine does not update itself when dotenv changes. Protect snapshots and configuration dictionaries because they can contain passwords.

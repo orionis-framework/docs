@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Trabaja dentro de tu **aplicación Orionis existente**, con su entorno, proveedores y bootstrap actuales. Ejecuta los comandos desde su raíz y añade los archivos de ejemplo solo si sus nombres están disponibles. No necesitas otra aplicación ni controlar un loop manualmente.
+
 La fachada `Log` y el contrato `ILogger` acceden al logger de la aplicación. Utilízalos desde controladores, comandos, jobs, servicios u otros componentes: el destino y el nivel de los registros los determina la [configuración de logging](/es/logging/configuration).
 
 <a id="logger-facade"></a>
@@ -13,27 +15,52 @@ La fachada `Log` y el contrato `ILogger` acceden al logger de la aplicación. Ut
 
 Importa la fachada desde el módulo público. En el funcionamiento normal de la aplicación, sus métodos de escritura son **síncronos**, incluso cuando se utilizan dentro de una acción `async def`:
 
-```python
+```python title="app/http/controllers/import_status_controller.py"
+"""Exercise logging through the existing application runtime."""
+
 from orionis.http import JSONResponse
 from orionis.support.facades import Log
 
 
 class ImportStatusController:
+    """Report the requested import status through the existing logger."""
+
     async def __call__(self, import_id: int) -> JSONResponse:
+        """
+        Handle the operation with the existing application logger.
+
+        Parameters
+        ----------
+        import_id : int
+            Value supplied for ``import_id``.
+
+        Returns
+        -------
+        JSONResponse
+            Complete the operation and return its documented result.
+        """
         Log.info(f"event=import-status-requested import_id={import_id}")
         return JSONResponse({"import_id": import_id, "status": "ready"})
 ```
 
-Guarda el controlador en `app/http/controllers/import_status_controller.py` y registra su endpoint, por ejemplo en `routes/api.py`:
+Guarda este controlador en `app/http/controllers/import_status_controller.py`. Antes de cargar el siguiente bloque de rutas, guarda también los módulos `OrderAuditController`, `HealthLogController` y `LoggingStatusController` que se muestran más adelante: los cuatro imports deben existir. Añade el bloque al archivo de rutas API que ya registra tu aplicación, normalmente `routes/api.py`:
 
-```python
-from app.http.controllers.import_status_controller import ImportStatusController
+```python title="routes/api.py"
+"""Exercise logging through the existing application runtime."""
+
 from orionis.support.facades import Route
+from app.http.controllers.import_status_controller import ImportStatusController
+from app.http.controllers.order_audit_controller import OrderAuditController
+from app.http.controllers.health_log_controller import HealthLogController
+from app.http.controllers.logging_status_controller import LoggingStatusController
 
 Route.get("/imports/{import_id:int}/status", ImportStatusController)
+Route.get("/orders/{order_id:int}/audit", [OrderAuditController, "show"])
+Route.get("/internal/logging/health", HealthLogController)
+Route.get("/internal/logging/status", LoggingStatusController)
 ```
 
-Con la configuración predeterminada, el evento de nivel `INFO` llega a `storage/logs/stack.log`. No añadas `await` a `Log.info(...)` después del arranque normal: el método devuelve `None`. La escritura y la rotación se ejecutan en el hilo que realiza la llamada; una acción asíncrona no convierte el acceso al archivo en I/O asíncrono.
+Con la configuración predeterminada, el evento de nivel `INFO` llega a `storage/logs/stack.log`. No añadas `await` a `Log.info(...)` después del arranque normal: el método devuelve `None`. Con `queue_capacity=0`, la escritura y la rotación se ejecutan en el hilo que realiza la llamada; una acción asíncrona no convierte el acceso al archivo en I/O asíncrono. Una capacidad positiva mueve la entrega al hilo listener y conserva síncrono el método del productor.
 
 <a id="logger-provider"></a>
 
@@ -41,7 +68,7 @@ Con la configuración predeterminada, el evento de nivel `INFO` llega a `storage
 
 El proveedor nativo registra `ILogger → Logger` como **singleton**, con el alias `x-orionis-ILogger`. Su `boot()` asíncrono ejecuta `await Log.pin()`, que fija ese mismo servicio en la fachada. El arranque HTTP y CLI espera esta etapa antes de ejecutar los componentes de la aplicación; no necesitas registrar el proveedor manualmente.
 
-`app.create()` puede dejar pendiente el boot asíncrono de los proveedores. Si integras Orionis mediante un punto de entrada propio, espera `await app.boot()` antes de utilizar la fachada como en el ejemplo. También puedes resolver e invocar directamente `ILogger`, como se muestra a continuación. El servicio mantiene métodos síncronos en ambos casos.
+`app.create()` puede dejar pendiente el boot asíncrono de los proveedores. El dispatcher HTTP/CLI espera su preparación antes de invocar componentes; conserva ese ciclo de vida en el entry point nativo. También puedes resolver e invocar directamente `ILogger`, como se muestra a continuación. El servicio mantiene métodos síncronos en ambos casos.
 
 <a id="logger-injection"></a>
 
@@ -49,45 +76,122 @@ El proveedor nativo registra `ILogger → Logger` como **singleton**, con el ali
 
 El contrato se importa desde `orionis.logging.contracts.logger`. Utiliza inyección por constructor si varias acciones necesitan registrar eventos:
 
-```python
+```python title="app/http/controllers/order_audit_controller.py"
+"""Exercise logging through the existing application runtime."""
+
 from orionis.http import JSONResponse
 from orionis.logging.contracts.logger import ILogger
 
 
 class OrderAuditController:
+    """Record order access using the injected application logger."""
+
     def __init__(self, logger: ILogger) -> None:
+        """
+        Store the injected application logger.
+
+        Parameters
+        ----------
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
         self.logger = logger
 
     async def show(self, order_id: int) -> JSONResponse:
-        self.logger.info(f"event=order-viewed order_id={order_id}")
+        """
+        Record the selected order and return its identifier.
+
+        Parameters
+        ----------
+        order_id : int
+            Value supplied for ``order_id``.
+
+        Returns
+        -------
+        JSONResponse
+            Complete the operation and return its documented result.
+        """
+        message = f"event=order-viewed order_id={order_id}"
+        self.logger.info(message)
         return JSONResponse({"order_id": order_id})
 ```
 
 Si solo una acción necesita el servicio, decláralo en el método:
 
-```python
+```python title="app/http/controllers/health_log_controller.py"
+"""Exercise logging through the existing application runtime."""
+
 from orionis.http import JSONResponse
 from orionis.logging.contracts.logger import ILogger
 
 
 class HealthLogController:
+    """Record a diagnostic health event."""
+
     async def __call__(self, logger: ILogger) -> JSONResponse:
+        """
+        Handle the operation with the existing application logger.
+
+        Parameters
+        ----------
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        JSONResponse
+            Complete the operation and return its documented result.
+        """
         logger.debug("event=health-checked")
         return JSONResponse({"ok": True})
 ```
 
 Registra estas acciones con la [API de rutas](/es/http/routing). El contenedor aporta `ILogger`; no es un campo del payload. El mismo contrato puede recibirse en servicios, comandos y demás componentes que el framework construya o invoque mediante su contenedor. Una llamada Python directa no inyecta argumentos automáticamente.
 
-En un proveedor u otro componente con acceso a `IApplication`, la resolución explícita es asíncrona y el uso posterior es síncrono:
+Guarda este comando completo en el directorio de comandos que ya descubre tu aplicación. La resolución explícita es asíncrona y el uso posterior es síncrono:
 
-```python
+```python title="app/console/commands/logging_resolve_command.py"
+"""Exercise logging through the existing application runtime."""
+
+from orionis.console.base.command import BaseCommand
 from orionis.foundation.contracts.application import IApplication
 from orionis.logging.contracts.logger import ILogger
 
 
-async def record_startup_check(app: IApplication) -> None:
-    logger = await app.make(ILogger)
-    logger.info("event=startup-check-completed")
+class LoggingResolveCommand(BaseCommand):
+    """Verify the documented logging behavior."""
+
+    signature: str = "docs:logs-resolve"
+    description: str = "Verify the documented logging operation."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, logger: ILogger) -> int:
+        """
+        Verify the documented logging operation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        int
+            Complete the operation and return its documented result.
+        """
+        resolved = await app.make(ILogger)
+        if resolved is not logger:
+            return 1
+        logger.info("event=startup-check-completed")
+        self.writeLine("Application logger resolved.")
+        return 0
 ```
 
 La implementación devuelta es `Logger`, exportada por `orionis.logging`. Recibe **`ILogger` como dependencia** para reutilizar el singleton del proveedor. Inyectar la clase concreta `Logger` puede autoconstruir otro wrapper, porque el binding nativo está registrado por contrato. Ambos wrappers apuntan al logger estándar `__orionis__`: inicializar uno nuevo cierra y reemplaza los handlers del anterior. No construyas un logger por solicitud.
@@ -114,16 +218,48 @@ critical(message: str) -> None
 | `error` | Una operación fallida, aunque el proceso pueda seguir atendiendo otras. |
 | `critical` | Un fallo grave que compromete una función esencial de la aplicación. |
 
-```python
+```python title="app/console/commands/logging_levels_command.py"
+"""Exercise logging through the existing application runtime."""
+
+from orionis.console.base.command import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.logging.contracts.logger import ILogger
 from orionis.support.facades import Log
 
 
-def record_import_events(import_id: int, row_count: int) -> None:
-    Log.debug(f"event=import-started import_id={import_id}")
-    Log.info(f"event=import-completed import_id={import_id} rows={row_count}")
-    Log.warning(f"event=import-retry-scheduled import_id={import_id}")
-    Log.error(f"event=import-failed import_id={import_id}")
-    Log.critical("event=import-storage-unavailable")
+class LoggingLevelsCommand(BaseCommand):
+    """Verify the documented logging behavior."""
+
+    signature: str = "docs:logs-levels"
+    description: str = "Verify the documented logging operation."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, logger: ILogger) -> int:
+        """
+        Verify the documented logging operation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        int
+            Complete the operation and return its documented result.
+        """
+        facade_logger = await Log.resolve()
+        if facade_logger is not logger or await app.make(ILogger) is not logger:
+            return 1
+        Log.debug("event=import-started import_id=42")
+        Log.info("event=import-completed import_id=42 rows=3")
+        Log.warning("event=import-retry-scheduled import_id=42")
+        Log.error("event=import-failed import_id=42")
+        Log.critical("event=import-storage-unavailable")
+        self.writeLine("Five demonstration events submitted.")
+        return 0
 ```
 
 El fragmento ilustra los cinco niveles; selecciona el que corresponda al resultado real de tu operación. Un mensaje por debajo del umbral del canal se descarta. Devolver `None` no confirma que el registro se haya escrito: puede haber sido filtrado.
@@ -153,19 +289,38 @@ getActiveChannel() -> str | None
 
 Estas consultas no inicializan el logger ni abren archivos. Justo después de construir el servicio pueden devolver canales disponibles y, a la vez, `[]` y `None` como estado activo. El primer mensaje o `getLogger()` realiza la inicialización. El fallback puede aparecer con el nombre `fallback`, aunque no exista en los canales configurados.
 
-```python
+```python title="app/http/controllers/logging_status_controller.py"
+"""Exercise logging through the existing application runtime."""
+
 from orionis.http import JSONResponse
 from orionis.logging.contracts.logger import ILogger
 
 
 class LoggingStatusController:
+    """Inspect the existing logger without changing its channels."""
+
     async def __call__(self, logger: ILogger) -> JSONResponse:
-        return JSONResponse({
-            "logger": logger.name,
-            "available": logger.getAvailableChannels(),
-            "active": logger.getActiveChannel(),
-            "active_channels": logger.getActiveChannels(),
-        })
+        """
+        Handle the operation with the existing application logger.
+
+        Parameters
+        ----------
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        JSONResponse
+            Complete the operation and return its documented result.
+        """
+        return JSONResponse(
+            {
+                "logger": logger.name,
+                "available": logger.getAvailableChannels(),
+                "active": logger.getActiveChannel(),
+                "active_channels": logger.getActiveChannels(),
+            },
+        )
 ```
 
 Es un ejemplo de inspección para una herramienta interna. El estado activo describe el wrapper; si modificas manualmente los handlers del logger estándar, esas modificaciones no actualizan su caché de nombres.
@@ -180,15 +335,45 @@ switchChannel(channel_name: str) -> bool
 
 Recibe una clave exacta de `logging.channels`, por ejemplo `"daily"`. Si existe, inicializa el logger cuando sea necesario, cierra y retira los handlers actuales, y construye el del destino. Devuelve `True` si lo incorpora; además intenta registrar `Successfully switched to channel: daily` con nivel `INFO`, sujeto al filtro del nuevo canal.
 
-```python
-from orionis.support.facades import Log
+```python title="app/console/commands/logging_select_command.py"
+"""Exercise logging through the existing application runtime."""
+
+from orionis.console.base.command import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.logging.contracts.logger import ILogger
+import json
 
 
-def select_daily_logging() -> bool:
-    if not Log.switchChannel("daily"):
-        return False
-    Log.info("event=logging-channel-selected channel=daily")
-    return True
+class LoggingSelectCommand(BaseCommand):
+    """Verify the documented logging behavior."""
+
+    signature: str = "docs:logs-select"
+    description: str = "Verify the documented logging operation."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, logger: ILogger) -> int:
+        """
+        Verify the documented logging operation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        int
+            Complete the operation and return its documented result.
+        """
+        if await app.make(ILogger) is not logger:
+            return 1
+        changed = logger.switchChannel("daily")
+        self.writeLine(
+            json.dumps({"changed": changed, "active": logger.getActiveChannel()}),
+        )
+        return int(not changed)
 ```
 
 La selección afecta a **todas las operaciones que utilizan ese servicio en el proceso**, incluidas otras peticiones concurrentes. No crea un contexto de canal por solicitud y no se restaura al terminar una función. Tampoco cambia `logging.default`: `reloadConfiguration()` o la reconstrucción posterior a `close()` vuelven al predeterminado.
@@ -207,22 +392,47 @@ Cierra los handlers, vacía la caché de canales, vuelve a leer `app.config("log
 
 El método relee la **configuración runtime de la aplicación**. No vuelve a ejecutar `config/logging.py`, no recarga `.env` ni modifica la caché de bootstrap. Usa los mecanismos de [configuración de la aplicación](/es/application/api#application-config) para cambios de runtime deliberados:
 
-```python
+```python title="app/console/commands/logging_reload_command.py"
+"""Exercise logging through the existing application runtime."""
+
+from orionis.console.base.command import BaseCommand
 from orionis.foundation.contracts.application import IApplication
-from orionis.http import JSONResponse
 from orionis.logging.contracts.logger import ILogger
+import json
 
 
-class LoggingLevelController:
-    async def __call__(self, app: IApplication, logger: ILogger) -> JSONResponse:
+class LoggingReloadCommand(BaseCommand):
+    """Verify the documented logging behavior."""
+
+    signature: str = "docs:logs-reload"
+    description: str = "Verify the documented logging operation."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, logger: ILogger) -> int:
+        """
+        Verify the documented logging operation.
+
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        int
+            Complete the operation and return its documented result.
+        """
         app.config("logging.channels.stack.level", "WARNING")
         app.config("logging.default", "stack")
         logger.reloadConfiguration()
         logger.warning("event=logging-threshold-changed level=WARNING")
-        return JSONResponse({"active": logger.getActiveChannel()})
+        self.writeLine(json.dumps({"active": logger.getActiveChannel()}))
+        return 0
 ```
 
-Este ejemplo administrativo modifica el estado compartido del proceso y vuelve a `stack`. El cambio no se transmite a otros workers ni persiste por sí solo después de reiniciar la aplicación. Un fallo durante la recarga puede dejar los handlers desmontados; no es un reemplazo transaccional de la configuración.
+Guarda el comando administrativo anterior y ejecútalo mediante `uv run orionis docs:logs-reload`; no expongas un endpoint HTTP sin protección para cambiar niveles. Modifica el estado compartido del proceso y vuelve a `stack`. El cambio no se transmite a otros workers ni persiste por sí solo después de reiniciar la aplicación. Un fallo durante la recarga puede dejar los handlers desmontados; no es un reemplazo transaccional de la configuración.
 
 <a id="logger-close"></a>
 
@@ -237,23 +447,44 @@ Retira y cierra los handlers, vacía la caché y elimina la referencia interna a
 
 `close()` no desregistra el singleton ni desfija `Log`. Un mensaje posterior o `getLogger()` reconstruye el canal predeterminado usando la configuración conservada por el wrapper. Por ello, no lo llames al final de cada petición.
 
-Para cerrar explícitamente durante el ciclo de vida de una integración propia, puedes registrar un callback con DI en `bootstrap/lifespan.py`:
+El ciclo de vida HTTP/CLI existente realiza el cierre final después de los callbacks, incluso si uno falla. No cierres el logger compartido desde un controlador ni añadas un callback redundante. Esta prueba nativa completa comprueba la identidad entre el servicio inyectado y la fachada:
 
-```python
+```python title="tests/logging_docs/test_logging_binding.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
 from orionis.foundation.contracts.application import IApplication
-from orionis.foundation.enums.lifespan import Lifespan
 from orionis.logging.contracts.logger import ILogger
+from orionis.support.facades import Log
+from orionis.test import TestCase
 
 
-async def close_application_logger(logger: ILogger) -> None:
-    await logger.aclose()
+class TestLoggingBinding(TestCase):
+    """Verify the documented logging behavior."""
 
+    async def testSharedService(self, app: IApplication, logger: ILogger) -> None:
+        """
+        Verify the documented logging operation.
 
-def register_logger_shutdown(app: IApplication) -> None:
-    app.on(Lifespan.SHUTDOWN, close_application_logger)
+        Parameters
+        ----------
+        app : IApplication
+            Value supplied for ``app``.
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        self.assertIs(await app.make(ILogger), logger)
+        self.assertIs(await Log.resolve(), logger)
+        self.assertEqual(logger.name, "__orionis__")
 ```
 
-Llama a `register_logger_shutdown(app)` desde `bootstrap/app.py`. Los callbacks no tienen un orden de registro garantizado: otro callback que escriba después puede volver a abrir el logger. Consulta el [ciclo de vida](/es/application/lifecycle) al coordinar la limpieza de varios servicios.
+Guarda esa prueba y ejecuta `uv run orionis tests --start-dir tests/logging_docs/test_logging_binding.py --verbosity 1 --no-panel`. Coordina los productores y la limpieza mediante el [ciclo de vida existente](/es/application/lifecycle).
 
 <a id="logger-standard"></a>
 
@@ -265,15 +496,50 @@ getLogger() -> logging.Logger
 
 Inicializa el servicio y devuelve el logger estándar configurado, no una copia. Úsalo para capacidades no incluidas en los cinco métodos simples, como guardar el traceback de una excepción capturada:
 
-```python
+```python title="app/services/logging_integer_parser.py"
+"""Exercise logging through the existing application runtime."""
+
 from orionis.logging.contracts.logger import ILogger
 
 
 class IntegerParser:
+    """Parse integers and retain diagnostic tracebacks on failure."""
+
     def __init__(self, logger: ILogger) -> None:
+        """
+        Store the injected application logger.
+
+        Parameters
+        ----------
+        logger : ILogger
+            Value supplied for ``logger``.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
         self.logger = logger
 
     def parse(self, raw_value: str) -> int:
+        """
+        Parse an integer and report a failed conversion.
+
+        Parameters
+        ----------
+        raw_value : str
+            Value supplied for ``raw_value``.
+
+        Returns
+        -------
+        int
+            Complete the operation and return its documented result.
+
+        Raises
+        ------
+        ValueError
+            If the supplied text is not an integer.
+        """
         try:
             return int(raw_value)
         except ValueError:
@@ -325,3 +591,88 @@ La inicialización del servicio no garantiza que toda escritura posterior tenga 
 La resolución previa al estado de aplicación creada lanza `RuntimeError`; los errores de construcción o resolución del contenedor también pueden propagarse. El detalle general de este despacho está en [fachadas síncronas y asíncronas](/es/application/container/facades#facade-dispatch).
 
 Utiliza `await logger.aclose()` al cerrar desde código async. La aplicación vacía automáticamente el logging configurado con cola después de los callbacks de apagado, incluso si alguno falla. No registres un callback adicional solo para ese comportamiento integrado. Los loggers independientes requieren que su propietario los cierre. Consulta [apagado del logging con cola](/es/logging/rotation-and-lifecycle#logging-async-close).
+
+## Ejecutar los ejemplos completos
+
+Guarda los controladores con los nombres indicados y añade el bloque de rutas al archivo API ya registrado, respetando sus prefijos. Las rutas de inspección `/internal/logging/*` deben conservar la política de acceso interno de tu aplicación.
+
+Los cuatro comandos se descubren en el directorio existente `app/console/commands`: ejecuta `uv run orionis docs:logs-resolve`, `uv run orionis docs:logs-levels`, `uv run orionis docs:logs-select` o `uv run orionis docs:logs-reload`. Conserva tus rutas y registros de consola personalizados. La selección y recarga afectan el proceso actual; el cambio de nivel se muestra en CLI y no requiere exponer un endpoint HTTP administrativo.
+
+Para usar el parser, resuélvelo con `parser = await app.make(IntegerParser)` dentro de un componente invocado y llama a `parser.parse("42")`. La entrada inválida levanta `ValueError` después de registrar su traceback; no registres secretos como texto de entrada.
+
+## Verificar los componentes de la aplicación
+
+Después de guardar los controladores y el parser anteriores, esta prueba completa los invoca mediante el contenedor existente. Comprueba las respuestas y las conversiones sin crear otra aplicación; no sustituye una prueba HTTP de extremo a extremo.
+
+```python title="tests/logging_docs/test_logging_controllers.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+"""Verify the documented controllers and parser in the existing application."""
+
+import json
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+from app.http.controllers.report_status_controller import ReportStatusController
+from app.http.controllers.import_status_controller import ImportStatusController
+from app.http.controllers.order_audit_controller import OrderAuditController
+from app.http.controllers.health_log_controller import HealthLogController
+from app.http.controllers.logging_status_controller import LoggingStatusController
+from app.services.logging_integer_parser import IntegerParser
+
+
+class TestLoggingControllers(TestCase):
+    """Exercise the documented components through the current container."""
+
+    async def testControllerResults(self, app: IApplication) -> None:
+        """
+        Invoke the controllers and check their JSON bodies.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native test runner.
+
+        Returns
+        -------
+        None
+            Complete the response and logging assertions.
+        """
+        status = await app.build(ReportStatusController)
+        response = await app.call(status, "index")
+        self.assertEqual(json.loads(response.getBody()), {"status": "ready"})
+        imports = await app.build(ImportStatusController)
+        response = await app.call(imports, "__call__", import_id=42)
+        self.assertEqual(json.loads(response.getBody())["import_id"], 42)
+        orders = await app.build(OrderAuditController)
+        response = await app.call(orders, "show", order_id=7)
+        self.assertEqual(json.loads(response.getBody()), {"order_id": 7})
+        health = await app.build(HealthLogController)
+        response = await app.call(health, "__call__")
+        self.assertEqual(json.loads(response.getBody()), {"ok": True})
+        logging_status = await app.build(LoggingStatusController)
+        response = await app.call(logging_status, "__call__")
+        self.assertEqual(json.loads(response.getBody())["logger"], "__orionis__")
+
+    async def testParserResults(self, app: IApplication) -> None:
+        """
+        Resolve the parser and check successful and failed conversion.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application providing the injected logger.
+
+        Returns
+        -------
+        None
+            Complete conversion and exception assertions.
+        """
+        parser = await app.make(IntegerParser)
+        self.assertEqual(parser.parse("42"), 42)
+        with self.assertRaises(ValueError):
+            parser.parse("invalid")
+```
+
+```shell
+uv run orionis tests --start-dir tests/logging_docs/test_logging_controllers.py --verbosity 1 --no-panel
+```

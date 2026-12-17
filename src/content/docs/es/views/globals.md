@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los globals son nombres disponibles en todas las plantillas sin pasarlos desde cada controlador. Orionis registra funciones para consultar servicios y un objeto `errors` para errores de formulario. Jinja aporta además seis utilidades de plantilla.
+Los globals son nombres disponibles en todas las plantillas sin pasarlos desde cada controlador. Orionis 1.16.0 registra 30 nombres para consultar servicios y acceder a la bolsa `errors` de formularios. Con Jinja 3.1.6, las seis utilidades estándar completan un catálogo de 36 nombres, incluido el alias `__`.
 
 El entorno es asíncrono: escribe `{{ asset("css/app.css") }}` y Jinja espera su resultado. No escribas `await` dentro de una plantilla. Una función global se invoca con `()`; por ejemplo, `request()` obtiene la solicitud, mientras que `request` es la función. La excepción es `errors`, que ya es una bolsa con métodos.
 
@@ -19,7 +19,17 @@ from orionis.support.facades import View
 
 
 class DashboardController:
+    """Render dashboard data without changing shared globals."""
+
     async def __call__(self) -> HTMLResponse:
+        """
+        Render the dashboard with page-specific data.
+
+        Returns
+        -------
+        HTMLResponse
+            Dashboard page containing its title and statistics.
+        """
         return await View.make(
             "dashboard.index",
             page_title="Dashboard",
@@ -36,6 +46,8 @@ En `resources/views/dashboard/index.html`:
 ```
 
 `page_title` y `stats` pertenecen a ese renderizado. Un global registrado en un provider pertenece al entorno compartido; no guardes allí el usuario de una petición. Los helpers consultan sus servicios al invocarse, según los contratos que estén registrados en el scope. La solicitud y la sesión tienen requisitos distintos, descritos más adelante. Evita nombres de contexto como `request`, `config` o `errors`, que ocultarían los helpers del mismo nombre.
+
+Estos helpers se registran al arrancar `ViewServiceProvider`; un entorno Jinja aislado no incluye automáticamente los servicios Orionis. Los callables síncronos se ejecutan en el hilo de renderizado y el modo async no los envía a un worker. Mantén las plantillas bajo control de la aplicación: el entorno permite llamar a servicios y métodos y no es un sandbox para código de usuarios.
 
 ## Aplicación, configuración y caché
 
@@ -83,11 +95,24 @@ Construyen enlaces a partir de un path. Anteponen `baseUrl` únicamente si el co
 Genera la URL de una ruta registrada con `.name()`. Los parámetros usados por el path se codifican como segmentos; los restantes se convierten en query string. Registra primero una ruta en `routes/web.py`, por ejemplo:
 
 ```python
-from orionis.http import response
+from orionis.http import PlainTextResponse, response
 from orionis.support.facades import Route
 
 
-async def show_report(report_id: int):
+async def show_report(report_id: int) -> PlainTextResponse:
+    """
+    Return the report identifier for the named route.
+
+    Parameters
+    ----------
+    report_id : int
+        Identifier extracted from the route path.
+
+    Returns
+    -------
+    PlainTextResponse
+        Text identifying the selected report.
+    """
     return response.text(f"Report {report_id}")
 
 
@@ -132,7 +157,22 @@ from orionis.support.facades import View
 
 
 class RequestContextController:
+    """Pass request details as explicit template variables."""
+
     async def __call__(self, request: Request) -> HTMLResponse:
+        """
+        Render the active request's method and path.
+
+        Parameters
+        ----------
+        request : Request
+            Request supplied by the HTTP kernel.
+
+        Returns
+        -------
+        HTMLResponse
+            Page containing the selected request details.
+        """
         return await View.make(
             "pages.request-context",
             request_info={"method": request.method, "path": request.path},
@@ -231,7 +271,7 @@ Es una bolsa de errores guardados con `withErrors()`, no una función ni un dicc
 {% endfor %}
 ```
 
-Sin sesión disponible, la bolsa se comporta como vacía: `all()` devuelve `{}`, `get()` devuelve `[]`, `first()` devuelve `""` y los métodos booleanos devuelven `False`.
+Sin sesión disponible, la bolsa se comporta como vacía: `all()` devuelve un `{}` nuevo, `get()` devuelve `[]`, `first()` devuelve `""` y los métodos booleanos devuelven `False`. `any()` y `has()` requieren listas con al menos un mensaje; una clave con `[]` no cuenta como error. Cuando existe sesión, `all()` entrega su diccionario actual, no una copia independiente: consúmelo sin modificarlo desde la plantilla.
 
 ### csrf_token() y csrf_field()
 
@@ -246,7 +286,7 @@ Sin sesión disponible, la bolsa se comporta como vacía: `all()` devuelve `{}`,
 </form>
 ```
 
-Ambas funciones necesitan que el servicio de sesión pueda resolverse. Si la sesión existe pero todavía no tiene token, el valor es vacío; los helpers no generan uno por su cuenta. El middleware CSRF de WEB emite y valida el token. La extensión `{% csrf %}` es equivalente a `{{ csrf_field() }}`; su funcionamiento se detalla en [Providers y extensiones](/es/views/providers-and-extensions).
+Ambas funciones necesitan que el servicio de sesión pueda resolverse; a diferencia de `session()`, un fallo al resolverlo se propaga. Si la sesión existe pero todavía no tiene token, el valor es vacío; los helpers no generan uno por su cuenta. El nombre de la clave se captura al registrar los helpers durante el arranque: cambia esa configuración antes de crear el entorno. El middleware CSRF de WEB emite y valida el token. La extensión `{% csrf %}` es equivalente a `{{ csrf_field() }}`; su funcionamiento se detalla en [Providers y extensiones](/es/views/providers-and-extensions).
 
 El flujo de guardado de entrada, errores y mensajes se muestra completo en [Renderizar vistas](/es/views/rendering-templates).
 
@@ -254,11 +294,9 @@ El flujo de guardado de entrada, errores y mensajes se muestra completo en [Rend
 
 ### trans(key, locale=None, **replace) y __(…)
 
-`trans` traduce una clave y sustituye placeholders `:name` con argumentos nombrados. `__` es exactamente el mismo callable registrado con otro nombre. Si ni el idioma solicitado ni el de respaldo contienen el mensaje, el texto predeterminado es la clave. La aplicación puede proporcionar otro texto mediante `Lang.missing(handler)`. Los argumentos de la plantilla también sustituyen los marcadores de ese texto. Consulta la [guía de traducción](/es/localization/translating-content).
+`trans` traduce una clave y sustituye placeholders `:name` con argumentos nombrados. `__` es exactamente el mismo callable registrado con otro nombre. Si la clave falta tanto en el idioma seleccionado como en el de respaldo, ambos helpers consultan el callback de claves ausentes del traductor compartido. Si devuelve una cadena, sustituyen los placeholders en ese texto. Si no hay callback o devuelve `None`, usan la propia clave. Consulta [cómo personalizar las claves ausentes](/es/localization/translating-content).
 
-Si el proyecto contiene un archivo `resources/lang/en.json` vacío, escribe `{}` en ese archivo antes de renderizar la plantilla. Orionis carga el archivo raíz del inglés junto con los grupos de mensajes. Un archivo vacío provoca `TranslationSyntaxException` incluso si el grupo contiene la clave solicitada. Consulta [Preparar los mensajes](/es/localization/application-and-views#preparar-los-mensajes) para configurar el esqueleto Blank.
-
-Crea `resources/lang/en/messages.json` con los siguientes mensajes. Si el grupo ya existe, agrega las claves al objeto JSON.
+Para un ejemplo reproducible, crea `resources/lang/en/messages.json`:
 
 ```json
 {

@@ -39,22 +39,59 @@ These integrations do not require one catch in every method. Errors that propaga
 
 ## Explicit headless observation
 
-```python
-from orionis.failure.runtime import capture, operation
+A custom headless host explicitly owns the startup and shutdown described above. Within your application, preserve the existing owner: this worker command runs through the initialized CLI. It creates no new application, loop or runtime.
 
-await app.boot()
-try:
-    with operation(app, flow="worker", operation="import", isolated=True):
-        try:
-            await service.run()
-        except Exception as error:
-            await capture(error, phase="execution")
-            raise
-finally:
-    await app.aclose()
+Save the module in the current commands directory, normally `app/console/commands`:
+
+```python title="app/console/commands/failure_callback_command.py"
+"""Own a report scheduled from a synchronous application callback."""
+
+import asyncio
+import json
+from orionis.console.base import BaseCommand
+from orionis.failure.runtime import capture_nowait, operation
+from orionis.foundation.contracts.application import IApplication
+
+
+class FailureCallbackCommand(BaseCommand):
+    """Await callback reporting before leaving the owning operation."""
+
+    signature: str = "docs:failure-callback"
+    description: str = "Schedule and await a handled callback failure."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """
+        Complete a callback report on the command's existing event loop.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application whose CLI runtime owns the report.
+
+        Returns
+        -------
+        int
+            Return zero for a delivered receipt, otherwise one.
+        """
+        with operation(app, flow="worker", operation="callback", isolated=True):
+            pending = capture_nowait(ValueError("Invalid sample"), expected=True)
+            if not isinstance(pending, asyncio.Future):
+                self.error("No report was scheduled on the current event loop.")
+                return 1
+            receipt = await pending
+        delivered = receipt is not None and receipt.delivered
+        self.writeLine(json.dumps({"delivered": delivered}))
+        return int(not delivered)
 ```
 
-`operation` binds context and deduplication; it does not capture errors automatically. Keep streaming consumption within the operation. Use managed `Loop.createTask` work or provide an explicit owner for external tasks. A shared handler must not store request-scoped dependencies, incident plans, requests, or exceptions in singleton state.
+```shell
+uv run orionis docs:failure-callback
+```
+
+It should show `delivered: true` and exit `0`. `capture_nowait()` lets a synchronous callback schedule observation; its owner awaits the future before leaving the operation. On the runtime loop it returns an asyncio task/future; another thread receives a `concurrent.futures.Future`, which an async consumer can await with `asyncio.wrap_future()`. It can also return `None` for an inactive runtime, excluded signal or unavailable scheduling.
+
+Do not abandon the future without an owner or close its resources early. `operation` supplies context and deduplication, not automatic capture. Keep complete stream consumption within the operation. Managed `Loop.createTask` work is supervised; other tasks need explicit ownership.
 
 ## Context, cancellation, and cleanup
 

@@ -7,6 +7,8 @@ lastUpdated: false
 
 Esta referencia complementa las guías de uso. Para enviar trabajo utiliza la [fachada o `IQueueManager`](/es/queues/manager-and-injection); los drivers son la interfaz de almacenamiento sobre la que opera el worker.
 
+`orionis.queues` exporta únicamente `BaseJob`, `JobContext`, `JobEnvelope` y `PendingDispatch`. Importa `Queue` de `orionis.support.facades`, y `ReservedJob` / `FailedJob` de sus módulos de entidad. Las firmas de esta página son declaraciones de referencia; los [comandos de configuración](/es/queues/configuration#validar-opciones-en-la-aplicación) e [inyección](/es/queues/manager-and-injection#facade) muestran el uso completo en la aplicación.
+
 <a id="contracts"></a>
 
 ## Mapa de contratos
@@ -54,7 +56,7 @@ Las variantes difieren en durabilidad y reservas: consulta [`sync`](/es/queues/d
 
 ## Guardar: push()
 
-```python
+```text
 async def push(self, envelope: JobEnvelope, delay: float = 0) -> str: ...
 ```
 
@@ -68,7 +70,7 @@ Para construir envelopes válidos consulta [`JobEnvelope`](/es/queues/jobs-and-d
 
 ## Reservar: reserve()
 
-```python
+```text
 async def reserve(
     self, queues: tuple[str, ...], retry_after: float,
 ) -> ReservedJob | None: ...
@@ -82,7 +84,7 @@ Database rechaza reservar dentro de una transacción activa de la conexión en e
 
 ## Liberar: release()
 
-```python
+```text
 async def release(self, reserved: ReservedJob, delay: float = 0) -> bool: ...
 ```
 
@@ -94,7 +96,7 @@ Desde un job utiliza [`JobContext.release()`](/es/queues/failures-and-retries#jo
 
 ## Confirmar: delete()
 
-```python
+```text
 async def delete(self, reserved: ReservedJob) -> bool: ...
 ```
 
@@ -106,40 +108,21 @@ En ejecución normal el worker confirma automáticamente un job correcto. Dentro
 
 ## Contar: size()
 
-```python
+```text
 async def size(self, queue: str) -> int: ...
 ```
 
 Cuenta todos los mensajes del canal, incluidos demorados y reservados. Database crea el esquema si hace falta y consulta la tabla; Redis cuenta el hash de payloads. No es una consulta únicamente de mensajes listos ni garantiza un valor estable mientras otros procesos trabajan. Sync devuelve cero.
 
-```python
-from orionis.support.facades import Queue
-
-
-async def queue_size() -> int:
-    driver = await Queue.connection("database")
-    return await driver.size("records")
-```
-
 <a id="driver-clear"></a>
 
 ## Vaciar: clear()
 
-```python
+```text
 async def clear(self, queue: str) -> int: ...
 ```
 
 Elimina todos los mensajes del canal y devuelve su número: listos, demorados y **también reservas activas**. No detiene el código que ya se está ejecutando; ese consumidor puede terminar un efecto externo y fallar después al confirmar. No elimina los registros del repositorio de fallos. Sync devuelve cero.
-
-```python
-from orionis.support.facades import Queue
-
-
-async def clear_stopped_queue() -> int:
-    # Ejecutar cuando los consumidores de este canal estén detenidos.
-    driver = await Queue.connection("database")
-    return await driver.clear("records")
-```
 
 Los nombres de canal deben ser válidos. En Redis las operaciones de modificación utilizan scripts y traducen fallos de almacenamiento; en Database pueden propagarse los errores SQL. El [comando `queue:clear`](/es/queues/workers#command-clear) permite hacer esta operación desde consola.
 
@@ -147,7 +130,7 @@ Los nombres de canal deben ser válidos. En Redis las operaciones de modificaci�
 
 ## Cerrar: close()
 
-```python
+```text
 async def close(self) -> None: ...
 ```
 
@@ -157,21 +140,11 @@ Sync solicita la parada de su worker interno. Database reinicia su indicador de 
 
 ## Predicados de elegibilidad SQL
 
-```python
+```text
 def eligible_clauses(queue: str, now: float) -> list[WhereClause]: ...
 ```
 
 Esta función de `orionis.queues.drivers.database` construye los filtros para el canal, `available_at <= now` y reserva ausente o vencida. Devuelve objetos de planificación del ORM; no ejecuta SQL, no adquiere una reserva ni valida por sí sola los argumentos. Es una utilidad para construir el plan que utiliza Database, no un filtro que debas agregar a tus tablas de negocio.
-
-```python
-from orionis.queues.drivers.database import eligible_clauses
-from orionis.queues.functions import current_time
-
-
-def inspect_eligibility() -> int:
-    clauses = eligible_clauses("records", current_time())
-    return len(clauses)
-```
 
 ## Esquemas y entidades
 
@@ -183,52 +156,31 @@ Los contratos de datos son [`JobEnvelope`](/es/queues/jobs-and-dispatch#job-enve
 
 ## Validar nombres
 
-```python
+```text
 def validate_name(value: str, label: str) -> str: ...
 ```
 
 De `orionis.queues.functions`. Acepta un nombre ASCII de 1 a 128 caracteres, que empieza por letra o dígito y continúa con letras, dígitos, `_`, `.` o `-`. Conserva mayúsculas y no recorta espacios. `label` identifica el campo en el error; un valor inválido produce `QueueConfigurationError`.
 
-```python
-from orionis.queues.functions import validate_name
-
-channel = validate_name("reports.email", "queue")
-```
-
 <a id="helper-validate-seconds"></a>
 
 ## Validar segundos
 
-```python
+```text
 def validate_seconds(value: float, label: str, *, positive: bool = False) -> float: ...
 ```
 
 Acepta `int` o `float` finitos, excluye `bool` y devuelve `float`. Por defecto permite cero; con `positive=True` exige un valor mayor que cero. No acepta cadenas numéricas. Los valores inválidos producen `QueueConfigurationError`.
 
-```python
-from orionis.queues.functions import validate_seconds
-
-delay = validate_seconds(5, "delay")
-lease = validate_seconds(90.0, "retry_after", positive=True)
-```
-
 <a id="helper-current-time"></a>
 
 ## Obtener tiempo epoch
 
-```python
+```text
 def current_time() -> float: ...
 ```
 
 Utiliza `DateTime.now().timestamp()` de la aplicación y devuelve segundos epoch. Se usa para disponibilidad, vencimientos y políticas de reintento; no es un reloj monotónico ni una duración. Ejecútalo con los servicios del framework inicializados.
-
-```python
-from orionis.queues.functions import current_time
-
-
-def retry_deadline() -> float:
-    return current_time() + 300.0
-```
 
 <a id="queue-types"></a>
 
@@ -265,7 +217,7 @@ No todos los errores externos se convierten a `QueueError`: también pueden prop
 
 ## Proveedor nativo
 
-```python
+```text
 def register(self) -> None: ...
 async def boot(self) -> None: ...
 ```
@@ -276,9 +228,11 @@ Estos métodos de `orionis.queues.provider.QueueProvider` registran `IQueueManag
 
 ## Accesor de la fachada
 
-```python
+```text
 @classmethod
 def getFacadeAccessor(cls) -> type[IQueueManager]: ...
 ```
 
 `Queue.getFacadeAccessor()` devuelve `IQueueManager`. Es el enlace entre la fachada y el contenedor; para enviar utiliza los métodos del servicio. Importa `Queue` desde `orionis.support.facades`.
+
+Un adaptador propio debe implementar todo `IQueueDriver` y conservar codificación de sobres, tokens, verificación de reservas activas, expiración y contadores. El `QueueManager` incluido reconoce únicamente `sync`, `database` y `redis`; no ofrece un registro `extend()`. Para sustituir el manager, registra una implementación de `IQueueManager` mediante el provider del proyecto e implementa todos sus métodos abstractos, incluidos `migrate()` y `close()`. Un nombre de driver o campo extra de configuración no lo registra.

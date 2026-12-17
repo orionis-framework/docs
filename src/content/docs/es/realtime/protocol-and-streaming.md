@@ -1,6 +1,6 @@
 ---
 title: "Cliente JavaScript, protocolo y streams"
-description: "Implementa un cliente JSON sobre WebSocket y comprende invocaciones, eventos, streams, cancelación y resultados bidireccionales."
+description: "Comprende los envelopes Orionis Realtime v1, codecs, streams, cancelación, plazos y resultados de cliente correlacionados."
 editUrl: true
 lastUpdated: false
 ---
@@ -13,7 +13,7 @@ Para integraciones en Python, `HubProtocol(name="json", *, max_message_size=1048
 
 ## Mensajes del protocolo
 
-En JSON cada envelope es un objeto enviado como texto. La alternativa `protocol="msgpack"` usa los mismos campos, codificados en MessagePack binario; el navegador necesitaría un codec MessagePack compatible. `JSON.parse` no sirve para esa ruta.
+En JSON cada envelope es un objeto enviado como texto. El paquete JavaScript admite estas rutas JSON. `protocol="msgpack"` utiliza los mismos campos codificados en MessagePack binario y requiere un cliente con un codec MessagePack compatible.
 
 | Mensaje | Dirección y propósito |
 |---|---|
@@ -42,7 +42,7 @@ Un error en lugar del resultado:
 {"type":"completion","id":"call-1","error":{"code":"validation_error","message":"Invocation failed"}}
 ```
 
-`args` y `kwargs` son opcionales en un `invoke` y predeterminan listas/diccionarios vacíos. `timeout` omitido o `null` utiliza la política del runtime. Una `completion` enviada por el cliente debe contener **exactamente uno** de `result` o `error`; `result: null` es válido.
+`args` y `kwargs` son opcionales en un `invoke` y predeterminan listas/diccionarios vacíos. `timeout` omitido o `null` utiliza la política del runtime. Los errores del cliente requieren un código de 1–64 caracteres y un mensaje de hasta 1024 caracteres. Una `completion` enviada por el cliente debe contener **exactamente uno** de `result` o `error`; `result: null` es válido.
 
 Los envelopes de entrada rechazan campos desconocidos. Los IDs deben tener entre 1 y 128 caracteres ASCII imprimibles sin espacios. Hay un máximo de 64 argumentos posicionales y 64 argumentos por nombre. Un ID no puede reutilizarse mientras su llamada siga activa; usa uno nuevo por operación.
 
@@ -75,7 +75,7 @@ try {
 }
 ```
 
-`args` contiene únicamente datos de la llamada, sin servicios inyectados. Para argumentos por nombre utiliza `kwargs`, por ejemplo `client.invoke("search", ["Orionis"], { kwargs: { limit: 5 } })` sobre el `SearchHub` del capítulo anterior. Los eventos se registran con `client.on("message", ([message]) => { ... })`: el callback recibe la lista de argumentos.
+`args` contiene únicamente datos de la llamada, sin servicios inyectados. Para argumentos por nombre utiliza `kwargs`, por ejemplo `client.invoke("search", ["Orionis"], { kwargs: { limit: 5 } })` sobre el `SearchHub` del capítulo anterior. Registra eventos con `client.on("message", ([message]) => console.log(message))`. El callback recibe la lista de argumentos.
 
 ## Streams: progreso de una operación
 
@@ -89,11 +89,27 @@ from orionis.realtime.errors import RPCError
 
 
 class FeedHub(Hub):
-
-    __slots__ = ()
+    """Produce a finite progress stream."""
 
     @remote
     async def updates(self, count: int) -> AsyncIterator[int]:
+        """Yield the requested number of progress values.
+
+        Parameters
+        ----------
+        count : int
+            Number of progress values requested by the client.
+
+        Yields
+        ------
+        int
+            Next progress value.
+
+        Raises
+        ------
+        RPCError
+            If count is outside the supported range.
+        """
         if not 1 <= count <= 100:
             raise RPCError("invalid_count", "Count must be between 1 and 100")
         for value in range(count):
@@ -132,7 +148,7 @@ try {
 }
 ```
 
-El servidor entrega `0`, `1` y `2`, cada uno con el ID de la llamada, y luego `stream_complete`. `timeoutMs` limita la vida total del iterador en el cliente. El servidor no asigna un plazo predeterminado a los streams; para solicitar uno utiliza `serverTimeout` en segundos, dentro del límite `REALTIME_INVOCATION_TIMEOUT`.
+El servidor entrega `0`, `1` y `2`, cada uno con el ID de la llamada, y luego `stream_complete`. `timeoutMs` limita la vida total del iterador en el cliente. Los streams declarados no tienen un plazo de vida predeterminado. Un método con una anotación amplia, como `-> object`, conserva el plazo ordinario hasta reconocer el iterable asíncrono retornado. A partir de ese momento se retira el timeout omitido del servidor. Para fijar un plazo explícito, utiliza `serverTimeout` en segundos, dentro del límite `REALTIME_INVOCATION_TIMEOUT`.
 
 La producción espera la escritura de cada elemento antes de avanzar. Si el generador abre recursos, ciérralos en `finally`: Orionis solicita `aclose()` cuando existe y libera el scope antes de enviar la terminación. Cancelación, validación y errores de negocio terminan un stream declarado con `stream_complete.error`.
 
@@ -178,11 +194,17 @@ from orionis.realtime import Hub, remote
 
 
 class ConfirmationHub(Hub):
-
-    __slots__ = ()
+    """Request a result from the calling client."""
 
     @remote
     async def ask(self) -> object:
+        """Await the caller's confirmation result.
+
+        Returns
+        -------
+        object
+            Result returned by the calling client's registered handler.
+        """
         return await self.clients.caller.invoke(
             "confirmAction",
             {"question": "Do you want to continue?"},
@@ -231,7 +253,7 @@ sequenceDiagram
     H-->>C: completion c1: true
 ```
 
-Solo `self.clients.caller` y `self.clients.client(id)` permiten `invoke`. El timeout incluye envío y espera de resultado; predetermina `REALTIME_CLIENT_RESULT_TIMEOUT`. El límite de resultados pendientes se aplica por conexión.
+Solo `self.clients.caller` y `self.clients.client(id)` permiten `invoke`. El timeout incluye envío y espera de resultado; predetermina `REALTIME_CLIENT_RESULT_TIMEOUT`. El límite de resultados pendientes se aplica por conexión. Un timeout retira el resultado pendiente del servidor y no envía un mensaje de cancelación separado al navegador.
 
 Un error devuelto por el navegador se convierte en `ClientInvocationError` con código `client_error` y mensaje saneado, sin propagar texto arbitrario del cliente a diagnósticos. Como hereda de `RPCError`, si no lo gestionas en el método del hub, la llamada original termina con `client_error` y el mensaje público `"Invocation failed"`. Las completions desconocidas, tardías o duplicadas se ignoran.
 
@@ -253,7 +275,7 @@ Un error devuelto por el navegador se convierte en `ClientInvocationError` con c
 
 Los códigos distintos de `internal_error` reciben el mensaje `"Invocation failed"`; `internal_error` recibe `"Internal server error"`. Incluso el mensaje personalizado de `RPCError` se sustituye. Traduce los códigos a explicaciones de interfaz propias.
 
-Las llamadas ordinarias usan `REALTIME_INVOCATION_TIMEOUT` si no se solicita otro plazo. Un `timeout` explícito debe ser finito, positivo y no superar ese valor. El plazo gobierna la operación; la entrega terminal ocurre tras la limpieza y no constituye un límite total de latencia de red.
+Las llamadas ordinarias usan `REALTIME_INVOCATION_TIMEOUT` si no se solicita otro plazo. La capacidad de invocaciones incluye tareas cuyo método terminó pero cuya limpieza o entrega terminal sigue perteneciendo al runtime. Un `timeout` explícito debe ser finito, positivo y no superar ese valor. El plazo gobierna la operación; la entrega terminal ocurre tras la limpieza y no constituye un límite total de latencia de red.
 
 No se generan páginas HTML ni respuestas HTTP 422 dentro del protocolo. Un fallo de invocación puede terminar una llamada manteniendo la conexión; un envelope mal formado es un fallo de la conexión.
 

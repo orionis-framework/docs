@@ -5,19 +5,13 @@ editUrl: true
 lastUpdated: false
 ---
 
+These guides run inside your **existing Orionis application**, using its current environment and bootstrap. Run commands from its root. They create no second application or event loop and do not change providers or dependencies.
+
+
 `Reflection` groups **31 static methods**: five wrapper factories and 26 predicates. It does not automatically analyze an object through `Reflection(obj)`, resolve dependencies or require a booted application.
 
-```python
-from orionis.introspection import Reflection
 
-def handler(value: int) -> int:
-    return value * 2
-
-assert Reflection.isFunction(handler)
-assert Reflection.callable(handler).getCallable() is handler
-```
-
-All arguments below are required and used directly. `Any` and `Callable` are signature annotations; `IReflection*` return types are contracts implemented by the concrete wrappers exported by the package.
+All arguments below are required and used directly. `object` and `Callable` are signature annotations; `IReflection*` return types are contracts implemented by the concrete wrappers exported by the package.
 
 ## Create the appropriate wrapper
 
@@ -41,134 +35,62 @@ All arguments below are required and used directly. `Any` and `Callable` are sig
 
 **`callable(fn: Callable) -> IReflectionCallable`** creates a [ReflectionCallable](/en/utilities/introspection/callables) over a function, method or lambda accepted by its constructor. It does not execute the function.
 
-```python
-from abc import ABC, abstractmethod
-from orionis.introspection import Reflection
-from orionis.support.types import StdClass
-
-class CatalogSource(ABC):
-    @abstractmethod
-    def load(self) -> list:
-        pass
-
-class CatalogService:
-    def total(self, prices: list[int]) -> int:
-        return sum(prices)
-
-assert Reflection.abstract(CatalogSource).getClass() is CatalogSource
-assert Reflection.concrete(CatalogService).getClass() is CatalogService
-record = StdClass(name="Ada")
-assert Reflection.instance(record).getInstance() is record
-assert Reflection.module("orionis.metadata.framework").getModule().__name__ == (
-    "orionis.metadata.framework"
-)
-assert Reflection.callable(CatalogService.total).getCallable() is CatalogService.total
-```
 
 Factories do not share a global wrapper registry: each call constructs a wrapper. They propagate the corresponding constructor's errors. See those references for target validation, available members and source retrieval.
 
 ## Functions, methods and objects
 
-Each predicate takes `obj: Any` and returns `bool`; it does not call the inspected object.
+Each predicate takes `obj: object` and returns `bool`; it does not call the inspected object.
 
 <a id="reflection-method-isfunction"></a>
 
-**`isFunction(obj: Any) -> bool`** uses `inspect.isfunction`. Recognizes Python functions, lambdas and `async def` functions, but not builtin functions.
+**`isFunction(obj: object) -> bool`** uses `inspect.isfunction`. Recognizes Python functions, lambdas and `async def` functions, but not builtin functions.
 
 <a id="reflection-method-ismethod"></a>
 
-**`isMethod(obj: Any) -> bool`** uses `inspect.ismethod`. A method bound to an instance differs from the function obtained through its class.
+**`isMethod(obj: object) -> bool`** uses `inspect.ismethod`. A method bound to an instance differs from the function obtained through its class.
 
 <a id="reflection-method-isbuiltin"></a>
 
-**`isBuiltIn(obj: Any) -> bool`** uses `inspect.isbuiltin`: recognizes builtin functions or methods, not every class or instance in the `builtins` module.
+**`isBuiltIn(obj: object) -> bool`** uses `inspect.isbuiltin`: recognizes builtin functions or methods, not every class or instance in the `builtins` module.
 
 <a id="reflection-method-isroutine"></a>
 
-**`isRoutine(obj: Any) -> bool`** uses `inspect.isroutine` for Python or builtin functions and methods. It does not mean “any callable object”.
+**`isRoutine(obj: object) -> bool`** uses `inspect.isroutine` for Python or builtin functions and methods. It does not mean “any callable object”.
 
 <a id="reflection-method-isclass"></a>
 
-**`isClass(obj: Any) -> bool`** uses `inspect.isclass`; includes builtin classes such as `int`.
+**`isClass(obj: object) -> bool`** uses `inspect.isclass`; includes builtin classes such as `int`.
 
 <a id="reflection-method-isinstance"></a>
 
-**`isInstance(obj: Any) -> bool`** requires an object that is not a class and whose type does not belong to `builtins` or `abc`. It does not perform the full `ReflectionInstance` validation: an instance of a `__main__` class can return `True` here and still be rejected by that wrapper.
+**`isInstance(obj: object) -> bool`** requires an object that is not a class and whose type does not belong to `builtins` or `abc`. It does not perform the full `ReflectionInstance` validation: an instance of a `__main__` class can return `True` here and still be rejected by that wrapper.
 
-```python
-from orionis.introspection import Reflection
-
-class Action:
-    def run(self) -> None:
-        pass
-
-action = Action()
-assert Reflection.isFunction(Action.run)
-assert Reflection.isMethod(action.run)
-assert Reflection.isBuiltIn(len)
-assert not Reflection.isBuiltIn(int)
-assert Reflection.isRoutine(len)
-assert not Reflection.isRoutine(Action)
-assert Reflection.isClass(Action) and Reflection.isClass(int)
-assert not Reflection.isClass(action)
-assert Reflection.isInstance(action)
-assert not Reflection.isInstance(42)
-```
 
 ## Abstract classes, generics and typing
 
 <a id="reflection-method-isabstract"></a>
 
-**`isAbstract(obj: Any) -> bool`** delegates to `inspect.isabstract`; inheriting from `ABC` without outstanding abstract methods does not necessarily make a class abstract.
+**`isAbstract(obj: object) -> bool`** delegates to `inspect.isabstract`; inheriting from `ABC` without outstanding abstract methods does not necessarily make a class abstract.
 
 <a id="reflection-method-isconcreteclass"></a>
 
-**`isConcreteClass(obj: Any) -> bool`** requires a class with `__init__`. It excludes objects recognized as builtin by `isBuiltIn`, abstract classes, generics, `Protocol` subclasses, constructs recognized by `isTypingConstruct`, and classes with `ABC` among their **direct** bases.
+**`isConcreteClass(obj: object) -> bool`** requires a class with `__init__`. It excludes classes whose module is `builtins`, abstract classes, generics, `Protocol` subclasses, constructs recognized by `isTypingConstruct`, and classes with `ABC` among their **direct** bases.
 
 The filter excludes builtin classes and typing constructs such as `int`, `typing.Any` and `typing.Protocol`. It is a framework classification, not a guarantee that constructing the class without arguments will succeed.
 
 <a id="reflection-method-isgeneric"></a>
 
-**`isGeneric(obj: Any) -> bool`** returns `True` if `typing.get_origin(obj)` is not `None`, the object has `__origin__`, or it is a `TypeVar`. A custom object with `__origin__` also qualifies; a standard generic declaration is not required.
+**`isGeneric(obj: object) -> bool`** returns `True` if `typing.get_origin(obj)` is not `None`, the object has `__origin__`, or it is a `TypeVar`. A custom object with `__origin__` also qualifies; a standard generic declaration is not required.
 
 <a id="reflection-method-isprotocol"></a>
 
-**`isProtocol(obj: Any) -> bool`** requires a class that subclasses `typing.Protocol`, excluding the `Protocol` object itself.
+**`isProtocol(obj: object) -> bool`** requires a class that subclasses `typing.Protocol`, excluding the `Protocol` object itself.
 
 <a id="reflection-method-istypingconstruct"></a>
 
 **`isTypingConstruct(obj: object) -> bool`** recognizes non-function objects whose own module or type module is `typing`, including `Any`, `Literal[...]` and `TypeVar`. Ordinary functions are excluded.
 
-```python
-from abc import ABC, abstractmethod
-from typing import Any, Literal, Protocol, TypeVar
-from orionis.introspection import Reflection
-
-class Source(ABC):
-    @abstractmethod
-    def read(self) -> str:
-        pass
-
-class EmptyBase(ABC):
-    pass
-
-class Readable(Protocol):
-    def read(self) -> str: ...
-
-T = TypeVar("T")
-assert Reflection.isAbstract(Source)
-assert not Reflection.isAbstract(EmptyBase)
-assert not Reflection.isConcreteClass(EmptyBase)
-assert not Reflection.isConcreteClass(int)
-assert not Reflection.isConcreteClass(Any)
-assert Reflection.isGeneric(list[int]) and Reflection.isGeneric(T)
-assert not Reflection.isGeneric(int)
-assert Reflection.isProtocol(Readable)
-assert not Reflection.isProtocol(Protocol)
-assert Reflection.isTypingConstruct(T)
-assert Reflection.isTypingConstruct(Any)
-assert Reflection.isTypingConstruct(Literal[1])
-```
 
 ## Coroutines, awaitables and generators
 
@@ -176,74 +98,32 @@ These checks distinguish **the function** from **its result**. They do not await
 
 <a id="reflection-method-iscoroutinefunction"></a>
 
-**`isCoroutineFunction(obj: Any) -> bool`** delegates to `inspect.iscoroutinefunction`: checks the coroutine function.
+**`isCoroutineFunction(obj: object) -> bool`** delegates to `inspect.iscoroutinefunction`: checks the coroutine function.
 
 <a id="reflection-method-iscoroutine"></a>
 
-**`isCoroutine(obj: Any) -> bool`** delegates to `inspect.iscoroutine`: checks an already-created coroutine object.
+**`isCoroutine(obj: object) -> bool`** delegates to `inspect.iscoroutine`: checks an already-created coroutine object.
 
 <a id="reflection-method-isawaitable"></a>
 
-**`isAwaitable(obj: Any) -> bool`** delegates to `inspect.isawaitable`; an awaitable need not be a native coroutine.
+**`isAwaitable(obj: object) -> bool`** delegates to `inspect.isawaitable`; an awaitable need not be a native coroutine.
 
 <a id="reflection-method-isgeneratorfunction"></a>
 
-**`isGeneratorFunction(obj: Any) -> bool`** uses `inspect.isgeneratorfunction` for functions that generate through `yield`.
+**`isGeneratorFunction(obj: object) -> bool`** uses `inspect.isgeneratorfunction` for functions that generate through `yield`.
 
 <a id="reflection-method-isgenerator"></a>
 
-**`isGenerator(obj: Any) -> bool`** uses `inspect.isgenerator` for the created generator object.
+**`isGenerator(obj: object) -> bool`** uses `inspect.isgenerator` for the created generator object.
 
 <a id="reflection-method-isasyncgenfunction"></a>
 
-**`isAsyncGenFunction(obj: Any) -> bool`** uses `inspect.isasyncgenfunction` for asynchronous generator functions.
+**`isAsyncGenFunction(obj: object) -> bool`** uses `inspect.isasyncgenfunction` for asynchronous generator functions.
 
 <a id="reflection-method-isasyncgen"></a>
 
-**`isAsyncGen(obj: Any) -> bool`** uses `inspect.isasyncgen` for asynchronous generator objects. An `async def` function containing `yield` is not an ordinary coroutine function.
+**`isAsyncGen(obj: object) -> bool`** uses `inspect.isasyncgen` for asynchronous generator objects. An `async def` function containing `yield` is not an ordinary coroutine function.
 
-```python
-from orionis.introspection import Reflection
-
-async def fetch() -> int:
-    return 1
-
-def rows():
-    yield 1
-
-async def events():
-    yield "ready"
-
-class Immediate:
-    def __await__(self):
-        if False:
-            yield
-        return 1
-
-assert Reflection.isCoroutineFunction(fetch)
-coroutine = fetch()
-try:
-    assert Reflection.isCoroutine(coroutine)
-    assert Reflection.isAwaitable(coroutine)
-    assert not Reflection.isCoroutineFunction(coroutine)
-finally:
-    coroutine.close()
-
-generator = rows()
-try:
-    assert Reflection.isGeneratorFunction(rows)
-    assert Reflection.isGenerator(generator)
-finally:
-    generator.close()
-
-async_generator = events()
-assert Reflection.isAsyncGenFunction(events)
-assert Reflection.isAsyncGen(async_generator)
-assert not Reflection.isCoroutineFunction(events)
-# The generator has not started and holds no active block resources.
-assert Reflection.isAwaitable(Immediate())
-assert not Reflection.isCoroutine(Immediate())
-```
 
 When creating coroutine objects solely to inspect them, close or execute them correctly. In an application you can analyze the function before invoking it and avoid creating results you will not consume.
 
@@ -251,43 +131,20 @@ When creating coroutine objects solely to inspect them, close or execute them co
 
 <a id="reflection-method-iscode"></a>
 
-**`isCode(obj: Any) -> bool`** uses `inspect.iscode` for code objects such as `function.__code__`.
+**`isCode(obj: object) -> bool`** uses `inspect.iscode` for code objects such as `function.__code__`.
 
 <a id="reflection-method-ismodule"></a>
 
-**`isModule(obj: Any) -> bool`** uses `inspect.ismodule`. A module object differs from the string containing its name.
+**`isModule(obj: object) -> bool`** uses `inspect.ismodule`. A module object differs from the string containing its name.
 
 <a id="reflection-method-isframe"></a>
 
-**`isFrame(obj: Any) -> bool`** uses `inspect.isframe` for execution frames.
+**`isFrame(obj: object) -> bool`** uses `inspect.isframe` for execution frames.
 
 <a id="reflection-method-istraceback"></a>
 
-**`isTraceback(obj: Any) -> bool`** uses `inspect.istraceback` for an exception's traceback.
+**`isTraceback(obj: object) -> bool`** uses `inspect.istraceback` for an exception's traceback.
 
-```python
-import inspect
-from orionis.introspection import Reflection
-
-def work() -> None:
-    pass
-
-assert Reflection.isCode(work.__code__)
-assert not Reflection.isCode(work)
-assert Reflection.isModule(inspect)
-assert not Reflection.isModule("inspect")
-frame = inspect.currentframe()
-try:
-    assert Reflection.isFrame(frame)
-finally:
-    del frame
-
-try:
-    raise ValueError("invalid example")
-except ValueError as error:
-    assert Reflection.isTraceback(error.__traceback__)
-assert not Reflection.isTraceback(None)
-```
 
 ## Descriptors
 
@@ -295,62 +152,78 @@ These predicates inspect the descriptor obtained through the class, which may di
 
 <a id="reflection-method-isdatadescriptor"></a>
 
-**`isDataDescriptor(obj: Any) -> bool`** uses `inspect.isdatadescriptor`; a Python property is an example.
+**`isDataDescriptor(obj: object) -> bool`** uses `inspect.isdatadescriptor`; a Python property is an example.
 
 <a id="reflection-method-isgetsetdescriptor"></a>
 
-**`isGetSetDescriptor(obj: Any) -> bool`** uses `inspect.isgetsetdescriptor` for interpreter-recognized get/set descriptors.
+**`isGetSetDescriptor(obj: object) -> bool`** uses `inspect.isgetsetdescriptor` for interpreter-recognized get/set descriptors.
 
 <a id="reflection-method-ismemberdescriptor"></a>
 
-**`isMemberDescriptor(obj: Any) -> bool`** uses `inspect.ismemberdescriptor`; a `__slots__` attribute is an example in the Orionis runtime.
+**`isMemberDescriptor(obj: object) -> bool`** uses `inspect.ismemberdescriptor`; a `__slots__` attribute is an example in the Orionis runtime.
 
 <a id="reflection-method-ismethoddescriptor"></a>
 
-**`isMethodDescriptor(obj: Any) -> bool`** uses `inspect.ismethoddescriptor`, such as the `str.upper` descriptor.
+**`isMethodDescriptor(obj: object) -> bool`** uses `inspect.ismethoddescriptor`, such as the `str.upper` descriptor.
 
-```python
-import types
-from orionis.introspection import Reflection
-
-class Slotted:
-    __slots__ = ("name",)
-
-class Product:
-    @property
-    def price(self) -> int:
-        return 5
-
-assert Reflection.isDataDescriptor(Product.price)
-assert Reflection.isGetSetDescriptor(types.FunctionType.__dict__["__dict__"])
-assert Reflection.isMemberDescriptor(Slotted.__dict__["name"])
-assert Reflection.isMethodDescriptor(str.upper)
-assert not Reflection.isMethodDescriptor(Product.price)
-```
 
 ## Use through a service
 
-You do not need to inject `Reflection` to call its static methods. You can inject an application tool that decides what to inspect:
+You do not need to inject `Reflection` to call its static methods. An application service can decide what trusted target to inspect.
 
-```python
-from orionis.http import JSONResponse
+
+The introductory native case demonstrates actual container invocation with `ReportService`. Reflection still receives its inspection target explicitly; do not request an unconfigured wrapper through method injection. These utilities have no classification cache or request state; result caches belong to the wrappers and dependency analyzer.
+
+
+## Complete example inside the existing application
+
+First save the shared `app/services/introspection_examples.py` module shown in [the introduction](/en/utilities/introspection#shared-application-module). It contains the importable classes and functions used by this case. If those names already exist in your project, choose different names and adjust imports; do not overwrite existing code.
+
+```python title="tests/introspection_docs/test_reflection.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Check reflection within the existing application."""
+
+from orionis.test import TestCase
 from orionis.introspection import Reflection
+from app.services.introspection_examples import (
+    ReportContract,
+    ReportService,
+    describe_report,
+)
 
-class HandlerInfo:
-    def describe(self, handler) -> dict:
-        reflected = Reflection.callable(handler)
-        return {
-            "name": reflected.getName(),
-            "async": Reflection.isCoroutineFunction(handler),
-            "parameters": list(reflected.getSignature().parameters),
-        }
 
-class StatusController:
-    def __init__(self, info: HandlerInfo) -> None:
-        self.info = info
+class TestIntrospectionReflection(TestCase):
+    """Verify the documented reflection workflow."""
 
-    async def __call__(self) -> JSONResponse:
-        return JSONResponse(self.info.describe(self.__call__))
+    def testBehavior(self) -> None:
+        """Check metadata and preserve the state owned by this example.
+
+        Returns
+        -------
+        None
+            Complete the reflection assertions and restore any local mutation.
+        """
+        service = ReportService()
+        self.assertTrue(Reflection.isAbstract(ReportContract))
+        self.assertTrue(Reflection.isConcreteClass(ReportService))
+        self.assertTrue(Reflection.isInstance(service))
+        self.assertTrue(Reflection.isFunction(describe_report))
+        self.assertTrue(Reflection.isCoroutineFunction(ReportService.refresh))
+        self.assertTrue(Reflection.isMethod(service.render))
+        self.assertTrue(Reflection.isDataDescriptor(ReportService.caption))
+        self.assertIs(Reflection.abstract(ReportContract).getClass(), ReportContract)
+        self.assertIs(Reflection.concrete(ReportService).getClass(), ReportService)
+        self.assertIs(Reflection.instance(service).getInstance(), service)
+        self.assertIs(
+            Reflection.callable(describe_report).getCallable(), describe_report,
+        )
 ```
 
-The container constructs `HandlerInfo` and the controller like any other concrete service requiring no additional configuration. Reflection still receives the handler explicitly. These utilities have no classification cache or request state; result caches belong to the wrappers and dependency analyzer.
+Run the case using the same application’s CLI:
+
+```shell
+uv run orionis tests --start-dir tests/introspection_docs/test_reflection.py --no-panel --verbosity 1
+```
+
+It should execute **one passing case**. The CLI provides the application and its services; `unittest.main()` does not perform that startup. The case inspects known code, keeps source in importable files and restores its mutations. Do not use reflection to accept or execute client-supplied code.

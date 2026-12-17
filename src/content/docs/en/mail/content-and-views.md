@@ -10,6 +10,8 @@ lastUpdated: false
 For a reusable notification, return `Content` from [`Mailable.content()`](/en/mail/composing-mail#mailable-content). You can also pass `Content` directly to `send()`; its variants and callbacks are covered in [sending and results](/en/mail/sending-and-results).
 
 <a id="content"></a>
+From your existing application root, see the [application context guide](/en/mail#mail-demo), using the existing configured runtime; API details match Orionis **1.16.0**. The following components run inside that application; `Content`, `Envelope` and `Attachment` declarations can also be constructed without booting it.
+
 ## Complete Content declaration
 
 All arguments are optional and keyword-only, but at least one body must be declared:
@@ -72,14 +74,14 @@ The composer asks the view engine to render the identifier with `data`. The resu
 from orionis.mail import Content
 
 content = Content(
-    view="emails.welcome",
+    view="emails.template_welcome",
     text="Welcome, Ana.",
     data={"name": "Ana"},
 )
-assert content.view == "emails.welcome"
+assert content.view == "emails.template_welcome"
 ```
 
-With the default Jinja engine, `emails.welcome` resolves to `emails/welcome.html` within the configured view paths. Do not combine `view` with `html`: both define the same alternative and the constructor raises `MailCompositionException`, even when literal HTML is `""`.
+With the default Jinja engine, `emails.template_welcome` resolves to `emails/template_welcome.html` within the configured view paths. Do not combine `view` with `html`: both define the same alternative and the constructor raises `MailCompositionException`, even when literal HTML is `""`.
 
 <a id="content-text_view"></a>
 ### `text_view`: view for the text alternative
@@ -90,16 +92,16 @@ Use it for plain text with conditions, loops, or more content than is convenient
 from orionis.mail import Content
 
 content = Content(
-    view="emails.welcome",
-    text_view="emails/welcome.txt",
+    view="emails.template_welcome",
+    text_view="emails/template_welcome.txt",
     data={"name": "Ana", "features": ["Projects", "Reports"]},
 )
-assert content.text_view == "emails/welcome.txt"
+assert content.text_view == "emails/template_welcome.txt"
 ```
 
 `text_view` can be used alone or with `view` or `html`. It cannot be combined with `text`. Both views receive the same `data`; the composer renders `text_view` first and then `view`.
 
-To preserve an extension other than `.html`, use a path containing `/`: `emails/welcome.txt`. When an identifier contains no `/`, the normalizer replaces its dots with separators; `emails.welcome.txt` would look for `emails/welcome/txt.html`. Empty strings are invalid for both `view` and `text_view`.
+To preserve an extension other than `.html`, use a path containing `/`: `emails/template_welcome.txt`. When an identifier contains no `/`, the normalizer replaces its dots with separators; `emails.template_welcome.txt` would look for `emails/template_welcome/txt.html`. Empty strings are invalid for both `view` and `text_view`.
 
 <a id="content-data"></a>
 ### `data`: explicit view context
@@ -111,7 +113,7 @@ from orionis.mail import Content
 
 features = ["Projects"]
 data = {"name": "Ana", "features": features}
-content = Content(view="emails.welcome", data=data)
+content = Content(view="emails.template_welcome", data=data)
 features.append("Reports")
 data["name"] = "Luis"
 assert content.data["name"] == "Ana"
@@ -142,7 +144,7 @@ With default configuration, views belong in `resources/views`. You can use inher
 </html>
 ```
 
-`resources/views/emails/welcome.html`:
+`resources/views/emails/template_welcome.html`:
 
 ```html
 {% extends "emails/layout.html" %}
@@ -160,7 +162,7 @@ With default configuration, views belong in `resources/views`. You can use inher
 {% endblock %}
 ```
 
-`resources/views/emails/welcome.txt`:
+`resources/views/emails/template_welcome.txt`:
 
 ```jinja
 {% autoescape false %}
@@ -186,25 +188,55 @@ from orionis.mail import Content, Envelope, Mailable
 
 
 class WelcomeTemplatesMail(Mailable):
+    """Declare matching HTML and text views with an explicit context."""
+
     __slots__ = ("recipient", "name", "features")
 
     def __init__(self, recipient: str, name: str) -> None:
+        """Store the data and dependencies needed by the notification.
+
+        Parameters
+        ----------
+        recipient : str
+            Mailbox receiving this notification.
+        name : str
+            Display name included in the message content.
+
+        Returns
+        -------
+        None
+            Retain inputs without sending a message.
+        """
         self.recipient = recipient
         self.name = name
         self.features = ("Projects", "Reports")
 
     def envelope(self) -> Envelope:
+        """Declare the message subject and recipient options.
+
+        Returns
+        -------
+        Envelope
+            Headers augmented by explicit sending options.
+        """
         return Envelope(subject="Welcome", to=self.recipient)
 
     def content(self) -> Content:
+        """Declare the notification's literal bodies or template context.
+
+        Returns
+        -------
+        Content
+            Content rendered only when the message is prepared.
+        """
         return Content(
-            view="emails.welcome",
-            text_view="emails/welcome.txt",
+            view="emails.template_welcome",
+            text_view="emails/template_welcome.txt",
             data={"name": self.name, "features": self.features},
         )
 ```
 
-To inspect the message on disk, call the following function from a booted application. The mailable supplies the recipient. Set the sender explicitly here, or configure `mail.from_address.address` for the application.
+The envelope above supplies a recipient and subject. To store the message locally, select the `file` mailer and supply a sender from an asynchronous action in the booted application.
 
 ```python
 from app.notifications.welcome_templates_mail import WelcomeTemplatesMail
@@ -212,15 +244,24 @@ from orionis.mail import MailResult
 from orionis.support.facades import Mail
 
 
-async def store_sample() -> MailResult:
-    notification = WelcomeTemplatesMail("reader@example.test", "Ana & Luis")
-    outgoing = Mail.mailer("file").fromAddress("notifications@example.test")
-    return await outgoing.send(notification)
+async def archive_welcome() -> MailResult:
+    """Store the template-based welcome message through the file mailer.
+
+    Returns
+    -------
+    MailResult
+        Local publication outcome and the stored MIME file path.
+    """
+    return await (
+        Mail.mailer("file")
+        .fromAddress("welcome@example.test")
+        .send(WelcomeTemplatesMail("ana@example.test", "Ana & Luis"))
+    )
 ```
 
-Open the `.eml` file at the returned `MailResult.file_path` to inspect both alternatives.
+The result’s `file_path` points to a MIME message with HTML and plain-text alternatives. If `MAIL_FROM_ADDRESS` supplies the sender, you can omit `fromAddress()`. Without either, this envelope raises `MailCompositionException` before the file is written.
 
-When passing `Content` directly to `send()`, do not add a `data` argument: it already belongs to the declaration. The `send("emails.welcome", data)` form builds an HTML view declaration; it does not interpret the string as literal HTML or add a text alternative automatically.
+When passing `Content` directly to `send()`, do not add a `data` argument: it already belongs to the declaration. The `send("emails.template_welcome", data)` form builds an HTML view declaration; it does not interpret the string as literal HTML or add a text alternative automatically.
 
 ## Composition flow
 
@@ -255,7 +296,21 @@ from orionis.view.contracts.engine import IViewEngine
 
 
 class MailPreviewController:
+    """Render a notification's HTML without preparing or sending MIME."""
+
     async def __call__(self, view: IViewEngine) -> HTMLResponse:
+        """Render the mail template as an HTTP HTML preview.
+
+        Parameters
+        ----------
+        view : IViewEngine
+            Configured asynchronous template engine.
+
+        Returns
+        -------
+        HTMLResponse
+            Rendered HTML without validating mail delivery or attachments.
+        """
         content = WelcomeTemplatesMail("ana@example.com", "Ana & Luis").content()
         assert content.view is not None
         html = await view.render(content.view, dict(content.data or {}))
@@ -274,3 +329,105 @@ The HTTP flow injects the engine into the action. You can also receive it in an 
 | Any of the above with attachments | Body parts are preserved and attachments are added to `multipart/mixed`. |
 
 `Content()` without a body, duplicate sources for an alternative, incorrect value types, and invalid context raise `MailCompositionException` during declaration. There is no automatic Markdown processing, CSS inlining, or HTML-to-text conversion. Prepare such results beforehand and declare them as compatible strings or views.
+
+<a id="run-both-alternatives-and-verify-escaping"></a>
+
+## Optional check: Run both alternatives and verify escaping
+
+From your existing application root, add this complete module as `app/console/commands/mail_views_demo_command.py` (or the equivalent directory your bootstrap already discovers). Run `uv run orionis mail:views-demo`. The command receives services from the active container; it neither starts nor closes another application. It selects the configured `file` mailer and retains its output for inspection. Add these two new templates under your configured view path (the standard path is `resources/views/`); if either name exists, choose another and update the command keys. `emails/docs_mail_views.html`:
+
+```html
+{% autoescape true %}<p>Hello, {{ name }}.</p>{% endautoescape %}
+```
+
+`emails/docs_mail_views.txt`:
+
+```jinja
+{% autoescape false %}Hello, {{ name }}.{% endautoescape %}
+```
+
+```python
+"""Run the documented checks within the existing application lifecycle."""
+
+from email import policy
+from email.parser import BytesParser
+
+from orionis.console.base import BaseCommand
+from orionis.mail import Content, MailStatus
+from orionis.mail.contracts import IMailManager
+from orionis.mail.exceptions import MailCompositionException
+
+
+class MailViewsDemoCommand(BaseCommand):
+    """Inspect configured mail views and escaping."""
+
+    signature: str = "mail:views-demo"
+    description: str = "Inspect configured mail views and escaping."
+    timestamps: bool = False
+
+    async def handle(self, manager: IMailManager) -> int:
+        """Inspect configured mail views and escaping.
+
+        Parameters
+        ----------
+        manager : IMailManager
+            Native mail manager supplied by the existing application.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        branch = (
+            manager.mailer("file")
+            .fromAddress("notices@example.test")
+            .to("ana@example.test")
+        )
+        context = {"name": "Ana & Luis"}
+        content = Content(
+            view="emails.docs_mail_views",
+            text_view="emails/docs_mail_views.txt",
+            data=context,
+        )
+        context["name"] = "A different value"
+        result = await branch.subject("Welcome").send(content)
+        assert result.status is MailStatus.STORED
+        assert result.file_path is not None
+        mime = BytesParser(policy=policy.default).parsebytes(
+            result.file_path.read_bytes()
+        )
+        assert mime.get_content_type() == "multipart/alternative"
+        assert mime.get_body(("plain",)).get_content().strip() == "Hello, Ana & Luis."
+        assert (
+            mime.get_body(("html",)).get_content().strip()
+            == "<p>Hello, Ana &amp; Luis.</p>"
+        )
+        literal = await branch.html("<p>{{ name }}</p>")
+        assert literal.file_path is not None
+        parsed = BytesParser(policy=policy.default).parsebytes(
+            literal.file_path.read_bytes()
+        )
+        assert parsed.get_content().strip() == "<p>{{ name }}</p>"
+        try:
+            await branch.send(Content(view="emails.does_not_exist"))
+        except MailCompositionException as error:
+            assert error.__cause__ is not None
+        else:
+            raise AssertionError("A missing view must fail before transport")
+        for invalid in (
+            {},
+            {"view": "emails.docs_mail_views", "html": ""},
+            {"text": "", "text_view": "x"},
+        ):
+            try:
+                Content(**invalid)
+            except MailCompositionException:
+                pass
+            else:
+                raise AssertionError("Conflicting or absent bodies must be rejected")
+        print("views: text + HTML, escaping and copied context verified")
+        print("literal HTML: unchanged; missing view: no message published")
+        return 0
+```
+
+Run `uv run orionis mail:views-demo`. It should exit with code zero and print the checks described in its code. Published `.eml` files remain under your application retention policy; the command changes neither the default mailer nor SMTP settings. Composition errors occur before invoking the transport.

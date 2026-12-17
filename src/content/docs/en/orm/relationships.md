@@ -5,79 +5,32 @@ editUrl: true
 lastUpdated: false
 ---
 
-A relationship is a **synchronous instance method returning a specialized builder**. Calling it does not load data; `await` executes the query. Orionis implements exactly four relationship kinds: `hasOne`, `hasMany`, `belongsTo` and `belongsToMany`. Polymorphic, `hasManyThrough` and `hasOneThrough` relationships are not implemented.
+A relationship describes how existing rows are connected. It is a synchronous instance method returning a specialized query builder: calling `team.players()` builds a query; `await team.players()` executes it. It does **not** create tables, foreign keys or cascade rules. Start with the [runnable ORM setup](/en/orm#orm-demo): all files below belong to that application.
 
-For type annotations, `IRelation[Related, Result]` from `orionis.orm.contracts.relation` describes a query for the related model and the result of `await relation.getResults()`. A single-row relation can return `None`. A to-many relation returns a collection. For code that attaches or detaches pivot rows, use `IBelongsToManyRelation[Related]` from `orionis.orm.contracts.belongs_to_many_relation`.
+Apply this API to the model already declared by the application, from its [current services and controllers](/en/orm#query-the-existing-model-from-a-service). Retain its connection, table, permissions and tenant filters. `DemoRecord`, `DemoArticle` and relationship model names identify reference fixtures, not models required to use the API. Only to reproduce optional checks exactly, copy their complete helpers and use their reserved aliases; that does not require the introduction’s SQLite provider or migration.
 
-Declare relationships on a `Model` with its factory methods. Integrations can import two types from `orionis.orm.relations`. `RelationsMixin` exposes the model’s `relationLoaded()` and `getRelation()` methods for inspecting cached values. `HasOneOrManyRelation` identifies the builders returned by `hasOne()` and `hasMany()`, which share `create()` and differ in the number of rows they return.
+## Choose cardinality and keys
 
-## Complete example models
+| Method | Key comparison | Natural result | Required database rule |
+| --- | --- | --- | --- |
+| `hasOne(Profile, foreign_key="team_id")` | `demo_profiles.team_id = demo_teams.id` | `Profile` or `None` | FK plus UNIQUE on `team_id` enforces at most one profile. |
+| `hasMany(Player, foreign_key="team_id")` | `demo_players.team_id = demo_teams.id` | `Collection[Player]` | FK; several players may reference one team. |
+| `belongsTo(Team, foreign_key="team_id")` | Current player FK equals team `id` | `Team` or `None` | Nullable FK permits a free agent. |
+| `belongsToMany(Tag, ...)` | Team → pivot → tag | `Collection[Tag]` | Two FKs and unique `(team_id, tag_id)` prevent invalid or duplicate links. |
 
-```python
-from typing import ClassVar
-from orionis.orm import Integer, Model, String
+The ORM implements these four kinds; it has no polymorphic or through-relation API. `get()` always returns a collection, even on `hasOne`; `getResults()` and `await relation` respect natural cardinality. A null parent/owner key yields absence rather than matching unrelated null foreign keys. `hasOne` chooses a first matching row; only SQL uniqueness enforces one-to-one.
 
+Default keys derive from **class names**, not custom `table` names. `hasOne`/`hasMany` derive the FK from the parent class (`Team` → `team_id`), `belongsTo` from the related class (`Team` → `team_id`). Local/owner keys default to their respective primary keys. The default many-to-many table alphabetically joins singular snake-case class names (`tag_team`), with class-based `team_id`/`tag_id`. This example uses `demo_tag_team` explicitly because its physical table name differs. All key parameters are single column names; a composite pivot constraint does not make model identities composite.
 
-class Team(Model):
-    id = Integer().primary().autoIncrement()
-    name = String(120)
-    timestamps = False
-    fillable: ClassVar[list[str]] = ["name"]
+Database foreign keys enforce integrity for every writer; relation methods provide navigation and parent restrictions. A model declaration supplies metadata, while `Schema.createFromModel` creates the actual table in this disposable example. Production applications should use versioned [migrations](/en/database/migrations), with the same columns, FK, uniqueness and defaults. Neither a relation nor a model declaration automatically migrates production.
 
-    def profile(self):
-        return self.hasOne(TeamProfile, foreign_key="team_id")
+## Connection and unlink behavior
 
-    def players(self):
-        return self.hasMany(Player)
+If the related model has no explicit connection, it inherits the parent's read connection when present. An explicit related-model connection takes precedence; the pivot uses that same selected connection. Keep all participating tables on the intended connection: this is not a distributed transaction.
 
-    def tags(self):
-        return self.belongsToMany(Tag)
+Assigning `player.team_id` then saving changes the owner; assigning `None` unlinks only when the column is nullable. There is no `associate()`/`dissociate()` API. Removing a pivot with `detach()` leaves both models intact. Deleting an owner is governed by real FK rules or application transaction logic, with no automatic ORM cascade. Continue with [relationship operations](/en/orm/relationship-operations) and [eager loading](/en/orm/eager-loading).
 
-
-class TeamProfile(Model):
-    id = Integer().primary().autoIncrement()
-    team_id = Integer().foreign("teams.id").unique()
-    motto = String(180)
-    timestamps = False
-    fillable: ClassVar[list[str]] = ["team_id", "motto"]
-
-    def team(self):
-        return self.belongsTo(Team)
-
-
-class Player(Model):
-    id = Integer().primary().autoIncrement()
-    team_id = Integer().foreign("teams.id").nullable()
-    name = String(120)
-    timestamps = False
-    fillable: ClassVar[list[str]] = ["team_id", "name"]
-
-    def team(self):
-        return self.belongsTo(Team)
-
-
-class Tag(Model):
-    id = Integer().primary().autoIncrement()
-    name = String(80)
-    timestamps = False
-    fillable: ClassVar[list[str]] = ["name"]
-
-    def teams(self):
-        return self.belongsToMany(Team)
-```
-
-Store these in application modules and import the classes needed by controllers. References resolve when the method runs, which allows a class to be declared later. Do not declare `players = hasMany(Player)` in the class body.
-
-Migrate `teams`, `team_profiles`, `players`, `tags` and pivot `tag_team` before querying. Declare pivot `team_id`, `tag_id`, `featured` (integer default `0`), foreign keys to both tables and composite PK/UNIQUE `(team_id, tag_id)`. Declaring a relationship does not create those tables or constraints. The diagram represents pivot uniqueness, not a composite `Model` identity.
-
-## One-to-one: team profile
-
-```mermaid
-erDiagram
-    teams ||--o| team_profiles : "hasOne → team_id = id"
-    teams { int id PK string name }
-    team_profiles { int id PK int team_id FK,UK string motto }
-```
+## Relationship factory signatures
 
 <a id="relationsmixin-hasone"></a>
 
@@ -85,26 +38,6 @@ erDiagram
 
 ```text
 def hasOne[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str | None=None, local_key: str | None=None) -> HasOneRelation[TRelated]
-```
-
-One-to-one: `related` is the target class; `foreign_key=None` derives from the parent class snake case + `_id`, and `local_key=None` uses its PK. Returns `HasOneRelation`; `await relation`/`getResults` returns a model or `None`. The related table owns the FK. SQL UNIQUE is needed to enforce one-to-one.
-
-```python
-async def show_profile(team_id: int):
-    team = await Team.findOrFail(team_id)
-    profile = await team.profile()
-    return profile.toDict() if profile is not None else None
-```
-
-`hasOne` retrieves the first match; the unique profile column enforces that only one can exist. Write with `await team.profile().create({"motto": "Build together"})`; the relationship supplies `team_id` and does not automatically replace an existing profile.
-
-## One-to-many: players
-
-```mermaid
-erDiagram
-    teams ||--o{ players : "hasMany → team_id = id"
-    teams { int id PK string name }
-    players { int id PK int team_id FK string name }
 ```
 
 <a id="relationsmixin-hasmany"></a>
@@ -115,53 +48,12 @@ erDiagram
 def hasMany[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str | None=None, local_key: str | None=None) -> HasManyRelation[TRelated]
 ```
 
-One-to-many with the FK in the related table. Key defaults match `hasOne`. Returns `HasManyRelation`; `await relation`/`getResults` returns a `Collection`, empty for a parent without a key.
-
-```python
-async def list_players(team_id: int):
-    team = await Team.findOrFail(team_id)
-    return (await team.players().orderBy("id").get()).serialize()
-```
-
-Retrieving a team then its players runs a query per operation. Avoid accessing each team's relationship in a large loop: use [eager loading](/en/orm/eager-loading). `await team.players().create({"name": "Ada"})` supplies the FK; other relationship read filters are not copied into the new record.
-
-## Inverse relationship: a player's team
-
-```mermaid
-erDiagram
-    players }o--o| teams : "belongsTo → players.team_id = teams.id"
-    players { int id PK int team_id FK string name }
-    teams { int id PK string name }
-```
-
 <a id="relationsmixin-belongsto"></a>
 
 ### `belongsTo`
 
 ```text
 def belongsTo[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str | None=None, owner_key: str | None=None) -> BelongsToRelation[TRelated]
-```
-
-Inverse relationship: the current instance owns `foreign_key`, defaulting to **the related class** snake case + `_id`. `owner_key=None` uses the related PK. Returns `BelongsToRelation`; result is a model or `None`. With a null FK, `getResults` skips SQL.
-
-```python
-async def show_team(player_id: int):
-    player = await Player.findOrFail(player_id)
-    team = await player.team().getResults()
-    return team.toDict() if team is not None else None
-```
-
-Associate/reassociate a player by assigning `player.team_id = team.id` then calling `await player.save()`. Set `None` and save to unlink; this is why the example FK is nullable. This relation has no `associate()`/`dissociate()` methods. Deleting a team does not automatically change all players: that depends on SQL constraints or transactional application logic.
-
-## Many-to-many: tags
-
-```mermaid
-erDiagram
-    teams ||--o{ tag_team : "team_id = id"
-    tags ||--o{ tag_team : "tag_id = id"
-    teams { int id PK string name }
-    tags { int id PK string name }
-    tag_team { int team_id PK,FK int tag_id PK,FK int featured }
 ```
 
 <a id="relationsmixin-belongstomany"></a>
@@ -172,40 +64,289 @@ erDiagram
 def belongsToMany[TRelated: 'Model'](self, related: type[TRelated], table: str | None=None, foreign_pivot_key: str | None=None, related_pivot_key: str | None=None, parent_key: str | None=None, related_key: str | None=None) -> BelongsToManyRelation[TRelated]
 ```
 
-Many-to-many through a pivot. `table=None` alphabetically joins both snake case class names without pluralization. `foreign_pivot_key` and `related_pivot_key` derive from parent/related class names + `_id`; `parent_key`/`related_key` use their PKs. All those arguments accept `None` for defaults. Returns `BelongsToManyRelation`. Keys are single columns; pivot and related table are queried separately.
+<a id="customizing-keys"></a>
+<a id="inverse-relationship-a-players-team"></a>
+<a id="many-to-many-tags"></a>
+<a id="one-to-many-players"></a>
+<a id="one-to-one-team-profile"></a>
+
+## Complete example models
+
+**Optional verification fixture.** The preceding API applies to existing models and factories. This complete module only reproduces synthetic reference data; creating it is not an ORM prerequisite.
+
+**Optional complete fixture.** Define relationships on the current models using the reference signatures below. Copy this module only to reproduce all four relationships with isolated data; do not create another `User` or business table.
+
+Create `app/services/orm_relationship_demo.py`. The complete helper declares all four models, creates their physical tables in dependency order and creates the pivot with enforced foreign keys, a default and a composite primary key. Its SQLite database is temporary and distinct from the application default; cleanup disconnects before deleting its own directory. Run these demonstrations sequentially: their model classes deliberately share one connection name.
+```python
+"""Define an isolated relationship dataset for documentation commands."""
+
+from __future__ import annotations
+
+# Keep the return annotation available for runtime signature inspection.
+from collections.abc import AsyncIterator  # noqa: TC003
+from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import ClassVar
+
+# Keep the native contract available when Orionis evaluates runtime annotations.
+from orionis.database.contracts import IConnectionManager  # noqa: TC001
+from orionis.orm import (
+    BelongsToManyRelation,
+    BelongsToRelation,
+    HasManyRelation,
+    HasOneRelation,
+    Integer,
+    Model,
+    String,
+)
+from orionis.support.facades import Schema
+
+CONNECTION = "orm_relationship_demo"
+_OWNED_MANAGERS: set[IConnectionManager] = set()
+_ACTIVE_MANAGERS: set[IConnectionManager] = set()
+
+
+class Team(Model):
+    """Represent a team that owns a profile and players."""
+
+    table = "demo_teams"
+    connection = CONNECTION
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["name"]
+    id = Integer().primary().autoIncrement()
+    name = String(120)
+
+    def profile(self) -> HasOneRelation[Profile]:
+        """Build the team's optional profile query.
+
+        Returns
+        -------
+        HasOneRelation[Profile]
+            Profile query constrained by the team's identifier.
+        """
+        return self.hasOne(Profile, foreign_key="team_id")
+
+    def players(self) -> HasManyRelation[Player]:
+        """Build the team's player query.
+
+        Returns
+        -------
+        HasManyRelation[Player]
+            Player query constrained by the team's identifier.
+        """
+        return self.hasMany(Player, foreign_key="team_id")
+
+    def tags(self) -> BelongsToManyRelation[Tag]:
+        """Build the team's tag query through the explicit pivot.
+
+        Returns
+        -------
+        BelongsToManyRelation[Tag]
+            Tag query using the team's pivot membership.
+        """
+        return self.belongsToMany(
+            Tag,
+            table="demo_tag_team",
+            foreign_pivot_key="team_id",
+            related_pivot_key="tag_id",
+            parent_key="id",
+            related_key="id",
+        )
+
+
+class Profile(Model):
+    """Represent the unique profile belonging to a team."""
+
+    table = "demo_profiles"
+    connection = CONNECTION
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["team_id", "motto"]
+    id = Integer().primary().autoIncrement()
+    team_id = Integer().foreign("demo_teams.id").unique()
+    motto = String(180)
+
+
+class Player(Model):
+    """Represent a player with an optional team."""
+
+    table = "demo_players"
+    connection = CONNECTION
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["team_id", "name"]
+    id = Integer().primary().autoIncrement()
+    team_id = Integer().foreign("demo_teams.id").nullable()
+    name = String(120)
+
+    def team(self) -> BelongsToRelation[Team]:
+        """Build the player's optional owner query.
+
+        Returns
+        -------
+        BelongsToRelation[Team]
+            Team query using the player's foreign key.
+        """
+        return self.belongsTo(Team, foreign_key="team_id", owner_key="id")
+
+
+class Tag(Model):
+    """Represent a reusable tag shared by several teams."""
+
+    table = "demo_tags"
+    connection = CONNECTION
+    timestamps = False
+    fillable: ClassVar[list[str]] = ["name"]
+    id = Integer().primary().autoIncrement()
+    name = String(80)
+
+
+@asynccontextmanager
+async def relation_fixture(manager: IConnectionManager) -> AsyncIterator[None]:
+    """Create and release the dedicated SQLite relationship tables.
+
+    Parameters
+    ----------
+    manager : IConnectionManager
+        Booted application's database manager.
+
+    Yields
+    ------
+    None
+        Keep the temporary database available within the owning task.
+    """
+    if manager in _ACTIVE_MANAGERS:
+        message = "The relationship demonstration fixture is already active"
+        raise RuntimeError(message)
+    _ACTIVE_MANAGERS.add(manager)
+    try:
+        with TemporaryDirectory(prefix="orionis-relations-") as temporary:
+            if manager.hasConnection(CONNECTION) and manager not in _OWNED_MANAGERS:
+                message = "The demonstration connection name is already registered"
+                raise RuntimeError(
+                    message,
+                )
+            await manager.disconnect(CONNECTION)
+            manager.addConnection(
+                CONNECTION,
+                {
+                    "driver": "sqlite",
+                    "database": str(Path(temporary) / "relations.sqlite"),
+                    "foreign_key_constraints": "ON",
+                },
+            )
+            _OWNED_MANAGERS.add(manager)
+            try:
+                schema = await Schema.connection(CONNECTION)
+                for model in (Team, Profile, Player, Tag):
+                    await schema.createFromModel(model)
+                async with schema.create("demo_tag_team") as table:
+                    table.integer("team_id").foreign("demo_teams.id")
+                    table.integer("tag_id").foreign("demo_tags.id")
+                    table.integer("featured").default(0)
+                    table.primaryKey("team_id", "tag_id")
+                yield
+            finally:
+                await manager.disconnect(CONNECTION)
+    finally:
+        _ACTIVE_MANAGERS.discard(manager)
+```
+The helper remembers which managers received its reserved registration in a module-owned set. `disconnect()` closes a cached connection but retains its registered settings; a later sequential test may therefore replace only this helper's own reservation. A pre-existing registration on another manager is rejected. The reservation set retains its manager references for this demonstration module's lifetime; it does not change the application-wide resolver. Never use these model classes or their reserved name concurrently with unrelated code.
+
+## Execute all four relationships
+
+**Optional verification fixture.** The preceding API applies to existing models and factories. This complete module only reproduces synthetic reference data; creating it is not an ORM prerequisite.
+### `app/console/commands/orm_relations_command.py`
 
 ```python
-async def list_tags(team_id: int):
-    team = await Team.findOrFail(team_id)
-    return (await team.tags().orderBy("name").get()).serialize()
+"""Exercise the four implemented relationship kinds."""
+
+from app.services.orm_relationship_demo import Player, Tag, Team, relation_fixture
+from orionis.console.base.command import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+
+class OrmRelationsCommand(BaseCommand):
+    """Demonstrate relationship cardinality using real SQLite rows."""
+
+    signature = "docs:orm-relations"
+    description = "Verify the four relationship kinds."
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Create linked models and verify each natural result.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Manager injected by the application.
+
+        Returns
+        -------
+        int
+            Zero after every assertion succeeds.
+        """
+        async with relation_fixture(manager):
+            team = await Team.create({"name": "Orion"})
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await team.profile() is None  # noqa: S101
+            profile = await team.profile().create({"motto": "Build together"})
+            player = await team.players().create({"name": "Ada"})
+            tag = await Tag.create({"name": "Python"})
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await team.tags().attach(tag) == 1  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert (await team.profile()).id == profile.id  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert [row.name for row in await team.players()] == ["Ada"]  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert (await player.team()).id == team.id  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert [row.name for row in await team.tags()] == ["Python"]  # noqa: S101
+            free_agent = await Player.create({"team_id": None, "name": "Lin"})
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await free_agent.team() is None  # noqa: S101
+            free_agent.team_id = team.id
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await free_agent.save()  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert (await free_agent.team()).name == "Orion"  # noqa: S101
+            free_agent.team_id = None
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await free_agent.save()  # noqa: S101
+            # Assert verification outcomes; these checks do not enforce runtime
+            # authorization.
+            assert await free_agent.team() is None  # noqa: S101
+            # Print only synthetic demonstration results through the CLI output stream.
+            print("relationships: 4 kinds, association and unlink verified")  # noqa: T201
+        return 0
 ```
 
-Reads resolve ids from `tag_team`, then query `tags`. Results are `Tag` models, without a hydrated `pivot` object or extra attributes. Values such as `featured` support [pivot filtering and writes](/en/orm/relationship-operations). Query `DB.table("tag_team")` explicitly to read them.
-
-## Customizing keys
-
-```python
-def players_by_owner(self):
-    return self.hasMany(Player, foreign_key="team_id", local_key="id")
-
-
-def team_by_owner(self):
-    return self.belongsTo(Team, foreign_key="team_id", owner_key="id")
-
-
-def tags_by_owner(self):
-    return self.belongsToMany(
-        Tag,
-        table="tag_team",
-        foreign_pivot_key="team_id",
-        related_pivot_key="tag_id",
-        parent_key="id",
-        related_key="id",
-    )
+```shell
+uv run orionis docs:orm-relations
 ```
 
-These are alternative methods to add to Team, Player and Team respectively. Referenced keys must exist, be loaded and have compatible types. Each relation uses the **related model's** connection; pivot operations use that same connection. Keep participating tables on a coherent connection; this does not implement distributed transactions.
+```text
+relationships: 4 kinds, association and unlink verified
+```
 
-Continue with [queries and writes](/en/orm/relationship-operations) and [eager loading](/en/orm/eager-loading).
-
-If the related model has no explicit connection, relation and pivot queries inherit the parent model's read connection. An explicit related-model connection takes precedence, even when it names the application default. Related records created through `hasOne`/`hasMany` use the relation's selected connection.
+```mermaid
+erDiagram
+    demo_teams ||--o| demo_profiles : team_id
+    demo_teams |o--o{ demo_players : team_id
+    demo_teams ||--o{ demo_tag_team : team_id
+    demo_tags ||--o{ demo_tag_team : tag_id
+    demo_teams { int id PK string name }
+    demo_profiles { int id PK int team_id FK,UK string motto }
+    demo_players { int id PK int team_id FK string name }
+    demo_tags { int id PK string name }
+    demo_tag_team { int team_id PK,FK int tag_id PK,FK int featured }
+```

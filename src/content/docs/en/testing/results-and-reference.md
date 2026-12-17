@@ -1,31 +1,27 @@
 ---
 title: "Results, configuration, and reference"
-description: "reactor test options, discovery, verbosity, configuration, JSON reports, and the testing engine API."
+description: "uv run orionis tests options, discovery, verbosity, configuration, JSON reports, and the testing engine API."
 editUrl: true
 lastUpdated: false
 ---
 
-Run tests from the application root, where `reactor` lives. For a test that receives services from the container, see [creation and dependency injection](/en/testing/writing-and-running-tests) to prepare the first one.
+Run tests from your existing application root. For a test that receives services from the container, see [creation and dependency injection](/en/testing/writing-and-running-tests) to prepare the first one.
 
 ## Run the suite
 
-Both entry points execute the same command:
+Use the environment selected by uv:
 
 ```bash
-orionis test
-python -B reactor test
+uv run orionis tests
 ```
 
-With uv, use `uv run python -B reactor test`. The command starts the application and resolves its registered testing engine. Running `python -m unittest` directly skips that startup: `TestCase` methods that delegate to the application require it to be initialized already.
+If the application registers its own `tests` command, use `uv run orionis test` to select the native runner. The command starts the application and resolves its registered testing engine. Running `python -m unittest` directly skips that startup: `TestCase` methods that delegate to the application require it to be initialized already.
 
 Inspect the options installed in your project:
 
 ```bash
-orionis test --help
-python -B reactor test --help
+uv run orionis tests --help
 ```
-
-When redirecting Reactor output to a file or CI log on Windows, a legacy encoding such as cp1252 can raise `UnicodeEncodeError` while rendering status symbols. Enable UTF-8 on that invocation: `uv run python -X utf8 -B reactor test`.
 
 ### Execution options
 
@@ -46,22 +42,22 @@ The command has no positional arguments. All these options are optional:
 
 ```bash
 # Select a directory and a family of cases.
-python -B reactor test --start-dir tests/unit --file-pattern "test_invoice*.py" --method-pattern "testCalculate*"
+uv run orionis tests --start-dir tests/unit --file-pattern "test_invoice*.py" --method-pattern "testCalculate*"
 
 # Stop at the first failed or errored result.
-orionis test --fail-fast 1 --verbosity 2
+uv run orionis tests --fail-fast 1 --verbosity 2
 
 # Continue even when general configuration enables fail-fast.
-python -B reactor test --fail-fast 0 --no-panel --verbosity 1
+uv run orionis tests --fail-fast 0 --no-panel --verbosity 1
 ```
 
 ### Discovery and filters
 
-The engine walks the starting directory and subdirectories, even without `__init__.py`, in sorted order. An explicit `.py` file selects only that module and bypasses the filename glob. Files must be importable from the application root.
+The engine walks the starting directory and subdirectories, even without `__init__.py`, in sorted order. An explicit `.py` file selects only that module and bypasses the filename glob. Files must be importable from the discovery root, normally the application root.
 
 Patterns are globs, such as `test_user*.py`, `testCreate*`, or `check*`, rather than regular expressions. The engine's loader uses the method glob directly, so `--method-pattern 'check*'` can select methods with that prefix. Use conventional `test...` names unless a custom prefix is intentional.
 
-A relative `start_dir` resolves from the application's root. The resolved path must exist within that root and must be a directory or a Python file. Missing paths and filesystem traversal errors propagate. A module already imported from another root raises `ImportError`; use separate processes for projects with overlapping module names.
+A relative `start_dir` resolves from the discovery root, which defaults to `app.basePath`. The resolved path must exist within that root and must be a directory or a Python file. Missing paths and filesystem traversal errors propagate. A module already imported from another root raises `ImportError`; use separate processes for projects with overlapping module names.
 
 Filters matching nothing produce an empty suite. The CLI reports that no tests ran and returns `1`; an empty execution is not a passing validation. Import failures represented by the loader remain errors even when the method filter does not match. Other discovery exceptions propagate and may prevent a per-case report.
 
@@ -89,25 +85,43 @@ TESTING_METHOD_PATTERN=test*
 TESTING_CACHE_RESULTS=bool:true
 ```
 
-The prefixes produce actual types when configuration is constructed. Use `Env` in configuration files; at runtime, read these values through `IApplication.config()`. See [Environment](/en/environment) to configure loading and persistence.
+The prefixes produce actual types when configuration is constructed. The template reads `Env` while constructing configuration; at runtime use `IApplication.config()` to share the application's configured state. See [Environment](/en/environment) to configure loading and persistence.
 
-To fix options directly in `config/testing.py`, retain the class and replace the appropriate fields:
+To change defaults in `config/testing.py`, retain the class and all six environment lookups. This example proposes compact output, fail-fast and JSON reports; integrate the fields you need without discarding your customizations:
 
-```python
-from dataclasses import dataclass
+```python title="config/testing.py"
+"""Configure native testing defaults while preserving environment overrides."""
 
+from dataclasses import dataclass, field
+from orionis.environment import Env
 from orionis.foundation.config.testing import Testing, VerbosityMode
 
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapTesting(Testing):
-    verbosity: int | VerbosityMode = VerbosityMode.MINIMAL
-    fail_fast: bool = True
-    start_dir: str = "tests/unit"
-    file_pattern: str = "test_*.py"
-    method_pattern: str = "test*"
-    cache_results: bool = True
+    """Configure the existing application's test runner."""
+
+    verbosity: int | VerbosityMode = field(
+        default_factory=lambda: Env.get("TESTING_VERBOSITY", VerbosityMode.MINIMAL),
+    )
+    fail_fast: bool = field(
+        default_factory=lambda: Env.get("TESTING_FAIL_FAST", True),
+    )
+    start_dir: str = field(
+        default_factory=lambda: Env.get("TESTING_START_DIR", "tests/unit"),
+    )
+    file_pattern: str = field(
+        default_factory=lambda: Env.get("TESTING_FILE_PATTERN", "test_*.py"),
+    )
+    method_pattern: str = field(
+        default_factory=lambda: Env.get("TESTING_METHOD_PATTERN", "test*"),
+    )
+    cache_results: bool = field(
+        default_factory=lambda: Env.get("TESTING_CACHE_RESULTS", True),
+    )
 ```
+
+Environment values retain priority over these defaults. If the application uses compiled configuration, refresh its snapshot as described in [application caching](/en/application/paths-and-caching) before expecting runtime changes.
 
 ### Validation and precedence
 
@@ -129,10 +143,10 @@ Outer panels are independent: startup shows the date, PID, and loop information;
 
 ```bash
 # No runner presentation; tests can still print their own output.
-python -B reactor test --verbosity 0 --no-panel
+uv run orionis tests --verbosity 0 --no-panel
 
 # One line per result, without clearing the terminal or showing outer panels.
-python -B reactor test --verbosity 1 --no-panel
+uv run orionis tests --verbosity 1 --no-panel
 ```
 
 `--no-panel` does not disable individual verbosity-`2` panels. The command does not expose flags for stdout capture, parallel execution, coverage, or JSON on standard output.
@@ -148,7 +162,7 @@ python -B reactor test --verbosity 1 --no-panel
 | `ERRORED` | An exception other than an assertion failure occurred. |
 | `SKIPPED` | Skipped case or expected failure. |
 
-The CLI returns **`1` for an empty result list or any `FAILED` or `ERRORED` result**, and `0` for nonempty results without failures or errors. Skips remain `SKIPPED`, not passes. Preserve the code in continuous integration. Fail-fast stops subsequent cases after a failure, error, or unexpected success, including failing subtests; it does not skip case cleanup.
+The CLI returns **`1` for an empty result list or any `FAILED` or `ERRORED` result**, and `0` for nonempty results without failures or errors. Skips remain `SKIPPED`, not passes. A nonempty all-`SKIPPED` suite also returns `0`: check counts when CI requires passing cases. Preserve the code in continuous integration. Fail-fast stops subsequent cases after a failure, error, or unexpected success, including failing subtests; it does not skip case cleanup.
 
 A failing subtest exports its identity with `subTest()` parameters. Successful subtests do not generate separate entries. Totals count recorded outcomes and can differ from the method count when several subtests fail or additional lifecycle errors occur.
 
@@ -157,7 +171,7 @@ A failing subtest exports its identity with `subTest()` parameters. Successful s
 Enable `cache_results=True` in configuration or `TESTING_CACHE_RESULTS=bool:true` in `.env`, then run normally:
 
 ```bash
-python -B reactor test --verbosity 1 --no-panel
+uv run orionis tests --verbosity 1 --no-panel
 ```
 
 The engine creates the directory and writes a JSON list at:
@@ -191,7 +205,7 @@ Example structure for a successful result; identifiers, paths, and durations var
 ]
 ```
 
-Each entry corresponds to an immutable `TestResult`:
+Each entry corresponds to a frozen, keyword-only `TestResult` dataclass; nested diagnostic lists remain mutable:
 
 | Field | Content |
 | --- | --- |
@@ -210,63 +224,101 @@ Each entry corresponds to an immutable `TestResult`:
 
 The first four fields are required when constructing `TestResult`; the others accept `None`. The processor uses `[]` when it extracts no code. `toDict()` returns the representation used by the engine. An ordinary skip does not retain its reason in a separate field; an expected failure preserves diagnostics despite exporting `SKIPPED`.
 
+Reports can include local paths, messages, tracebacks and source excerpts: manage access and retention according to your application's policies.
+
 Filenames combine the timestamp with a unique identifier, so runs in the same second retain separate reports. There is no automatic retention or filename selector. These files do not prevent tests from running again. With compiled configuration, follow [application caching](/en/application/paths-and-caching) to update it.
 
 ## Engine and Test facade
 
-Within an initialized application, resolve the contract and configure execution:
+The deferred provider registers `ITestingEngine → TestingEngine` as a singleton and pins the `Test` facade when booted. Import the contract from `orionis.test.contracts.engine`, the implementation from `orionis.test.core.engine` and the facade from `orionis.support.facades`. `orionis.test` exports `TestCase`, `McpTestClient` and `McpTestResponse`, not the engine.
 
-To reproduce both calls below, place the [price test](/en/testing/writing-and-running-tests#write-a-complete-first-test) in `tests/unit/test_price.py`. The first function selects its `testTotal` method. With only that file in `tests/unit`, the second function runs both price tests.
+Setters are synchronous and mutate their instance. Do not reconfigure the singleton while another component is using it. For independent filters, construct `TestingEngine(app)` with the **current application**. This complete command uses that instance and also checks that the contract and facade resolve the same singleton:
 
-```python
+```python title="app/console/commands/testing_report_command.py"
+"""Run selected application tests with independently configured filters."""
+
+import json
+from orionis.console.base.command import BaseCommand
 from orionis.foundation.contracts.application import IApplication
-from orionis.test.contracts.engine import ITestingEngine
-from orionis.test.entities.result import TestResult
-
-
-async def run_selected_tests(app: IApplication) -> list[TestResult]:
-    engine = await app.make(ITestingEngine)
-    engine.setStartDir("tests/unit")
-    engine.setFilePattern("test_*.py")
-    engine.setMethodPattern("testTotal")
-    engine.setVerbosity(0)
-    engine.setFailFast(fail_fast=True)
-    engine.withoutPanel()
-    return await engine.run()
-```
-
-You can also declare `engine: ITestingEngine` as a parameter of a container-invoked component. Import the facade from `orionis.support.facades`; after resolving that service, its instance is pinned:
-
-```python
 from orionis.support.facades import Test
+from orionis.test.contracts.engine import ITestingEngine
+from orionis.test.core.engine import TestingEngine
+from orionis.test.enums.status import TestStatus
 
 
-async def run_unit_suite():
-    engine = await Test.resolve()
-    engine.setStartDir("tests/unit")
-    engine.setFilePattern("test_*.py").setMethodPattern("test*")
-    engine.setFailFast(fail_fast=False).setVerbosity(1).withoutPanel()
-    return await Test.run()
+class TestingReportCommand(BaseCommand):
+    """Report outcomes for the documented price tests."""
+
+    signature: str = "docs:test-report"
+    description: str = "Run the documented price tests and summarize outcomes."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, shared: ITestingEngine) -> int:
+        """
+        Run the selected suite without changing the shared engine filters.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application containing the selected test module.
+        shared : ITestingEngine
+            Deferred singleton supplied by the application container.
+
+        Returns
+        -------
+        int
+            Return one for empty results, failures or errors; otherwise zero.
+        """
+        facade_engine = await Test.resolve()
+        engine = TestingEngine(app)
+        engine.setStartDir("tests/unit/test_price.py")
+        engine.setMethodPattern("test*")
+        engine.setFailFast(fail_fast=False)
+        engine.setVerbosity(0).withoutPanel()
+        results = await engine.run()
+        counts = {
+            status.value: sum(record.status == status for record in results)
+            for status in TestStatus
+        }
+        self.writeLine(json.dumps({
+            "results": len(results),
+            "statuses": counts,
+            "shared_engine": facade_engine is shared,
+        }))
+        return int(not results or any(
+            record.status in {TestStatus.FAILED, TestStatus.ERRORED}
+            for record in results
+        ))
 ```
 
-The provider registers `ITestingEngine → TestingEngine` as a deferred singleton and pins the facade instance when starting that service. Explicit resolution allows synchronous configuration without depending on whether the facade was already pinned. Do not recursively execute a suite from a test included in that suite.
+Save it in the commands directory already discovered by your application, normally `app/console/commands`, without replacing an existing file. After adding the service and three cases from [Writing and running tests](/en/testing/writing-and-running-tests):
+
+```shell
+uv run orionis docs:test-report
+```
+
+It should report `results: 3`, `PASSED: 3`, other statuses at `0` and `shared_engine: true`, with exit code `0`. It does not recursively run the suite from a case included in that suite. It uses CLI bootstrap and shutdown without creating another application. If you customized command location or registration, preserve those settings and follow [Commands](/en/console/creating-commands).
+
+`await Test.resolve()` returns the shared engine. Resolving it explicitly lets you call synchronous setters independently of the facade's prior state. The example preserves its filters. Execution can still share singletons and external resources with the application: a separate engine does not isolate those services.
 
 | Actual signature | Operation |
 | --- | --- |
+| `setDiscoveryRoot(root: Path, *, exclude_dirs: tuple[Path, ...] = ()) -> Self` | Change the import and selection root without changing application storage paths. |
 | `setVerbosity(verbosity: int) -> Self` | Presentation level. Use `0`, `1`, or `2`; the setter does not validate the range like the CLI does. |
 | `setFailFast(*, fail_fast: bool) -> Self` | First-failure stopping; keyword-only argument. |
-| `setStartDir(start_dir: str) -> Self` | Discovery directory. |
+| `setStartDir(start_dir: str) -> Self` | Discovery directory or Python file. |
 | `setFilePattern(file_pattern: str) -> Self` | Filename glob. |
-| `setMethodPattern(method_pattern: str) -> Self` | Method glob and `TestCase` context-local pattern. |
+| `setMethodPattern(method_pattern: str) -> Self` | Short-name glob; the contextual matcher is installed and restored during `discover()`. |
 | `withoutPanel() -> Self` | Disables startup and summary. The contract has no inverse setter. |
 | `discover() -> unittest.TestSuite` | New suite, without execution or JSON. |
 | `async run() -> list[TestResult]` | Discovers, executes, saves JSON when enabled, and returns outcomes. |
 
-`TestingEngine(app: IApplication)` reads configuration and paths at construction. Setters return the same instance and retain changes: subsequent in-process runs inherit them. `run()` moves the runner to a thread to avoid blocking the caller's loop; it does not run cases in parallel. Each `orionis.test.TestCase` has an isolated loop; databases and services need their own isolation strategy.
+`TestingEngine(app: IApplication)` reads configuration and paths at construction. Setters return the same instance and retain changes: subsequent in-process runs inherit them. `discover()` imports modules synchronously on the calling thread. `run()` rediscovers and moves only the runner to a thread with a copy of the caller's context; it does not execute cases in parallel. Each `orionis.test.TestCase` has an isolated loop; databases and services need their own isolation strategy.
+
+
+`setDiscoveryRoot()` accepts a `Path` and directory exclusions relative to that root or absolute. Exclusions prune subtrees during a broader walk; selecting an excluded directory directly still permits running it. This is neither a sandbox nor a new application. Keep the default root for ordinary use. Python's import cache is process-wide: use separate processes for projects with overlapping module names. `TestCase.setMethodPattern()` changes the current context's matcher, not engine file filtering; prefer the CLI or `engine.setMethodPattern()`.
 
 ## Runner and result processing
-
-For application tests, use `orionis.test.TestCase`, the Reactor command above, and the documented JSON report when you need a machine-readable result. The runner and processor below explain how Orionis builds that report. Their internal state is an implementation detail.
 
 Normally use the CLI or `ITestingEngine`. For an integration with an already initialized application, the runner exposes:
 

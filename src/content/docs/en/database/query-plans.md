@@ -5,180 +5,187 @@ editUrl: true
 lastUpdated: false
 ---
 
-Builders produce engine-independent plans; `Connection` passes them to the compiler and executes the resulting SQL. Normally use the [Query Builder](/en/database/query-builder). This API serves integrations, inspection and tools that already have a structured query description.
+Builders produce plans; the connection compiles and executes them. Most application code should use the [query builder](/en/database/query-builder). These public dataclasses serve integrations and diagnostics; constructing one does not validate arbitrary data, open a connection or execute SQL. Import the native classes instead of copying their definitions.
 
-```mermaid
-flowchart LR
-  B["DB.table / Model.query"] --> P["SelectPlan / InsertPlan / UpdatePlan / DeletePlan"]
-  P --> C["Connection"]
-  C --> S["SQLCompiler + SQLAlchemy Core"]
-  S --> D["Driver"]
-```
+Create `app/console/commands/query_plans_demo_command.py` in [the installed environment](/en/database#database-demo):
+
 
 <a id="plan-to-sql"></a>
 
+Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
+
 ## Inspect a plan without executing it
 
-`Connection.toSql(plan, *, literal_binds=False) -> str` compiles a `SelectPlan` synchronously with the connection's dialect and table prefix. It does not create an engine, open a database connection, execute SQL or change the plan. The table does not need to exist, so this example runs without application bootstrap:
-
 ```python
+"""Inspect a real query plan without connecting to a database server."""
+
+from orionis.console.base import BaseCommand
 from orionis.database import Connection
-from orionis.orm.query.expressions import SelectPlan, WhereClause
+from orionis.orm.query.expressions import (
+    AggregateClause,
+    AggregateFunction,
+    JoinCondition,
+    JoinExpression,
+    JoinType,
+    OrderClause,
+    RawExpression,
+    SelectPlan,
+    SubQueryColumn,
+    UnionClause,
+    WhereClause,
+    WhereType,
+)
 from orionis.orm.schema.table import TableDefinition
 
-connection = Connection(
-    "debug", {"driver": "sqlite", "database": ":memory:", "prefix": "app_"}
-)
-plan = SelectPlan(
-    table=TableDefinition(name="products"),
-    wheres=[WhereClause("id", value=1)],
-)
-sql = connection.toSql(plan)
-debug_sql = connection.toSql(plan, literal_binds=True)
+BRANCH_FILTER_COUNT = 2
+
+
+def main() -> None:
+    """Check projection, composition and the shallow plan clone.
+
+    Returns
+    -------
+    None
+        Print the observable plan properties without opening a connection.
+    """
+    table = TableDefinition(name="products")
+    plan = SelectPlan(
+        table=table,
+        columns=("id", "name"),
+        wheres=[WhereClause("stock", operator=">", value=7)],
+        orders=[OrderClause("id")],
+        limit_value=10,
+    )
+    connection = Connection("preview", {"driver": "sqlite", "prefix": "docs_"})
+    sql = connection.toSql(plan)
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"prefixed={'docs_products' in sql}")  # noqa: T201
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"values_bound={'7' not in sql}")  # noqa: T201
+    branch = plan.clone()
+    branch.wheres.append(WhereClause("name", value="Notebook"))
+    # Print only synthetic demonstration results through the CLI output stream.
+    result_clone_lists_independent = (
+        len(plan.wheres) == 1 and len(branch.wheres) == BRANCH_FILTER_COUNT
+    )
+    print(  # noqa: T201
+        (f"clone_lists_independent={result_clone_lists_independent}"),
+    )
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"clone_clause_shared={branch.wheres[0] is plan.wheres[0]}")  # noqa: T201
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"clone_table_shared={branch.table is plan.table}")  # noqa: T201
+    total = SelectPlan(table=table, aggregate=AggregateClause(AggregateFunction.COUNT))
+    projection = SubQueryColumn(total, "total_products")
+    raw = RawExpression("stock + :extra", {"extra": 2}, alias="adjusted_stock")
+    joined = JoinExpression(
+        JoinType.LEFT,
+        TableDefinition(name="categories"),
+        "c",
+        [JoinCondition("p.category_id", "=", "c.id")],
+    )
+    union = UnionClause(SelectPlan(table=table, columns=("id",)), all_rows=True)
+    nested = WhereClause(
+        "",
+        WhereType.NESTED,
+        value=[WhereClause("stock", operator=">", value=0)],
+    )
+    # Print only synthetic demonstration results through the CLI output stream.
+    result_expression_objects = all(
+        (projection.alias, raw.alias, joined.conditions, union.all_rows, nested.value),
+    )
+    print(  # noqa: T201
+        (f"expression_objects={result_expression_objects}"),
+    )
+
+
+class QueryPlansDemoCommand(BaseCommand):
+    """Inspect SQL compilation inside the current application runtime."""
+
+    signature: str = "db:plans-demo"
+    description: str = "Check SQL compilation without executing database statements."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the synchronous preview checks without opening a connection.
+
+        Returns
+        -------
+        int
+            Zero after the compilation checks complete.
+        """
+        main()
+        return 0
 ```
 
-The default preserves dialect-specific placeholders; `literal_binds=True` renders supported literal values for debugging. See [Connection's signature and errors](/en/database/runtime-api#connection-tosql) for dependency and literal limitations.
+```shell
+uv run orionis db:plans-demo
+```
 
-When starting with a builder, prefer [`query.toSql()`](/en/database/query-builder#api-tosql). It prepares a clone before compilation, including global scopes and soft-delete filters for models. `toPlan()` returns the live plan without that preparation; passing it directly to `Connection.toSql()` compiles only the clauses already present. The connection method accepts a SELECT plan, not `InsertPlan`, `UpdatePlan` or `DeletePlan`.
+All six lines print `True`. No tables or servers are required. Placeholders vary by dialect; the default preview does not inline values. `literal_binds=True` is a diagnostic option that can expose data and fail for types without a literal renderer.
 
 ## Execute a plan
 
-This service receives the manager through its constructor. It requires an initialized application and an existing products table. `Connection.select(plan)` returns a list of dictionaries; it differs from `RawQueryBuilder.get()`, which returns `Collection`.
+For actual execution, use the complete [runtime exercise](/en/database/runtime-api). It creates its own table, declares columns, inserts data with `InsertPlan`, reads with `SelectPlan`, and uses `UpdatePlan` and `DeletePlan`. Direct reads return `list[dict]`; builder reads return `Collection`.
 
-```python
-from orionis.database.contracts.connection_manager import IConnectionManager
-from orionis.orm.query.expressions import OrderClause, SelectPlan, WhereClause
-from orionis.orm.schema.table import TableDefinition
-
-
-class ProductReport:
-    def __init__(self, manager: IConnectionManager) -> None:
-        self._manager = manager
-
-    async def run(self) -> list[dict[str, object]]:
-        plan = SelectPlan(
-            table=TableDefinition(name="products"),
-            columns=("id", "name", "price"),
-            wheres=[WhereClause("price", operator=">=", value=10)],
-            orders=[OrderClause("id")],
-            limit_value=10,
-        )
-        return await self._manager.connection().select(plan)
-```
-
-Plans are dataclasses, rather than complete SQL validators. Supply correct columns, aliases and types; dynamic tables can resolve without a complete column catalog. Annotations alone do not prevent invalid values. SQL or capability errors become [execution-layer exceptions](/en/database/runtime-api).
+`query.toPlan()` exposes the live plan. Builder `toSql()` prepares a clone, including model scopes where applicable; directly compiling a live plan does not add those model policies. `Connection.toSql()` accepts SELECT plans only. To inspect other statements use the matching `SQLCompiler.compile*` method, without claiming that compilation tests a server.
 
 ## Enumerations and constants
 
 <a id="constant-supported_operators"></a>
 
 ### `SUPPORTED_OPERATORS`
-A tool that inspects basic comparisons can check an operator with `operator.strip().lower() in SUPPORTED_OPERATORS`. The builder uses this read-only set when it validates a comparison.
-```python
-from orionis.orm.query.expressions import SUPPORTED_OPERATORS
 
-assert SUPPORTED_OPERATORS == {
-    "=", "==", "!=", "<>", "<", "<=", ">", ">=",
-    "like", "not like", "ilike", "not ilike",
-}
+```text
+SUPPORTED_OPERATORS: frozenset[str] = frozenset({'=', '==', '!=', '<>', '<', '<=', '>', '>=', 'like', 'not like', 'ilike', 'not ilike'})
 ```
 
 <a id="enum-wheretype"></a>
 
 ### `WhereType`
 
-```python
-from orionis.orm.query.expressions import WhereType
 
-assert WhereType.BASIC.value == 'basic'
-assert WhereType.IN.value == 'in'
-assert WhereType.NOT_IN.value == 'not_in'
-assert WhereType.NULL.value == 'null'
-assert WhereType.NOT_NULL.value == 'not_null'
-assert WhereType.BETWEEN.value == 'between'
-assert WhereType.NOT_BETWEEN.value == 'not_between'
-assert WhereType.LIKE.value == 'like'
-assert WhereType.NOT_LIKE.value == 'not_like'
-assert WhereType.ILIKE.value == 'ilike'
-assert WhereType.NOT_ILIKE.value == 'not_ilike'
-assert WhereType.STARTS_WITH.value == 'starts_with'
-assert WhereType.ENDS_WITH.value == 'ends_with'
-assert WhereType.CONTAINS.value == 'contains'
-assert WhereType.REGEXP.value == 'regexp'
-assert WhereType.NESTED.value == 'nested'
-assert WhereType.COLUMN.value == 'column'
-assert WhereType.RAW.value == 'raw'
-assert WhereType.EXISTS.value == 'exists'
-assert WhereType.NOT_EXISTS.value == 'not_exists'
-```
+`BASIC=basic`, `IN=in`, `NOT_IN=not_in`, `NULL=null`, `NOT_NULL=not_null`, `BETWEEN=between`, `NOT_BETWEEN=not_between`, `LIKE=like`, `NOT_LIKE=not_like`, `ILIKE=ilike`, `NOT_ILIKE=not_ilike`, `STARTS_WITH=starts_with`, `ENDS_WITH=ends_with`, `CONTAINS=contains`, `REGEXP=regexp`, `NESTED=nested`, `COLUMN=column`, `RAW=raw`, `EXISTS=exists`, `NOT_EXISTS=not_exists`.
 
 <a id="constant-columnless_where_types"></a>
 
 ### `COLUMNLESS_WHERE_TYPES`
-When inspecting a `WhereClause`, check `clause.where_type in COLUMNLESS_WHERE_TYPES` before treating `clause.column` as a column name. The builder leaves `column` empty for these four kinds.
-```python
-from orionis.orm.query.expressions import COLUMNLESS_WHERE_TYPES, WhereType
 
-assert COLUMNLESS_WHERE_TYPES == {
-    WhereType.NESTED, WhereType.RAW, WhereType.EXISTS, WhereType.NOT_EXISTS,
-}
+```text
+COLUMNLESS_WHERE_TYPES: frozenset[WhereType] = frozenset({WhereType.NESTED, WhereType.RAW, WhereType.EXISTS, WhereType.NOT_EXISTS})
 ```
 
 <a id="enum-lockmode"></a>
 
 ### `LockMode`
 
-```python
-from orionis.orm.query.expressions import LockMode
 
-assert LockMode.UPDATE.value == 'update'
-assert LockMode.SHARE.value == 'share'
-```
+`UPDATE=update`, `SHARE=share`.
 
 <a id="enum-sortdirection"></a>
 
 ### `SortDirection`
 
-```python
-from orionis.orm.query.expressions import SortDirection
 
-assert SortDirection.ASC.value == 'asc'
-assert SortDirection.DESC.value == 'desc'
-```
+`ASC=asc`, `DESC=desc`.
 
 <a id="enum-aggregatefunction"></a>
 
 ### `AggregateFunction`
 
-```python
-from orionis.orm.query.expressions import AggregateFunction
 
-assert AggregateFunction.COUNT.value == 'count'
-assert AggregateFunction.MAX.value == 'max'
-assert AggregateFunction.MIN.value == 'min'
-assert AggregateFunction.AVG.value == 'avg'
-assert AggregateFunction.SUM.value == 'sum'
-```
+`COUNT=count`, `MAX=max`, `MIN=min`, `AVG=avg`, `SUM=sum`.
 
 <a id="enum-jointype"></a>
 
 ### `JoinType`
 
-```python
-from orionis.orm.query.expressions import JoinType
 
-assert JoinType.INNER.value == 'inner'
-assert JoinType.LEFT.value == 'left'
-assert JoinType.RIGHT.value == 'right'
-assert JoinType.FULL.value == 'full'
-assert JoinType.CROSS.value == 'cross'
-```
+`INNER=inner`, `LEFT=left`, `RIGHT=right`, `FULL=full`, `CROSS=cross`.
 
 WHERE, HAVING and ON conditions combine **left to right**: A OR B AND C is built as `(A OR B) AND C`. Use explicit groups to express different association. Enums do not guarantee support on every engine: RIGHT/FULL, regex and locks depend on the dialect.
 
 ## Public structures
-
-Import the plan and clause classes from `orionis.orm.query.expressions`. The declarations below show their fields, types and defaults. Each `field(default_factory=list)` or `field(default_factory=dict)` creates a new container for that instance.
 
 <a id="plan-rawexpression"></a>
 
@@ -187,11 +194,7 @@ Import the plan and clause classes from `orionis.orm.query.expressions`. The dec
 Trusted SQL fragment with bound values. Its attributes are frozen, but its bindings dictionary remains mutable.
 
 ```text
-@dataclass(slots=True, frozen=True)
-class RawExpression:
-    sql: str
-    bindings: dict[str, Any] = field(default_factory=dict)
-    alias: str | None = None
+RawExpression(sql: 'str', bindings: 'dict[str, Any]' = <factory>, alias: 'str | None' = None) -> None
 ```
 
 | Field | Meaning |
@@ -200,9 +203,17 @@ class RawExpression:
 | `bindings` | Names and values dictionary; a separate one is created for each instance. |
 | `alias` | Source or projection alias; None retains its logical name where allowed. |
 
-```python
-from orionis.orm.query.expressions import RawExpression
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
 
+```python
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
+from orionis.orm.schema.table import TableDefinition
+
+table = TableDefinition(name="products")
 expression = RawExpression("price * :factor", {"factor": 2}, alias="double_price")
 ```
 
@@ -213,10 +224,7 @@ expression = RawExpression("price * :factor", {"factor": 2}, alias="double_price
 Scalar subquery projection: it must produce one column and at most one row per evaluation. The engine determines the error if it returns several.
 
 ```text
-@dataclass(slots=True, frozen=True)
-class SubQueryColumn:
-    plan: SelectPlan
-    alias: str
+SubQueryColumn(plan: 'SelectPlan', alias: 'str') -> None
 ```
 
 | Field | Meaning |
@@ -224,12 +232,13 @@ class SubQueryColumn:
 | `plan` | SelectPlan incorporated into the outer query without executing another connection. |
 | `alias` | Required scalar-column alias in the outer query. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
 from orionis.orm.query.expressions import (
-    AggregateClause,
-    AggregateFunction,
-    SelectPlan,
-    SubQueryColumn,
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
 )
 from orionis.orm.schema.table import TableDefinition
 
@@ -244,13 +253,7 @@ column = SubQueryColumn(SelectPlan(table=table, aggregate=AggregateClause(Aggreg
 WHERE or HAVING condition. Its type determines how value is interpreted; boolean connects it to the preceding condition.
 
 ```text
-@dataclass(slots=True)
-class WhereClause:
-    column: str
-    where_type: WhereType = WhereType.BASIC
-    operator: str = '='
-    value: Any = None
-    boolean: str = 'and'
+WhereClause(column: 'str', where_type: 'WhereType' = <WhereType.BASIC: 'basic'>, operator: 'str' = '=', value: 'Any' = None, boolean: 'str' = 'and') -> None
 ```
 
 | Field | Meaning |
@@ -261,9 +264,17 @@ class WhereClause:
 | `value` | Scalar value; iterable for IN/BETWEEN; WhereClause list for NESTED; RawExpression for RAW; SelectPlan for EXISTS or subquery IN. |
 | `boolean` | and or or, combined left to right with previous conditions. |
 
-```python
-from orionis.orm.query.expressions import WhereClause
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
 
+```python
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
+from orionis.orm.schema.table import TableDefinition
+
+table = TableDefinition(name="products")
 condition = WhereClause("price", operator=">=", value=10)
 ```
 
@@ -274,10 +285,7 @@ condition = WhereClause("price", operator=">=", value=10)
 One ordering column and its direction.
 
 ```text
-@dataclass(slots=True)
-class OrderClause:
-    column: str
-    direction: SortDirection = SortDirection.ASC
+OrderClause(column: 'str', direction: 'SortDirection' = <SortDirection.ASC: 'asc'>) -> None
 ```
 
 | Field | Meaning |
@@ -285,9 +293,17 @@ class OrderClause:
 | `column` | Column name, optionally qualified; empty for columnless conditions. COUNT aggregates may use *. |
 | `direction` | SortDirection.ASC or DESC. |
 
-```python
-from orionis.orm.query.expressions import OrderClause, SortDirection
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
 
+```python
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
+from orionis.orm.schema.table import TableDefinition
+
+table = TableDefinition(name="products")
 order = OrderClause("id", SortDirection.DESC)
 ```
 
@@ -298,10 +314,7 @@ order = OrderClause("id", SortDirection.DESC)
 Aggregate replacing the SELECT projection. COUNT accepts *, while the others require a column.
 
 ```text
-@dataclass(slots=True)
-class AggregateClause:
-    function: AggregateFunction
-    column: str = '*'
+AggregateClause(function: 'AggregateFunction', column: 'str' = '*') -> None
 ```
 
 | Field | Meaning |
@@ -309,9 +322,17 @@ class AggregateClause:
 | `function` | AggregateFunction: COUNT, MAX, MIN, AVG or SUM. |
 | `column` | Column name, optionally qualified; empty for columnless conditions. COUNT aggregates may use *. |
 
-```python
-from orionis.orm.query.expressions import AggregateClause, AggregateFunction
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
 
+```python
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
+from orionis.orm.schema.table import TableDefinition
+
+table = TableDefinition(name="products")
 aggregate = AggregateClause(AggregateFunction.SUM, "price")
 ```
 
@@ -322,12 +343,7 @@ aggregate = AggregateClause(AggregateFunction.SUM, "price")
 Comparison between two column references in ON; second is not a bound value.
 
 ```text
-@dataclass(slots=True)
-class JoinCondition:
-    first: str
-    operator: str = '='
-    second: str = ''
-    boolean: str = 'and'
+JoinCondition(first: 'str', operator: 'str' = '=', second: 'str' = '', boolean: 'str' = 'and') -> None
 ```
 
 | Field | Meaning |
@@ -337,9 +353,17 @@ class JoinCondition:
 | `second` | Right column reference, rather than a string literal value. |
 | `boolean` | and or or, combined left to right with previous conditions. |
 
-```python
-from orionis.orm.query.expressions import JoinCondition
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
 
+```python
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
+from orionis.orm.schema.table import TableDefinition
+
+table = TableDefinition(name="products")
 condition = JoinCondition("p.category_id", "=", "c.id")
 ```
 
@@ -350,12 +374,7 @@ condition = JoinCondition("p.category_id", "=", "c.id")
 JOIN source, alias and ON conditions. A subquery source needs an alias. CROSS JOIN does not require ON.
 
 ```text
-@dataclass(slots=True)
-class JoinExpression:
-    join_type: JoinType
-    table: TableDefinition | SelectPlan
-    alias: str | None = None
-    conditions: list[JoinCondition] = field(default_factory=list)
+JoinExpression(join_type: 'JoinType', table: 'TableDefinition | SelectPlan', alias: 'str | None' = None, conditions: 'list[JoinCondition]' = <factory>) -> None
 ```
 
 | Field | Meaning |
@@ -365,10 +384,17 @@ class JoinExpression:
 | `alias` | Source or projection alias; None retains its logical name where allowed. |
 | `conditions` | JoinCondition list for ON. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
-from orionis.orm.query.expressions import JoinCondition, JoinExpression, JoinType
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
 from orionis.orm.schema.table import TableDefinition
 
+table = TableDefinition(name="products")
 join = JoinExpression(JoinType.LEFT, TableDefinition(name="categories"), alias="c", conditions=[JoinCondition("p.category_id", "=", "c.id")])
 ```
 
@@ -379,10 +405,7 @@ join = JoinExpression(JoinType.LEFT, TableDefinition(name="categories"), alias="
 Additional SELECT, either removing duplicates or retaining them with UNION ALL.
 
 ```text
-@dataclass(slots=True)
-class UnionClause:
-    plan: SelectPlan
-    all_rows: bool = False
+UnionClause(plan: 'SelectPlan', all_rows: 'bool' = False) -> None
 ```
 
 | Field | Meaning |
@@ -390,8 +413,14 @@ class UnionClause:
 | `plan` | SelectPlan incorporated into the outer query without executing another connection. |
 | `all_rows` | False generates UNION; True generates UNION ALL. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
-from orionis.orm.query.expressions import SelectPlan, UnionClause
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
 from orionis.orm.schema.table import TableDefinition
 
 table = TableDefinition(name="products")
@@ -405,22 +434,7 @@ union = UnionClause(SelectPlan(table=table, columns=("id",)), all_rows=True)
 Complete representation of a read. Its attributes can be inspected and modified; constructing it neither opens a connection nor executes SQL.
 
 ```text
-@dataclass(slots=True)
-class SelectPlan:
-    table: TableDefinition
-    alias: str | None = None
-    joins: list[JoinExpression] = field(default_factory=list)
-    columns: tuple[str | SubQueryColumn | RawExpression, ...] = ()
-    wheres: list[WhereClause] = field(default_factory=list)
-    orders: list[OrderClause] = field(default_factory=list)
-    groups: list[str] = field(default_factory=list)
-    havings: list[WhereClause] = field(default_factory=list)
-    limit_value: int | None = None
-    offset_value: int | None = None
-    aggregate: AggregateClause | None = None
-    distinct: bool = False
-    lock: LockMode | None = None
-    unions: list[UnionClause] = field(default_factory=list)
+SelectPlan(table: 'TableDefinition', alias: 'str | None' = None, joins: 'list[JoinExpression]' = <factory>, columns: 'tuple[str | SubQueryColumn | RawExpression, ...]' = (), wheres: 'list[WhereClause]' = <factory>, orders: 'list[OrderClause]' = <factory>, groups: 'list[str]' = <factory>, havings: 'list[WhereClause]' = <factory>, limit_value: 'int | None' = None, offset_value: 'int | None' = None, aggregate: 'AggregateClause | None' = None, distinct: 'bool' = False, lock: 'LockMode | None' = None, unions: 'list[UnionClause]' = <factory>) -> None
 ```
 
 | Field | Meaning |
@@ -440,8 +454,14 @@ class SelectPlan:
 | `lock` | LockMode or None. SQLite omits row locking; Redshift rejects it. |
 | `unions` | UnionClause list appended to the SELECT. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
-from orionis.orm.query.expressions import OrderClause, SelectPlan, WhereClause
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
 from orionis.orm.schema.table import TableDefinition
 
 table = TableDefinition(name="products")
@@ -455,10 +475,7 @@ plan = SelectPlan(table=table, columns=("id", "name"), wheres=[WhereClause("pric
 Table and list of rows to insert. It does not apply model configuration or events.
 
 ```text
-@dataclass(slots=True)
-class InsertPlan:
-    table: TableDefinition
-    values: list[dict[str, Any]] = field(default_factory=list)
+InsertPlan(table: 'TableDefinition', values: 'list[dict[str, Any]]' = <factory>) -> None
 ```
 
 | Field | Meaning |
@@ -466,8 +483,14 @@ class InsertPlan:
 | `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
 | `values` | list[dict] in InsertPlan; column-to-value dict in UpdatePlan. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
-from orionis.orm.query.expressions import InsertPlan
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
 from orionis.orm.schema.table import TableDefinition
 
 table = TableDefinition(name="products")
@@ -481,11 +504,7 @@ plan = InsertPlan(table=table, values=[{"name": "Book", "price": 10}])
 Table, new values and update filters. It has no JOIN, ordering, limit or offset fields.
 
 ```text
-@dataclass(slots=True)
-class UpdatePlan:
-    table: TableDefinition
-    values: dict[str, Any] = field(default_factory=dict)
-    wheres: list[WhereClause] = field(default_factory=list)
+UpdatePlan(table: 'TableDefinition', values: 'dict[str, Any]' = <factory>, wheres: 'list[WhereClause]' = <factory>) -> None
 ```
 
 | Field | Meaning |
@@ -494,8 +513,14 @@ class UpdatePlan:
 | `values` | list[dict] in InsertPlan; column-to-value dict in UpdatePlan. |
 | `wheres` | WhereClause list delimiting rows. An empty list adds no WHERE. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
-from orionis.orm.query.expressions import UpdatePlan, WhereClause
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
 from orionis.orm.schema.table import TableDefinition
 
 table = TableDefinition(name="products")
@@ -509,10 +534,7 @@ plan = UpdatePlan(table=table, values={"price": 12}, wheres=[WhereClause("id", v
 Table and deletion filters. An empty condition list means all rows.
 
 ```text
-@dataclass(slots=True)
-class DeletePlan:
-    table: TableDefinition
-    wheres: list[WhereClause] = field(default_factory=list)
+DeletePlan(table: 'TableDefinition', wheres: 'list[WhereClause]' = <factory>) -> None
 ```
 
 | Field | Meaning |
@@ -520,8 +542,14 @@ class DeletePlan:
 | `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
 | `wheres` | WhereClause list delimiting rows. An empty list adds no WHERE. |
 
+Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
+
 ```python
-from orionis.orm.query.expressions import DeletePlan, WhereClause
+from orionis.orm.query.expressions import (
+    AggregateClause, AggregateFunction, DeletePlan, InsertPlan, JoinCondition,
+    JoinExpression, JoinType, OrderClause, RawExpression, SelectPlan, SortDirection,
+    SubQueryColumn, UnionClause, UpdatePlan, WhereClause,
+)
 from orionis.orm.schema.table import TableDefinition
 
 table = TableDefinition(name="products")
@@ -549,6 +577,7 @@ assert len(branch.wheres) == 2
 assert branch.wheres[0] is original.wheres[0]
 assert branch.table is original.table
 ```
+
 
 ## Builder constructors
 

@@ -5,13 +5,13 @@ editUrl: true
 lastUpdated: false
 ---
 
-This guide connects HTTP processing, bootstrap, and project structure. Complete file examples use the SSR stack; each stack retains the components it needs.
+This guide describes Orionis **1.16.0**, from application bootstrap to HTTP and CLI execution. The project tree and bootstrap example use the current **SSR** skeleton. Each stack registers its own routes and services. Run application commands from the project root with `uv run orionis ...`.
 
 ## General architecture and ASGI/RSGI
 
-`Application` brings together configuration, the service container, and the application's entry points. It exposes ASGI through `__call__(scope, receive, send)` and RSGI through `__rsgi__(scope, protocol)`. Its adapters normalize metadata and body access and delegate to the same HTTP kernel. Controllers use Orionis `Request`, dependencies, and responses without separate implementations for each server.
+`Application` extends the dependency-injection `Container` and coordinates configuration and the application's entry points. It is a singleton per concrete class in the process, so constructing that same class again reuses its first application root. It exposes ASGI through `__call__(scope, receive, send)` and RSGI through `__rsgi__(scope, protocol)`. Its adapters normalize metadata and body access and delegate to the same HTTP kernel. Controllers use Orionis `Request`, dependencies, and responses without separate implementations for each server.
 
-ASGI connects asynchronous Python applications to servers such as [Uvicorn](https://github.com/Kludex/uvicorn) and [Hypercorn](https://github.com/pgjones/hypercorn). RSGI is the interface used by [Granian](https://github.com/emmett-framework/granian), a server implemented in Rust. We recommend Granian: its design aims for a correct HTTP implementation and stable performance, and Orionis's `serve` command uses it with RSGI by default. It can also run the application through ASGI.
+`uv run orionis serve` starts Granian with RSGI by default. `uv run orionis serve --interface asgi` selects the same application through ASGI. In either case, the application object is exported as `app` from `bootstrap/app.py`. See [First startup](/en/getting-started/quick-start) for server options.
 
 Startup and shutdown events prepare and close the application's execution context; they do not run for each request. During normal HTTP startup, the kernel initializes and prepares routes, invocation plans, and middleware before announcing application readiness.
 
@@ -24,7 +24,7 @@ An admitted request follows this order:
 3. **Request context.** The kernel opens a container scope through `ContextVar` and identifies it as an HTTP context. Services resolved with a `scoped` lifetime during that work belong to this scope. The route's `Request` object does not exist yet.
 4. **Internal guards.** Trusted proxies, maintenance, security, and CORS are processed first, followed by body-length header checks and rate limiting when enabled. These checks can produce early responses without executing controllers.
 5. **Route resolution.** The resolver matches the method and compiled path and converts its parameters. `HEAD` uses the `GET` route; `OPTIONS` can respond with the allowed methods. After an HTTP match, `Request` is created with its parameters and limits and registered in the scope. Its body is read when requested.
-6. **Web or API context.** An ordinary web route runs session, CSRF, and session identity middleware, in that order. An API route resolves token identity. Identity resolution allows guests; protection requires authentication or authorization middleware. `public()` skips these context layers.
+6. **Web or API context.** An ordinary web route runs session, CSRF, and session identity middleware, in that order. An API route uses the bearer guard selected by `auth.api_guard` or its route override, either personal access tokens (`token`) or the optional `jwt` guard. Identity resolution accepts missing credentials for guest routes. Require authentication or permissions explicitly through the appropriate middleware. `public()` skips these context layers.
 7. **Application and route middleware.** Middleware registered with `withMiddleware()` runs next, followed by the route's own middleware, respecting configured exclusions. `public()` preserves this middleware. Each layer receives `Request` and a `call_next()` continuation that can be consumed only once; it can return a response without continuing.
 8. **Invocation with dependencies.** The container invokes the function or builds the controller and invokes its action, resolving dependencies and parameters. The handler returns `Response`; a `dict` or `msgspec.Struct` becomes a JSON response. View routes render their template.
 9. **Return and delivery.** The result returns through the middleware layers and the session is saved when applicable. The kernel applies final CORS processing and the adapter delivers the status, headers, and content through the selected protocol. Tasks attached to the response are awaited after successful delivery while the scope remains active.
@@ -53,13 +53,12 @@ Explore these contracts in [HTTP controllers](/en/http/controllers), [Middleware
 
 ## Project structure
 
-This abbreviated tree describes the **SSR stack**, the variant containing the `bootstrap/app.py` explained in this section. Blank is the installer's default stack and provides a smaller foundation without these controllers, models, views, scheduler or initial migrations. See [Installation and stacks](/en/getting-started/installation) to choose your starting point.
+This abbreviated tree describes the **SSR stack**, the variant containing the `bootstrap/app.py` explained in this section. Blank is the installer's default stack and provides a smaller foundation with extension directories, a scheduler module and route files, while leaving its scheduler unregistered and business handlers and migrations empty. See [Installation and stacks](/en/getting-started/installation) to choose your starting point.
 
 ```text
 project/
 ├── app/
 │   ├── console/
-│   │   ├── commands/
 │   │   └── scheduler.py
 │   ├── exceptions/handler.py
 │   ├── http/
@@ -87,13 +86,15 @@ project/
 ├── storage/
 │   └── app/public/
 ├── tests/test_example.py
+├── .env
 ├── .env.reference
 ├── .python-version
 ├── pyproject.toml
+├── uv.lock
 └── reactor
 ```
 
-The tree omits secondary files and other `resources/` folders, which are outside this explanation's scope. Installation prepares `.env`, `.venv` and `uv.lock`. SSR includes `storage/app/private`, `storage/framework` and `storage/logs`. Their services write runtime data there. Orionis' path registry defines additional possible locations, but each stack does not necessarily create all of them.
+The tree shows selected files after installation. The installer generates `.env`, prepares `.venv` and resolves `uv.lock`, while preserving `.env.reference` as a settings reference. Directories such as `storage/app/private`, `storage/framework` and `storage/logs` appear as their services are used; their contents are runtime data. Orionis' path registry defines additional possible locations, but each stack does not necessarily create all of them.
 
 ## The app directory
 
@@ -101,7 +102,7 @@ The tree omits secondary files and other `resources/` folders, which are outside
 
 | Location | Responsibility |
 | --- | --- |
-| `app/http/controllers/` | HTTP handlers for authentication, the dashboard, profiles and administration pages. |
+| `app/http/controllers/` | HTTP handlers for authentication, dashboard, profile and example administration pages. SSR also registers an initially empty API route file. |
 | `app/http/middleware/` | Intercept requests and delegate to the next step. The included `GlobalMiddleware` provides an extension point. |
 | `app/http/schemas/` | Declare input data and validation rules for authentication and profile forms. |
 | `app/models/` | Represent persistent entities; SSR includes `User`. |
@@ -117,71 +118,17 @@ The table describes locations, not automatic execution of every component. To im
 
 ### The bootstrap/app.py file
 
-This is the complete file from the SSR reference:
+This is a reading reference for the stock SSR bootstrap, not a replacement `bootstrap/app.py` or a second application to construct. Locate the corresponding registrations in your current bootstrap. Change only a registration that your feature actually needs, preserving the existing instance, paths, providers and lifecycle owner.
 
-```python
-from pathlib import Path
-from orionis import Application
-from app.console.scheduler import Scheduler
-from app.exceptions.handler import ExceptionHandler
-from app.http.middleware.global_middleware import GlobalMiddleware
-from app.providers.app_service_provider import AppServiceProvider
-from bootstrap.lifespan import register_lifespan_callbacks
+Read the corresponding steps in your existing file:
 
-# Create the application instance with caching enabled.
-app = Application(
-    base_path=Path(__file__).parent.parent,
-)
+1. Locate its application instance and the project root it owns.
+2. If bootstrap caching is enabled, locate its `compile()` call before registrations.
+3. Identify registered lifespan callbacks, route contexts, scheduler, exception handler, providers and middleware.
+4. Locate the existing `app.create()` call that prepares those registrations.
+5. Let the current server or console dispatcher own asynchronous startup, requests or commands, and shutdown.
 
-# Compile the application with caching and invalidation paths.
-app.compile(
-    path="storage/framework/bootstrap",
-    invalidation_paths=[
-        "app",
-        "bootstrap",
-        "config",
-        "database/factories",
-        "database/migrations",
-        "database/schemas",
-        "database/seeders",
-        "resources",
-        "routes",
-        ".env",
-    ],
-)
-
-# Register callbacks for a specific application lifespan event.
-register_lifespan_callbacks(app)
-
-# Register browser routes, console commands and the health endpoint.
-app.withRouting(
-    api="routes/api.py",
-    console="routes/console.py",
-    web="routes/web.py",
-    health="/up",
-)
-
-# Attach the scheduler for scheduled CLI jobs.
-app.withScheduler(Scheduler)
-
-# Set the global exception handler for unhandled exceptions.
-app.withExceptionHandler(ExceptionHandler)
-
-# Register service providers for dependency injection.
-app.withProviders(
-    AppServiceProvider,
-    # ...
-)
-
-# Register global middleware for HTTP request processing.
-app.withMiddleware(
-    GlobalMiddleware,
-    # ...
-)
-
-# Boot the application and prepare the runtime environment.
-app.create()
-```
+These steps describe code already owned by the application. Do not construct another `Application`, call `create()` from a feature handler, or replace the file with a stock skeleton. The following paragraphs explain the existing calls and their order.
 
 **Application and base_path.** `Application` extends the dependency container and coordinates configuration, providers, routes, and HTTP/CLI entry points. `Path(__file__).parent.parent` sets the root from the location of `bootstrap/app.py`. Relative bootstrap configuration paths resolve against this base. Constructing the class does not enable caching by itself: the next call does that.
 
@@ -191,7 +138,7 @@ It runs before component registration because a valid snapshot restores compiled
 
 **register_lifespan_callbacks().** Registers functions for events; importing this file does not execute them.
 
-**withRouting().** The SSR bootstrap registers API, console and web route files. The relevant loaders process them later. `health="/up"` is the special health URL. The routes section explains accepted types and multiple files.
+`withRouting()` declares and validates the route files for the selected contexts. SSR registers web, API and console routes and the `/up` health URL. Other stacks can register AI and WebSocket files as well. The relevant loaders process registrations during runtime preparation.
 
 **withScheduler().** Registers the `Scheduler` class that declares scheduled console tasks. It does not start executing tasks during bootstrap.
 
@@ -203,49 +150,93 @@ It runs before component registration because a valid snapshot restores compiled
 
 **create().** Registers the application as `IApplication`, loads and validates configuration, directory paths, and component metadata, prepares providers, sets timezone/locale, and retains worker policies. It saves the configuration cache when rebuilding is required. It is idempotent: an already created application does not repeat this preparation.
 
-Make `with…` registrations before `create()`. A true `isCreated` does not mean the HTTP kernel is ready: `create()` does not open a port, run STARTUP/SHUTDOWN callbacks, or await asynchronous `boot()` methods. The server or Reactor owns those phases. Integrations without these runtimes can use `await app.boot()`: it creates the application and awaits providers without running HTTP/CLI events. See [Application lifecycle and resources](/en/application/lifecycle).
+Make `with…` registrations before `create()`. A true `isCreated` does not mean the HTTP kernel is ready: `create()` does not open a port, run STARTUP/SHUTDOWN callbacks, or await asynchronous `boot()` methods. The server or console dispatcher owns those phases. For a worker or integration without either runtime, use `await app.boot()` and release its headless lifetime with `await app.aclose()` in `finally`. Boot completes eager provider startup and acquires outbound HTTP and failure-reporting ownership. HTTP and CLI hooks run in their corresponding runtimes. See [Application lifecycle and resources](/en/application/lifecycle).
 
 ### The bootstrap/lifespan.py file
 
 A lifespan event represents the start or shutdown of an application execution context. `Lifespan.STARTUP` and `Lifespan.SHUTDOWN` identify the event; `Runtime.CLI` and `Runtime.HTTP` restrict its context. Omitting `runtime` makes the callback general.
 
-This is the SSR registration file, with shortened docstrings:
+The SSR registration file provides six initially empty callbacks. Keep injectable types available at runtime, as shown by the `IApplication` import.
 
 ```python
-from typing import TYPE_CHECKING
+from orionis.foundation.contracts.application import IApplication
 from orionis.foundation.enums.lifespan import Lifespan
 from orionis.foundation.enums.runtimes import Runtime
 
-if TYPE_CHECKING:
-    from orionis.foundation.contracts.application import IApplication
-
 async def on_startup() -> None:
-    """Handle application startup."""
-    # Add application startup behavior here.
+    """
+    Handle application startup.
+
+    Returns
+    -------
+    None
+        Complete the callback without additional startup behavior.
+    """
 
 async def on_shutdown() -> None:
-    """Handle application shutdown."""
-    # Add application shutdown behavior here.
+    """
+    Handle application shutdown.
+
+    Returns
+    -------
+    None
+        Complete the callback without additional shutdown behavior.
+    """
 
 async def on_startup_cli() -> None:
-    """Handle CLI startup."""
-    # Add CLI startup behavior here.
+    """
+    Handle CLI startup.
+
+    Returns
+    -------
+    None
+        Complete the callback without additional CLI startup behavior.
+    """
 
 async def on_shutdown_cli() -> None:
-    """Handle CLI shutdown."""
-    # Add CLI shutdown behavior here.
+    """
+    Handle CLI shutdown.
+
+    Returns
+    -------
+    None
+        Complete the callback without additional CLI shutdown behavior.
+    """
 
 async def on_startup_http() -> None:
-    """Handle HTTP startup."""
-    # Add HTTP startup behavior here.
+    """
+    Handle HTTP startup.
+
+    Returns
+    -------
+    None
+        Complete the callback without additional HTTP startup behavior.
+    """
 
 async def on_shutdown_http() -> None:
-    """Handle HTTP shutdown."""
-    # Add HTTP shutdown behavior here.
+    """
+    Handle HTTP shutdown.
+
+    Returns
+    -------
+    None
+        Complete the callback without additional HTTP shutdown behavior.
+    """
 
 def register_lifespan_callbacks(app: IApplication) -> None:
-    """Register application callbacks through the native lifecycle API."""
-    # Register generic callbacks before the runtime-specific callbacks.
+    """
+    Register application callbacks through the native lifecycle API.
+
+    Parameters
+    ----------
+    app : IApplication
+        Application receiving the generic and runtime-specific callbacks.
+
+    Returns
+    -------
+    None
+        Attach startup and shutdown callbacks to the application.
+    """
     app.on(Lifespan.STARTUP, on_startup)
     app.on(Lifespan.SHUTDOWN, on_shutdown)
     app.on(Lifespan.STARTUP, on_startup_cli, runtime=Runtime.CLI)
@@ -283,34 +274,27 @@ flowchart TD
     J --> K["Shutdown in finally"]
 ```
 
-Use startup to prepare resources owned by a context, and shutdown to close them during normal termination. Callbacks may be synchronous or asynchronous and are invoked through the container with dependency resolution. To add one, define `async def warm_resources() -> None: ...` in the file and register it:
-
-```python
-app.on(Lifespan.STARTUP, warm_resources, runtime=Runtime.HTTP)
-```
-
-Register it before the event occurs. Callbacks do not run per request or when calling `create()`.
+Implement the corresponding callback when your application owns a resource that needs preparation or cleanup. The container invokes synchronous and asynchronous callbacks and resolves their annotated dependencies. Register callbacks before their event occurs. A first request without server lifespan support can prepare the HTTP kernel lazily, leaving startup callbacks unrun. Enable the server lifecycle when callbacks prepare resources.
 
 **Errors and shutdown.** A failing startup callback interrupts startup without rolling back resources already opened. Shutdown attempts all callbacks after ordinary failures and preserves the first error. ASGI reports startup failure with `lifespan.startup.failed`; RSGI propagates the initialization error. A shutdown failure is reported as `lifespan.shutdown.failed` in ASGI and propagates from the RSGI hook. CLI startup occurs outside the command's `try/finally`: a startup failure does not automatically run shutdown. After successful startup, the command does have shutdown in `finally`, even when execution fails. Abrupt process termination cannot guarantee callbacks either; each resource must account for its own cleanup.
 
 ### Recovering bootstrap/lifespan.py
 
-If the file is missing, run either alternative from the project root:
+Existing lifecycle callbacks remain in their registered module; extend the relevant callback when a feature owns a resource. Only if this application lacks lifecycle wiring and needs it, the optional generator below can create and connect that module.
 
 ```bash
-orionis bootstrap:lifespan
-python -B reactor bootstrap:lifespan
+uv run orionis bootstrap:lifespan
 ```
 
 The command creates the local stub and ensures the import and `register_lifespan_callbacks(app)` call in `bootstrap/app.py`. If `lifespan.py` exists, it preserves callbacks and checks the registration function; it may still update `app.py` to connect it. It accepts no command-specific arguments or `--force`.
 
-The application must be able to import its bootstrap before running the command. If you deleted `lifespan.py` while `app.py` still imports it, temporarily remove that import and its call; the command can then generate the file and register both again.
+The application must already be able to import its bootstrap to run this generator. If a referenced lifecycle module was lost, restore the application's own version before invoking commands; the generator is not a prerequisite for a working application or a repair for invalid bootstrap code.
 
 ## The `config/` directory
 
-Files in `config/` customize application subsystems through frozen dataclasses that inherit core entities. During application creation, Orionis obtains core defaults, discovers local dataclasses and applies their configuration. The filename identifies the section: `config/cache.py` supplies `cache`.
+Files in `config/` customize application subsystems through frozen dataclasses that inherit core entities. On a cold bootstrap, Orionis collects programmatic settings, then the fields of local dataclasses. Local fields override programmatic fields within each section, including replacement of nested values. The core entities validate those effective values and supply omitted defaults. The filename identifies the section, so `config/cache.py` supplies `cache`. A valid compiled snapshot restores the saved configuration.
 
-Orionis 1.10.3 defines 17 built-in sections. SSR supplies 14 configuration files and uses the core defaults for `mcp`, `realtime` and `testing`. A section without a local file uses its core entities, which also read environment variables. The values below are the defaults in the examined local files when their variables are absent; a local override can differ from its inherited entity. See [Typed configuration](/en/application/configuration) to inspect effective values.
+The core registers **17 configuration sections**, including `http_client`. SSR currently includes 14 local files and inherits `mcp`, `realtime` and `testing` from the core. The summaries below identify each section and representative defaults. Effective values also depend on the selected stack, its `.env` and local overrides. See [Typed configuration](/en/application/configuration) to inspect effective values.
 
 ### `app.py`: identity and environment
 
@@ -318,7 +302,7 @@ Defines the application name, environment, debugging, localization and encryptio
 
 ### `auth.py`: identity and authentication
 
-Selects `AUTH_GUARD=session`, with `token` as an alternative; `AUTH_MODEL=app.models.user.User` and `AUTH_USERNAME=email` identify the model and login field. It configures sessions, personal tokens, password recovery and persistent login. The local file defaults `AUTH_REDIRECT_TO` to `/login`, while the core entity uses `None`, retaining the standard 401 response. These settings do not create models, tables or routes. Continue with [Authentication](/en/authentication).
+Selects `AUTH_GUARD=session` for default authentication and `AUTH_API_GUARD=token` for API bearer credentials. It also supports optional JWT under `auth.jwt`, disabled by `AUTH_JWT_ENABLED=False`. Enabling JWT requires the `orionis[jwt]` extra, trusted issuer/audience/client settings and signing-key configuration. `AUTH_MODEL=app.models.user.User` and `AUTH_USERNAME=email` select the identity model and login field. SSR supplies `/login` as its session redirect, while the core default is `None`. Prepare application identity tables and framework-owned authentication tables separately. Continue with [Authentication](/en/authentication).
 
 ### `cache.py`: cache stores
 
@@ -340,9 +324,9 @@ Selects `AUTH_GUARD=session`, with `token` as an alternative; `AUTH_MODEL=app.mo
 
 Groups body and multipart limits, WebSockets, proxies, hosts, CORS, CSRF and rate limiting. `HTTP_MAX_BODY_SIZE` allows 16 MiB and `HTTP_MAX_CONCURRENT_REQUESTS` allows 128. `TRUSTED_PROXIES` starts with `127.0.0.1`. HTTP CORS defaults to `["*"]` for `CORS_ALLOW_ORIGINS`, `CORS_ALLOW_METHODS` and `CORS_ALLOW_HEADERS`, corresponding to `allow_origins`, `allow_methods` and `allow_headers`. Exposed headers retain `[]` and `allow_credentials=False`. See [HTTP CORS](/en/http/middleware#http-cors) to adjust these options. Rate limiting is disabled and CSRF enabled by default. `HTTP_MONITOR_DISCONNECTS=False` controls additional monitoring during handler execution; the local file reads this variable, while the core retains a constant `False` default.
 
-### `http_client.py` and outbound HTTP
+### `http_client.py`: outbound HTTP
 
-By default, the HTTP client has no permitted origins. List each permitted HTTPS origin in `HTTP_CLIENT_ALLOWED_ORIGINS` before making an outbound request. Named integrations take their settings from `HTTP_CLIENT_CLIENTS`. See [HTTP client configuration](/en/http-client/configuration).
+Configures outbound destinations, named clients, timeouts, connection pooling and byte limits. `HTTP_CLIENT_ALLOWED_ORIGINS` starts empty and `HTTP_CLIENT_CLIENTS` starts with no named profiles. Authorize each destination origin before sending requests through the HTTP client. Its connections follow HTTP, CLI or headless runtime ownership. See [HTTP](/en/http) for the transport APIs.
 
 ### `logging.py`: files and rotation
 
@@ -356,7 +340,7 @@ By default, the HTTP client has no permitted origins. List each permitted HTTPS 
 
 `MCP_DEFAULT_PAGE_SIZE=50` and `MCP_MAX_PAGE_SIZE=100` control pagination. `MCP_MAX_REQUEST_SIZE` falls back to `HTTP_MAX_BODY_SIZE`, then to 1 MiB; concurrency falls back to `HTTP_MAX_CONCURRENT_REQUESTS`, then to 32. These are environment variables, rather than effective `http.py` values. The configuration also limits subscriptions, tool search and responses. Servers are registered through AI routes.
 
-Both HTTP and MCP read `CORS_ALLOW_ORIGINS`. If it is unset, the release’s `config/mcp.py` permits `https://inspector.orionis-framework.com`, while the built-in `McpConfig` used without that file starts with an empty list. Configure exact HTTP(S) origins explicitly for browser clients; wildcards, paths and trailing slashes are invalid. An empty list rejects any present `Origin`, while requests without that header pass the origin check. HTTP CORS and MCP origin validation are separate policies. See [MCP configuration](/en/mcp/stdio-and-configuration#allowed-http-origins).
+SSR inherits the built-in MCP configuration. Its `CORS_ALLOW_ORIGINS` default is empty. The official `master` configuration template supplies the Orionis inspector origin when this variable is absent. Use explicit trusted HTTP(S) origins for browser clients and inspect your effective `mcp` settings. See [MCP configuration](/en/mcp/stdio-and-configuration#allowed-http-origins).
 
 ### `queue.py`: job execution
 
@@ -384,7 +368,9 @@ Configures the test runner: `TESTING_START_DIR=tests`, `TESTING_FILE_PATTERN=tes
 
 ### Environment variables and defaults
 
-`Env` loads `.env` from the current working directory, and its values take precedence over matching process variables (`override=True`). Run commands from the application root. `.env.reference` documents available options; it is not a second file loaded automatically.
+`Env` initially resolves `.env` from the current working directory. Assigned file values replace matching process variables, unless dotenv loading is disabled with `PYTHON_DOTENV_DISABLED`. `Env.get()` reads and parses the current process value, using its default when the key is absent. Run commands from the application root. `.env.reference` documents settings and remains a reference file.
+
+Bootstrap caching stores resolved settings. A process-environment change alone does not invalidate its source fingerprint. Invalidate compiled bootstrap data and restart workers when deploying new values outside monitored files.
 
 These examples come from the examined configuration files:
 
@@ -400,21 +386,19 @@ If a variable is absent, the second argument is used. `APP_DEBUG=False` is parse
 
 ### Recovering configuration files
 
-From the application, use either form to recover all missing files:
+Configuration recovery is optional maintenance for genuinely missing files. A working application already receives core defaults and its own overrides; do not regenerate configuration to follow feature examples. When recovery is needed, the native CLI provides:
 
 ```bash
-orionis bootstrap:config
-python -B reactor bootstrap:config
+uv run orionis bootstrap:config
 ```
 
 To recover only `database.py`:
 
 ```bash
-orionis bootstrap:config database
-python -B reactor bootstrap:config database
+uv run orionis bootstrap:config database
 ```
 
-The optional argument is the module name without `.py`. The command retrieves the official skeleton repository's `master` configuration tree over the network and validates downloads before writing. Available names come from that catalog; an unknown name produces an error listing the alternatives.
+The optional argument is the module name without `.py`. The command retrieves and validates the official skeleton repository's `master` configuration tree, supplementing missing sections with templates bundled in the installed framework. It requires network access for that catalog. An unknown name produces an error listing the available names.
 
 Existing files are preserved and reported as `EXISTS`; new files appear as `CREATED`. There is no `--force` option to replace them. Recovery does not restore deleted customizations or necessarily copy the configuration from the stack's original branch. Creating files invalidates the relevant compiled caches. The application must be able to import its bootstrap and create its configuration to execute the command; it cannot repair syntax errors or invalid values that prevent startup.
 
@@ -439,20 +423,21 @@ These schemas describe relational storage; those in `app/http/schemas/` validate
 
 ## The routes directory
 
-`withRouting()` supports five contexts. SSR registers three of them. To enable another context, create its route file and register it in the bootstrap.
+`withRouting()` accepts five contexts. SSR registers `web`, `api` and `console`. Add other contexts through the corresponding bootstrap command when your application needs them.
 
-| Context | SSR file | Responsibility |
+| Context | File | Responsibility |
 | --- | --- | --- |
 | `web` | `routes/web.py` | HTTP routes for the website and its forms. |
 | `api` | `routes/api.py` | API HTTP routes. Declare the prefix in the routes; the filename does not add it. |
-| `websocket` | Optional (`routes/websocket.py`) | WebSockets and hubs, with their own connection middleware. |
+| `websocket` | `routes/websocket.py` | WebSockets and hubs, with their own connection middleware. |
 | `console` | `routes/console.py` | Commands declared through the Reactor facade. |
-| `ai` | Optional (`routes/ai.py`) | MCP server registration through the Mcp facade. |
+| `ai` | `routes/ai.py` | MCP server registration through the Mcp facade. |
 
 Each context accepts a string, a list of strings or `None`, but not tuples. Lists preserve order and let you split registrations by domain. This example distributes API routes across user, product, and order files:
 
 ```python
 app.withRouting(
+    ai="routes/ai.py",
     api=[
         "routes/v1/users.py",
         "routes/v1/products.py",
@@ -460,6 +445,7 @@ app.withRouting(
     ],
     console="routes/console.py",
     web="routes/web.py",
+    websocket="routes/websocket.py",
     health="/up",
 )
 ```
@@ -472,7 +458,7 @@ The three API files are a proposed organization: create them with their HTTP rou
 
 `storage/app/private/` is the initial root of the `local` disk, suitable for internal documents. That disk does not provide public URLs. `storage/app/public/` belongs to the `public` disk, whose initial URL is `/static`; `asset()` uses this disk by default.
 
-When running `reactor serve`, Orionis configures the public directory mount in Granian. No symbolic link is required. Another ASGI server needs its own static-file configuration or a proxy. That mount does not publish the private location. See [Storage](/en/storage).
+When running `uv run orionis serve`, Orionis configures the public directory mount in Granian. No symbolic link is required. Another ASGI server needs its own static-file configuration or a proxy. That mount does not publish the private location. See [Storage](/en/storage).
 
 `storage/framework/` holds artifacts according to configuration and usage:
 
@@ -494,29 +480,47 @@ The first three entries are files without extensions inside the path selected by
 Use Orionis' `TestCase` to integrate assertions, synchronous/asynchronous tests and container injection:
 
 ```python
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions and exception checks.
+"""Verify project bootstrap settings."""
+
 from orionis.foundation.contracts.application import IApplication
 from orionis.test import TestCase
 
 class TestProject(TestCase):
+    """Verify the application bootstrap."""
+
     async def testApplication(self, app: IApplication) -> None:
+        """Verify the configured root.
+
+        Parameters
+        ----------
+        app : IApplication
+            Application supplied by the test runner.
+
+        Returns
+        -------
+        None
+            Confirm the root matches the application base path.
+        """
         self.assertEqual(app.path("root"), app.basePath)
 ```
 
-Save it, for example, as `tests/test_project.py` and run `uv run python -B reactor test`. The runner loads and tests the existing application. Its initial conventions are `test_*.py` files and `test*` methods; it also traverses subdirectories without `__init__.py`. Patterns can be adjusted in `config/testing.py`. See [Testing](/en/testing).
+Save it, for example, as `tests/test_project.py` and run `uv run orionis tests`. The runner loads and tests the existing application. Its initial conventions are `test_*.py` files and `test*` methods; it also traverses subdirectories without `__init__.py`. Patterns can be adjusted in `config/testing.py`. See [Testing](/en/testing).
 
 ## Root files
 
-In a fresh manual checkout, create a private `.env` with the settings your application needs. The skeleton lists available options in `.env.reference`. The framework reads `.env`; the files under `config/` select and validate its settings. [Configuration](/en/application/configuration).
+The installer generates `.env` with the selected application and service settings. Keep credentials in that local file or the deployment environment. `.env.reference` documents additional options. Files in `config/` determine how these variables are consumed. See [Configuration](/en/application/configuration).
 
 `pyproject.toml` declares metadata and dependencies; `uv.lock` records their resolution and `.python-version` guides interpreter selection. `uv sync` prepares the project's `.venv` from these files.
 
-`reactor` belongs to the application: it loads `bootstrap.app`, prepares console/STDIO execution and passes arguments to `app.handleCommand()` through the Orionis loop. You can adapt this entry point when an integration requires it; changing it is not mandatory.
+`uv run orionis ...` selects the CLI installed with the project's framework dependency. It resolves `bootstrap.app` within the current application, loads the exported `app` instance and runs its console lifecycle. Run it from the project root.
 
-The core framework's `orionis` executable also loads the application from the current directory. It is distinct from the installer's executable with the same name. Inside the project, `uv run python -B reactor ...` explicitly identifies its local entry point. With the project environment active, these are two alternatives for running its tests:
+The skeleton's `reactor` is a compatibility entry point. It changes the working directory to the application's root and delegates to `orionis.console.cli.main()`. Use its existing delegation when embedding it in integrations. The installed framework owns argument handling, event-loop execution, startup feedback, MCP STDIO protection and exit statuses.
 
 ```bash
-orionis test
-python -B reactor test
+uv run orionis list
+uv run orionis tests
 ```
 
-See [Console](/en/console).
+For an integration that needs the compatibility script, `uv run python reactor tests` reaches the same dispatcher. The separately installed `orionis-installer` also exports an `orionis` command. Select it explicitly with `uvx --from orionis-installer` when creating a project. See [Console](/en/console).

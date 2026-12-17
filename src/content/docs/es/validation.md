@@ -1,127 +1,315 @@
 ---
 title: "Schemas y validación"
-description: "Define contratos de datos con schemas y reglas asíncronas para HTTP, MCP, Realtime y otros puntos de entrada del framework."
+description: "Comprende los schemas tipados, ejecuta una validación completa y distingue conversión, restricciones, reglas de aplicación y respuestas del transporte."
 editUrl: true
 lastUpdated: false
 ---
 
-El sistema de validación describe qué datos acepta la aplicación mediante clases `Schema`. Cada campo declara un tipo Python y puede añadir restricciones y reglas de negocio. La validación convierte una entrada compatible en una instancia tipada o lanza `ValidationException` con errores estructurados por campo.
+Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
-Los schemas son contratos de datos reutilizables: no pertenecen exclusivamente a los controladores ni dependen de `Request`. Orionis integra su validación en acciones HTTP, tools MCP y métodos remotos Realtime. También puedes validar explícitamente mensajes WebSocket, registros importados o datos de servicios y tareas. Cada punto de entrada determina de dónde obtiene los datos y cómo presenta los errores.
 
-En una acción HTTP, declara un parámetro con el tipo de tu schema. El contenedor lee el cuerpo de la petición, espera la validación asíncrona e inyecta la instancia validada antes de ejecutar el método. Así puedes recibir los datos tipados directamente en lugar de leerlos y validarlos desde `Request`. Si también necesitas cabeceras, cookies o query string, puedes recibir ambos parámetros.
+Un schema de validación describe los datos que acepta la aplicación: nombres de campos, tipos, valores obligatorios y condiciones adicionales. En **Orionis 1.16.0**, `Schema` construye ese registro sobre `msgspec.Struct`; la validación asíncrona devuelve una instancia tipada o lanza `ValidationException` con fallos estructurados. Es distinto de un esquema de base de datos o una migración.
 
-## Primer schema en un controlador
+La validación no guarda registros, autentica ni autoriza al solicitante. Comprueba el contrato de datos declarado. Integra primero el schema en tu controlador actual; las comprobaciones CLI posteriores son opcionales. El [recorrido HTTP](/es/validation/controllers-and-http) amplía el ejemplo con formularios, respuestas y CSRF; las [integraciones MCP y Realtime](/es/validation/integrations) explican otros transportes.
 
-En `app/http/schemas/userschema.py`, declara el cuerpo aceptado:
+## Vocabulario antes de empezar
+
+| Término | Significado en esta guía |
+| --- | --- |
+| Payload | Datos recibidos de un cuerpo HTTP, mensaje decodificado, importación u otra fuente. |
+| Schema | Clase que declara el registro admitido y sus campos. |
+| Campo | Atributo tipado; `Field[T, ...]` adjunta metadatos al tipo. |
+| Constraint | Restricción estructural, como una longitud mínima o un número positivo. |
+| Regla | Condición ejecutable comprobada después de la conversión, como `Email()` o una consulta SQL. |
+| Coerción | Permiso explícito para convertir determinadas representaciones, como `"2"` en `2`. |
+| Fallo | Ruta del campo, código de regla y mensaje que describen un valor rechazado. |
+
+`Schema(...)` construye un registro con valores que el programa ya considera de confianza. **No** ejecuta el proceso completo de validación. Del mismo modo, `toDict()` convierte la estructura del registro en un diccionario; no valida ni lo codifica automáticamente como JSON.
+
+<a id="validation-demo"></a>
+
+<a id="preparar-el-proyecto-del-ejemplo"></a>
+
+## Usar el proyecto actual
+
+Trabaja dentro de la aplicación actual, con su versión instalada de Orionis, lockfile, entorno y rutas registradas. Los ejemplos usan la API 1.16.0. El controlador previsualiza datos sintéticos sin cambios de base de datos; el comando opcional comprueba los mismos contratos sin HTTP.
+
+## Validar el body en un controlador existente
+
+Añade estos campos a un schema de tu aplicación, o guarda `app/http/schemas/order_input.py` si no existe uno equivalente. No necesitas cuentas, tablas ni migraciones para previsualizar un pedido:
 
 ```python
+"""Declare the order preview accepted by the existing application."""
+
 from orionis.schemas import Schema
-from orionis.schemas.constraints import Email, GreaterThanOrEqual, MinLength
+from orionis.schemas.constraints import GreaterThan, MaxLength, MinLength
 from orionis.schemas.fields import Field
+from orionis.schemas.metadata import Coerce
+from orionis.schemas.rules import Email
 
 
-class UserSchema(Schema):
-    name: Field[str, MinLength(2)]
-    email: Field[str, Email()]
-    age: Field[int, GreaterThanOrEqual(18)]
-    newsletter: bool = False
+class OrderInput(Schema, forbid_unknown_fields=True):
+    """Describe an order preview and reject undeclared fields.
+
+    Attributes
+    ----------
+    product : str
+        Product name containing between 2 and 80 characters.
+    quantity : int
+        Positive quantity accepting explicitly coercible input.
+    email : str
+        Syntactically valid email for this synthetic preview.
+    gift_wrap : bool
+        Optional wrapping preference, defaulting to false.
+    """
+
+    product: Field[
+        str,
+        MinLength(2, message="Product must contain at least 2 characters."),
+        MaxLength(80),
+    ]
+    quantity: Field[int, Coerce(), GreaterThan(0, message="Quantity must be positive.")]
+    email: Field[str, Email(message="Enter a valid email.")]
+    gift_wrap: bool = False
 ```
 
-En `app/http/controllers/preview_user_controller.py`, recibe el schema por su anotación de tipo:
+Integra la acción en tu controlador de pedidos o guarda `app/http/controllers/order_preview_controller.py`:
 
 ```python
-from app.http.schemas.userschema import UserSchema
+"""Validate order previews through the existing application's HTTP pipeline."""
+
+from app.http.schemas.order_input import OrderInput
+from orionis.http import JSONResponse
 from orionis.http.base import BaseController
 
 
-class PreviewUserController(BaseController):
-    async def __call__(self, payload: UserSchema) -> UserSchema:
-        return payload
+class OrderPreviewController(BaseController):
+    """Preview validated order data without persisting a purchase."""
+
+    async def preview(self, order: OrderInput) -> JSONResponse:
+        """Return only the fields accepted by the request schema.
+
+        Parameters
+        ----------
+        order : OrderInput
+            Request body converted and validated before action invocation.
+
+        Returns
+        -------
+        JSONResponse
+            Typed preview data without creating an order or account.
+        """
+        return JSONResponse({"order": order.toDict()})
 ```
 
-Registra la acción en el archivo de rutas API configurado, normalmente `routes/api.py`:
+Añade la ruta al archivo API que tu bootstrap ya carga, conservando sus grupos y controles de acceso. El prefijo `/api` es explícito; no lo repitas si ya viene del grupo:
 
 ```python
-from app.http.controllers.preview_user_controller import PreviewUserController
+"""Append the preview action to the application's existing API routes."""
+
+from app.http.controllers.order_preview_controller import OrderPreviewController
 from orionis.support.facades import Route
 
-Route.post("/users/preview", PreviewUserController)
+
+Route.post("/api/validation/order-preview", [OrderPreviewController, "preview"])
 ```
 
-Envía un `POST /users/preview` con `Content-Type: application/json` y este cuerpo:
-
-```json
-{"name": "Ada", "email": "ada@example.com", "age": 36}
-```
-
-El contenedor inyecta `payload` como `UserSchema`; `newsletter` vale `False` al omitirse. La acción devuelve el schema y Orionis lo serializa como JSON con estado `200`. Este ejemplo devuelve una vista previa; no guarda un usuario. Un correo inválido o una edad menor que 18 impiden ejecutar la acción y producen la respuesta de validación de la ruta.
-
-No necesitas llamar al validador en esta acción. La anotación del parámetro activa la validación de entrada; devolver una instancia de `Schema` activa la validación de salida antes de serializarla. Se comprueban sus tipos, restricciones y reglas, incluidos los schemas hijos. La anotación de retorno por sí sola no convierte un diccionario en un schema. Consulta [schemas de entrada y salida en controladores](/es/validation/controllers-and-http) para el comportamiento completo.
+El contenedor valida el body antes de invocar `preview()`. Desde el cliente que ya usa tu aplicación, envía `POST /api/validation/order-preview` con `Content-Type: application/json` y `{"product":"Notebook","quantity":"2","email":"ada@example.com"}`. Se devuelve `200` con `order.quantity` entero `2` y `gift_wrap: false`; un producto de un carácter, cantidad cero o email inválido produce `422` sin ejecutar la acción. Conserva el servidor, origen y credenciales existentes; la ruta solo previsualiza y no persiste un pedido. La sección siguiente explica cómo funciona, sin exigir ejecutar un comando.
 
 ## Cómo funciona
 
-Durante la inyección, el contenedor utiliza el único punto de entrada asíncrono del validador: `await Validator.validate(data, UserSchema)`. `Validator` es un alias de la utilidad `Schema` de `orionis.schemas.validator`, distinto de la clase base declarativa importada desde `orionis.schemas`. La conversión de tipos se realiza directamente; las comprobaciones que requieren I/O pueden esperar sus operaciones sin bloquear la petición. Que el validador sea asíncrono no significa que todas sus operaciones se ejecuten en paralelo.
+Distingue las dos importaciones de `Schema`:
 
-El proceso se ejecuta en este orden:
-
-1. **Conversión previa opcional.** [`Coerce()`](/es/validation/declaring-schemas#field-coercion) prepara los valores marcados según su tipo declarado, sin modificar el payload original.
-2. **Tipos y restricciones estructurales.** `msgspec` convierte los datos a la estructura declarada y comprueba tipos, campos obligatorios y restricciones como `MinLength`.
-3. **Reglas.** Orionis espera la validación de cada instancia de `Rule`, como `Email()`, sobre los valores convertidos. Todas implementan `async def enforce(...)`, tanto las comprobaciones sencillas como las que esperan I/O. Las reglas pueden inspeccionar otros campos y utilizar servicios externos. Un `enforce` síncrono se rechaza al definir la clase.
-
-| Componente | Responsabilidad |
+| Importación | Responsabilidad |
 | --- | --- |
-| `Schema` | Declara campos sobre `msgspec.Struct` y expone `toDict()`. |
-| `SchemaMeta` | Procesa las anotaciones al crear la clase y prepara sus metadatos y planes de reglas. No necesitas utilizarla directamente. |
-| `Annotated` / `Field` | Adjunta restricciones, reglas y metadatos a un tipo sin cambiar el tipo del campo. `Field` es un alias de `typing.Annotated`. |
-| `Coerce()` | Habilita la conversión antes de comprobar tipos, restricciones y reglas para el campo marcado y sus valores descendientes; las claves de diccionario permanecen estrictas. |
-| Compilador de metadatos | Transforma restricciones y metadatos documentales en `msgspec.Meta`; detecta declaraciones incompatibles. |
-| Ejecutor de reglas | Recorre schemas hijos y colecciones; espera las reglas de cada campo en orden de declaración y acumula sus fallos. |
-| `ValidationException` | Reúne los fallos y expone listas de objetos `{rule, message}` agrupadas por campo. |
+| `from orionis.schemas import Schema` | Clase base para declarar registros. |
+| `from orionis.schemas.validator import Schema as Validator` | Utilidad que expone `await Validator.validate(payload, ClaseSchema)`. |
+| `from orionis.schemas.fields import Field` | Alias de `typing.Annotated`; utiliza corchetes, no `Field(default=...)`. |
+| `orionis.schemas.constraints` | Restricciones nativas y reexportaciones de las reglas incluidas. |
+| `orionis.schemas.rules` | Reglas ejecutables, separadas expresamente en este ejemplo. |
+| `orionis.schemas.metadata` | Coerción, documentación y metadatos de errores de tipo. |
 
-Los tipos, las restricciones y los metadatos documentales tienen funciones distintas. Por ejemplo, `str` exige una cadena, `MinLength(2)` limita su longitud, `Email()` comprueba su formato y `Description("...")` describe el campo sin validar su contenido.
+Pasa la **clase** del schema, no una instancia, como segundo argumento de `validate()`. Siempre lleva `await`, incluso sin I/O externo. El comando nativo utiliza el arranque de la aplicación; espera la validación directamente con `await` en su acción asíncrona.
+
+```mermaid
+flowchart TD
+    accTitle: Validar un payload recibido
+    accDescr: Prepara las coerciones declaradas, comprueba la estructura, espera las reglas y devuelve un registro tipado o fallos estructurados.
+    A["Payload y clase del schema"] --> B["Preparar coerciones marcadas explícitamente"]
+    B --> C["Comprobar tipos, campos obligatorios y restricciones"]
+    C --> D["Esperar reglas en valores compatibles y schemas hijos"]
+    D --> E{"¿Hay fallos?"}
+    E -- Sí --> F["Lanzar ValidationException"]
+    E -- No --> G["Devolver instancia validada"]
+```
+
+El diagrama muestra las fases públicas, no llamadas separadas que debas implementar. La entrada inválida también recibe una inspección detallada por campos: otros campos y elementos compatibles pueden ejecutar sus reglas aunque un valor no se pueda convertir. El validador acumula fallos sin tratar valores ausentes o incompatibles como entradas válidas para las reglas. Una API asíncrona no implica ejecutar todas las reglas en paralelo.
 
 ### Conversión y errores
 
-Sin `Coerce()`, la conversión conserva el comportamiento estricto de `msgspec`: `"36"` no es un `int` válido para `age` en el ejemplo anterior. Determinados tipos sí admiten representaciones de texto, como fechas ISO y UUID, según el tipo declarado. Declara `Field[int, Coerce(), GreaterThanOrEqual(18)]` e importa `Coerce` desde `orionis.schemas.metadata` para habilitarla en ese campo. Un marcador en un schema o una colección padre también habilita sus valores descendientes; los campos ajenos permanecen estrictos.
+La conversión es estricta por defecto. Por ejemplo, un `int` sin marcar no admite `"2"`, mientras que tipos como fechas o UUID aceptan sus representaciones codificadas nativas. [`Coerce()`](/es/validation/declaring-schemas#field-coercion) habilita selectivamente conversiones compatibles; no recorta contraseñas, trunca números ni flexibiliza todos los campos. El orden de los metadatos no cambia las fases de validación.
 
-Utiliza [`Empty()` y `NoEmpty()`](/es/validation/application-rules#empty-and-no-empty), reglas opuestas exactas para valores vacíos y presentes. Contemplan `None`, cadenas en blanco, cero numérico, `False`, colecciones de longitud cero y archivos subidos de cero bytes, sin modificar el valor. Se ejecutan después de la conversión: `"0"` está presente como string, mientras que el cero numérico convertido está vacío. Consulta el [ejemplo integrado de un pedido](/es/validation/validation-and-errors#coercion-and-empty-rules) para ver campos anidados, preservación del payload, mensajes personalizados y códigos de error.
+`errors[ruta]` contiene una lista de objetos `{rule, message}`. Utiliza códigos estables como `gt` o `email` para la lógica del cliente; no analices el resumen ni presupongas un solo fallo por campo. Los errores anidados conservan rutas como `contacts[0].email`. Un fallo raíz puede usar una ruta vacía. La [guía de errores](/es/validation/validation-and-errors) explica `failure`, `failures`, `errors`, mensajes personalizados y revalidación.
 
-Orionis acumula los errores de cada campo: restricciones incumplidas y reglas que devuelven `False`. Si falla la conversión inicial, inspecciona los campos para completar el diagnóstico. Un tipo incompatible o un campo ausente impide evaluar las condiciones que requieren su valor convertido; los demás campos y elementos siguen validándose.
+`toDict()` utiliza nombres de atributos Python y conserva valores nativos como fechas y decimales. Es distinto de convertir nombres del formato de intercambio o serializar JSON. El `json.dumps()` explícito de este ejercicio funciona porque estos valores concretos son compatibles con JSON. Consulta [declaración de schemas](/es/validation/declaring-schemas) para aliases, defaults, campos anulables y registros anidados.
 
-Cada elemento de `errors` incluye `rule` y `message`. Las reglas propias publican su `__code__`; las restricciones utilizan códigos como `ge`, `min_length` o `pattern`. El resumen cuenta fallos individuales, aunque varios pertenezcan al mismo campo:
+## Primer schema en un controlador
 
-```json
-{
-  "message": "Quantity must be positive. (and 1 more error)",
-  "errors": {
-    "quantity": [
-      {"rule": "ge", "message": "Quantity must be positive."},
-      {"rule": "multiple_of", "message": "Quantity must be a multiple of 2."}
-    ]
-  }
-}
-```
+Para un ejemplo HTTP completo, sigue [validación de entradas y salidas](/es/validation/controllers-and-http). Incluye cada schema, controlador, ruta y petición, además de un formulario HTML con CSRF y errores flash. Cargar `routes/api.py` selecciona el comportamiento API, no un prefijo automático de URL. La ruta registrada y cualquier prefijo de grupo configurado expresamente determinan la URL pública.
 
-Después de la conversión previa opcional, la ruta rápida conserva la conversión y las restricciones de `msgspec`, implementadas en código nativo. Los metadatos y planes se preparan al declarar la clase; la recopilación detallada se reserva para los datos inválidos. Las reglas Python y su I/O tienen su propio coste. La validación de salida HTTP sólo se activa al devolver directamente una instancia de `Schema`; las otras respuestas no recorren el validador.
-
-Las reglas de los schemas hijos también se ejecutan cuando están dentro de listas, tuplas, conjuntos o valores de diccionarios, incluso si otro campo falla la conversión. Los errores conservan su ubicación, como `contacts[0].email` o `contacts['primary'].email`. Consulta los [ejemplos de colecciones y errores parciales](/es/validation/validation-and-errors#schemas-en-colecciones).
-
-Consulta el formato de `errors`, `failures` y los mensajes en [Validación y errores](/es/validation/validation-and-errors).
+Un schema inyectado valida el cuerpo HTTP antes de ejecutar la acción. Una instancia `Schema` devuelta directamente se valida antes de la salida JSON automática. Una anotación de retorno no convierte por sí sola un diccionario en schema y envolver datos expresamente en `JSONResponse` no activa esa comprobación automática de salida. Los errores de entrada y de salida del servidor tienen consecuencias distintas en el transporte.
 
 ## Recorrido de la guía
 
-1. [Declarar schemas y convertir datos](/es/validation/declaring-schemas): campos obligatorios, valores predeterminados, tipos, metadatos y el generador `make:http-schema`.
-2. [Schemas en HTTP, MCP y Realtime](/es/validation/integrations): inyección automática, origen de los datos y validación explícita en otros contextos.
-3. [Referencia completa de restricciones y reglas nativas](/es/validation/constraints-and-reference): firmas, parámetros, valores admitidos y ejemplos de todas las restricciones y reglas públicas.
-4. [Reglas de aplicación y reglas personalizadas](/es/validation/application-rules): contrato asíncrono, I/O y reutilización.
-5. [Validación y errores](/es/validation/validation-and-errors): ejecución asíncrona, colecciones, fallos y mensajes.
-6. [Schemas en controladores HTTP](/es/validation/controllers-and-http): entrada automática, errores HTTP y schemas como respuestas. La [introducción de HTTP](/es/http/validation) resume esta integración.
-
-Las reglas de archivos, red o base de datos necesitan el contexto o los servicios indicados en su referencia. Un schema por sí solo no configura esos servicios.
+1. [Declarar schemas y convertir datos](/es/validation/declaring-schemas): generador, tipos, aliases, campos obligatorios, defaults, anidación y coerción explícita.
+2. [Schemas en HTTP, MCP y Realtime](/es/validation/integrations): fuente real de datos y frontera de validación de cada adaptador.
+3. [Constraints, metadatos y referencia](/es/validation/constraints-and-reference): cada restricción y regla nativa, con casos aceptados/rechazados y requisitos.
+4. [Reglas de aplicación y validación con I/O](/es/validation/application-rules): reglas asíncronas propias, campos hermanos, consultas SQL y propiedad de recursos.
+5. [Validación, errores e integración](/es/validation/validation-and-errors): colecciones, fallos parciales, códigos, mensajes y revalidación de instancias.
+6. [Validación en controladores y respuestas](/es/validation/controllers-and-http): ejemplos ejecutables API y WEB con sus respuestas.
 
 ## Elegir el punto de entrada
 
-En HTTP, el parámetro recibe el cuerpo de la petición. En MCP, `Tool[InputSchema, OutputSchema]` declara el contrato de los argumentos y de la salida estructurada; utiliza una clase Orionis `Schema` como raíz para ejecutar sus reglas. En Realtime, los parámetros de un método `@remote` se validan a partir de los argumentos de la invocación.
+| Contexto | Frontera de validación |
+| --- | --- |
+| Controlador HTTP o función de ruta | El parámetro schema recibe el cuerpo decodificado mediante el contenedor. Query string y cabeceras son otras entradas de la petición. |
+| Tool MCP | Su declaración tipada controla argumentos y salida estructurada; el adaptador también trata schemas anidados en contenedores compatibles. |
+| Método remoto Realtime | El enlace de argumentos valida los parámetros declarados frente a la invocación. |
+| WebSocket directo, servicio, archivo importado, job o entrada de consola | Decodifica la fuente real y llama explícitamente a `await Validator.validate(datos, TuSchema)`. Una anotación Python no identifica por sí sola esa fuente. |
 
-En servicios y handlers WebSocket simples, proporciona explícitamente los datos decodificados a `await Validator.validate(data, UserSchema)`. Una anotación por sí sola no identifica mensajes de una cola ni argumentos de consola. La [guía de integraciones](/es/validation/integrations) muestra ejemplos completos y explica las diferencias de errores y respuestas entre estos contextos.
+El adaptador decide códigos de estado, redirecciones o errores del protocolo. `Validator.validate()` devuelve un registro o lanza una excepción; nunca devuelve una respuesta HTTP. Revisa los [ejemplos de integración](/es/validation/integrations) antes de trasladar el comportamiento de un transporte a otro.
+
+Este módulo no tiene un `config/schemas.py` global ni un interruptor de entorno `SCHEMA_*`. Declara la política en los campos y reglas. Las comprobaciones SQL, de red o archivos utilizan los servicios y recursos indicados expresamente en sus ejemplos. Mantén separados validación, autorización, restricciones duraderas de base de datos y persistencia.
+
+## Ejecutar la primera validación
+
+**Comprobación CLI opcional.** El módulo es autocontenido para comparar casos válidos e inválidos; no sustituye ni condiciona el controlador anterior.
+
+Crea el directorio `tools` si hace falta y guarda **todo** este código en `app/console/commands/docs_try_validation_command.py`:
+
+```python
+"""Validate synthetic order data without an HTTP server or database."""
+
+import json
+from orionis.schemas import Schema
+from orionis.schemas.constraints import GreaterThan, MaxLength, MinLength
+from orionis.schemas.exceptions import ValidationException
+from orionis.schemas.fields import Field
+from orionis.schemas.metadata import Coerce
+from orionis.schemas.rules import Email
+from orionis.schemas.validator import Schema as Validator
+from orionis.console.base import BaseCommand
+
+
+class OrderInput(Schema, forbid_unknown_fields=True):
+    """Describe an order preview and reject undeclared fields.
+
+    Attributes
+    ----------
+    product : str
+        Product name containing between 2 and 80 characters.
+    quantity : int
+        Positive quantity accepting explicitly coercible input.
+    email : str
+        Syntactically valid email for this synthetic preview.
+    gift_wrap : bool
+        Optional wrapping preference, defaulting to false.
+    """
+
+    product: Field[
+        str,
+        MinLength(2, message="Product must contain at least 2 characters."),
+        MaxLength(80),
+    ]
+    quantity: Field[int, Coerce(), GreaterThan(0, message="Quantity must be positive.")]
+    email: Field[str, Email(message="Enter a valid email.")]
+    gift_wrap: bool = False
+
+
+async def main() -> None:
+    """Validate one accepted payload and report three rejected fields.
+
+    Returns
+    -------
+    None
+        Print the typed preview and structured validation errors.
+    """
+    source = {"product": "Notebook", "quantity": "2", "email": "ada@example.com"}
+    order = await Validator.validate(source, OrderInput)
+    # Print only synthetic demonstration results through the CLI output stream.
+    print("validated=" + json.dumps(order.toDict(), sort_keys=True))  # noqa: T201
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"quantity_type={type(order.quantity).__name__}")  # noqa: T201
+    # Print only synthetic demonstration results through the CLI output stream.
+    print(f"source_quantity={source['quantity']!r}")  # noqa: T201
+
+    invalid = {"product": "x", "quantity": "0", "email": "invalid"}
+    try:
+        await Validator.validate(invalid, OrderInput)
+    except ValidationException as error:
+        # Print only synthetic demonstration results through the CLI output stream.
+        print(json.dumps(error.error(), indent=2, sort_keys=True))  # noqa: T201
+    else:
+        message = "Invalid input was accepted."
+        raise AssertionError(message)
+
+
+class DocsTryValidationCommand(BaseCommand):
+    """Run the documented exercise in the configured application."""
+
+    signature: str = "docs:try-validation"
+    description: str = "Run the documentation exercise."
+    timestamps: bool = False
+
+    async def handle(self) -> int:
+        """Run the example inside the current application runtime.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks complete.
+        """
+        await main()
+        return 0
+```
+
+Ejecútalo en el entorno del proyecto:
+
+```shell
+uv run orionis docs:try-validation
+```
+
+Salida esperada:
+
+```text
+validated={"email": "ada@example.com", "gift_wrap": false, "product": "Notebook", "quantity": 2}
+quantity_type=int
+source_quantity='2'
+{
+  "errors": {
+    "email": [
+      {
+        "message": "Enter a valid email.",
+        "rule": "email"
+      }
+    ],
+    "product": [
+      {
+        "message": "Product must contain at least 2 characters.",
+        "rule": "min_length"
+      }
+    ],
+    "quantity": [
+      {
+        "message": "Quantity must be positive.",
+        "rule": "gt"
+      }
+    ]
+  },
+  "message": "Product must contain at least 2 characters. (and 2 more errors)"
+}
+```
+
+La entrada aceptada produce un `OrderInput`, convierte únicamente la cantidad marcada, aplica el valor omitido `gift_wrap=False` y conserva el diccionario original `source`. `forbid_unknown_fields=True` también rechaza campos no declarados; sin esa opción, los campos desconocidos normalmente se ignoran.
+
+La entrada rechazada informa de tres fallos. `"0"` se convierte en el entero cero y después incumple la restricción positiva. `gift_wrap` no lleva `Coerce()`: una cadena `"false"` no sería aceptada como su valor booleano. `Email()` comprueba el formato de la dirección; no prueba su titularidad ni envía correo. El ejercicio termina normalmente después de capturar el fallo esperado; no crea un pedido.

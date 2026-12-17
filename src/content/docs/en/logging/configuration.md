@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Work inside your **existing Orionis application**, using its current environment, providers and bootstrap. Run commands from that application's root; add the named example files only when those names are unused. No second application or manual event loop is needed.
+
 `config/logging.py` defines `BootstrapLogging`, an immutable dataclass extending `Logging`. It selects the default channel and configures the six built-in channels. The service obtains the resolved configuration from `app.config("logging")`; it does not read `.env` for each message.
 
 <a id="logging-configuration"></a>
@@ -12,7 +14,7 @@ lastUpdated: false
 
 Import the entities from their public module:
 
-```python
+```text
 from orionis.foundation.config.logging import (
     Channels, Chunked, Daily, Hourly, Level, Logging,
     Monthly, Stack, Weekly,
@@ -33,7 +35,7 @@ from orionis.foundation.config.logging import (
 
 ## Enable bounded background logging
 
-`Logging.queue_capacity: int` controls the pending-record budget **per handler**. The default `0` retains synchronous delivery. Set a positive value in configuration or through `Application(...).withConfigLogging(queue_capacity=1024)` before creating the application:
+`Logging.queue_capacity: int` controls the pending-record budget **per handler**. The default `0` retains synchronous delivery. Set a positive value in configuration or through `app.withConfigLogging(queue_capacity=1024)` on the existing bootstrap instance before `app.create()`:
 
 ```dotenv
 LOG_QUEUE_CAPACITY=int:1024
@@ -76,14 +78,30 @@ All six entities expose `level: int | str | Level`. They all read `LOG_LEVEL`, d
 
 The level sets the handler threshold: `WARNING` admits `WARNING`, `ERROR` and `CRITICAL`. It does not change the severity of a message sent through `info()`.
 
-```python
+```python title="tests/logging_docs/test_logging_levels.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
 from orionis.foundation.config.logging import Daily, Level
+from orionis.test import TestCase
 
 
-daily = Daily(level=Level.WARNING)
-assert daily.level == 30
-assert Daily(level=" warning ").level == 30
-assert Daily(level=30).level == 30
+class TestLoggingLevels(TestCase):
+    """Verify the documented logging behavior."""
+
+    def testNormalizedLevels(self) -> None:
+        """
+        Verify the documented logging operation.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        self.assertEqual(Daily(level=Level.WARNING).level, 30)
+        self.assertEqual(Daily(level=" warning ").level, 30)
+        self.assertEqual(Daily(level=30).level, 30)
 ```
 
 Level names are stripped and converted to uppercase. Only the five names or values above are accepted: `"WARN"`, `"FATAL"`, `"30"`, `0` and `25` raise `ValueError`; `True`, `None` and a `float` raise `TypeError`. `Level` does not contain `notice`, `alert` or `emergency`.
@@ -93,12 +111,33 @@ Level names are stripped and converted to uppercase. Only the five names or valu
 
 Every entity has `path: str`. It must be a nonempty string ending exactly in `.log`; `.LOG`, a path with trailing spaces and a directory path fail validation. The string is not stripped or transformed. Rotating entities additionally require the literal `{suffix}` placeholder; it is optional for `Stack`.
 
-```python
+```python title="tests/logging_docs/test_logging_paths.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
 from orionis.foundation.config.logging import Daily, Stack
+from orionis.test import TestCase
 
 
-single_file = Stack(path="storage/logs/application.log")
-daily_files = Daily(path="storage/logs/application_{suffix}.log")
+class TestLoggingPaths(TestCase):
+    """Verify the documented logging behavior."""
+
+    def testValidatedPaths(self) -> None:
+        """
+        Verify the documented logging operation.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        single = Stack(path="storage/logs/application.log")
+        daily = Daily(path="storage/logs/application_{suffix}.log")
+        self.assertTrue(single.path.endswith(".log"))
+        self.assertIn("{suffix}", daily.path)
+        with self.assertRaises(ValueError):
+            Daily(path="storage/logs/missing_placeholder.log")
 ```
 
 Use paths relative to the project root for consistent configuration. Handlers create parent directories when preparing their file, not during `path` validation. Creating a directory does not imply that the process can write every subsequent file.
@@ -169,58 +208,71 @@ LOG_FILES=int:8
 
 These values configure the `Chunked` fields; its rotation per record remains as described above. `LOG_RETENTION` does not change `files`.
 
-Use the [Environment](/en/environment) component **only in configuration files**. In controllers, commands and services, use the application's configuration or the injected logger. An invalid inactive channel value can also prevent `Channels` construction: for example, `LOG_FILES=int:0` is invalid even with `LOG_CHANNEL=stack`.
+Keep environment reads in configuration so the logger and application share the same resolved settings; see [Environment](/en/environment). In controllers, commands and services, use the application's configuration or the injected logger. An invalid inactive channel value can also prevent `Channels` construction: for example, `LOG_FILES=int:0` is invalid even with `LOG_CHANNEL=stack`.
 
 <a id="logging-custom-configuration"></a>
 ## Configuring channels independently
 
-Edit `config/logging.py` to give each channel its own path, level and policy. This complete replacement shows every supported field and avoids relying on a shared environment variable:
+Edit `config/logging.py` to give each channel its own path, level and policy. This complete module shows every supported field with independent environment overrides. Merge it with your existing settings instead of discarding customizations. The extra `LOG_STACK_*`, `LOG_HOURLY_*`, `LOG_DAILY_*`, `LOG_WEEKLY_*`, `LOG_MONTHLY_*` and `LOG_CHUNKED_*` names are application customizations introduced by this example, not additional built-in core variables:
 
-```python
+```python title="config/logging.py"
+"""Exercise logging through the existing application runtime."""
+
 from dataclasses import dataclass, field
-from datetime import time
+from orionis.environment import Env
 from orionis.foundation.config.logging import (
-    Channels, Chunked, Daily, Hourly, Level, Logging,
-    Monthly, Stack, Weekly,
+    Channels,
+    Chunked,
+    Daily,
+    Hourly,
+    Level,
+    Logging,
+    Monthly,
+    Stack,
+    Weekly,
 )
 
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapLogging(Logging):
-    queue_capacity: int = 0
-    default: str = "daily"
+    """Configure independent channel defaults and environment overrides."""
+
+    queue_capacity: int = field(
+        default_factory=lambda: Env.get("LOG_QUEUE_CAPACITY", 0),
+    )
+    default: str = field(default_factory=lambda: Env.get("LOG_CHANNEL", "daily"))
     channels: Channels | dict = field(
         default_factory=lambda: Channels(
             stack=Stack(
-                path="storage/logs/application.log",
-                level=Level.WARNING,
+                path=Env.get("LOG_STACK_PATH", "storage/logs/application.log"),
+                level=Env.get("LOG_STACK_LEVEL", Env.get("LOG_LEVEL", Level.WARNING)),
             ),
             hourly=Hourly(
-                path="storage/logs/hourly_{suffix}.log",
-                level=Level.DEBUG,
-                retention_hours=48,
+                path=Env.get("LOG_HOURLY_PATH", "storage/logs/hourly_{suffix}.log"),
+                level=Env.get("LOG_HOURLY_LEVEL", Env.get("LOG_LEVEL", Level.DEBUG)),
+                retention_hours=Env.get("LOG_HOURLY_RETENTION", 48),
             ),
             daily=Daily(
-                path="storage/logs/daily_{suffix}.log",
-                level=Level.INFO,
-                retention_days=14,
-                at=time(0, 0, 0),
+                path=Env.get("LOG_DAILY_PATH", "storage/logs/daily_{suffix}.log"),
+                level=Env.get("LOG_DAILY_LEVEL", Env.get("LOG_LEVEL", Level.INFO)),
+                retention_days=Env.get("LOG_DAILY_RETENTION", 14),
+                at=Env.get("LOG_ROTATION_TIME", "00:00:00"),
             ),
             weekly=Weekly(
-                path="storage/logs/weekly_{suffix}.log",
-                level=Level.INFO,
-                retention_weeks=8,
+                path=Env.get("LOG_WEEKLY_PATH", "storage/logs/weekly_{suffix}.log"),
+                level=Env.get("LOG_WEEKLY_LEVEL", Env.get("LOG_LEVEL", Level.INFO)),
+                retention_weeks=Env.get("LOG_WEEKLY_RETENTION", 8),
             ),
             monthly=Monthly(
-                path="storage/logs/monthly_{suffix}.log",
-                level=Level.WARNING,
-                retention_months=6,
+                path=Env.get("LOG_MONTHLY_PATH", "storage/logs/monthly_{suffix}.log"),
+                level=Env.get("LOG_MONTHLY_LEVEL", Env.get("LOG_LEVEL", Level.WARNING)),
+                retention_months=Env.get("LOG_MONTHLY_RETENTION", 6),
             ),
             chunked=Chunked(
-                path="storage/logs/chunked_{suffix}.log",
-                level=Level.ERROR,
-                mb_size=20,
-                files=8,
+                path=Env.get("LOG_CHUNKED_PATH", "storage/logs/chunked_{suffix}.log"),
+                level=Env.get("LOG_CHUNKED_LEVEL", Env.get("LOG_LEVEL", Level.ERROR)),
+                mb_size=Env.get("LOG_MB_SIZE", 20),
+                files=Env.get("LOG_FILES", 8),
             ),
         ),
     )
@@ -228,22 +280,40 @@ class BootstrapLogging(Logging):
 
 You can also use dictionaries for the same entities:
 
-```python
+```python title="tests/logging_docs/test_logging_entities.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
 from orionis.foundation.config.logging import Logging
+from orionis.test import TestCase
 
 
-settings = Logging(
-    default="daily",
-    channels={
-        "daily": {
-            "path": "storage/logs/application_{suffix}.log",
-            "level": "INFO",
-            "retention_days": 14,
-            "at": "00:00:00",
-        },
-    },
-)
-assert settings.channels.daily.level == 20
+class TestLoggingEntities(TestCase):
+    """Verify the documented logging behavior."""
+
+    def testDictionaryConversion(self) -> None:
+        """
+        Verify the documented logging operation.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        settings = Logging(
+            default="daily",
+            channels={
+                "daily": {
+                    "path": "storage/logs/application_{suffix}.log",
+                    "level": "INFO",
+                    "retention_days": 14,
+                    "at": "00:00:00",
+                },
+            },
+        )
+        self.assertEqual(settings.channels.daily.level, 20)
+        self.assertEqual(settings.channels.hourly.retention_hours, 24)
 ```
 
 The five omitted `Channels` fields construct their default entities; they are not disabled. A key unsupported by an entity, such as `daily={"files": 8}`, raises `TypeError`.
@@ -255,21 +325,45 @@ The entities are immutable: make these changes before creating the application. 
 
 The entities apply these validators automatically. They are also available for validating your own configurations:
 
-```python
-from orionis.foundation.config.logging.validators import (
-    IsValidLevel, IsValidPath,
-)
+```python title="tests/logging_docs/test_logging_validators.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Exercise logging through the existing application runtime."""
+
+from orionis.foundation.config.logging.validators import IsValidLevel, IsValidPath
+from orionis.test import TestCase
 
 
-assert IsValidLevel(" info ") is None
-assert IsValidLevel.normalize(" info ") == 20
-assert IsValidPath("storage/logs/application.log") is None
-assert IsValidPath(
-    "storage/logs/application_{suffix}.log",
-    suffix=True,
-) is None
+class TestLoggingValidators(TestCase):
+    """Verify the documented logging behavior."""
+
+    def testValidConfigurationValues(self) -> None:
+        """
+        Verify the documented logging operation.
+
+        Returns
+        -------
+        None
+            Complete the operation and return its documented result.
+        """
+        self.assertIsNone(IsValidLevel(" info "))
+        self.assertEqual(IsValidLevel.normalize(" info "), 20)
+        self.assertIsNone(IsValidPath("storage/logs/application.log"))
+        self.assertIsNone(
+            IsValidPath("storage/logs/application_{suffix}.log", suffix=True),
+        )
 ```
 
 `IsValidLevel(value: Level | int | str) -> None` validates without returning an integer; `IsValidLevel.normalize(value: Level | int | str) -> int` validates and returns the numeric level. Both share the types, names and errors described in [levels](#logging-levels).
 
 `IsValidPath(value: str, *, suffix: bool = False) -> None` checks the string, the placeholder when required, and the `.log` ending. It does not create files, check permissions or restrict the path to `storage/logs`. Incorrect types raise `TypeError`; an empty string, missing placeholder or incorrect ending raises `ValueError`.
+
+## Run the documented checks
+
+Save the named test modules inside the existing application and run:
+
+```shell
+uv run orionis tests --start-dir tests/logging_docs --verbosity 1 --no-panel
+```
+
+These cases use the application's native runner and test-owned temporary resources. They do not start another application or replace its environment, bootstrap or log configuration.

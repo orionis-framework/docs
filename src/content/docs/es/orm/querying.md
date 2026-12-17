@@ -5,186 +5,359 @@ editUrl: true
 lastUpdated: false
 ---
 
+Aplica esta API al modelo que tu aplicación ya declara, desde sus [servicios y controladores actuales](/es/orm#consultar-el-modelo-existente-desde-un-servicio). Conserva su conexión, tabla, permisos y filtros de tenant. Los nombres `DemoRecord`, `DemoArticle` y los modelos de relaciones representan fixtures de referencia, no modelos que debas crear para usar la API. Solo para reproducir exactamente las comprobaciones opcionales, copia sus helpers completos y utiliza sus alias reservados; eso no exige el proveedor ni la migración SQLite de la introducción.
+
 ## De la consulta al modelo
 
-`Product.query()` crea un `ModelQueryBuilder[Product]`. Las cláusulas se agregan sin I/O; los terminales asíncronos ejecutan el plan, reciben filas de Database y construyen instancias de `Product`. La hidratación aplica el estado original y despacha `retrieved`; la carga anticipada se realiza después.
+`DemoRecord.query()` crea un `ModelQueryBuilder[DemoRecord]` nuevo. Las cláusulas síncronas construyen el plan; los terminales con `await` lo ejecutan. `get()` hidrata cada fila como modelo, establece su estado original, despacha `retrieved` y después carga las relaciones solicitadas. `DB.table(...)` devuelve diccionarios sin accessors, serialización del modelo, scopes globales, eventos ni visibilidad de eliminación lógica. Declarar un modelo nunca crea su tabla SQL.
 
-Para una función que añade filtros antes de ejecutar, anota el parámetro y el retorno con `IModelQueryBuilder[Product]` de `orionis.orm.contracts`. Una relación también implementa este contrato de consulta. El constructor de tablas que devuelve `DB.table()` implementa `IRawQueryBuilder` de `orionis.orm.contracts.raw_builder`. Ambos comparten las cláusulas declaradas en `IQueryBuilderBase` de `orionis.orm.contracts.base_builder`.
-
-```mermaid
-flowchart LR
-  M["Product.query()"] --> B["ModelQueryBuilder"]
-  B --> P["Plan + scopes + visibilidad de eliminados"]
-  P --> C["ConnectionResolver → Database"]
-  C --> R["Filas"]
-  R --> H["Modelos + retrieved"]
-  H --> E["Relaciones anticipadas"]
-  E --> O["Collection / modelo / Paginator"]
-```
-
-Este ejemplo usa el [modelo Product completo](/es/orm/factories#modelo-y-factory-completos) y su tabla creada. En una aplicación inicializada, registra las acciones del controlador mediante el [router](/es/http/routing):
-
-```python
-from app.models.product import Product
-from orionis.http import JSONResponse
-
-
-class ProductController:
-    async def index(self) -> JSONResponse:
-        products = await (
-            Product.query()
-            .where("active", True)
-            .where("stock", ">", 0)
-            .orderBy("id")
-            .get()
-        )
-        return JSONResponse([product.toDict() for product in products])
-
-    async def show(self, product_id: int) -> JSONResponse:
-        product = await Product.findOrFail(product_id)
-        return JSONResponse(product.toDict())
-```
-
-El controlador serializa cada modelo explícitamente. `get()` devuelve `Collection`, no una lista JSON; `first()` y `find()` pueden devolver `None`. Los métodos `firstOrFail()` y `findOrFail()` lanzan `ModelNotFoundException`; el [manejador de excepciones HTTP](/es/http/exceptions) determina la respuesta del endpoint.
+Completa primero la [preparación de la aplicación y SQLite](/es/orm#orm-demo). Estas demostraciones son independientes de la migración del índice: crean una base temporal en la conexión nombrada `orm_query_demo`, conservan la conexión predeterminada y desconectan antes de eliminar el archivo. Cada invocación del CLI comienza con los mismos cuatro registros. Reserva este nombre de conexión para las demostraciones.
 
 ## Consultas directamente desde el modelo
 
-Puedes comenzar una consulta directamente desde el modelo con `Product.where(...)`. Encadena los métodos con puntos y usa `await` dentro de una función `async` para ejecutar la consulta:
+Puedes copiar este comando completo después del helper. Sus filtros, ramas, agregados y actualización final operan en la tabla temporal.
+
+Crea `app/console/commands/orm_query_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run()`.
 
 ```python
-from app.models.product import Product
+"""Exercise model queries against isolated SQLite records."""
+
+from app.services.orm_query_demo import DemoRecord, record_fixture
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+from orionis.support.facades import DB
+
+ACTIVE_FILTER = True
 
 
-async def find_available_products():
-    return await (
-        Product.where("active", True)
-        .where("stock", ">", 0)
-        .orderBy("id")
-        .get()
-    )
+class OrmQueryDemoCommand(BaseCommand):
+    """Run the model query demonstration."""
 
+    signature: str = "orm:query-demo"
+    description: str = "Demonstrate isolated model queries"
 
-async def find_product(product_id: int):
-    return await Product.find(product_id)
+    async def handle(self, manager: IConnectionManager) -> int:
+        """Read models, branch queries and compare raw table results.
+
+        Parameters
+        ----------
+        manager : IConnectionManager
+            Native connection registry injected by the application.
+
+        Returns
+        -------
+        int
+            Return zero after completing the demonstration.
+        """
+        async with record_fixture(manager):
+            base = DemoRecord.where("active", ACTIVE_FILTER)
+            high = base.clone().where("score", ">", 2)
+            self.writeLine(f"base={await base.count()}:high={await high.count()}")
+            model = await DemoRecord.findOrFail(1)
+            row = (
+                await DB.connection("orm_query_demo")
+                .table(
+                    "orm_query_demo_records",
+                )
+                .where("id", 1)
+                .first()
+            )
+            self.writeLine(f"model={type(model).__name__}:row={type(row).__name__}")
+            self.writeLine(
+                (
+                    "cast="
+                    f"{type(model.active).__name__}"
+                    ":missing="
+                    f"{await DemoRecord.find(999)}"
+                ),
+            )
+            left = (
+                await DemoRecord.where("tenant_id", 1)
+                .orWhere(
+                    "status",
+                    "published",
+                )
+                .where("score", ">=", 4)
+                .orderBy("id")
+                .get()
+            )
+            grouped = (
+                await DemoRecord.where("tenant_id", 1)
+                .orWhere(
+                    lambda group: group.where("status", "published").where(
+                        "score",
+                        ">=",
+                        4,
+                    ),
+                )
+                .orderBy("id")
+                .get()
+            )
+            self.writeLine(f"left={[item.id for item in left]}")
+            self.writeLine(f"grouped={[item.id for item in grouped]}")
+            self.writeLine(
+                f"wildcard={await DemoRecord.whereContains('title', '%').count()}",
+            )
+            literal = (
+                await DemoRecord.whereRaw(
+                    "title LIKE :pattern ESCAPE '!'",
+                    {"pattern": "%!%%"},
+                )
+                .orderBy("id")
+                .get()
+            )
+            self.writeLine(f"literal_percent={[item.id for item in literal]}")
+            titles = await DemoRecord.orderBy("id").pluck("title")
+            self.writeLine(f"titles={titles.all()}")
+            self.writeLine(f"score_sum={await DemoRecord.sum('score')}")
+            query = DemoRecord.where("id", 1)
+            self.writeLine(
+                f"preview={bool(query.toSql())}:predicates={len(query.toPlan().wheres)}",
+            )
+            adopted = DemoRecord.query().adoptPlan(query.toPlan())
+            adopted.where("active", ACTIVE_FILTER)
+            self.writeLine(f"shared_plan={len(query.toPlan().wheres)}")
+            changed = await DemoRecord.where("id", 1).update({"score": 5})
+            self.writeLine(f"bulk_changed={changed}")
+        return 0
 ```
 
-La primera función devuelve una colección de modelos `Product`; la segunda devuelve un modelo o `None`. Usa `findOrFail()` si la ausencia debe producir una excepción. Para una tabla como `sales.products`, configura el [esquema en el modelo](/es/orm/models-and-attributes#schema-table); la cadena de filtros sigue siendo la misma.
+```shell
+uv run orionis orm:query-demo
+```
 
-Selecciona columnas con `Product.select("id", "name").get()`, pagina con `paginate(page=1, per_page=20)` y carga relaciones con `withRelations("category")`. Usa callbacks Python síncronos para grupos, por ejemplo `.where(lambda q: q.where("stock", ">", 0).orWhere("reserved", 0))`. Consulta la firma documentada de cada método para conocer los argumentos admitidos.
+Resultado esperado (sin las líneas de estado del CLI):
+
+```text
+base=2:high=1
+model=DemoRecord:row=dict
+cast=bool:missing=None
+left=[2, 3]
+grouped=[1, 2, 3]
+wildcard=4
+literal_percent=[4]
+titles=['Python Guide', 'Orionis Guide', 'Python Notes', '100% Python']
+score_sum=13
+preview=True:predicates=1
+shared_plan=2
+bulk_changed=1
+```
+
+
+`DemoRecord.where(...)`, `orderBy(...)`, `find(...)` y los atajos de clase admitidos crean un builder nuevo. `await DemoRecord.find(999)` devuelve `None`; `findOrFail(999)` lanza `ModelNotFoundException`. Comprueba los resultados opcionales antes de acceder a sus atributos. Una acción HTTP puede devolver `JSONResponse(model.toDict())` o `JSONResponse([model.toDict() for model in rows])`; una `Collection` no es una respuesta JSON. Registra la acción en el [router](/es/http/routing).
 
 ## Métodos de clase, builder e instancia
 
-| Forma | Qué representa |
+| Forma | Significado |
 | --- | --- |
-| `Product.query()` | Método de clase que crea un builder nuevo. |
-| `Product.where(...)`, `Product.orderBy(...)`, `Product.paginate(...)` | Atajos de la metaclase a métodos admitidos de un builder nuevo. No son un builder global compartido. |
-| `query.where(...)`, `query.select(...)` | Configuración síncrona del mismo builder mutable. |
-| `query.toSql()` / `Product.toSql()` | Inspección síncrona del SQL sin ejecutar consultas ni cambiar el builder. |
-| `await query.get()` / `await query.update(...)` | Ejecución sobre los registros que coinciden con ese plan. |
-| `await product.save()` / `await product.update(...)` | Persistencia de una instancia con seguimiento de atributos y eventos. |
+| `DemoRecord.query()` | Crea un builder de modelos nuevo. |
+| `DemoRecord.where("active", True)` | Atajo de clase a un método admitido de un builder nuevo. |
+| `query.where(...)`, `query.select(...)` | Modifica el mismo builder de forma síncrona. |
+| `query.toSql()` / `DemoRecord.toSql()` | Inspecciona SELECT sin acceder a la base. |
+| `await query.get()` / `await query.update(...)` | Ejecuta una operación sobre las filas coincidentes. |
+| `await record.save()` / `await record.update(...)` | Persiste una instancia con reglas de asignación, cambios y eventos. |
 
-La [API de modelos](/es/orm/model-api) documenta las firmas y diferencias entre métodos de clase e instancia; las operaciones específicas de `ModelQueryBuilder` están en [recuperación y paginación](/es/orm/collections-and-pagination), [scopes](/es/orm/scopes), [relaciones](/es/orm/relationship-operations) y [eliminación lógica](/es/orm/soft-deletes).
-
-No todos los nombres del builder son atajos de clase. Por ejemplo, para adoptar un plan utiliza `Product.query().adoptPlan(plan)`. No existe `Product.factory()`.
+Usa `IModelQueryBuilder[DemoRecord]` desde `orionis.orm.contracts` en funciones reutilizables, como hace el helper. Los builders de tablas implementan `IRawQueryBuilder` desde `orionis.orm.contracts.raw_builder`; las cláusulas compartidas implementan `IQueryBuilderBase` desde `orionis.orm.contracts.base_builder`. Consulta la [API del modelo](/es/orm/model-api). No todos los métodos tienen atajo de clase: usa `DemoRecord.query().adoptPlan(plan)`. No existe `DemoRecord.factory()`.
 
 ## Lenguaje de consultas compartido
 
-| Tema | Referencia completa |
+| Tema | Referencia |
 | --- | --- |
-| `select`, `addSelect`, `selectRaw`, `selectSub`, `distinct` | [Selección y resultados](/es/database/query-builder). |
-| `where` y variantes, NULL, rangos, LIKE, regex, columnas, SQL y EXISTS | [Filtros y condiciones](/es/database/query-filters). |
-| JOIN, subconsultas y UNION | [Joins y subconsultas](/es/database/joins-and-subqueries). |
-| Orden, agrupación, HAVING, límites, agregados y terminales | [Referencia del Query Builder](/es/database/query-builder). |
-| `insert`, `update`, `delete`, `lockForUpdate`, `sharedLock` | [Escrituras y bloqueos](/es/database/query-writes). |
-| `toPlan`, `clone`, `adoptPlan`, `adoptConnection` y estructuras | [Planes y expresiones](/es/database/query-plans). |
+| Selección, orden, grupos, agregados y límites | [Query Builder](/es/database/query-builder) |
+| WHERE, NULL, rangos, LIKE, regex, columnas, SQL y EXISTS | [Filtros](/es/database/query-filters) |
+| JOIN, subconsultas y UNION | [Joins y subconsultas](/es/database/joins-and-subqueries) |
+| INSERT, UPDATE, DELETE y bloqueos de lectura | [Escrituras](/es/database/query-writes) |
+| Planes, clonación y selección de conexión | [Planes](/es/database/query-plans) |
 
-Las mismas cláusulas sirven en `DB.table()` y `Model.query()`, con una representación distinta del resultado. `DB.table()` devuelve diccionarios y no aplica la configuración del modelo. Las tablas y columnas de joins deben calificarse; conserva la clave primaria y las claves de relaciones si después guardarás el modelo o cargarás asociaciones. Una selección parcial no hidrata las columnas omitidas por arte de magia.
+Las condiciones se combinan **de izquierda a derecha**. La primera cadena del comando significa `(tenant_id = 1 OR status = 'published') AND score >= 4` y produce `[2, 3]`. El callback síncrono de grupo la cambia a `tenant_id = 1 OR (status = 'published' AND score >= 4)` y produce `[1, 2, 3]`. Agrupa las alternativas de una política explícitamente; no deduzcas la precedencia habitual de SQL a partir del orden de llamadas. El callback modifica su builder y su retorno se ignora.
 
-Los valores se enlazan como parámetros. Los identificadores, operadores y fragmentos SQL son responsabilidad de la aplicación. Las condiciones se combinan de izquierda a derecha: agrupa explícitamente las alternativas para controlar el significado lógico.
+Los valores se enlazan por separado. Valida los identificadores, operadores y direcciones de orden contra listas permitidas; no los interpoles en SQL. `whereContains`, `whereStartsWith` y `whereEndsWith` **no** escapan `%` ni `_`: la búsqueda de porcentaje del comando coincide con los cuatro títulos. El ejemplo SQLite con `LIKE ... ESCAPE '!'` enlaza un patrón escapado y encuentra solo el ID 4. Escapa también el carácter de escape al construir patrones con entradas arbitrarias. Verifica las expresiones y collations del motor de producción; las expresiones regulares dependen del dialecto.
+
+Califica las columnas en joins. Una proyección parcial solo hidrata los atributos seleccionados: incluye la clave primaria antes de guardar y las claves foráneas/locales necesarias antes de [cargar relaciones](/es/orm/eager-loading). Los casts y accessors actúan sobre atributos cargados; las columnas omitidas no se consultan automáticamente. Usa builders de tablas para informes que no deban persistirse como modelos. Las subconsultas de modelos preparan scopes y visibilidad de borrado sobre un clon y conservan las exclusiones explícitas.
 
 <a id="query-to-sql"></a>
 
 ## Inspeccionar SQL del modelo
 
-`toSql(*, literal_binds=False) -> str` representa el SELECT actual de forma síncrona, con el dialecto y el prefijo de tablas de la conexión del modelo. Se llama sin `await`; no crea un engine ni abre una conexión a la base de datos, y tampoco ejecuta SQL. Requiere la aplicación inicializada o un `ConnectionResolver` configurado, pero la tabla no necesita existir.
+`toSql(*, literal_binds=False) -> str` compila el SELECT actual de forma síncrona con el dialecto y prefijo de la conexión seleccionada. Requiere la aplicación iniciada o `ConnectionResolver` configurado; la tabla puede no existir. Esta inspección no crea un engine ni abre una conexión. El comando demuestra que no añade el predicado automático de borrado al plan original.
 
-```python
-from app.models.product import Product
-
-query = Product.where("active", True).whereIn("id", [1, 2]).limit(10)
-sql = query.toSql()
-debug_sql = query.toSql(literal_binds=True)
-default_sql = Product.toSql()
-```
-
-La salida predeterminada conserva los placeholders propios del dialecto y expande los parámetros de `IN`. `literal_binds=True` incluye los valores escapados por el dialecto para depuración; puede exponer datos sensibles y lanzar `QueryException` para tipos literales no compatibles. Consulta la [referencia completa de `toSql()`](/es/database/query-builder#api-tosql), que también cubre `DB.table()`.
-
-Los scopes globales y los filtros de eliminación lógica se aplican sobre un clon. La inspección conserva el plan original y no marca sus scopes como aplicados, por lo que todavía puedes ajustar `withoutGlobalScope(...)`, `withTrashed()` u `onlyTrashed()` antes de ejecutar. Con eliminación lógica habilitada, el SQL predeterminado excluye las filas eliminadas; `withTrashed()` omite ese filtro automático y `onlyTrashed()` selecciona las eliminadas. Los filtros explícitos y scopes locales ya incorporados al builder siguen formando parte de su SQL.
-
-La salida describe únicamente el SELECT actual. No incluye consultas adicionales de eager loading o paginación ni anticipa los cambios de terminales posteriores como `count()` o `first()`. Tampoco compila escrituras.
+Los scopes y el borrado lógico se preparan sobre un clon. La inspección no incluye cambios posteriores de `first()` o agregados, escrituras, consultas eager ni el par count/lectura de la paginación. Por defecto conserva los placeholders. `literal_binds=True` incrusta valores para diagnóstico, puede revelar secretos y lanzar `QueryException` para literales no soportados; no reemplaza la ejecución parametrizada. Consulta la [inspección SQL](/es/database/query-builder#api-tosql).
 
 ## Reutilizar una consulta
 
-```python
-from app.models.product import Product
+Cada cláusula modifica su builder. En el comando, `base.clone().where(...)` conserva dos registros activos en `base` y restringe `high` a uno. El clon copia listas del plan, sin clonar recursivamente todos los objetos anidados; trata las cláusulas y planes existentes como compartidos. `toPlan()` expone el plan vivo y `adoptPlan(plan)` guarda ese mismo objeto: `adopted.where(...)` añade un predicado visible desde `query`. Usa `adoptPlan(source.toPlan().clone())` para aislar las listas al adoptar.
 
-
-async def product_reports():
-    base = Product.where("active", True)
-    available = await base.clone().where("stock", ">", 0).orderBy("id").get()
-    sold_out = await base.clone().where("stock", 0).orderBy("id").get()
-    return available, sold_out
-```
-
-`clone()` copia las listas del plan; refinarlas con nuevas cláusulas no modifica las listas de `base`. Los objetos de cláusulas ya existentes y los planes anidados siguen compartidos: no los modifiques esperando una copia profunda. No compartas un builder mutable entre peticiones o tareas.
-
-Los scopes y el filtro de eliminación lógica se incorporan antes de ejecutar y se marcan como aplicados. Configura `withoutGlobalScope`, `withTrashed` y demás opciones **antes del primer terminal**; para consultas con otra política crea otro builder.
+Mantén cada builder dentro de una operación/tarea. Los scopes y la visibilidad de borrado se aplican una vez antes de ejecutar; cambiar exclusiones después no retira filtros incorporados. Crea un builder nuevo para otra política, aunque antes hayas inspeccionado su SQL sin modificarlo.
 
 ## Resultados, escalares y paginación
 
-`get()` devuelve modelos; `value(column)` devuelve el atributo de la primera instancia o `None`; `pluck(column)` devuelve una `Collection` de atributos. Estos últimos pasan por hidratación y lectura de atributos, por lo que pueden aplicar casts/accessors. Los agregados (`count`, `sum`, `avg`, `min`, `max`) son cálculos SQL y no requieren hidratar cada fila.
+| Terminal con await | Resultado |
+| --- | --- |
+| `get()` | `Collection` de modelos, posiblemente vacía |
+| `first()` / `find(key)` | Modelo o `None` |
+| `firstOrFail()` / `findOrFail(key)` | Modelo o `ModelNotFoundException` |
+| `value(column)` | Primer atributo o `None` |
+| `pluck(column)` | Colección de atributos |
+| `count(column="*")`, `exists()`, `doesntExist()` | Entero / booleano / booleano |
+| `sum(column)` | Suma SQL o `0` sin filas |
+| `min(column)`, `max(column)`, `avg(column)` | Resultado SQL o `None` sin filas |
+| `paginate(page=1, per_page=15)` | Paginator con elementos y metadatos |
 
-```python
-from app.models.product import Product
-from orionis.http import JSONResponse
+`value` y `pluck` hidratan los atributos seleccionados, por lo que aplican casts/accessors; los agregados calculan en SQL sin eventos de recuperación por fila. Los agregados ignoran orden, limit y offset de lectura. `exists()` ignora esos límites, pero conserva proyecciones explícitas, unions, grupos y HAVING. Para agregar una UNION, proyecta la columna objetivo en cada rama.
 
-
-class ProductPageController:
-    async def index(self) -> JSONResponse:
-        page = await Product.where("active", True).orderBy("id").paginate(
-            page=1,
-            per_page=20,
-        )
-        return JSONResponse(page.toDict())
-```
-
-`paginate(page=1, per_page=15)` realiza un recuento y una lectura. El builder de modelos los ejecuta concurrentemente fuera de transacciones y secuencialmente dentro de una transacción activa. Esto difiere del builder crudo, que los ejecuta secuencialmente. Sin un aislamiento adecuado, las dos lecturas pueden observar cambios distintos. Ordena por una clave única para páginas estables. [Paginator y Collection](/es/orm/collections-and-pagination) detallan todos sus métodos y campos.
+La paginación de modelos ejecuta count y lectura concurrentemente fuera de una transacción y secuencialmente dentro, usando su conexión. La paginación de tablas es secuencial. El orden y la concurrencia no garantizan una instantánea atómica: usa la conexión correcta y el [aislamiento transaccional](/es/database/transactions) apropiado. El [comando de páginas y lotes](/es/orm/collections-and-pagination) muestra metadatos exactos, entradas inválidas y orden determinista.
 
 ## Persistencia individual frente a escritura masiva
 
-```python
-from app.models.product import Product
-from orionis.support.facades import DB
+El `where("id", 1).update(...)` del comando devuelve filas afectadas. Serializa valores según el modelo y puede añadir su timestamp de actualización, pero omite `fillable`/`guarded`, mutators, validadores y eventos de instancia. `await record.update({...})` asigna atributos y ejecuta el ciclo individual; comprueba su booleano ante vetos o filas inexistentes.
 
+`insert(dict_or_list)` devuelve `InsertResult` (`row_count`, `last_insert_id` opcional), no modelos. Aplica conversiones de almacenamiento, pero no genera UUID/timestamps de instancia ni filtra las filas insertadas según WHERE. `insert([])` y `update({})` lanzan `InvalidQueryException`; `insert({})` intenta insertar una fila con valores predeterminados y puede fallar por restricciones SQL. Los JOINs, el orden, limit y offset de lectura **no** restringen update/delete masivos; usa predicados o claves explícitas. Los scopes y el borrado lógico siguen afectando los caminos update/delete del modelo. `destroy(*keys)` es borrado masivo sin eventos individuales. Consulta [escrituras y bloqueos](/es/database/query-writes).
 
-async def change_price(product_id: int, price: int) -> bool:
-    async with DB.transaction():
-        product = await Product.findOrFail(product_id)
-        return await product.update({"price": price})
-
-
-async def archive_out_of_stock() -> int:
-    return await Product.where("stock", 0).update({"active": False})
-```
-
-La actualización masiva devuelve la cantidad de filas afectadas. Las escrituras mediante el constructor del modelo preparan diccionarios, listas, UUID y columnas de fecha para su almacenamiento. El modelo añade su marca de actualización cuando está configurada. Los métodos de asignación de la instancia, las restricciones de asignación masiva y los eventos individuales se aplican a la primera función. Consulta las [reglas de almacenamiento de fechas](/es/orm/models-and-attributes#datetime-storage).
-
-`insert()` devuelve `InsertResult`, no modelos ni una lista de IDs; no añade automáticamente los timestamps de creación. `update()` y `delete()` ignoran JOIN, orden, límite y offset de lectura: restringe con `where` y claves explícitas. Las operaciones individuales abren su ciclo de ejecución normal; para un conjunto atómico utiliza [transacciones](/es/database/transactions).
+Usa una transacción explícita en `orm_query_demo` para varias escrituras de este modelo; una transacción en otra conexión predeterminada no las cubre. Ejecuta el trabajo en la tarea propietaria. `lockForUpdate()` y `sharedLock()` requieren un motor y una transacción adecuados; SQLite no demuestra el comportamiento de bloqueos de producción.
 
 ## Carga, errores y siguientes pasos
 
-`withRelations()`/`load()` del builder permiten [evitar N+1](/es/orm/eager-loading). No añadas nombres de relaciones como columnas de `select`: son mecanismos separados. El modelo no incluye automáticamente sus relaciones en `toDict()`.
+`withRelations(*names)`/`load(*names)` programan relaciones directas. No son columnas seleccionadas ni se incluyen automáticamente en `toDict()`; accede mediante `getRelation(name)`. Consulta [relaciones](/es/orm/relationships), [eager loading](/es/orm/eager-loading), [scopes](/es/orm/scopes), [eliminación lógica](/es/orm/soft-deletes) y [eventos](/es/orm/events).
 
-Los errores de composición producen `InvalidQueryException`; una relación inexistente, `RelationNotFoundException`; un scope explícito no encontrado, `ScopeNotFoundException`; los fallos de SQL se propagan desde Database. Los tipos y reglas de cada operación están enlazados en las referencias anteriores. El [módulo de pruebas](/es/orm/testing) reúne fixtures y verificaciones de consultas, persistencia y relaciones.
+Los errores de composición lanzan `InvalidQueryException`; los scopes explícitos inexistentes, `ScopeNotFoundException`; las relaciones ausentes, `RelationNotFoundException`; los fallos SQL se propagan como excepciones de base de datos. Un scope no autoriza accesos y las consultas de tablas lo omiten. [Testing ORM](/es/orm/testing) muestra aserciones aisladas. Para grandes lecturas consume [`chunks()`](/es/orm/collections-and-pagination#query-chunks) con orden determinista y cierra el iterador si sales antes.
 
-Para resultados grandes, utiliza [`chunks()` de consultas](/es/orm/collections-and-pagination#query-chunks) con un `orderBy()` explícito y determinista. Entrega colecciones limitadas por lote sin cambiar `get()` ni dividir una colección ya materializada.
+
+## Comprobación opcional con el fixture DemoRecord
+
+Copia este helper únicamente para ejecutar los comandos de referencia con sus cuatro registros exactos. Las consultas anteriores pueden integrarse directamente en tu servicio con su modelo actual.
+
+Crea `app/services/orm_query_demo.py` (crea el directorio `services` si hace falta). Este helper declara el modelo, crea su tabla mediante `Schema.createFromModel`, carga datos y libera recursos incluso si falla el comando. `Schema.createFromModel` es adecuado para esta base desechable; utiliza [migraciones versionadas](/es/database/migrations) para tablas de la aplicación. La operación de esquema usa la conexión explícita del modelo.
+
+```python
+"""Prepare isolated records for the ORM query and lifecycle demonstrations."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import ClassVar
+
+from orionis.database.contracts import IConnectionManager
+from orionis.orm import Boolean, DateTime, Integer, Model, String
+from orionis.orm.contracts import IModelQueryBuilder
+from orionis.support.facades import Schema
+
+
+class DemoRecord(Model):
+    """Map the records used by the independent demonstration commands."""
+
+    table = "orm_query_demo_records"
+    connection = "orm_query_demo"
+    timestamps = False
+    soft_deletes = True
+    fillable: ClassVar[list[str]] = ["title", "status", "tenant_id", "score", "active"]
+
+    id = Integer().primary().autoIncrement()
+    title = String(120)
+    status = String(20)
+    tenant_id = Integer()
+    score = Integer()
+    active = Boolean()
+    deleted_at = DateTime().nullable()
+
+    @staticmethod
+    def scopePublished(query: IModelQueryBuilder["DemoRecord"]) -> None:
+        """Keep published records in the supplied builder.
+
+        Parameters
+        ----------
+        query : IModelQueryBuilder[DemoRecord]
+            Builder to constrain synchronously.
+
+        Returns
+        -------
+        None
+            Modify the existing builder.
+        """
+        query.where("status", "published")
+
+    @staticmethod
+    def scopeForTenant(
+        query: IModelQueryBuilder["DemoRecord"],
+        tenant_id: int,
+    ) -> None:
+        """Keep records owned by the supplied tenant.
+
+        Parameters
+        ----------
+        query : IModelQueryBuilder[DemoRecord]
+            Builder to constrain synchronously.
+        tenant_id : int
+            Tenant already validated by the application.
+
+        Returns
+        -------
+        None
+            Modify the existing builder.
+        """
+        query.where("tenant_id", tenant_id)
+
+
+@asynccontextmanager
+async def record_fixture(manager: IConnectionManager) -> AsyncIterator[None]:
+    """Create and release a dedicated SQLite database for one command.
+
+    Parameters
+    ----------
+    manager : IConnectionManager
+        Connection registry injected by the booted application.
+
+    Yields
+    ------
+    None
+        Keep the temporary database available during the context.
+
+    Raises
+    ------
+    RuntimeError
+        If the demonstration connection name is already registered.
+    """
+    name = "orm_query_demo"
+    if manager.hasConnection(name):
+        message = "The orm_query_demo connection name is reserved"
+        raise RuntimeError(message)
+    with TemporaryDirectory(prefix="orionis-query-demo-") as directory:
+        manager.addConnection(
+            name,
+            {
+                "driver": "sqlite",
+                "database": str(Path(directory) / "records.sqlite"),
+            },
+        )
+        try:
+            await Schema.createFromModel(DemoRecord)
+            rows = [
+                ("Python Guide", "draft", 1, 1, True),
+                ("Orionis Guide", "published", 1, 4, True),
+                ("Python Notes", "published", 2, 8, False),
+                ("100% Python", "draft", 2, 0, False),
+            ]
+            for title, status, tenant_id, score, active in rows:
+                await DemoRecord.create(
+                    {
+                        "title": title,
+                        "status": status,
+                        "tenant_id": tenant_id,
+                        "score": score,
+                        "active": active,
+                    },
+                )
+            yield
+        finally:
+            DemoRecord.flushEvents()
+            DemoRecord.removeGlobalScope("published_only")
+            await manager.disconnect(name)
+```
+
+
+| ID | Título | Estado | Tenant | Puntaje | Activo |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Python Guide | draft | 1 | 1 | True |
+| 2 | Orionis Guide | published | 1 | 4 | True |
+| 3 | Python Notes | published | 2 | 8 | False |
+| 4 | 100% Python | draft | 2 | 0 | False |

@@ -5,34 +5,31 @@ editUrl: true
 lastUpdated: false
 ---
 
-Files in `config/` describe how each installation works: connections, drivers, limits, cookies, mail and other services. They are the place to read variables using `Env` or `env()`; during execution, components consume resolved values through an injected `IApplication` and `app.config(...)`.
+Files in `config/` describe how each installation works: connections, drivers, limits, cookies, mail and other services. Resolve deployment variables here using `Env` or `env()`. Services consume resolved options through an injected `IApplication` and `app.config(...)`. Operational code can use `Env` explicitly when it needs process or dotenv state; it does not refresh application configuration automatically.
 
 The [Environment](/en/environment) guide covers `.env`, typed values and bootstrap JSON persistence. This page documents configuration composition, native entities and validators you can reuse in your own configuration files.
 
 <a id="configuration-merge"></a>
-
 ## How configuration is built
 
 ```mermaid
 flowchart TD
-    A["Native entity defaults"] --> V["Construct and validate each built-in section"]
-    B["Bootstrap withConfig options"] --> D["Merge by section"]
-    C["Frozen dataclasses discovered in config"] --> D
-    D --> V
-    V --> E["Frozen bootstrap snapshot"]
-    E --> F["Settings available through app.config"]
+    A["Pending withConfig fields"] --> C["Top-level section merge"]
+    B["Discovered frozen dataclass fields"] --> C
+    C --> D["Construct and validate 17 native entities"]
+    D --> E["Freeze bootstrap snapshot"]
+    E --> F["Thaw mutable app.config copy"]
 ```
 
-Without a valid compiled cache, the application:
+On a cold startup:
 
-1. Collects the pending fields from the `withConfig...()` setters.
-2. Discovers and instantiates frozen dataclasses in `config/` and applies their fields over the pending fields for each section.
-3. Constructs each of the 17 built-in entities with its effective fields, applying defaults and validation. Additional application sections keep their discovered values.
-4. Freezes the bootstrap snapshot and prepares the configuration used by the application.
+1. Bootstrap setters record keyword fields. A second call to the same setter replaces the entire pending dictionary for that section.
+2. Foundation discovers locally declared frozen dataclasses in the configured `config` directory. It constructs them without arguments and derives each section name from its file stem. It uses `toDict()` when available and `dataclasses.asdict()` otherwise.
+3. File fields override programmatic fields at the top level of each section. A matching nested value is replaced at this merge boundary. A native entity may then supply or normalize defaults inside that value according to its own schema.
+4. `get_core_config_mapping()` constructs each registered native entity with the effective fields, validates them and supplies omitted defaults, including environment-reading factories. Unknown application sections pass through without a native schema.
+5. Foundation freezes the bootstrap. `app.config()` lazily exposes a separate mutable copy.
 
-Merging uses `dict.update()` **per section**, rather than a universal recursive merge. Supply complete configuration when replacing a nested dictionary. A dataclass in `config/app.py` can also replace a value previously supplied through `withConfigApp(...)`.
-
-Each call to the same `withConfig...()` replaces that section's dictionary stored by the preceding call. Group related options in a single call. When a compiled bootstrap is recovered, these setters do not rebuild it: see [Configuration cache](/en/environment/compiled-configuration) and [Bootstrap options](/en/application/bootstrap).
+For example, stock `config/app.py` can override `withConfigApp(debug=False)` with its own `APP_DEBUG` value. Edit the source that owns the field. A valid warm snapshot restores the effective settings without rediscovering configuration modules or rerunning native validation. Process-environment changes alone do not invalidate it. See [compiled configuration](/en/environment/compiled-configuration).
 
 <a id="configuration-validation"></a>
 
@@ -41,6 +38,12 @@ Each call to the same `withConfig...()` replaces that section's dictionary store
 Constructing a native entity runs its validation and normalization. Depending on the field, this can check ranges, strict types, enums and nested option structures. For example:
 
 ```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep expected fixture values visible in documentation assertions.
+# Keep assertions in documentation verification commands and test helpers.
+# Print the isolated configuration validation outcome.
+"""Validate a native hashing option without changing application settings."""
+
 from orionis.foundation.config.hashing import Bcrypt
 
 
@@ -53,13 +56,15 @@ except ValueError:
     print("The rounds setting is outside the supported range.")
 ```
 
-Setters record fields when called. During application creation, Orionis constructs each built-in entity with its merged fields. For instance, a negative `http_client.deadline` supplied through `withConfigHttpClient()` fails during configuration loading if the project has not overridden it.
+The `withConfig...(**options)` setters record dictionaries; they defer native validation to cold `create()`. Effective native sections are validated through their registered entity constructors, without constructing the `Configuration` aggregate. Invalid native fields can raise `TypeError` or `ValueError` before a snapshot is persisted. Extra public fields can survive validation, so a misspelled option may be retained without changing a service's behavior.
 
 Discovered dataclasses are actually instantiated: when they inherit a native entity and preserve its `__post_init__()`, its checks run. An exception during that construction propagates from configuration loading as `RuntimeError`, retaining its cause. A custom dataclass's type annotations alone do not convert or validate every field.
 
-`frozen=True` prevents attribute reassignment, but does not automatically make every internal dictionary or list immutable. Bootstrap freezing belongs to the application process and transforms supported containers such as dictionaries, lists, and tuples; it does not freeze every arbitrary object.
+`frozen=True` prevents attribute reassignment, but does not automatically make every internal dictionary or list immutable. Bootstrap freezing turns dictionaries into read-only mappings and lists/tuples into tuples. Thawing the runtime copy turns both lists and tuples into lists. It does not freeze or deep-copy every arbitrary object. Runtime edits and reset are local to the process.
 
 <a id="configuration-sections"></a>
+
+<a id="all-16-native-sections"></a>
 
 ## All 17 native sections
 
@@ -74,7 +79,7 @@ Every section is optional when constructing `Configuration`: each has a default 
 | `filesystems` | `Filesystems` | [Storage disks and configuration](/en/storage/configuration). |
 | `hashing` | `Hashing` | [Hashing and drivers](/en/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware and HTTP policies](/en/http/middleware), [payloads](/en/http/requests) and [WebSocket](/en/realtime/websocket). |
-| `http_client` | `HttpClientConfig` | [Outbound HTTPS integrations and budgets](/en/http-client/configuration). |
+| `http_client` | `HttpClientConfig` | [Outbound HTTP clients](/en/http-client/reference). |
 | `logging` | `Logging` | [Logging channels](/en/logging/writing-logs) and [rotation](/en/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers and email content](/en/mail/configuration). |
 | `mcp` | `McpConfig` | [MCP transport and configuration](/en/mcp/stdio-and-configuration). |
@@ -93,27 +98,9 @@ Every section is optional when constructing `Configuration`: each has a default 
 
 Given a dictionary, it constructs `Entity(**options)` and runs that entity's validation. Given an instance of the expected type, it retains it; a different type produces `TypeError`. The built-in section entities accept extra public keyword attributes. Their names must be valid identifiers and must avoid Python keywords, private names and class members. Extras survive serialization. Each subsystem still reads its own supported settings, so a misspelled option can be stored without changing service behavior. Some entities normalize their substructures into entities while others retain validated dictionaries: do not assume every component has the same internal representation.
 
-```python
-from orionis.foundation.config.app import App, Environments
-from orionis.foundation.config.startup import Configuration
+`toDict()` is inherited from `BaseEntity` and provides the data representation. Constructing `Configuration` **does not automatically configure or start `Application`**: there is no implicit step binding it to `bootstrap/app.py`. The application constructs registered native entities after merging setters and discovered dataclass fields, as described above.
 
-
-# Fixed key exclusively for this isolated validation example.
-settings = Configuration(
-    app=App(name="Reports", env=Environments.TESTING, key=b"k" * 32),
-    hashing={"bcrypt": {"rounds": 12}},
-    view={"cache_size": 0, "autoescape": False},
-)
-
-assert settings.app.name == "Reports"
-assert settings.hashing.bcrypt.rounds == 12
-assert settings.view.autoescape is False
-assert settings.toDict()["app"]["env"] == "testing"
-```
-
-`toDict()` is inherited from `BaseEntity` and provides the data representation. Constructing `Configuration` **does not automatically configure or start `Application`**: there is no implicit step binding it to `bootstrap/app.py`. The application uses its own defaults, setters and dataclass-loading flow described above.
-
-Do not replace an existing project's key with this example's fixed test key. Entity defaults may read the environment and `App` may generate and persist a missing key; configuration construction should not be assumed to have no side effects under all conditions.
+Entity defaults can read the environment and `App` can generate and persist a missing key. Keep the project's existing key and configure the existing application's files; no aggregate needs to be constructed by a command or service.
 
 <a id="configuration-app"></a>
 
@@ -137,35 +124,173 @@ Import `App`, `Cipher` and `Environments` from `orionis.foundation.config.app`. 
 `Environments` contains `DEVELOPMENT`, `TESTING` and `PRODUCTION`. Application encryption accepts `AES-128-GCM` and `AES-256-GCM`. Choosing a CBC enum member here raises `ValueError`. Normalization accepts a member, its name or its textual value according to `normalize_enum()`.
 
 <a id="configuration-own"></a>
-
 ## Create a custom section
 
-For example, create `config/payments.py`:
+For consuming current configuration from a service, start with [the existing-settings example](/en/environment#environment-service); no new section is required. The synthetic section below is an optional exercise in discovery and serialization. Use the existing application's configured `config` and command paths; the filenames below assume the stock paths. Save this complete synthetic configuration as `config/application_docs.py`. Every field has a default because discovery constructs the class without arguments. Keep one concrete dataclass per section and a unique file stem; avoid network I/O during construction.
 
 ```python
+"""Declare synthetic settings for the application documentation exercise."""
+
 from dataclasses import dataclass
+
 from orionis.foundation.config.validation import validate_integer, validate_string
 
 
 @dataclass(frozen=True, kw_only=True)
-class Payments:
-    currency: str = "USD"
+class ApplicationDocs:
+    """Define the defaults owned by this exercise."""
+
+    label: str = "Application settings demo"
     receipt_limit: int = 100
+    targets: tuple[str, ...] = ("summary", "daily")
 
     def __post_init__(self) -> None:
-        validate_string(self.currency, "currency")
+        """Validate the application-specific scalar options.
+
+        Returns
+        -------
+        None
+            Retain the validated configuration fields.
+        """
+        validate_string(self.label, "label")
         validate_integer(self.receipt_limit, "receipt_limit", minimum=1)
 ```
 
-The section comes from the module: after application creation, read it with `app.config("payments.currency")`. Keep one concrete configuration dataclass per section to avoid depending on merge ordering between classes writing the same keys. Avoid network I/O in construction: it is imported and instantiated during startup.
+This example owns only the `application_docs` section. For an environment-driven service example, see [reports settings](/en/environment#reports-example). Keep deployment secrets in their existing secure source.
 
-For `.env` values, use the reading and `default_factory` pattern in [Environment](/en/environment). For reading or changing runtime values, see the [Application API](/en/application/api); process-local changes do not rewrite configuration files or guarantee reconfiguration of existing managers.
+Save `app/console/commands/application_settings_command.py`. The native runner discovers `BaseCommand` subclasses in the configured command directory, injects the existing application and owns CLI startup and shutdown.
+
+```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in documentation assertions.
+# Keep assertions in documentation verification commands and test helpers.
+"""Inspect synthetic settings through the application's native command runner."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+
+
+class ApplicationSettingsCommand(BaseCommand):
+    """Read and reset the settings owned by this exercise."""
+
+    signature: str = "docs:application-settings"
+    description: str = "Check application configuration reads, writes and reset."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Check the runtime copy and restore its bootstrap values.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected by Reactor.
+
+        Returns
+        -------
+        int
+            Zero after verifying the synthetic settings and reset behavior.
+        """
+        assert app.config("application_docs.label") == "Application settings demo"
+        assert app.config("application_docs.targets") == ["summary", "daily"]
+        previous = app.config("application_docs")
+        try:
+            assert app.config("application_docs.receipt_limit", 25) == 25
+            assert app.config("application_docs.optional_note", None) is None
+            assert app.config("application_docs.receipt_limit") == 25
+        finally:
+            app.resetRuntimeConfig()
+        assert app.config("application_docs.receipt_limit") == 100
+        assert previous["receipt_limit"] == 25
+        assert previous is not app.config("application_docs")
+        self.writeLine("settings: defaults, mutable copy and reset verified")
+        return 0
+```
+
+Save `tests/application_docs/test_application_settings.py`:
+
+```python
+# ruff: noqa: FBT003, PT009
+# Preserve positional values in the documented config and environment APIs.
+# Keep the framework's native TestCase assertions.
+"""Verify configuration through the existing application and native test runner."""
+
+from orionis.foundation.contracts.application import IApplication
+from orionis.test import TestCase
+
+
+class TestApplicationSettings(TestCase):
+    """Check the synthetic configuration without changing deployment settings."""
+
+    async def testResolvedDefaults(self, app: IApplication) -> None:
+        """Read discovered settings from the configured application.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application injected into this selected test method.
+
+        Returns
+        -------
+        None
+            Complete the documented assertions.
+        """
+        self.assertEqual(
+            app.config("application_docs.label"),
+            "Application settings demo",
+        )
+        self.assertEqual(app.config("application_docs.receipt_limit"), 100)
+        self.assertEqual(app.config("application_docs.targets"), ["summary", "daily"])
+        self.assertIsNone(app.config("application_docs.missing"))
+
+    async def testRuntimeReset(self, app: IApplication) -> None:
+        """Restore fresh containers after writes and direct list edits.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application whose exercise settings are restored in finally.
+
+        Returns
+        -------
+        None
+            Complete the documented assertions.
+        """
+        previous = app.config("application_docs")
+        try:
+            self.assertEqual(app.config("application_docs.receipt_limit", 25), 25)
+            self.assertIsNone(app.config("application_docs.optional_note", None))
+            self.assertIn("optional_note", app.config("application_docs"))
+            app.config("application_docs.targets").append("monthly")
+            app.config("application_docs.state", "cold")
+            self.assertIsNone(app.config("application_docs.state.ready"))
+            self.assertIs(app.config("application_docs.state.ready", True), True)
+        finally:
+            self.assertTrue(app.resetRuntimeConfig())
+        self.assertEqual(app.config("application_docs.receipt_limit"), 100)
+        self.assertEqual(app.config("application_docs.targets"), ["summary", "daily"])
+        self.assertNotIn("optional_note", app.config("application_docs"))
+        self.assertEqual(previous["receipt_limit"], 25)
+        self.assertIsNot(previous, app.config("application_docs"))
+```
+
+Run from the existing application root after creating the files:
+
+```shell
+uv run --no-sync orionis docs:application-settings
+uv run --no-sync orionis tests --start-dir tests/application_docs/test_application_settings.py --no-panel
+```
+
+The command prints `settings: defaults, mutable copy and reset verified`; both tests pass. If a `config` directory was absent when compilation registered inputs, add that directory to the existing watch list and invalidate the old snapshot. Do not replace the project's bootstrap or its registrations.
+
+`config()` and nested container reads expose the live mapping. A missing key or a non-dictionary parent reads as `None`; a keyed write returns the supplied value, including explicit `None`, and replaces scalar parents with dictionaries. `resetRuntimeConfig()` returns `True` and replaces the mapping with a fresh thawed copy; references retained before reset still contain their previous values. These operations do not write files, alter the snapshot, or rebuild services that already captured settings.
+
+`isDebug()` and `isProduction()` retain creation-time flags. `config("app.timezone", zone)` validates and applies a live IANA timezone; an invalid value raises `ValueError` before storage. Reset reapplies the bootstrap timezone. Prefer these supported APIs to direct edits of application-wide settings.
 
 <a id="configuration-validation-helpers"></a>
 
 ## Reusable configuration validators
 
-These ten functions are in `orionis.foundation.config.validation`. They validate configuration options and do not replace [payload schemas](/en/validation). The `validate_*` functions return `None` for accepted values without converting them; `normalize_enum()` and `copy_string_list()` return a result.
+These functions are in `orionis.foundation.config.validation`. They validate configuration options and do not replace [payload schemas](/en/validation). The `validate_*` functions return `None` for accepted values without converting them; `normalize_enum()` and `copy_string_list()` return a result.
 
 <a id="configuration-validate-integer"></a>
 
@@ -180,6 +305,10 @@ validate_boolean(value: object, name: str) -> None
 `validate_integer()` requires `int` and rejects `bool`; bounds are inclusive. `validate_string()` requires `str` and rejects empty or whitespace-only text unless `allow_empty=True`. `validate_boolean()` requires a real boolean without converting `1` or `"true"`. Wrong types produce `TypeError`; an out-of-range value or disallowed empty string produces `ValueError`.
 
 ```python
+# ruff: noqa: FBT003
+# Preserve positional values in the documented config and environment APIs.
+"""Validate scalar configuration options."""
+
 from orionis.foundation.config.validation import (
     validate_boolean,
     validate_integer,
@@ -208,6 +337,10 @@ copy_string_list(value: object, name: str) -> list[str]
 `copy_string_list()` requires a list rather than a tuple, validates that all items are non-empty strings and returns an independent copy. It preserves content and order without trimming or transforming strings.
 
 ```python
+# ruff: noqa: S101
+# Keep assertions in documentation verification commands and test helpers.
+"""Normalize an environment and copy string options."""
+
 from orionis.foundation.config.app import Environments
 from orionis.foundation.config.validation import copy_string_list, normalize_enum
 
@@ -215,7 +348,8 @@ from orionis.foundation.config.validation import copy_string_list, normalize_enu
 assert normalize_enum(" PRODUCTION ", Environments, "env") == "production"
 original = ["api", "reports"]
 copied = copy_string_list(original, "channels")
-assert copied == original and copied is not original
+assert copied == original
+assert copied is not original
 ```
 
 <a id="configuration-validate-cookie-name"></a>
@@ -231,6 +365,8 @@ validate_name(value: object, name: str, *, table: bool = False) -> None
 The first checks the name using the HTTP cookie serializer. The second accepts identifiers of 1 to 128 characters starting with an alphanumeric character and continuing with ASCII letters, digits, `_`, `.` or `-`. With `table=True`, it applies ASCII `[A-Za-z_]\w*` for an unqualified table name. It neither quotes SQL nor validates query data.
 
 ```python
+"""Validate cookie and database table identifiers."""
+
 from orionis.foundation.config.validation import validate_cookie_name, validate_name
 
 
@@ -263,6 +399,8 @@ For a custom store, `validate_store_table()` accepts a nonempty name made of low
 `validate_http_origin()` accepts an explicit HTTP or HTTPS origin with a host and a valid port when supplied. It rejects wildcards, whitespace, non-ASCII characters, credentials, paths, queries and fragments. It does not change the representation; `https://app.example.test/` has a path and is not equivalent to the origin without `/` for this validator.
 
 ```python
+"""Validate durations, a queue driver and an HTTP origin."""
+
 from orionis.foundation.config.queue.enums import Drivers
 from orionis.foundation.config.validation import (
     validate_driver,
@@ -293,6 +431,11 @@ IsValidLevel.normalize(value: Level | int | str) -> int
 `IsValidPath` requires a non-empty string ending in `.log`; `suffix=True` also requires the literal `{suffix}` placeholder. It checks format, not file existence or permissions. `IsValidLevel` accepts `Level`, an allowed integer or a textual level name; `normalize()` returns the canonical integer and `IsValidLevel(...)` only validates. Levels are `DEBUG=10`, `INFO=20`, `WARNING=30`, `ERROR=40` and `CRITICAL=50`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in documentation assertions.
+# Keep assertions in documentation verification commands and test helpers.
+"""Validate log file formats and normalize levels."""
+
 from orionis.foundation.config.logging.validators import IsValidLevel, IsValidPath
 
 
@@ -315,6 +458,11 @@ SecretKey.random(length: int = 32) -> str
 `orionis.foundation.config.session.helpers.secret_key.SecretKey.random()` delegates to secure random-byte generation and returns hexadecimal text: the default produces 32 bytes and a 64-character string. `length` counts bytes, not output characters. The helper does not store the key or change configuration.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in documentation assertions.
+# Keep assertions in documentation verification commands and test helpers.
+"""Generate an independent demonstration secret without storing it."""
+
 from orionis.foundation.config.session.helpers.secret_key import SecretKey
 
 
@@ -339,6 +487,7 @@ The section table links to each component's operational configuration. Auxiliary
 | [filesystems](/en/storage/configuration) | `S3`, `Azure`, `Disks`, `Filesystems`, `GCS`, `Local`, `Public`, `DiskName` |
 | [hashing](/en/cryptography/hashing/password-storage) | `Argon2`, `Bcrypt`, `Hashing`, `Drivers` |
 | [http](/en/http/middleware) | `HTTPBodyLimits`, `Cors`, `HTTPCsrf`, `HTTP`, `HTTPProxies`, `HTTPRateLimit`, `Redis`, `HTTPSecurity`, `HTTPWebSocket` |
+| [http_client](/en/http-client/reference) | `HttpClientConfig`, `HttpClientProfile` |
 | [logging](/en/logging/writing-logs) | `Channels`, `Chunked`, `Daily`, `Hourly`, `Logging`, `Monthly`, `Stack`, `Weekly`, `Level` |
 | [mail](/en/mail/configuration) | `File`, `FromAddress`, `Mail`, `Mailers`, `Smtp`, `MailDriver` |
 | [mcp](/en/mcp/stdio-and-configuration) | `McpConfig` |

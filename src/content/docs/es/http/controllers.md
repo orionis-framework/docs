@@ -1,181 +1,70 @@
 ---
 title: "Controladores HTTP"
-description: "Genera controladores Resource o Invokable, utiliza --api, registra sus acciones en rutas y recibe parámetros y dependencias."
+description: "Genera controladores, implementa acciones Resource o Invokable y recibe parámetros de ruta, entradas validadas y dependencias del contenedor."
 editUrl: true
 lastUpdated: false
 ---
 
-Un controlador HTTP organiza la lógica de uno o varios endpoints. Cuando el router encuentra una coincidencia y los middleware permiten continuar, Orionis construye el controlador mediante el contenedor, invoca su acción y procesa la respuesta devuelta.
-
-Mantener las acciones en controladores permite que los archivos de rutas se concentren en declarar endpoints y que los servicios se ocupen de la lógica de negocio.
-
-**Resource e Invokable son dos estructuras de controlador. `--api` es una opción independiente que cambia las anotaciones de respuesta; puede utilizarse con cualquiera de las dos.**
+Un controlador HTTP coordina la petición, los servicios y la respuesta de un endpoint. Orionis prepara los metadatos de invocación durante el arranque HTTP y construye el controlador mediante el contenedor cuando una petición coincidente llega a su acción. Mantén la coordinación HTTP en el controlador y las operaciones de negocio reutilizables en servicios.
 
 ## Generar un controlador
 
-Desde la raíz del proyecto, con su entorno Python activo, puedes utilizar el comando directo:
+Añade la acción al controlador adecuado que tu aplicación ya utiliza. Solo si necesitas un módulo nuevo, el generador siguiente es una ayuda opcional; conserva los archivos existentes y elige un nombre libre.
 
 ```bash
-orionis make:http-controller ExampleController
+uv run orionis make:http-controller user
+uv run orionis make:http-controller --help
 ```
 
-O su alternativa mediante el archivo local `reactor`:
+El comando genera `app/http/controllers/user_controller.py`. Implementa sus acciones antes de registrarlas como endpoints funcionales. Las acciones generadas contienen docstrings y devuelven implícitamente `None` hasta que se implementan.
 
-```bash
-python -B reactor make:http-controller ExampleController
-```
+| Argumento u opción | Valor inicial | Efecto |
+| --- | --- | --- |
+| `name` | Obligatorio | Elegir el nombre del archivo y la clase generados. |
+| `--invoke` | `False` | Generar una acción `__call__`. |
+| `--api` | `False` | Utilizar `JSONResponse` en imports, anotaciones de retorno y docstrings. |
 
-La sintaxis es `make:http-controller name [--invoke] [--api]`:
+Resource e Invokable describen la estructura de la clase. `--api` puede acompañar cualquiera de ellas. El lanzador de compatibilidad también delega en este CLI mediante `uv run python reactor make:http-controller user`.
 
-| Argumento u opción | Obligatorio | Predeterminado | Efecto |
-| --- | --- | --- | --- |
-| `name` | Sí | Sin valor | Nombre utilizado para construir el archivo y la clase. |
-| `--invoke` | No | `False` | Generar únicamente la acción `__call__`, en lugar de las siete acciones Resource. |
-| `--api` | No | `False` | Importar `JSONResponse` y utilizarlo en las anotaciones de retorno y docstrings. |
+<a id="ubicación-y-normalización-de-nombres"></a>
 
-`-h` o `--help` muestran la ayuda. Las opciones `--invoke` y `--api` se pueden combinar.
+### Ubicación y normalización del nombre
 
-### Ubicación y normalización de nombres
+El generador utiliza la ruta de aplicación `app_http_controllers`, inicialmente `app/http/controllers`. Personalizar esa ruta cambia su destino.
 
-El destino predeterminado es `app/http/controllers`, obtenido de la ruta de aplicación `app_http_controllers`. Si personalizas esa ruta, el generador utiliza su ubicación configurada.
-
-| `name` | Clase generada | Archivo relativo al proyecto |
+| `name` | Clase | Archivo relativo al proyecto |
 | --- | --- | --- |
 | `ExampleController` | `ExampleController` | `app/http/controllers/examplecontroller.py` |
 | `UserController` | `UserController` | `app/http/controllers/usercontroller.py` |
 | `user_controller` o `user` | `UserController` | `app/http/controllers/user_controller.py` |
 | `admin/user` | `UserController` | `app/http/controllers/admin/user_controller.py` |
 
-El archivo utiliza minúsculas y añade `_controller` cuando falta el sufijo. La clase se forma a partir de los segmentos separados por `_` y añade `Controller` si falta. **No se insertan guiones bajos entre palabras PascalCase**: `UserController` produce `usercontroller.py`, no `user_controller.py`.
+Utiliza entradas snake_case para obtener archivos snake_case. Una entrada PascalCase se convierte en minúsculas como una sola palabra al derivar el archivo. Se admiten subdirectorios con `/` o `\` y una extensión final `.py`. El generador crea directorios y rechaza rutas absolutas, segmentos `..` y nombres con guiones. Los archivos existentes se conservan y se informa que ya existen.
 
-Se admiten subdirectorios con `/` o `\`, normalizados a minúsculas, y una extensión final como `.py`. Los directorios se crean automáticamente. No se admiten rutas absolutas, segmentos `..` ni nombres con guiones.
-
-El generador no sobrescribe archivos existentes y no ofrece `--force`. Las modalidades siguientes son alternativas: usa un nombre distinto para conservar varias o edita el archivo ya generado.
-
-Las acciones generadas contienen únicamente un docstring. Añade una respuesta antes de registrar una acción como endpoint. Una acción vacía devuelve `None` y el núcleo HTTP lanza `TypeError`.
-
-Desde Orionis 1.13.2, el resumen de cada docstring multilínea empieza en la línea siguiente a las comillas de apertura, según la regla D213 de Ruff.
-
-## Resource Controllers
-
-Un Resource Controller reúne acciones relacionadas con un recurso. Resulta útil cuando consultas, formularios, creación, actualización y eliminación pertenecen a la misma entidad.
-
-Es la estructura predeterminada:
-
-```bash
-orionis make:http-controller UserController
-```
-
-Alternativa local:
-
-```bash
-python -B reactor make:http-controller UserController
-```
-
+<a id="resource-controllers"></a>
 <a id="código-generado"></a>
 
-El `UserController` generado hereda de `orionis.http.base.BaseController` y declara siete métodos asíncronos. Cada uno recibe `self` y lleva la anotación de retorno `HttpResponse`, el alias público de `Response`.
+## Controladores Resource
 
-<details>
-<summary>Ver el archivo generado por <code>make:http-controller UserController</code></summary>
+El generador predeterminado crea siete métodos asíncronos que inicialmente reciben sólo `self` y tienen la anotación de retorno `HttpResponse`.
 
-```python
-from orionis.http import HttpResponse
-from orionis.http.base import BaseController
-
-class UserController(BaseController):
-    """
-    Handle HTTP requests through asynchronous controller actions.
-
-    Resource actions are generated by default. Use the invokable option to
-    generate only ``__call__`` and the API option to annotate JSON responses.
-    """
-
-    async def index(self) -> HttpResponse:
-        """
-        Display a listing of the resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-
-    async def create(self) -> HttpResponse:
-        """
-        Show the form for creating a resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-
-    async def store(self) -> HttpResponse:
-        """
-        Store a newly created resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-
-    async def show(self) -> HttpResponse:
-        """
-        Display the specified resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-
-    async def edit(self) -> HttpResponse:
-        """
-        Show the form for editing the resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-
-    async def update(self) -> HttpResponse:
-        """
-        Update the specified resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-
-    async def destroy(self) -> HttpResponse:
-        """
-        Remove the specified resource.
-
-        Returns
-        -------
-        HttpResponse
-            Response produced by the implemented action.
-        """
-```
-
-</details>
-
-| Acción | Uso habitual |
+| Acción | Responsabilidad prevista |
 | --- | --- |
-| `index` / `show` | Listar recursos o mostrar uno de ellos. |
-| `create` / `store` | Mostrar un formulario de creación o guardar los datos enviados. |
-| `edit` / `update` | Mostrar un formulario de edición o actualizar el recurso. |
-| `destroy` | Eliminar el recurso. |
+| `index` | Listar recursos. |
+| `create` | Mostrar el formulario de creación. |
+| `store` | Almacenar un recurso. |
+| `show` | Mostrar un recurso. |
+| `edit` | Mostrar su formulario de edición. |
+| `update` | Actualizar un recurso. |
+| `destroy` | Eliminar un recurso. |
 
-Registra cada acción con el método HTTP y la URL que necesite tu aplicación. Añade los identificadores, los esquemas o los servicios inyectados a la firma del método correspondiente.
+`BaseController`, importado desde `orionis.http.base`, es la clase marcadora de controladores del framework. Implementa persistencia, validación y autorización mediante los servicios y middleware correspondientes. `HttpResponse` es el alias público de `Response`.
 
-### Implementar acciones y registrarlas en rutas
+<a id="implementar-acciones-y-registrarlas-en-rutas"></a>
 
-Para probar dos acciones de lectura, sustituye el archivo del ejemplo por esta implementación mínima:
+### Implementar acciones y registrar rutas
+
+Añade estas acciones a un controlador adecuado de la aplicación o utiliza la clase completa en un módulo de ejemplo nuevo si la ruta está libre. Si `user_controller.py` ya implementa comportamiento propio, consérvalo y elige otro nombre de clase/módulo, ajustando el import de su ruta.
 
 ```python
 from orionis.http import HttpResponse, response
@@ -183,293 +72,177 @@ from orionis.http.base import BaseController
 
 
 class UserController(BaseController):
+    """Handle user read endpoints."""
+
     async def index(self) -> HttpResponse:
+        """Return the user listing.
+
+        Returns
+        -------
+        HttpResponse
+            JSON response containing the example collection.
+        """
         return response.json({"users": []})
 
     async def show(self, user_id: int) -> HttpResponse:
-        return response.json({"id": user_id})
-```
+        """Return the requested user identifier.
 
-En el archivo registrado como API, normalmente `routes/api.py`:
-
-```python
-from app.http.controllers.usercontroller import UserController
-from orionis.support.facades import Route
-
-Route.get("/users", [UserController, "index"])
-Route.get("/users/{user_id:int}", [UserController, "show"])
-```
-
-`GET /users` devuelve `{"users": []}`; `GET /users/42` devuelve `{"id": 42}`. La segunda acción añade `user_id` a la firma para recibir el parámetro de su ruta.
-
-La pareja `[Clase, "acción"]` identifica el método sin ejecutarlo. También se admite una tupla. Pasa la clase, sin instanciarla.
-
-**No hay registro automático de rutas Resource.** El generador no asocia verbos HTTP a las acciones: en este ejemplo elegimos GET para ambas lecturas. Declara las demás rutas explícitamente con los métodos HTTP que corresponda a tus acciones implementadas. Consulta [Rutas](/es/http/routing).
-
-## Invokable Controllers
-
-Un Invokable Controller concentra una operación en `__call__`. Es útil para un endpoint con una responsabilidad concreta, sin reunir varias acciones en la misma clase.
-
-```bash
-orionis make:http-controller UserController --invoke
-```
-
-Alternativa local:
-
-```bash
-python -B reactor make:http-controller UserController --invoke
-```
-
-<a id="código-generado-1"></a>
-
-Con `--invoke`, la clase generada declara `async def __call__(self) -> HttpResponse`. Añade a esa firma los parámetros de ruta o las dependencias que quieras inyectar.
-
-<details>
-<summary>Ver el archivo generado por <code>make:http-controller UserController --invoke</code></summary>
-
-```python
-from orionis.http import HttpResponse
-from orionis.http.base import BaseController
-
-class UserController(BaseController):
-    """
-    Handle HTTP requests through asynchronous controller actions.
-
-    Resource actions are generated by default. Use the invokable option to
-    generate only ``__call__`` and the API option to annotate JSON responses.
-    """
-
-    async def __call__(self) -> HttpResponse:
-        """
-        Handle the request for this controller.
+        Parameters
+        ----------
+        user_id : int
+            Identifier converted from the route path.
 
         Returns
         -------
         HttpResponse
-            Response produced by the implemented action.
+            JSON response containing the identifier.
         """
+        return response.json({"id": user_id})
 ```
 
-</details>
+Importa la clase en el archivo registrado como API, habitualmente `routes/api.py`.
+
+```python
+from app.http.controllers.user_controller import UserController
+from orionis.support.facades import Route
+
+Route.get("/users", [UserController, "index"]).name("users.index")
+Route.get("/users/{user_id:int}", [UserController, "show"]).name("users.show")
+```
+
+`GET /users` devuelve `{"users": []}` y `GET /users/42` devuelve `{"id": 42}`. Registra expresamente cada acción implementada con el método HTTP apropiado. La forma `[Clase, "método"]` admite también una tupla. Pasa la clase y el nombre del método al router para que el contenedor pueda construirla e invocarla.
+
+<a id="invokable-controllers"></a>
+<a id="código-generado-1"></a>
+
+## Controladores Invokable
+
+Genera un controlador dedicado a una operación.
+
+```bash
+uv run orionis make:http-controller user_summary --invoke --api
+```
 
 ### Implementar y registrar la acción única
 
-Sustituye el esqueleto por una implementación que devuelva una respuesta:
-
-```python
-from orionis.http import HttpResponse, response
-from orionis.http.base import BaseController
-
-
-class UserController(BaseController):
-    async def __call__(self) -> HttpResponse:
-        return response.text("User endpoint ready")
-```
-
-En el archivo de rutas:
-
-```python
-from app.http.controllers.usercontroller import UserController
-from orionis.support.facades import Route
-
-Route.get("/user-summary", UserController)
-```
-
-`GET /user-summary` ejecuta `__call__()` y devuelve el texto con estado `200`. También se admite `[UserController, "__call__"]`, aunque la clase directa expresa la misma intención de forma breve. El router no acepta una instancia ni un método ligado como acción.
-
-## Controladores con --api
-
-<a id="resource-controller-para-api"></a>
-
-`--api` cambia la importación de `HttpResponse` por `JSONResponse`, las anotaciones de retorno y el tipo mencionado en las docstrings. No añade código de respuesta, serialización, rutas ni persistencia.
-
-La estructura sigue dependiendo de `--invoke`: sin esa opción conserva las siete acciones Resource, incluidas `create` y `edit`; con ella genera sólo `__call__`.
-
-<details>
-<summary>Ver el archivo generado por <code>make:http-controller UserController --api</code></summary>
-
-```python
-from orionis.http import JSONResponse
-from orionis.http.base import BaseController
-
-class UserController(BaseController):
-    """
-    Handle HTTP requests through asynchronous controller actions.
-
-    Resource actions are generated by default. Use the invokable option to
-    generate only ``__call__`` and the API option to annotate JSON responses.
-    """
-
-    async def index(self) -> JSONResponse:
-        """
-        Display a listing of the resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-
-    async def create(self) -> JSONResponse:
-        """
-        Show the form for creating a resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-
-    async def store(self) -> JSONResponse:
-        """
-        Store a newly created resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-
-    async def show(self) -> JSONResponse:
-        """
-        Display the specified resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-
-    async def edit(self) -> JSONResponse:
-        """
-        Show the form for editing the resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-
-    async def update(self) -> JSONResponse:
-        """
-        Update the specified resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-
-    async def destroy(self) -> JSONResponse:
-        """
-        Remove the specified resource.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-```
-
-</details>
-
-<a id="invokable-controller-para-api"></a>
-
-<details>
-<summary>Ver el archivo generado por <code>make:http-controller UserController --invoke --api</code></summary>
-
-```python
-from orionis.http import JSONResponse
-from orionis.http.base import BaseController
-
-class UserController(BaseController):
-    """
-    Handle HTTP requests through asynchronous controller actions.
-
-    Resource actions are generated by default. Use the invokable option to
-    generate only ``__call__`` and the API option to annotate JSON responses.
-    """
-
-    async def __call__(self) -> JSONResponse:
-        """
-        Handle the request for this controller.
-
-        Returns
-        -------
-        JSONResponse
-            Response produced by the implemented action.
-        """
-```
-
-</details>
-
-Por ejemplo, genera un controlador de API para un único endpoint de estado:
-
-```bash
-orionis make:http-controller status --invoke --api
-```
-
-Implementa la acción generada en `app/http/controllers/status_controller.py`:
+Implementa `app/http/controllers/user_summary_controller.py`.
 
 ```python
 from orionis.http import JSONResponse, response
 from orionis.http.base import BaseController
 
 
-class StatusController(BaseController):
+class UserSummaryController(BaseController):
+    """Handle the user summary endpoint."""
+
     async def __call__(self) -> JSONResponse:
+        """Return the endpoint status.
+
+        Returns
+        -------
+        JSONResponse
+            JSON response declaring that the endpoint is ready.
+        """
         return response.json({"status": "ready"})
 ```
 
-Regístralo en `routes/api.py`:
+Registra directamente la clase en `routes/api.py`.
 
 ```python
-from app.http.controllers.status_controller import StatusController
+from app.http.controllers.user_summary_controller import UserSummaryController
 from orionis.support.facades import Route
 
-Route.get("/status", StatusController)
+Route.get("/user-summary", UserSummaryController)
 ```
+
+`GET /user-summary` invoca `__call__()` y devuelve `{"status": "ready"}` con HTTP `200`. También se acepta el par `[UserSummaryController, "__call__"]`. El router rechaza instancias de controlador y métodos ligados como acciones de ruta.
+
+## Controladores con --api
+
+<a id="resource-controller-para-api"></a>
+
+### Controlador Resource para API
+
+```bash
+uv run orionis make:http-controller user --api
+```
+
+Genera los mismos siete métodos Resource con anotaciones `JSONResponse`, incluidos `create` y `edit`. Utiliza esta variante como alternativa al primer comando, con un destino nuevo o tu implementación existente.
+
+<a id="invokable-controller-para-api"></a>
+
+### Controlador Invokable para API
+
+La combinación `--invoke --api` genera un solo método `__call__` anotado con `JSONResponse`, como utiliza el ejemplo de resumen. Las opciones seleccionan la estructura y las anotaciones de la plantilla. Implementa la respuesta y registra su ruta por separado.
 
 ### Anotaciones, respuestas y contexto API
 
-Una anotación `JSONResponse` no convierte por sí sola el valor retornado. Los ejemplos construyen la respuesta mediante `response.json(...)`.
+El argumento configurado en `app.withRouting(api=..., web=...)` establece el contexto de la ruta. Elige su comportamiento de sesión, autenticación y CSRF en [Rutas](/es/http/routing#separar-rutas-api-y-web).
 
-Por separado, el kernel admite resultados `dict` o `msgspec.Struct` y los convierte en `JSONResponse` con estado `200`, independientemente de `--api` y de la anotación. No convierte cualquier tipo de valor: una respuesta textual debe construirse, por ejemplo, con `response.text(...)`. Consulta [Respuestas HTTP](/es/http/responses).
-
-El contexto API o WEB procede de la configuración de `app.withRouting(...)`, no de `--api`, del nombre del controlador ni de su anotación. Un controlador sin `--api` también puede devolver JSON, como en el primer ejemplo Resource. Consulta la [separación de rutas API y WEB](/es/http/routing#separar-rutas-api-y-web).
+Devuelve una `Response` explícita para controlar estado, encabezados, cookies o contenido. Un resultado directo `dict` o `msgspec.Struct` se convierte en una respuesta JSON con HTTP `200`. Un `Schema` de Orionis devuelto directamente se valida además contra su propio tipo de esquema. Una salida inválida produce `ResponseValidationException` como fallo del servidor. Las anotaciones de retorno por sí solas no convierten ni validan la salida. Consulta [Respuestas](/es/http/responses).
 
 ## Comparación de modalidades
 
-La columna de argumentos se añade a `orionis make:http-controller` o a `python -B reactor make:http-controller`. El tipo indicado es el esperado al implementar la acción, no una respuesta ya creada por el esqueleto.
+Los argumentos de esta tabla siguen a `uv run orionis make:http-controller`.
 
-| Estructura | Argumentos | Acciones generadas | Retorno anotado | Uso habitual | Registro en ruta |
-| --- | --- | --- | --- | --- | --- |
-| Resource | `UserController` | Las siete acciones de recurso. | `HttpResponse` | Varias operaciones del mismo recurso. | `[UserController, "index"]` |
-| Invokable | `UserController --invoke` | `__call__` | `HttpResponse` | Una operación concreta. | `UserController` |
-| Resource con API | `UserController --api` | Las mismas siete acciones. | `JSONResponse` | Varias operaciones con respuestas JSON. | `[UserController, "index"]` |
-| Invokable con API | `UserController --invoke --api` | `__call__` | `JSONResponse` | Una operación con respuesta JSON. | `UserController` |
+| Estructura | Argumentos | Acciones generadas | Anotación | Registro |
+| --- | --- | --- | --- | --- |
+| Resource | `user` | Siete métodos Resource. | `HttpResponse` | `[UserController, "index"]` |
+| Invokable | `user --invoke` | `__call__` | `HttpResponse` | `UserController` |
+| Resource con API | `user --api` | Siete métodos Resource. | `JSONResponse` | `[UserController, "index"]` |
+| Invokable con API | `user --invoke --api` | `__call__` | `JSONResponse` | `UserController` |
 
 ## Parámetros e inyección de dependencias
 
-Al atender una ruta, Orionis construye la clase del controlador y resuelve las dependencias anotadas de su constructor. Después invoca la acción, aportando los parámetros de ruta por nombre y resolviendo sus dependencias restantes. La preparación de metadatos durante el arranque no ejecuta el constructor ni las acciones ordinarias.
+El contenedor resuelve las dependencias anotadas del constructor, construye el controlador e invoca su acción con los parámetros de ruta convertidos. Los servicios utilizados sólo por una acción pueden declararse como parámetros de esa acción. La preparación durante el arranque deja sin ejecutar los constructores y las acciones ordinarias.
 
-Este ejemplo utiliza dos servicios concretos sin dependencias, que el contenedor puede construir automáticamente. Guarda `app/services/user_label_service.py`:
+Guarda estos dos servicios concretos en `app/services/user_label_service.py`.
 
 ```python
 import logging
 
 
 class UserLabelService:
+    """Build display labels for users."""
+
     def label(self, user_id: int) -> str:
+        """Build the example user's label.
+
+        Parameters
+        ----------
+        user_id : int
+            User identifier included in the label.
+
+        Returns
+        -------
+        str
+            Display label for the requested identifier.
+        """
         return f"User {user_id}"
 
 
 class UserAuditService:
+    """Record visits to user endpoints."""
+
     def recordView(self, user_id: int, path: str) -> None:
+        """Record the requested identifier and path.
+
+        Parameters
+        ----------
+        user_id : int
+            Identifier of the requested user.
+        path : str
+            Path of the current HTTP request.
+
+        Returns
+        -------
+        None
+            Write the visit to the module logger.
+        """
         logging.getLogger(__name__).info("Viewing user %s at %s", user_id, path)
 ```
 
-En `app/http/controllers/show_user_controller.py`:
+Guarda este controlador en `app/http/controllers/show_user_controller.py`.
 
 ```python
 from app.services.user_label_service import UserAuditService, UserLabelService
@@ -478,7 +251,21 @@ from orionis.http.base import BaseController
 
 
 class ShowUserController(BaseController):
+    """Coordinate the user endpoint and its services."""
+
     def __init__(self, labels: UserLabelService) -> None:
+        """Store the user label service.
+
+        Parameters
+        ----------
+        labels : UserLabelService
+            Service resolved by the container.
+
+        Returns
+        -------
+        None
+            Retain the service for this controller instance.
+        """
         self.labels = labels
 
     async def __call__(
@@ -487,6 +274,22 @@ class ShowUserController(BaseController):
         user_id: int,
         audit: UserAuditService,
     ) -> JSONResponse:
+        """Return the user label and record the visit.
+
+        Parameters
+        ----------
+        request : Request
+            Current request resolved from its HTTP scope.
+        user_id : int
+            Identifier converted from the route path.
+        audit : UserAuditService
+            Service resolved for the action invocation.
+
+        Returns
+        -------
+        JSONResponse
+            User identifier, label and request path.
+        """
         audit.recordView(user_id, request.path)
         return response.json({
             "id": user_id,
@@ -495,7 +298,7 @@ class ShowUserController(BaseController):
         })
 ```
 
-Registra la clase en `routes/api.py`, sustituyendo la declaración equivalente si ya utilizas ese path:
+Esta es una acción alternativa para la ruta de ejemplo `/users/{user_id:int}`. Utiliza un solo registro de ejemplo para ese método/path; integra la acción con inyección en el controlador correspondiente sin reemplazar un endpoint ajeno de la aplicación.
 
 ```python
 from app.http.controllers.show_user_controller import ShowUserController
@@ -506,76 +309,19 @@ Route.get("/users/{user_id:int}", ShowUserController)
 
 `GET /users/42` devuelve `{"id": 42, "label": "User 42", "path": "/users/42"}`.
 
-- `labels: UserLabelService` permite construir e inyectar el servicio en el constructor. Los servicios abstractos o contratos necesitan su binding correspondiente.
-- `audit: UserAuditService` se resuelve al invocar esta acción. El cliente no lo envía en la URL ni en el payload: es una dependencia del servidor.
-- `request: Request` obtiene la petición actual registrada en el scope HTTP; no debes construirla manualmente.
-- `user_id` llega como entero por el convertidor `{user_id:int}`. Debes aceptar ese nombre en la acción, también cuando recibes `Request`.
-- Las anotaciones identifican dependencias, pero el convertidor declarado en la ruta determina cómo se convierte el segmento. Añadir `: int` sólo en la firma no cambia el patrón de ruta.
-- `Response` es el resultado que devuelve la acción; no es una respuesta precreada que el controlador reciba automáticamente.
+- `labels` se resuelve para el constructor. Los servicios concretos con constructores resolubles se construyen automáticamente. Las interfaces y los servicios abstractos requieren un binding registrado.
+- `audit` es una dependencia del servidor que se resuelve para la acción.
+- `request: Request` obtiene la petición activa de su scope HTTP. Conserva esta anotación y los demás tipos inyectables disponibles en ejecución.
+- `user_id` se proporciona a la acción por el nombre del parámetro de ruta. El convertidor `int` del path controla su conversión. Acepta todos los parámetros declarados o recíbelos con `**kwargs`.
 
-Usa el constructor para servicios utilizados por varias acciones de la clase y los parámetros de método para servicios que sólo necesita una acción. Este mecanismo también se aplica a acciones Resource: si renombras `__call__` como `show`, registra `[ShowUserController, "show"]`. El constructor se resuelve primero y después los argumentos de la acción; los valores de ruta se proporcionan a la acción, no al constructor.
+Los servicios siguen sus ciclos de vida registrados en el contenedor. Elige un binding scoped para el estado local de la petición y mantén ese estado fuera de singletons compartidos. Consulta [Bindings e invocación](/es/application/container/bindings-and-invocation) y [Scopes y concurrencia](/es/application/container/scopes-and-concurrency).
 
-El ejemplo no necesita bindings porque ambos servicios son concretos y autoconstruibles. Si necesitas compartir la misma instancia entre resoluciones, configura su [ciclo de vida](/es/application/container/bindings-and-invocation). La inyección ocurre cuando Orionis construye e invoca el controlador; una llamada Python directa como `controller.show(...)` requiere que proporciones tú sus argumentos.
+### Entrada validada
 
-## Definir un protocolo para un endpoint estático
-
-Un cliente que consume un catálogo versionado puede necesitar el mismo formato de respuesta al recibir los datos, enviar una petición inválida o encontrar un fallo del controlador. Para ello, el controlador puede declarar una `IHttpEndpointPolicy`. Dedica una ruta HTTP estática al protocolo: el kernel elige la política por ruta antes de comparar el método o ejecutar middleware. Una ruta parametrizada con política provoca `TypeError` durante el arranque. Conserva los datos de cada petición fuera de la política, ya que el kernel reutiliza una instancia por clase de política.
-
-Guarda el controlador y su política en `app/http/controllers/feed_controller.py`. El catálogo exige una cabecera de versión e incluye la versión admitida en cada respuesta.
-
-```python
-from typing import ClassVar
-
-from orionis.http import Request, Response, response
-from orionis.http.adapters.request.contracts.transport import TransportAdapter
-from orionis.http.contracts.endpoint_policy import IHttpEndpointPolicy
-
-
-class FeedPolicy(IHttpEndpointPolicy):
-    def before(self, adapter: TransportAdapter) -> Response | None:
-        if adapter.headers().get("x-feed-version") == "1":
-            return None
-        return response.json({"error": "version_required"}, status_code=400)
-
-    async def response(self, response: Response) -> Response:
-        return response.withHeaders({"X-Feed-Version": "1"})
-
-    async def exception(
-        self, exception: Exception, request: Request | TransportAdapter
-    ) -> Response:
-        return response.json({"error": "feed_failed"}, status_code=500)
-
-
-class FeedController:
-    http_protocol_policy: ClassVar[type[FeedPolicy]] = FeedPolicy
-
-    async def __call__(self) -> Response:
-        return response.json({"revision": 1})
-```
-
-Registra el controlador en `routes/api.py`:
-
-```python
-from app.http.controllers.feed_controller import FeedController
-from orionis.support.facades import Route
-
-Route.get("/feed", FeedController)
-```
-
-Con el servidor de desarrollo en ejecución y el prefijo de API vacío por defecto, envía `GET /feed` con `X-Feed-Version: 1`. Recibirás HTTP 200 y `{"revision":1}`. Omite la cabecera para recibir HTTP 400 y `{"error":"version_required"}`. Ambas respuestas incluyen `X-Feed-Version: 1`.
-
-- `before(adapter)` se ejecuta de forma síncrona antes de la admisión y del middleware. Devuelve `None` para continuar o una respuesta para terminar en ese punto. El adaptador proporciona los metadatos de conexión en esta fase.
-- `async response(response)` adapta las respuestas salientes, incluidos los rechazos anticipados. Conserva las cabeceras y el código de estado al agregar metadatos del protocolo.
-- `async exception(exception, request)` proporciona la respuesta del protocolo para los fallos de ejecución una vez que Orionis los ha registrado. En este ejemplo esos fallos devuelven un error 500 con un cuerpo fijo. Un protocolo que distinga fallos de autorización, validación u otros debe asignarles sus respectivos códigos de estado. El método opcional `isExpectedFailure(exception)` devuelve `False` por defecto y permite clasificar los rechazos esperados del protocolo al reportarlos. [Manejo de excepciones HTTP](/es/http/exceptions)
-
-Una política puede declarar el atributo de clase `monitor_disconnects = True` para activar la cancelación de su ruta estática al desconectarse el cliente. El valor predeterminado es `False`. La aplicación lee las rutas de las políticas compiladas al arrancar. [Desconexiones HTTP](/es/http/middleware)
-
-El `TransportAdapter` que recibe `before` expone métodos síncronos en ASGI y RSGI. Consulta la dirección remota con `client()`, el esquema de la URL con `scheme()`, y el método y la ruta con `method()` y `path()`. Los cuatro pueden devolver `None`. Usa `headers()` para leer las cabeceras y `wantsJson()` para consultar la preferencia JSON de Accept. `setClient(ip)`, `setScheme(value)` y `setState(key, value)` guardan valores en el adaptador. `getScope()` devuelve un diccionario con esos cambios y conserva intacto el scope original del servidor.
+Un parámetro de acción anotado con un esquema se resuelve a partir de `await request.data()` y se valida antes de ejecutar la acción. Los parámetros de ruta siguen suministrándose separadamente como argumentos nombrados. Conserva los imports del esquema disponibles en ejecución y utiliza su clase de declaración como anotación. Consulta [Peticiones y validación](/es/http/validation) para ejemplos completos, coerción explícita y errores web/API.
 
 ## Organización y consideraciones
 
-Agrupa los controladores en `app/http/controllers` por responsabilidad o dominio cuando el proyecto crezca; por ejemplo, `admin/user` permite generar una clase dentro de `admin`. Utiliza nombres consistentes, Resource para acciones de un recurso e Invokable para operaciones concretas. Son recomendaciones de organización, no restricciones del router.
+Agrupa los controladores por dominio dentro de la ruta configurada. Utiliza acciones asíncronas para I/O y espera sus APIs con `await`. Las acciones síncronas se ejecutan en el event loop de la petición, por lo que las operaciones bloqueantes requieren un worker o servicio apropiado.
 
-Mantén la coordinación HTTP en el controlador y delega la lógica de negocio a servicios. La clase base no realiza operaciones de base de datos ni implementa automáticamente las acciones generadas.
-
-Los [middleware](/es/http/middleware) se ejecutan antes de la invocación y pueden impedir que ésta ocurra. Si una acción falla, las capas HTTP y el kernel delegan su tratamiento al sistema de [Excepciones](/es/http/exceptions). Para formatos, encabezados, cookies o descargas consulta [Respuestas](/es/http/responses).
+El constructor y la acción se ejecutan dentro del scope de la petición actual. Guarda el estado que deba sobrevivir a ese scope en un servicio persistente y conserva los uploads antes de programar trabajo posterior. Los middleware de aplicación y ruta pueden responder antes de ejecutar la acción. Consulta [Middleware](/es/http/middleware), [Excepciones](/es/http/exceptions) y [Respuestas](/es/http/responses) para el procesamiento que los rodea.

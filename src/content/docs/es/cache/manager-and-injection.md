@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-La fachada `Cache` y el contrato `ICacheManager` acceden al mismo singleton de la aplicación. El manager selecciona repositorios; cada repositorio aplica el prefijo y ejecuta las operaciones en su backend.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/cache#cache-demo). Ejecuta los comandos siguientes desde su raíz con Orionis **1.16.0**. Los ejemplos no requieren Redis ni Memcached; la configuración de esos servicios se presenta aparte y requiere una instancia aprovisionada por ti.
 
 <a id="facade"></a>
 
@@ -17,12 +17,19 @@ Importa siempre `from orionis.support.facades import Cache`. Los métodos asínc
 from orionis.http import JSONResponse
 from orionis.support.facades import Cache
 
-
 class CachedBannerController:
+    """Define CachedBannerController for the cache integration example."""
+
     async def __call__(self) -> JSONResponse:
-        banner = await Cache.remember(
-            "home:banner:v1", 300, lambda: {"message": "Welcome"},
-        )
+        """Generate the demonstrated cache response.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the cached home-banner message.
+
+        """
+        banner = await Cache.remember('home:banner:v1', 300, lambda: {'message': 'Welcome'})
         return JSONResponse(banner)
 ```
 
@@ -32,13 +39,22 @@ class CachedBannerController:
 from orionis.http import JSONResponse
 from orionis.support.facades import Cache
 
-
 class StoreExampleController:
+    """Define StoreExampleController for the cache integration example."""
+
     async def __call__(self) -> JSONResponse:
+        """Generate the demonstrated cache response.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the readiness value read from memory.
+
+        """
         cache = await Cache.resolve()
-        repository = cache.store("memory")
-        await repository.set("example:status", {"ready": True}, ttl=60)
-        return JSONResponse(await repository.get("example:status"))
+        repository = cache.store('memory')
+        await repository.set('example:status', {'ready': True}, ttl=60)
+        return JSONResponse(await repository.get('example:status'))
 ```
 
 El provider nativo es diferido. Hasta resolverlo, una llamada síncrona a través de la fachada produce un dispatcher, no un repositorio con el que puedas encadenar `.get()`. Después de `await Cache.resolve()` puedes usar también `Cache.store(...)` o `Cache.lock(...)`. El dispatcher también soporta `async with Cache.lock(...)` con resolución diferida al entrar al contexto. No necesitas llamar a `resolve()` antes de cada operación ni registrar el provider manualmente.
@@ -53,21 +69,59 @@ Utiliza `ICacheManager`, exportado por `orionis.cache.contracts`, cuando varias 
 from orionis.cache.contracts import ICacheManager
 from orionis.http import JSONResponse
 
-
 class CatalogCacheController:
+    """Define CatalogCacheController for the cache integration example."""
+
     def __init__(self, cache: ICacheManager) -> None:
+        """Retain the cache manager supplied by the container.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Retain the injected manager for subsequent cache operations.
+
+        """
         self.cache = cache
 
     async def show(self, product_id: int) -> JSONResponse:
-        key = f"catalog:product:{product_id}:v1"
-        value = await self.cache.remember(
-            key, 120, lambda: {"id": product_id, "label": "Example"},
-        )
+        """Read the synthetic catalog item through its cache key.
+
+        Parameters
+        ----------
+        product_id : int
+            Catalog item identifier included in the cache key.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing the synthetic catalog item for the requested ID.
+
+        """
+        key = f'catalog:product:{product_id}:v1'
+        value = await self.cache.remember(key, 120, lambda: {'id': product_id, 'label': 'Example'})
         return JSONResponse(value)
 
     async def invalidate(self, product_id: int) -> JSONResponse:
-        deleted = await self.cache.delete(f"catalog:product:{product_id}:v1")
-        return JSONResponse({"deleted": deleted})
+        """Remove the synthetic catalog item's cache entry.
+
+        Parameters
+        ----------
+        product_id : int
+            Catalog item identifier included in the cache key.
+
+        Returns
+        -------
+        JSONResponse
+            Response indicating whether the catalog cache entry was removed.
+
+        """
+        deleted = await self.cache.delete(f'catalog:product:{product_id}:v1')
+        return JSONResponse({'deleted': deleted})
 ```
 
 Registra las acciones en tu archivo de rutas API:
@@ -75,9 +129,8 @@ Registra las acciones en tu archivo de rutas API:
 ```python
 from app.http.controllers.catalog_cache_controller import CatalogCacheController
 from orionis.support.facades import Route
-
-Route.get("/catalog-cache/{product_id:int}", [CatalogCacheController, "show"])
-Route.delete("/catalog-cache/{product_id:int}", [CatalogCacheController, "invalidate"])
+Route.get('/catalog-cache/{product_id:int}', [CatalogCacheController, 'show'])
+Route.delete('/catalog-cache/{product_id:int}', [CatalogCacheController, 'invalidate'])
 ```
 
 El contenedor construye el controlador, resuelve el contrato y aporta `product_id` desde la ruta. El resolver del ejemplo devuelve datos de demostración; en una aplicación puede ser una función asíncrona que consulte tu servicio de catálogo. No recibe argumentos: captura los que necesites en su cierre.
@@ -90,11 +143,25 @@ Si solo una acción necesita caché, recíbela en el método:
 from orionis.cache.contracts import ICacheManager
 from orionis.http import JSONResponse
 
-
 class VisitCounterController:
+    """Define VisitCounterController for the cache integration example."""
+
     async def __call__(self, cache: ICacheManager) -> JSONResponse:
-        visits = await cache.store("memory").increment("demo:visits")
-        return JSONResponse({"visits_in_this_store": visits})
+        """Generate the demonstrated cache response.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the application container.
+
+        Returns
+        -------
+        JSONResponse
+            Response containing this memory backend's updated visit count.
+
+        """
+        visits = await cache.store('memory').increment('demo:visits')
+        return JSONResponse({'visits_in_this_store': visits})
 ```
 
 Registra la clase como controlador invokable según la guía de [controladores](/es/http/controllers). El contador del ejemplo es local al backend en memoria de esta aplicación; otros procesos tienen el suyo. `cache` es una dependencia del servidor, no un parámetro del payload. La llamada Python directa a un método no activa inyección: debes proporcionar el argumento o dejar que lo invoque el contenedor.
@@ -106,15 +173,35 @@ El contrato funciona también en constructores de servicios que construya el con
 ```python
 from orionis.cache.contracts import ICacheManager
 
-
 class CachedSettings:
+    """Define CachedSettings for the cache integration example."""
+
     def __init__(self, cache: ICacheManager) -> None:
+        """Retain the cache manager supplied by the container.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Retain the injected manager for subsequent cache operations.
+
+        """
         self.cache = cache
 
-    async def read(self) -> dict:
-        return await self.cache.remember(
-            "settings:public:v1", 60, lambda: {"signup_enabled": True},
-        )
+    async def read(self) -> dict[str, object]:
+        """Retrieve the cached public settings.
+
+        Returns
+        -------
+        dict[str, object]
+            Cached public settings, rebuilt from the synthetic source on a miss.
+
+        """
+        return await self.cache.remember('settings:public:v1', 60, lambda: {'signup_enabled': True})
 ```
 
 En un provider con acceso a `self.app`, resuelve explícitamente `cache = await self.app.make(ICacheManager)`. Los hooks `register()` y `boot()` no reciben automáticamente dependencias de método. Consulta [providers y fachadas](/es/application/container/providers). Usa `ICacheManager` como dependencia general: `ICacheRepository` y `IFileBasedCache` definen contratos, pero el provider nativo no registra instancias para ellos.
@@ -140,15 +227,37 @@ Devuelve el repositorio del nombre indicado; `None` y `""` eligen el predetermin
 ```python
 from orionis.cache.contracts import ICacheManager
 
-
 class CacheStores:
+    """Define CacheStores for the cache integration example."""
+
     def __init__(self, cache: ICacheManager) -> None:
+        """Retain the cache manager supplied by the container.
+
+        Parameters
+        ----------
+        cache : ICacheManager
+            Native cache manager supplied by the application container.
+
+        Returns
+        -------
+        None
+            Retain the injected manager for subsequent cache operations.
+
+        """
         self.cache = cache
 
     async def example(self) -> bool:
-        repository = self.cache.store("memory")
-        assert repository is self.cache.store("memory")
-        return await repository.set("demo:ready", True, ttl=30)
+        """Verify reuse of the named repository.
+
+        Returns
+        -------
+        bool
+            Whether storing the readiness value succeeded.
+
+        """
+        repository = self.cache.store('memory')
+        assert repository is self.cache.store('memory')
+        return await repository.set('demo:ready', True, ttl=30)
 ```
 
 El driver se elige por ese nombre fijo; el campo `driver` de una entidad no crea un almacén con un nombre arbitrario. `file` resuelve las rutas relativas contra `app.basePath` y crea el directorio al construir el backend. `database` resuelve una conexión del ORM; sus tablas se preparan al operar. Redis y Memcached no verifican conectividad al seleccionar el repositorio.
@@ -184,3 +293,75 @@ Usa `await cache.store().replace(...)` para un reemplazo condicional. Para bloqu
 ## Mantener coherencia con los datos permanentes
 
 Utiliza claves que incluyan el recurso, su identificador y, cuando sea necesario, la identidad o el ámbito autorizado. Después de confirmar una modificación permanente, elimina o reemplaza su entrada. El manager no escucha cambios del ORM ni invalida claves automáticamente; `remember()` tampoco coordina cálculos simultáneos. Define esa política en el servicio que conoce la operación y consulta las garantías de [locks](/es/cache/locks) antes de apoyarte en ellos.
+
+El gestor no tiene `setDefault()`, `extend()`, `close()` ni recarga de configuración públicos. Declara otro default antes del arranque; utiliza `CacheRepository(backend, prefix=...)` para integrar un backend propio o registra una implementación de `ICacheManager` mediante un provider. Un wrapper no crea un ámbito separado para `clear()`. Cierra los backends que construyas si su API lo permite; no cierres clientes de la aplicación por petición.
+
+<a id="ejecutar-identidad-y-selección-de-almacenes"></a>
+
+## Comprobación opcional: Ejecutar identidad y selección de almacenes
+
+Guarda este módulo completo como `app/console/commands/cache_manager_demo_command.py` y ejecuta `uv run orionis cache:manager-demo`. Comprueba el singleton real, repositorios reutilizados, nombres canónicos y acceso por fachada. Elimina únicamente su entrada con UUID, nunca llama a `clear()` sobre almacenes de la aplicación e imprime dos líneas de éxito.
+
+```python
+# ruff: noqa: S101
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Verify the application cache service without clearing shared stores."""
+
+from uuid import uuid4
+
+from orionis.cache.contracts import ICacheManager
+from orionis.cache.exceptions import CacheStoreException
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.support.facades import Cache
+
+
+class CacheManagerDemoCommand(BaseCommand):
+    """Compare native injection, facade identity and cached repositories."""
+
+    signature: str = "cache:manager-demo"
+    description: str = "Check cache manager identity and named stores."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication, cache: ICacheManager) -> int:
+        """Check repository reuse and clean up only this command's entry.
+
+        Parameters
+        ----------
+        app : IApplication
+            Booted application containing the effective cache configuration.
+        cache : ICacheManager
+            Native singleton supplied by the container.
+
+        Returns
+        -------
+        int
+            Zero after identity, selection and payload checks pass.
+
+        """
+        assert await Cache.resolve() is cache
+        await Cache.pin()
+        repository = cache.store("memory")
+        assert repository is cache.store("memory")
+        assert Cache.store("memory") is repository
+        assert cache.store() is cache.store(app.config("cache.default"))
+        key = f"docs-manager:{uuid4().hex}"
+        try:
+            await repository.set(key, {"ready": True}, ttl=30)
+            assert await repository.get(key) == {"ready": True}
+            try:
+                cache.store("secondary")
+            except CacheStoreException:
+                pass
+            else:
+                message = "An unknown store must not silently fall back"
+                raise AssertionError(message)
+        finally:
+            await repository.delete(key)
+        self.writeLine("facade_and_injection=True; repository_reused=True")
+        self.writeLine("unknown_store_rejected=True; owned_entry_removed=True")
+        return 0
+```
+
+
+La fachada `Cache` y el contrato `ICacheManager` acceden al mismo singleton de la aplicación. El manager selecciona repositorios; cada repositorio aplica el prefijo y ejecuta las operaciones en su backend.

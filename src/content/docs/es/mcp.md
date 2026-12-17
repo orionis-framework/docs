@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**MCP (Model Context Protocol)** permite que un cliente descubra capacidades de una aplicación y las utilice mediante mensajes JSON-RPC. Orionis implementa el servidor: expone tus servicios de negocio como herramientas, recursos y prompts, valida sus contratos y ejecuta sus componentes mediante el contenedor de dependencias.
+**MCP (Model Context Protocol)** permite que un cliente descubra capacidades de una aplicación y las utilice mediante mensajes JSON-RPC. Orionis **1.16.0** implementa el servidor: expone tus servicios de negocio como herramientas, recursos y prompts, valida sus contratos y ejecuta sus componentes mediante el contenedor de dependencias.
 
 Declaras las clases, las reúnes en un `Server` y registras sus transportes. Orionis se encarga del protocolo; no necesitas escribir un parser JSON-RPC, un controlador HTTP para cada herramienta ni un bucle STDIO.
 
@@ -37,11 +37,11 @@ La revisión del **protocolo** es distinta de `Server.version`, que identifica t
 1. [Crea un servidor y registra sus rutas](/es/mcp/servers-and-routes): incluye un saludo completo y varios servidores independientes.
 2. Crea [herramientas](/es/mcp/tools), [recursos](/es/mcp/resources) y [prompts](/es/mcp/prompts) con sus generadores CLI y contratos.
 3. Elige las [respuestas y bloques de contenido](/es/mcp/responses-and-content) apropiados.
-4. [Consulta el servidor por HTTP y configura Hermes u otro cliente](/es/mcp/http-and-clients), o utiliza [STDIO y su configuración](/es/mcp/stdio-and-configuration) para un proceso local.
+4. [Consulta el servidor por HTTP y comprueba los requisitos del cliente](/es/mcp/http-and-clients), o utiliza [STDIO y su configuración](/es/mcp/stdio-and-configuration) para un proceso local.
 5. Incorpora [progreso, continuación, suscripciones y extensiones](/es/mcp/advanced-workflows) cuando lo necesites.
 6. [Prueba las capacidades dentro del proceso](/es/mcp/testing) antes de integrarlas en un agente.
 
-Los ejemplos se añaden a una aplicación Orionis ya [instalada](/es/getting-started/installation). MCP utiliza los schemas nativos y el contenedor de la aplicación; sus handlers no necesitan otro contenedor ni otro event loop.
+Los ejemplos se añaden a una aplicación Orionis ya [instalada](/es/getting-started/installation). Slim MCP incluye el contexto AI y un servidor de ejemplo. En otras variantes, registra tus rutas AI como indica la guía de servidores. Ejecuta los comandos desde la raíz del proyecto mediante `uv run orionis ...`. MCP utiliza los schemas nativos y el contenedor de la aplicación; sus handlers no necesitan otro contenedor ni otro event loop.
 
 ## Flujo de ejecución
 
@@ -49,6 +49,8 @@ En el arranque se cargan los registros de `routes/ai.py` y se compilan las decla
 
 ```mermaid
 flowchart TD
+    accTitle: Ejecución de componentes MCP en Orionis
+    accDescr: HTTP y STDIO comparten la compilación, el dispatcher, la inyección y la validación de resultados.
     A["Clases Server, Tool, Resource y Prompt"] --> B["Registro Mcp.web o Mcp.local"]
     B --> C["Compilación de contratos al arrancar"]
     C --> D{"Transporte"}
@@ -65,8 +67,16 @@ flowchart TD
 
 El diagrama muestra la ejecución de una primitiva; las operaciones de descubrimiento y listado consultan el catálogo compilado. Los servicios se pueden inyectar en constructores y métodos de `Tool`, `Resource` y `Prompt`, separados del payload del cliente. Consulta los [ejemplos de inyección](/es/mcp/tools#servicios-en-el-constructor-y-en-el-método) y el [contenedor](/es/application/container/bindings-and-invocation).
 
+## Autenticar al solicitante y autorizar operaciones
+
+Para un endpoint MCP privado, selecciona el guard PAT o JWT actual de la aplicación y exige su middleware de autenticación. Después comprueba permisos efectivos en el hook booleano `authorize()` de cada primitiva. Un rol o un token válido no conceden todas las operaciones, y `server/discover` no evalúa el hook de acceso de cada herramienta.
+
+Sigue [el recorrido completo de autenticación](/es/mcp/http-and-clients#mcp-authentication): servicio de aplicación, herramienta/recurso/prompt protegidos, variantes de ruta, matriz de permisos/roles/scopes, clientes Bearer y errores esperados. Las [pruebas nativas de invitado](/es/mcp/testing#mcp-private-server-tests) cubren el rechazo de los hooks; las credenciales HTTP necesitan una prueba del endpoint. STDIO requiere su propia política de proceso confiable.
+
 ## Acceso y aislamiento
 
-Cada petición tiene un contexto independiente. Una ruta MCP API no exige por sí sola credenciales: añade middleware de autenticación si debe ser privada y usa los hooks de autorización para controlar las operaciones. Una anotación como `readOnlyHint` describe la herramienta; no concede ni restringe permisos.
+Cada petición tiene un contexto independiente. Los datos de `params._meta`, incluidas las capacidades del cliente, son declaraciones del cliente y no acreditan su identidad. Una ruta MCP API no exige por sí sola credenciales: añade middleware de autenticación si debe ser privada y usa los hooks de autorización para controlar las operaciones. Una anotación como `readOnlyHint` describe la herramienta; no concede ni restringe permisos.
 
 Los endpoints HTTP MCP utilizan la política de errores del protocolo: devuelven fallos JSON-RPC en lugar de páginas HTML de excepción. Ambos transportes comparten contratos y ejecución, pero solo HTTP dispone de una petición HTTP nativa. Las guías de componentes explican qué contexto está disponible.
+
+El servidor utiliza límites configurables para payloads, concurrencia y suscripciones. El bus de notificaciones predeterminado pertenece al proceso actual y entrega eventos en vivo. La revisión stateless del protocolo no implica que la aplicación persista notificaciones ni comparta automáticamente su estado entre workers. Consulta [flujos avanzados](/es/mcp/advanced-workflows) y [configuración](/es/mcp/stdio-and-configuration) antes de desplegar varios procesos.

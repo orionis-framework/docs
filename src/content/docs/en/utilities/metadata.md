@@ -1,26 +1,68 @@
 ---
 title: "Metadata"
-description: "Read the identity, installed version, links and Python requirement published by Orionis."
+description: "Distinguish imported code, installed distribution and the Python floor within the application."
 editUrl: true
 lastUpdated: false
 ---
 
-`orionis.metadata` publishes information about the **installed framework**. Use it for diagnostics, information screens and commands. It provides module constants: there is no `Metadata` class, facade or service to initialize.
+Work from your **existing Orionis application** root, using its current environment and bootstrap. Add the named files only when those names are unused. Use these modules from a controller or service in the running application. The HTTP or CLI dispatcher owns the lifecycle; diagnostic commands and native tests below are optional verification.
+
+Metadata provides constants, not a `Metadata` class or service to initialize. Importing them makes no PyPI requests. `VERSION` identifies the **code Python imported**; `importlib.metadata.version(NAME)` reads the **installed distribution**. A checkout on the import path can produce different versions; neither lookup queries the latest published release.
 
 ## Import and direct use
 
-```python
-from orionis.metadata import NAME, PYTHON_REQUIRES, VERSION
+Add this complete service. Diagnostics retain `None` when distribution metadata is absent instead of inventing a version:
 
-required_python = ".".join(map(str, PYTHON_REQUIRES))
-print(f"{NAME} {VERSION}; Python {required_python}+")
+```python title="app/services/utilities_metadata.py"
+"""Describe imported framework code and installed distribution metadata."""
+
+import sys
+from importlib.metadata import PackageNotFoundError, version
+import orionis
+from orionis.metadata import (
+    API, AUTHOR, AUTHOR_EMAIL, DESCRIPTION, DOCS, FRAMEWORK,
+    NAME, PYTHON_REQUIRES, SKELETON, VERSION,
+)
+
+
+class FrameworkInfo:
+    """Expose framework diagnostics through an injectable application service."""
+
+    def describe(self) -> dict[str, object]:
+        """
+        Describe the imported code and its distribution without network access.
+
+        Returns
+        -------
+        dict[str, object]
+            Runtime identity, optional distribution version and Python floor.
+        """
+        try:
+            installed = version(NAME)
+        except PackageNotFoundError:
+            installed = None
+        return {
+            "name": NAME,
+            "runtime_version": VERSION,
+            "distribution_version": installed,
+            "versions_match": installed == VERSION if installed else None,
+            "imported_from": orionis.__file__,
+            "description": DESCRIPTION,
+            "author": {"name": AUTHOR, "email": AUTHOR_EMAIL},
+            "python_minimum": ".".join(map(str, PYTHON_REQUIRES)),
+            "python_supported": sys.version_info[:2] >= PYTHON_REQUIRES,
+            "links": {
+                "package_metadata": API,
+                "documentation": DOCS,
+                "source": FRAMEWORK,
+                "skeleton": SKELETON,
+            },
+        }
 ```
 
-You can also import the same names from `orionis.metadata.framework`. Importing them does not require booting an application, reading its configuration or making a network request. `VERSION` identifies the installed package version, not your application's version or the latest published release.
+`imported_from` helps locate a mismatched installation. This is administrative output that can reveal local paths; do not expose the entire diagnostic as a public response. Your application's version and name remain in its own configuration.
 
 ## Available constants
-
-All strings are `str`; `PYTHON_REQUIRES` is a tuple of integers. They take no parameters and define no methods of their own. Values come from the installed package's source.
 
 <a id="metadata-constant-name"></a>
 <a id="metadata-constant-version"></a>
@@ -36,7 +78,7 @@ All strings are `str`; `PYTHON_REQUIRES` is a tuple of integers. They take no pa
 | Constant | Type | Purpose |
 | --- | --- | --- |
 | `NAME` | `str` | Distribution name: `orionis`. |
-| `VERSION` | `str` | Installed framework version; read it dynamically. |
+| `VERSION` | `str` | Version of imported framework code; read it dynamically. |
 | `DESCRIPTION` | `str` | Framework description. |
 | `AUTHOR` | `str` | Author or maintainer name published by the package. |
 | `AUTHOR_EMAIL` | `str` | Contact email published by the package. |
@@ -46,71 +88,115 @@ All strings are `str`; `PYTHON_REQUIRES` is a tuple of integers. They take no pa
 | `FRAMEWORK` | `str` | Framework repository URL. |
 | `SKELETON` | `str` | Application skeleton repository URL. |
 
-This example reads every value without hardcoding a framework version:
-
-```python
-from orionis.metadata import (
-    API, AUTHOR, AUTHOR_EMAIL, DESCRIPTION, DOCS,
-    FRAMEWORK, NAME, PYTHON_REQUIRES, SKELETON, VERSION,
-)
-
-framework_info = {
-    "name": NAME,
-    "version": VERSION,
-    "description": DESCRIPTION,
-    "author": {"name": AUTHOR, "email": AUTHOR_EMAIL},
-    "python_minimum": ".".join(map(str, PYTHON_REQUIRES)),
-    "links": {
-        "package_metadata": API,
-        "documentation": DOCS,
-        "source": FRAMEWORK,
-        "skeleton": SKELETON,
-    },
-}
-assert framework_info["name"] == "orionis"
-assert isinstance(framework_info["version"], str)
-```
-
-URLs are data. Reading `API` does not download metadata, check for updates or validate availability. `API` is not your application URL or the framework's API reference URL.
+The same ten constants are available from `orionis.metadata.framework`. `API` is a PyPI metadata endpoint, not an application URL or the API reference. URLs are data; the caller decides whether to request them. Do not modify these constants to configure your application.
 
 ## Diagnose Python compatibility
 
-Compare the same number of version components:
-
-```python
-import sys
-from orionis.metadata import PYTHON_REQUIRES
-
-running = sys.version_info[:len(PYTHON_REQUIRES)]
-if running < PYTHON_REQUIRES:
-    required = ".".join(map(str, PYTHON_REQUIRES))
-    raise RuntimeError(f"Orionis requires Python {required}+")
-```
-
-This check can help in a diagnostic or standalone launcher. The module does not check compatibility itself when its constants are imported. `VERSION` does not parse versions or report whether a particular feature is available either.
+The service compares `sys.version_info[:2]` with `PYTHON_REQUIRES`, a `(major, minor)` tuple currently equal to `(3, 14)`. `python_supported` diagnoses the current interpreter, not every installed dependency. Installation tools use the distribution's `Requires-Python`; application bootstrap also checks the floor. Do not compare versions lexicographically or infer feature compatibility from this floor.
 
 ## Components and dependency injection
 
-Controllers, commands, jobs and services can read these constants directly. They are not dependencies the container resolves by name: annotating a parameter as `str` does not inject `VERSION`.
+Read constants directly: annotating a parameter as `str` does not request `VERSION` from the container. The example `FrameworkInfo` is a concrete service that needs no extra binding. Keep its import available at runtime for DI reflection.
 
-For a dependency you can replace in tests, wrap the read in an application service. The following `FrameworkInfo` class is application example code, not a native Orionis class:
+```python title="app/console/commands/utilities_metadata_command.py"
+"""Print framework metadata inside the existing application."""
 
-```python
-from orionis.http import JSONResponse
-from orionis.metadata import NAME, VERSION
+import json
+from orionis.console.base import BaseCommand
+from app.services.utilities_metadata import FrameworkInfo
 
-class FrameworkInfo:
-    def describe(self) -> dict[str, str]:
-        return {"name": NAME, "version": VERSION}
 
-class InformationController:
-    def __init__(self, info: FrameworkInfo) -> None:
-        self.info = info
+class UtilitiesMetadataCommand(BaseCommand):
+    """Run administrative framework diagnostics through the native CLI."""
 
-    async def __call__(self) -> JSONResponse:
-        return JSONResponse(self.info.describe())
+    signature: str = "docs:utilities-metadata"
+    description: str = "Inspect imported and installed framework versions."
+    timestamps: bool = False
+
+    async def handle(self, info: FrameworkInfo) -> int:
+        """
+        Print metadata resolved by the injected diagnostic service.
+
+        Parameters
+        ----------
+        info : FrameworkInfo
+            Concrete service constructed by the application container.
+
+        Returns
+        -------
+        int
+            Zero after printing administrative metadata.
+        """
+        self.writeLine(json.dumps(info.describe()))
+        return 0
 ```
 
-The container can construct `FrameworkInfo` without arguments and pass it to the controller. When placing the classes in separate files, import the service into the controller from its module. See [resolution and invocation](/en/application/container/bindings-and-invocation) for replacing it with another implementation.
+```shell
+uv run orionis docs:utilities-metadata
+```
 
-Uppercase names express the intent to treat these values as constants; Python does not prevent reassigning module attributes. Keep your application's version in its own configuration and avoid changing framework metadata.
+The result distinguishes `runtime_version`, `distribution_version` and `versions_match`, alongside origin and the ten constants. In a consistent installation of this release, both versions are `1.16.0`; in a checkout without distribution metadata, the second value and comparison are `null`.
+
+### Verify diagnostics
+
+```python title="tests/utilities_docs/test_utilities_metadata.py"
+# ruff: noqa: PT009
+# Keep the framework's native TestCase assertions.
+"""Verify the metadata utility workflow through the existing application."""
+
+from orionis.test import TestCase
+from importlib.metadata import PackageNotFoundError
+from unittest.mock import patch
+from orionis.metadata import NAME, VERSION
+from app.services.utilities_metadata import FrameworkInfo
+
+
+class TestUtilitiesMetadata(TestCase):
+    """Verify the documented metadata integration."""
+
+    def testMetadata(self, info: FrameworkInfo) -> None:
+        """
+        Read runtime metadata through an injected application service.
+
+        Parameters
+        ----------
+        info : FrameworkInfo
+            Service constructed by the current application container.
+
+        Returns
+        -------
+        None
+            Complete version and interpreter assertions.
+        """
+        result = info.describe()
+        self.assertEqual(result["name"], NAME)
+        self.assertEqual(result["runtime_version"], VERSION)
+        self.assertTrue(result["python_supported"])
+
+    def testMissingDistribution(self, info: FrameworkInfo) -> None:
+        """
+        Retain runtime identity when distribution metadata is unavailable.
+
+        Parameters
+        ----------
+        info : FrameworkInfo
+            Service supplied by the current application.
+
+        Returns
+        -------
+        None
+            Complete the missing-distribution assertions.
+        """
+        with patch("app.services.utilities_metadata.version",
+                   side_effect=PackageNotFoundError(NAME)):
+            result = info.describe()
+        self.assertIsNone(result["distribution_version"])
+        self.assertIsNone(result["versions_match"])
+        self.assertEqual(result["runtime_version"], VERSION)
+```
+
+```shell
+uv run orionis tests --start-dir tests/utilities_docs/test_utilities_metadata.py --no-panel --verbosity 1
+```
+
+Cases extend `orionis.test.TestCase`; run the command from the same root. Selected methods receive injection; setup and cleanup hooks do not. If your application registers a command of its own named `tests`, use `uv run orionis test` with the same arguments.

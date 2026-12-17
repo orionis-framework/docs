@@ -5,6 +5,12 @@ editUrl: true
 lastUpdated: false
 ---
 
+Use this helper within the services and handlers of your **existing Orionis application**. Keep the current environment, configuration and runtime. The reference operations below act on values your application already owns; the commands and tests at the end are optional diagnostics.
+
+Inside a reporting service, construct `Collection(products)` from rows already loaded and validated by the application, then filter, group or paginate those values. For a complete service and its existing HTTP action, follow [InventoryReport](/en/utilities/workflows/collections-and-strings#quick-start) and the [inventory controller](/en/utilities#utilities-controller). Those modules show where the data enters, how the container resolves the service and how the action returns its result; no diagnostic command is required.
+
+Transform already loaded data with `Collection`, an in-memory collection whose filters do not execute SQL.
+
 `Collection` wraps data already loaded in memory. Import it from `orionis.support.types`; `orionis.support.types.collection.Collection` is the same class. Filtering a collection does not execute SQL.
 
 Use `Collection[T]` to annotate a collection of items of type `T`. For example, `Collection([2, 3]).map(str)` returns a `Collection[str]`. Indexing a list-backed collection returns one item, while slicing returns a collection. In the signatures below, `U` is a transformed item type and `Self` is the concrete collection type.
@@ -18,6 +24,10 @@ Use `Collection[T]` to annotate a collection of items of type `T`. For example, 
 The initializer `Collection(items=None)` keeps supplied lists or dictionaries by reference, including empty ones. Only `None` creates a fresh empty list. Dictionary-backed results from `pluck(value, key)` and `groupBy(key)` remain dictionaries, including `{}`. Read them with `all()` or key access; iteration yields keys. List-only operations are not general dictionary operations.
 
 ```python
+# ruff: noqa: FBT003, PLR2004, S101
+# Exercise the documented positional boolean arguments explicitly.
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 assert Collection().all() == []
@@ -32,7 +42,8 @@ assert Collection({}).all() == {}
 empty = []
 assert Collection(empty).all() is empty
 selected = products.filter(lambda product: product["active"])
-assert selected is not products and selected[0] is source[0]
+assert selected is not products
+assert selected[0] is source[0]
 ```
 
 Use explicit construction when supplying application data: `Collection(payload)`. A constructor parameter annotated as `Collection` does not load request data, database rows, or another payload automatically. Pass the populated instance to your service explicitly, or configure its provider in your application's container.
@@ -42,41 +53,17 @@ Operations described as **new** allocate a collection but do not deep-copy neste
 | Result or effect | Methods |
 | --- | --- |
 | New collection | `take`, `chunk`, `collapse`, `diff`, `filter`, `flatten`, `forPage`, `map`, `mapInto`, `pluck`, `groupBy`, `where`, `whereIn`, `whereNotIn`, `zip`, slices; normally `unique` |
-| Same instance | `each`, `forget`, `merge`, `prepend`, `push`, `put`, `reject`, `reverse`, `sort`, `transform`, `setAppends`, `addRelation`; `random(count)` when `count > 0` |
+| Same instance | `each`, `forget`, `merge`, `prepend`, `push`, `put`, `reject`, `reverse`, `sort`, `transform`, `setAppends`, `addRelation`; `random(count)` with a nonempty source and `count` supplied, including zero |
 | Removes and returns an item | `pop`, `pull`, `shift` |
 | Exposes the backing data | `all` |
 
-`each`, `forget`, `merge`, `prepend`, `push`, `put`, `reverse`, `sort`, and bracket writes modify existing backing data. `reject`, `transform`, and positive-count `random` replace the instance's backing list, so an earlier `all()` reference no longer follows those replacements. `setAppends` changes serialization metadata; `addRelation` changes supported element objects.
+`each`, `forget`, `merge`, `prepend`, `push`, `put`, `reverse`, `sort`, and bracket writes modify existing backing data. `reject`, `transform`, and count-based `random` replace the instance's backing list, so an earlier `all()` reference no longer follows those replacements. `setAppends` changes serialization metadata; `addRelation` changes supported element objects.
 
 ## Explicit constructor injection
 
-When a service needs a fixed, populated dataset, bind that exact instance before resolving the service. This isolated container example deliberately shares the same mutable collection across its resolutions. The binding supplies the values; the parameter annotation does not load a request payload automatically.
+When a service needs a fixed, populated dataset, bind that exact instance before resolving the service. The optional command at the end uses an operation-local scope so its mutable data binding does not replace a process-wide registration. The binding supplies the values; the parameter annotation does not load a request payload automatically.
 
-```python
-import asyncio
-from orionis.container.container import Container
-from orionis.support.types import Collection
-
-class SalesContainer(Container):
-    pass
-
-class SalesReport:
-    def __init__(self, rows: Collection) -> None:
-        self.rows = rows
-
-    def total(self) -> int:
-        return self.rows.sum("price")
-
-async def main() -> None:
-    populated = Collection([{"price": 8}, {"price": 3}])
-    container = SalesContainer()
-    container.instance(Collection, populated)
-    report = await container.make(SalesReport)
-    assert report.rows is populated
-    assert report.total() == 11
-
-asyncio.run(main())
-```
+Use the current handler's injected application when explicit construction needs `app.build()`, or supply ordinary values directly to the service operation. An annotation does not hydrate external input. The optional command at the end illustrates an isolated container check, rather than a required production integration.
 
 ## Reading and testing items
 
@@ -84,7 +71,7 @@ asyncio.run(main())
 
 ### `all() -> list[T] | dict[Any, Any]`
 
-Returns the underlying list or dictionary by reference. Updating an entry through that reference also updates the collection.
+Returns the actual backing structure, not a copy. Its annotation allows both lists and dictionaries; dictionary-backed results retain their mapping.
 
 <a id="collection-method-count"></a>
 
@@ -99,6 +86,9 @@ Returns its length; this takes no value or predicate argument.
 Returns `not bool(collection)` through the length protocol.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection(["a", "b"])
@@ -121,6 +111,9 @@ Returns the first item, or the first for which `callback(item)` is truthy. Stops
 Returns the last item or last matching item, otherwise `None`. With a callback it traverses all items. A matching `None` is indistinguishable from no match.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([1, 2, 3, 4])
@@ -141,6 +134,9 @@ assert Collection().last() is None
 Reads through bracket access. Missing indices or dictionary keys (`IndexError`, `KeyError`) return the default; a callable default is invoked with no arguments only when missing. Negative list indices work. It does not interpret nested paths. Invalid list key types still raise `TypeError`; a slice works at runtime and returns a new collection.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([10, 20])
@@ -166,6 +162,9 @@ Three forms: `contains(item)` uses ordinary membership; `contains(predicate)` te
 Evaluates `callback(item)` until a falsy result. An empty collection returns `True`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 assert Collection([1, 2, 3]).contains(2)
@@ -175,7 +174,7 @@ assert rows.contains("name", "Ada")
 assert rows.contains(lambda row: row["note"] is None)
 assert not rows.contains("note", None)
 assert Collection([2, 4]).every(lambda item: item % 2 == 0)
-assert Collection().every(lambda item: False)
+assert Collection().every(lambda _item: False)
 ```
 
 ## Callbacks and transformations
@@ -213,6 +212,9 @@ assert Collection().every(lambda item: False)
 **Same instance.** Replaces each visited item with the callback's truthy result. A falsy result stops iteration **before replacing that item**; later items remain unchanged. A side-effect-only callback returning `None` therefore stops on the first item.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([1, 2, 3])
@@ -221,7 +223,7 @@ assert items.filter(lambda item: item > 1).all() == [2, 3]
 assert items.all() == [1, 2, 3]
 assert items.reject(lambda item: item == 2) is items
 assert items.all() == [1, 3]
-assert items.transform(lambda item: None) is items
+assert items.transform(lambda _item: None) is items
 assert items.all() == [None, None]
 items = Collection([1, 2, 3])
 assert items.each(lambda item: item * 10 if item < 2 else 0) is items
@@ -235,19 +237,63 @@ assert items.all() == [10, 2, 3]
 **New.** Calls `cls(item, **kwargs)` when no method is supplied, or the selected class/static method as `method(item, **kwargs)`. A non-type `cls` raises `TypeError`. A missing method yields one `None` per item. Per-item `TypeError`, `AttributeError`, or `ValueError` becomes `None`; other exceptions propagate.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
+
 class Label:
-    def __init__(self, value):
+    """Provide the Label record used by this reference."""
+
+    def __init__(self, value: object) -> None:
+        """Store the data supplied to the reference record.
+
+        Parameters
+        ----------
+        value : object
+            Value supplied for ``value``.
+
+        Returns
+        -------
+        None
+            Return the documented result.
+        """
         self.value = str(value)
 
     @staticmethod
-    def format(value, prefix=""):
+    def format(value: object, prefix: str = "") -> str:
+        """Format a value with its prefix.
+
+        Parameters
+        ----------
+        value : object
+            Value supplied for ``value``.
+        prefix : str
+            Value supplied for ``prefix``.
+
+        Returns
+        -------
+        str
+            Return the documented result.
+        """
         return prefix + str(value)
 
     @classmethod
-    def tagged(cls, value):
+    def tagged(cls, value: object) -> str:
+        """Prefix the value with the concrete class name.
+
+        Parameters
+        ----------
+        value : object
+            Value supplied for ``value``.
+
+        Returns
+        -------
+        str
+            Return the documented result.
+        """
         return cls.__name__ + ":" + str(value)
+
 
 assert Collection([1]).mapInto(Label)[0].value == "1"
 assert Collection([1]).mapInto(Label, ignored=True).all() == [None]
@@ -268,19 +314,27 @@ The field readers used by `pluck`, `contains(path, value)`, `where`, `whereIn`, 
 **New.** With a falsy/omitted `key`, returns a list of extracted values, omitting `None` but keeping other falsy values. With a truthy `key`, builds a dictionary indexed by that extracted field: `None` values/keys are retained, duplicate keys overwrite earlier values, and unhashable keys raise `TypeError`. The result may be dictionary-backed; an empty keyed result is `{}`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from types import SimpleNamespace
 from orionis.support.types import Collection
 
-rows = Collection([
-    {"id": 1, "name": "Ada"}, {"id": 2, "name": None},
-    {"id": 1, "name": "Grace"}, {"id": 3},
-])
+rows = Collection(
+    [
+        {"id": 1, "name": "Ada"},
+        {"id": 2, "name": None},
+        {"id": 1, "name": "Grace"},
+        {"id": 3},
+    ],
+)
 assert rows.pluck("name").all() == ["Ada", "Grace"]
 assert rows.pluck("name", "id").all() == {1: "Grace", 2: None, 3: None}
 assert Collection([{"profile": {"name": "Ada"}}]).pluck("profile.name").all() == ["Ada"]
 assert Collection([["Ada", 8], ("Grace", 9)]).pluck("0").all() == ["Ada", "Grace"]
 assert Collection([SimpleNamespace(name="Ada")]).pluck("name").all() == ["Ada"]
-assert Collection([{"users": [{"name": "Ada"}, {"name": "Grace"}]}]).pluck("users.*.name").all() == [["Ada", "Grace"]]
+assert Collection([{"users": [{"name": "Ada"}, {"name": "Grace"}]}]).pluck(
+    "users.*.name",
+).all() == [["Ada", "Grace"]]
 ```
 
 <a id="collection-method-where"></a>
@@ -290,6 +344,8 @@ assert Collection([{"users": [{"name": "Ada"}, {"name": "Grace"}]}]).pluck("user
 **New.** `where(key, value)` uses `==`; `where(key, operator, value)` accepts `<`, `<=`, `==`, `!=`, `>`, `>=`. No value raises `ValueError`. Extra arguments beyond operator/value are ignored. Comparisons first use native Python operations; a `TypeError` retries with both operands converted to strings, which can produce lexicographic ordering. Unsupported operators and comparison `TypeError`/`ValueError` cause that item to be skipped, usually producing an empty collection rather than raising. Missing fields compare as `None`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 rows = Collection([{"v": 1}, {"v": 2}, {"v": 3}])
@@ -316,6 +372,8 @@ assert Collection([{}]).where("missing", None).count() == 1
 **New.** Excludes the same matches. Both methods accept a list or collection as their documented input; they do not provide strict-type matching. Other runtime inputs are not type-validated and must be iterable/reusable for the implementation's multiple passes.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 rows = Collection([{"id": 1}, {"id": "2"}, {"id": 3}])
@@ -347,6 +405,8 @@ assert nested.whereNotIn("v", [[2]]).all() == [{"v": [1]}]
 **New.** Returns an in-memory page of `number` items, normalizing `page < 1` to 1. `number <= 0` raises `ValueError`; usable slice indices must be integers. An out-of-range page is empty. It has no database total, query, or paginator metadata.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([1, 2, 3, 4, 5])
@@ -374,9 +434,17 @@ assert items.forPage(9, 2).all() == []
 **New.** Recursively traverses lists and dictionary **values**. Tuples, strings, nested `Collection` instances, and other objects remain leaf values. There is no depth argument; cyclic lists/dictionaries eventually raise `RecursionError`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
-assert Collection([[1, 2], Collection([3]), [4, [5]]]).collapse().all() == [1, 2, 3, 4, [5]]
+assert Collection([[1, 2], Collection([3]), [4, [5]]]).collapse().all() == [
+    1,
+    2,
+    3,
+    4,
+    [5],
+]
 assert Collection([{"a": 1}, "bc"]).collapse().all() == ["a", "b", "c"]
 nested = Collection([7])
 flat = Collection([1, [2, {"a": [3]}], (4, 5), "hi", nested]).flatten()
@@ -397,6 +465,8 @@ assert flat[-1] is nested
 **New.** Pairs items as two-element lists up to the shorter length. Accepts a list or any `ICollection` implementation; other types raise `TypeError`. Takes one other sequence.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 assert Collection([1, 2, 1, 3]).diff([2]).all() == [1, 1, 3]
@@ -423,9 +493,13 @@ Without a truthy key, returns a **new** collection through `list(set(items))` fo
 Built-in nested value trees use structural indexing when suitable. Small unhashable inputs, custom equality and cycles retain an equality-based fallback. A selector returning a hashable business identity avoids repeated comparisons for custom objects, for example `rows.unique(lambda item: item["id"])`.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
-rows = Collection([{"team": "b", "id": 1}, {"team": "a", "id": 2}, {"team": "b", "id": 3}])
+rows = Collection(
+    [{"team": "b", "id": 1}, {"team": "a", "id": 2}, {"team": "b", "id": 3}],
+)
 assert rows.groupBy("team").all() == {
     "a": [{"team": "a", "id": 2}],
     "b": [{"team": "b", "id": 1}, {"team": "b", "id": 3}],
@@ -468,6 +542,8 @@ assert sorted(indexed.unique().all()) == ["a", "b"]
 **Same instance.** Extends the current list using `+=`. Accepts a list or any `ICollection` implementation; other types raise `TypeError`. Dictionary-backed collections contribute keys. It does not merge nested dictionaries.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([2])
@@ -506,6 +582,9 @@ Reads and deletes the selected item, returning its value. Missing list indices o
 Removes and returns the first item through `pull(0)`. Empty collections return `None`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([10, 20, 30, 40])
@@ -536,6 +615,8 @@ assert Collection([1]).pull(9) is None
 **Same instance.** Sorts the backing list ascending, directly or by the extracted field for a truthy key. No reverse flag or callback parameter is supported. Use `.sort().reverse()` for descending order. Values must be mutually orderable; Python sorting exceptions propagate.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([3, 1, 2])
@@ -554,6 +635,9 @@ assert rows.sort("v").all() == [{"v": 1}, {"v": 3}]
 Empty collections return `None` before count validation. An omitted count or `None` returns one item without mutation. An explicit nonnegative count samples positions without replacement, replaces the backing list and returns the same collection; `0` empties it. Duplicate values can remain when the source contains duplicates. Negative or oversized counts raise `ValueError`.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([1, 2, 3])
@@ -572,7 +656,8 @@ for count in (-1, 4):
     except ValueError:
         pass
     else:
-        raise AssertionError("Expected ValueError")
+        message = "Expected ValueError"
+        raise AssertionError(message)
 ```
 
 ## Aggregation and string output
@@ -604,6 +689,9 @@ Returns the smallest extracted/raw value; empty input, `TypeError`, or `ValueErr
 Returns the largest value with the same fallback as `min`. Strings can be selected lexicographically; these methods do not enforce numeric elements. Errors from field access/callback evaluation occur before the aggregation exception handling and propagate.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from types import SimpleNamespace
 from orionis.support.types import Collection
 
@@ -613,8 +701,12 @@ rows = Collection([{"v": 2}, {"v": 4}, {}])
 assert (rows.sum("v"), rows.avg("v"), rows.min("v"), rows.max("v")) == (6, 3.0, 2, 4)
 objects = Collection([SimpleNamespace(v=2), SimpleNamespace(v=4)])
 assert objects.sum("v") == 6
-assert (numbers.sum(lambda item: item * 2), numbers.avg(lambda item: item * 2),
-        numbers.min(lambda item: item * 2), numbers.max(lambda item: item * 2)) == (24, 8.0, 4, 12)
+assert (
+    numbers.sum(lambda item: item * 2),
+    numbers.avg(lambda item: item * 2),
+    numbers.min(lambda item: item * 2),
+    numbers.max(lambda item: item * 2),
+) == (24, 8.0, 4, 12)
 assert Collection([0, 2]).avg(lambda item: item) == 2.0
 for items in (Collection(), Collection(["invalid", 1])):
     assert (items.sum(), items.avg(), items.min(), items.max()) == (0, 0, 0, 0)
@@ -633,6 +725,9 @@ Calls `callback(accumulator, item)` through `functools.reduce`, starting with `i
 Converts items with `str` and joins using `glue`. If the first item is not a string and `key` is truthy, first calls `pluck(key)`; otherwise ignores `key`. Empty input returns `""`. A nonempty collection needs a string separator; invalid separators/element string conversions raise their native errors.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 assert Collection([1, 2, 3]).reduce(lambda total, item: total + item) == 6
@@ -640,7 +735,10 @@ assert Collection(["a", "b"]).reduce(lambda total, item: total + item, "#") == "
 assert Collection().reduce(lambda total, item: total + item, 7) == 7
 assert Collection([1, 2]).implode() == "1,2"
 assert Collection(["a", "b"]).implode("-", "ignored") == "a-b"
-assert Collection([{"name": "Ada"}, {"name": "Grace"}]).implode(" / ", "name") == "Ada / Grace"
+assert (
+    Collection([{"name": "Ada"}, {"name": "Grace"}]).implode(" / ", "name")
+    == "Ada / Grace"
+)
 assert Collection().implode() == ""
 ```
 
@@ -659,24 +757,49 @@ Creates a list by serializing each item: calls `item.serialize()` when present; 
 Returns `json.dumps(self.serialize(), **kwargs)`, forwarding options such as `ensure_ascii`, `indent`, `sort_keys`, and `default`. Native JSON errors, including `TypeError` for unsupported values and `ValueError` for circular data, propagate.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 import json
 from orionis.support.types import Collection
 
+
 class Record:
-    def serialize(self):
+    """Provide the Record record used by this reference."""
+
+    def serialize(self) -> dict[str, object]:
+        """Serialize the record for its collection.
+
+        Returns
+        -------
+        dict[str, object]
+            Return the documented result.
+        """
         return {"name": "José"}
 
+
 class Legacy:
-    def toDict(self):
+    """Provide the Legacy record used by this reference."""
+
+    def toDict(self) -> dict[str, object]:
+        """Export the legacy record as a dictionary.
+
+        Returns
+        -------
+        dict[str, object]
+            Return the documented result.
+        """
         return {"id": 2}
 
     to_dict = toDict
+
 
 items = Collection([Record(), Legacy(), 3])
 assert items.serialize() == [{"name": "José"}, {"id": 2}, 3]
 assert json.loads(items.toJson(ensure_ascii=False, indent=2)) == items.serialize()
 assert Collection([1, 2]).toJson() == "[1, 2]"
-assert json.loads(Collection([object()]).toJson(default=lambda item: "custom")) == ["custom"]
+assert json.loads(Collection([object()]).toJson(default=lambda _item: "custom")) == [
+    "custom",
+]
 assert Collection({"a": 1}).serialize() == ["a"]
 ```
 
@@ -695,29 +818,87 @@ assert Collection({"a": 1}).serialize() == ["a"]
 **Same instance.** For each item exposing `setRelation`, calls `item.setRelation(name, value)` for every dictionary entry. Items without that attribute are skipped. It does not create dictionary keys, load relations, or query a database. A non-callable hook, invalid mapping, or hook error propagates.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from types import SimpleNamespace
 from orionis.support.types import Collection
 
+
 class Record:
+    """Provide the Record record used by this reference."""
+
     __meta__ = SimpleNamespace(hidden=["secret"])
 
-    def __init__(self):
+    def __init__(self) -> None:
+        """Store the data supplied to the reference record.
+
+        Returns
+        -------
+        None
+            Return the documented result.
+        """
         self.relations = {}
         self.appends = []
 
-    def setAppends(self, appends):
+    def setAppends(self, appends: list[str]) -> None:
+        """Store the requested serialization appends.
+
+        Parameters
+        ----------
+        appends : list[str]
+            Value supplied for ``appends``.
+
+        Returns
+        -------
+        None
+            Return the documented result.
+        """
         self.appends = list(appends)
 
     set_appends = setAppends
 
-    def serialize(self):
+    def serialize(self) -> dict[str, object]:
+        """Serialize the record for its collection.
+
+        Returns
+        -------
+        dict[str, object]
+            Return the documented result.
+        """
         return {"id": 1}
 
-    def getAttribute(self, name):
+    def getAttribute(self, name: str) -> str:
+        """Return a named serialization attribute.
+
+        Parameters
+        ----------
+        name : str
+            Value supplied for ``name``.
+
+        Returns
+        -------
+        str
+            Return the documented result.
+        """
         return {"label": "Ada", "secret": "hidden"}[name]
 
-    def setRelation(self, name, value):
+    def setRelation(self, name: str, value: object) -> None:
+        """Store a supplied relation value.
+
+        Parameters
+        ----------
+        name : str
+            Value supplied for ``name``.
+        value : object
+            Value supplied for ``value``.
+
+        Returns
+        -------
+        None
+            Return the documented result.
+        """
         self.relations[name] = value
+
 
 record = Record()
 items = Collection([record, {"id": 2}])
@@ -764,13 +945,18 @@ The `set_appends` alias preserves the collection's item protocol while the metho
 `del collection[key]` deletes from backing data, including list slices at runtime. Invalid/missing keys or indices propagate native exceptions.
 
 ```python
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 items = Collection([10, 20, 30, 40])
 assert list(iter(items)) == [10, 20, 30, 40]
-assert len(items) == 4 and bool(items)
+assert len(items) == 4
+assert bool(items)
 assert not bool(Collection())
-assert 20 in items and 99 not in items
+assert 20 in items
+assert 99 not in items
 assert items[-1] == 40
 assert items[1:3].all() == [20, 30]
 assert items[::-1].all() == [40, 30, 20, 10]
@@ -810,6 +996,8 @@ assert indexed.all() == {"b": 2}
 `hash(collection)` returns `hash(tuple(backing_data))`. Unhashable list elements raise `TypeError`; dictionary backing hashes its keys. Because collections are mutable and compare by their data, changing data can change the hash: do not mutate a collection while it is used as a dictionary key or set member.
 
 ```python
+# ruff: noqa: S101
+# Keep executable assertions in the documented reference checks.
 from orionis.support.types import Collection
 
 left = Collection([1, 2])
@@ -817,15 +1005,18 @@ right = Collection([1, 3])
 assert left == Collection([1, 2])
 assert left == [1, 2]
 assert left != right
-assert left < right and left <= [1, 2]
-assert right > left and right >= [1, 3]
+assert left < right
+assert left <= [1, 2]
+assert right > left
+assert right >= [1, 3]
 assert hash(left) == hash((1, 2))
 try:
     hash(Collection([[1]]))
 except TypeError:
     pass
 else:
-    raise AssertionError("Expected TypeError")
+    message = "Expected TypeError"
+    raise AssertionError(message)
 ```
 
 ## Reference scope
@@ -833,3 +1024,124 @@ else:
 This page covers the 48 public methods and 13 declared Python special methods, including the constructor, in `orionis/support/types/collection.py`. The nine implementation helpers `_getUniqueItemsWithoutKey`, `_getUniqueItemsByKey`, `_addUniqueItem`, `__getValue`, `__dataGet`, `__value`, `__checkIsCallable`, `__makeComparison`, and `__getItems` are internal and excluded from the public API; their observable effects are documented above.
 
 [Return to the module index](/en/utilities).
+
+## Optional: inspect a synthetic case with a command
+
+If you want an isolated check, add this complete module only when its path is unused and the application's existing command discovery includes that directory. It uses synthetic data within normal CLI dispatch; installing it is not required to use this helper in a service.
+
+```python title="app/console/commands/helper_collection_command.py"
+# ruff: noqa: PLR2004, S101
+# Keep expected fixture values visible in the reference assertions.
+# Keep executable assertions in the documented reference checks.
+"""Build an in-memory sales report inside the current application."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.contracts.application import IApplication
+from orionis.support.types import Collection
+
+
+class SalesReport:
+    """Consume an explicitly populated collection."""
+
+    def __init__(self, rows: Collection) -> None:
+        """Retain the sales rows supplied by the caller.
+
+        Parameters
+        ----------
+        rows : Collection
+            Populated collection for this operation.
+
+        Returns
+        -------
+        None
+            Keep the reference without loading external data.
+        """
+        self.rows = rows
+
+    def total(self) -> int:
+        """Sum the prices already loaded in memory.
+
+        Returns
+        -------
+        int
+            Total unit prices in cents.
+        """
+        return self.rows.sum("price")
+
+
+class CollectionReportCommand(BaseCommand):
+    """Resolve a report with operation-local data."""
+
+    signature: str = "docs:helper-collection"
+    description: str = "Check collection ownership and report calculation."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Bind the collection within an explicitly owned scope.
+
+        Parameters
+        ----------
+        app : IApplication
+            Existing application supplied by the native console.
+
+        Returns
+        -------
+        int
+            Return zero after verifying the report.
+        """
+        rows = Collection([{"price": 800}, {"price": 300}])
+        async with app.beginScope():
+            app.instance(Collection, rows)
+            report = await app.make(SalesReport)
+            assert report.rows is rows
+            assert report.total() == 1100
+        self.writeLine("total_cents=1100")
+        return 0
+```
+
+```shell
+uv run orionis docs:helper-collection
+```
+
+The command checks its own demonstration data and exits with code `0`. Reference snippets are independent operations on local values: they do not replace configuration or load request/database data. The complete test at the end checks the contract through the native runner.
+
+## Check the contract in the application
+
+If you want an automated regression check, add this optional module to the application's existing tests. It needs neither another container nor external connections.
+
+```python title="tests/utility_value_docs/test_collection.py"
+# ruff: noqa: PT009, PT027
+# Keep the framework's native TestCase assertions.
+# Keep the framework's native TestCase exception assertions.
+"""Verify the documented collection rules through the existing application."""
+
+from orionis.support.types import Collection
+from orionis.test import TestCase
+
+
+class TestCollectionHelper(TestCase):
+    """Check ownership and boundary behavior of the helper."""
+
+    def testDocumentedBehavior(self) -> None:
+        """Check the helper's documented results and error cases.
+
+        Returns
+        -------
+        None
+            Complete the native assertions without external side effects.
+        """
+        source = [{"price": 8}, {"price": 3}]
+        rows = Collection(source)
+        self.assertIs(rows.all(), source)
+        selected = rows.where("price", ">", 5)
+        self.assertIsNot(selected, rows)
+        self.assertIs(selected[0], source[0])
+        self.assertEqual(selected.sum("price"), 8)
+        self.assertEqual(rows.pluck("price").all(), [8, 3])
+        with self.assertRaises(ValueError):
+            rows.forPage(1, 0)
+```
+
+```shell
+uv run orionis tests --start-dir tests/utility_value_docs/test_collection.py --no-panel --verbosity 1
+```

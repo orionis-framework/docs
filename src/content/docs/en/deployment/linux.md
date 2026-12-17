@@ -20,7 +20,7 @@ flowchart TD
 
 ## 1. Prepare the server and release
 
-You need administrative access, DNS pointing to the server, public ports 80 and 443 enabled, and a release of your **application**, rather than only the `orionis` package. That release must contain `reactor`, `bootstrap/app.py`, the application directories, `pyproject.toml` and its reviewed `uv.lock`. Exclude `.venv`, credentials and caches generated on another machine.
+You need administrative access, DNS pointing to the server, public ports 80 and 443 enabled, and a release of your **application**, rather than only the `orionis` package. That release must contain `bootstrap/app.py`, the application directories, `pyproject.toml` and its reviewed `uv.lock`. Exclude `.venv`, credentials and caches generated on another machine.
 
 The implementation requires Python 3.14 or later. This example selects Python 3.14; retain the Python version against which you have verified your application. Granian and its RSGI/ASGI integration are already Orionis dependencies.
 
@@ -50,7 +50,6 @@ Place the prepared release at `/tmp/orionis-release`. The following commands che
 
 ```bash
 set -eu
-test -f /tmp/orionis-release/reactor
 test -f /tmp/orionis-release/bootstrap/app.py
 test -f /tmp/orionis-release/pyproject.toml
 test -f /tmp/orionis-release/uv.lock
@@ -103,12 +102,12 @@ Check startup and routes from the project root:
 
 ```bash
 cd /srv/orionis-app
-sudo -u orionis -H .venv/bin/python -B reactor about
-sudo -u orionis -H .venv/bin/python -B reactor route:list
-sudo -u orionis -H .venv/bin/python -B reactor serve --export
+sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis about
+sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis route:list
+sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis serve --export
 ```
 
-`serve --export` prints the generated command without starting the server. On Linux, `serve` uses one worker in development and the CPUs available to the process in production. The bind address comes from `--host` or `app.host`, with a production fallback of `0.0.0.0`. This guide’s service explicitly uses loopback and one worker; review the topology before copying those values from the exported command. Apply the [migrations](/en/database/migrations) required by your release as a controlled operation before accepting traffic.
+`serve --export` prints the generated command without starting the server. On Linux, `serve` selects one worker in development and the available CPU count in production. `--host` overrides optional `app.host`; without either the address follows the environment, and the port comes from `--port`, optional `app.port` or 8000. This guide’s service explicitly uses loopback and one worker; review the topology before copying those values from the exported command. Apply the [migrations](/en/database/migrations) required by your release as a controlled operation before accepting traffic.
 
 ## 4. Register the systemd service
 

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-`config/mail.py` define `BootstrapMail`, una dataclass inmutable que hereda de `Mail`. Sus tres campos seleccionan el mailer predeterminado, el remitente global y los transportes disponibles. Configurar estas entidades no abre conexiones ni envía mensajes.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo). Esta guía describe Orionis **1.16.0**. Configura el entorno antes del arranque y utiliza primero `file` para inspeccionar mensajes sin un servidor SMTP.
 
 <a id="config-mail"></a>
 
@@ -123,18 +123,6 @@ La entidad `Smtp` valida tipos: permite cadenas vacías y exige enteros reales p
 
 Esto permite que una entrada SMTP no utilizada permanezca incompleta cuando envías mediante file. También permite que una URL válida sustituya un puerto o modo que no se utilizarían. La URL no sustituye `timeout`: un timeout no positivo sigue siendo inválido. Los tipos de los campos de una entidad `Smtp` se validan aunque posteriormente la URL los sustituya.
 
-Cuando el servidor admite envíos sin autenticación, omite `MAIL_USERNAME` y `MAIL_PASSWORD`. Omite también `MAIL_URL` si configuras el host y el puerto por separado. En Orionis 1.10.3, escribir `MAIL_USERNAME=""`, `MAIL_PASSWORD=""` o `MAIL_URL=""` en `.env` hace que `Env` devuelva `None`, y la construcción de `Smtp` falla con `TypeError`. Si necesitas definir una cadena vacía de forma explícita, usa `"str:"`.
-
-Para un servidor de pruebas en tu equipo que escucha sin cifrado en el puerto 1025, configura estos campos. El prefijo `str:` conserva el modo `none` como texto al leer `.env`.
-
-```dotenv
-MAIL_MAILER=smtp
-MAIL_FROM_ADDRESS=notifications@example.com
-MAIL_HOST=127.0.0.1
-MAIL_PORT=1025
-MAIL_ENCRYPTION="str:none"
-```
-
 ### Configuración por campos
 
 ```dotenv
@@ -194,7 +182,7 @@ Este bloque valida y normaliza configuración; no crea una conexión ni envía c
 
 ## Personalizar config/mail.py
 
-Este archivo completo configura file como alternativa segura para revisar mensajes localmente y conserva la entrada SMTP con sus lecturas de entorno:
+Solo si decides elegir archivos locales como mailer predeterminado del proyecto, esta referencia muestra esa configuración. Las acciones de preview ya seleccionan `mailer("file")` y no requieren cambiar el predeterminado. Integra únicamente los campos deseados en las factories existentes y conserva mailers personalizados y el remitente actual:
 
 ```python
 from dataclasses import dataclass, field
@@ -206,6 +194,8 @@ from orionis.foundation.config.mail import (
 
 @dataclass(frozen=True, kw_only=True)
 class BootstrapMail(Mail):
+    """Configure local mail previews with environment-backed options."""
+
     default: str | MailDriver = field(
         default_factory=lambda: Env.get("MAIL_MAILER", MailDriver.FILE),
     )
@@ -225,3 +215,114 @@ class BootstrapMail(Mail):
 Para agregar mailers personalizados sustituye la fábrica de `mailers` por un mapping como el anterior. Un nombre desconocido, driver no registrado, configuración seleccionada inválida o factory incorrecta produce `MailConfigurationException`. La validación inicial de entidades puede producir `TypeError` o `ValueError` antes de enviar.
 
 La configuración no confirma conectividad, credenciales ni recepción de mensajes. Continúa con [transportes y extensiones](/es/mail/transports-and-extensions) y [resultados del envío](/es/mail/sending-and-results) para interpretar lo que realmente garantiza una operación.
+
+## Variables de entorno y reinicio
+
+`Env.get()` convierte tipos antes de que la entidad valide: no necesitas `cast()` en `config/mail.py`. Usa `MAIL_PORT=587` y `MAIL_TIMEOUT=15` como enteros; una contraseña que parezca un número debe escribirse como `MAIL_PASSWORD=str:12345`. Si deseas una cadena vacía explícita, utiliza `str:`; por ejemplo, `MAIL_ENCRYPTION=str:`. Una asignación vacía como `MAIL_PASSWORD=` se interpreta como `None`, no activa el valor predeterminado y puede fallar la validación del campo `str`. Para una opción no configurada, omite su variable.
+
+El archivo completo anterior conserva `Smtp()` por la fábrica de `Mailers`; sus campos siguen leyendo las variables SMTP de esta página. Cambiar `.env` después del arranque no sustituye la configuración central ya cargada: reinicia el proceso. El directorio `MAIL_FILE_PATH` contiene mensajes y adjuntos completos; mantenlo fuera de rutas públicas y del control de versiones.
+
+<a id="validar-configuración-sin-enviar-correo"></a>
+
+## Comprobación opcional: Validar configuración sin enviar correo
+
+Desde la raíz de tu aplicación existente, añade este módulo completo como `app/console/commands/mail_config_demo_command.py` (o al directorio equivalente que ya descubre tu bootstrap). Ejecútalo con `uv run orionis mail:config-demo`. El comando recibe sus servicios del contenedor activo; no inicia ni cierra otra aplicación.
+
+```python
+# ruff: noqa: PLR2004, S101, T201
+# Keep explicit checks and diagnostic output in this runnable tutorial.
+"""Run the documented checks within the existing application lifecycle."""
+
+from orionis.console.base import BaseCommand
+from orionis.foundation.config.mail import File, FromAddress, Mail, Smtp
+from orionis.foundation.contracts.application import IApplication
+from orionis.mail.entities.smtp_settings import SmtpSettings
+from orionis.mail.enums.encryption import MailEncryption
+from orionis.mail.exceptions import MailConfigurationException
+
+
+class MailConfigDemoCommand(BaseCommand):
+    """Validate mail entities using the existing command runner."""
+
+    signature: str = "mail:config-demo"
+    description: str = "Validate mail entities using the existing command runner."
+    timestamps: bool = False
+
+    async def handle(self, app: IApplication) -> int:
+        """Validate mail entities using the existing command runner.
+
+        Parameters
+        ----------
+        app : IApplication
+            Current application supplying paths, configuration and container services.
+
+        Returns
+        -------
+        int
+            Zero after the documented checks pass.
+        """
+        assert app.config("mail.default") is not None
+        entries = {"archive": {"driver": "file", "path": "storage/mail/archive"}}
+        settings = Mail(
+            default="archive",
+            from_address=FromAddress(address="reports@example.com", name="Reports"),
+            mailers=entries,
+        )
+        entries["archive"]["path"] = "changed-by-the-caller"
+        assert settings.mailers["archive"]["path"] == "storage/mail/archive"
+        assert Smtp(host="", port=0).port == 0
+        effective = SmtpSettings.fromConfig(
+            {
+                "url": "smtps://smtp.example.com:8465",
+                "host": "ignored.example.com",
+                "port": 587,
+                "encryption": "TLS",
+                "timeout": 15,
+            },
+        )
+        assert effective.host == "smtp.example.com"
+        assert effective.port == 8465
+        assert effective.encryption is MailEncryption.SSL
+        for constructor, arguments, expected in (
+            (Mail, {"default": "missing"}, ValueError),
+            (File, {"path": " "}, ValueError),
+            (Smtp, {"port": "587"}, TypeError),
+            (
+                SmtpSettings.fromConfig,
+                {"config": {"host": "smtp.example.com", "port": 0}},
+                MailConfigurationException,
+            ),
+            (
+                SmtpSettings.fromConfig,
+                {"config": {"host": "smtp.example.com", "timeout": 0}},
+                MailConfigurationException,
+            ),
+            (
+                SmtpSettings.fromConfig,
+                {"config": {"url": "smtp://smtp.example.com/"}},
+                MailConfigurationException,
+            ),
+            (
+                SmtpSettings.fromConfig,
+                {"config": {"host": "smtp.example.com", "username": "user"}},
+                MailConfigurationException,
+            ),
+        ):
+            try:
+                constructor(**arguments)
+            except expected:
+                pass
+            else:
+                message = "An invalid mail setting was accepted"
+                raise AssertionError(message)
+        print(
+            "configuration: copied mappings, URL precedence and invalid "
+            "fields verified",
+        )
+        return 0
+```
+
+
+Debe imprimir `configuration: copied mappings, URL precedence and invalid fields verified`. El `Smtp(port=0)` aceptado al principio solo cumple los tipos de la entidad; el mismo puerto no es válido para `SmtpSettings`. Validar estos objetos no demuestra que un servidor sea accesible.
+
+`config/mail.py` define `BootstrapMail`, una dataclass inmutable que hereda de `Mail`. Sus tres campos seleccionan el mailer predeterminado, el remitente global y los transportes disponibles. Configurar estas entidades no abre conexiones ni envía mensajes.
