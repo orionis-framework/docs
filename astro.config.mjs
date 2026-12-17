@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
+import { unified } from '@astrojs/markdown-remark';
 import { createSidebar, documentationRedirects } from './src/utils/documentation-menu.mjs';
 import remarkMermaid from './src/plugins/remark-mermaid.mjs';
 import rehypeResponsiveTables from './src/plugins/rehype-responsive-tables.mjs';
@@ -9,10 +10,14 @@ import rehypeResponsiveTables from './src/plugins/rehype-responsive-tables.mjs';
 export default defineConfig({
   site: 'https://docs.orionis-framework.com',
   trailingSlash: 'never',
+  compressHTML: true,
+  scopedStyleStrategy: 'where',
   redirects: documentationRedirects,
   markdown: {
-    remarkPlugins: [remarkMermaid],
-    rehypePlugins: [rehypeResponsiveTables],
+    processor: unified({
+      remarkPlugins: [remarkMermaid],
+      rehypePlugins: [rehypeResponsiveTables],
+    }),
   },
   integrations: [
     sitemap({ filter: (url) => !Object.hasOwn(documentationRedirects, new URL(url).pathname.replace(/\/+$/, '') || '/') }),

@@ -30,7 +30,7 @@ The [API reference](https://api.orionis-framework.com/) is generated separately 
 
 ## Local development
 
-Use **Node.js 22** and **npm**, matching the deployment environment. Install dependencies from the committed lockfile:
+Use **Node.js 24 LTS** and **npm**, matching the deployment environment. Astro requires Node.js **22.23.4 or later**. Install dependencies from the committed lockfile:
 
 ```bash
 git clone https://github.com/orionis-framework/docs.git
@@ -56,8 +56,12 @@ Corrections, clearer examples and translation improvements are welcome. Start wi
 | Command | Purpose |
 | --- | --- |
 | `npm ci` | Install the dependency versions recorded in the lockfile. |
+| `npm audit --audit-level=low` | Check all installed dependencies for known vulnerabilities. |
 | `npm run build` | Generate the static site in `dist/`, including the sitemap and search index. |
+| `npx tsc --noEmit` | Check TypeScript after the build generates Astro's types. |
 | `npm run preview` | Serve the generated site locally for review. |
+
+Astro 7 uses the Unified Markdown processor explicitly to preserve Mermaid diagrams and responsive tables. The SVGO dependency override selects the patched `css-what` parser for SVGO and its selector engine; SVGO's declared range still selects the vulnerable previous major. This override is limited to that dependency chain.
 
 ## Repository layout
 
@@ -71,7 +75,7 @@ Corrections, clearer examples and translation improvements are welcome. Start wi
 
 ## Deployment
 
-After a push to `master`, the [GitHub Actions workflow](.github/workflows/deploy.yml) installs dependencies, builds the static site and publishes `dist/` to **GitHub Pages**.
+After a push to `master`, the [GitHub Actions workflow](.github/workflows/deploy.yml) installs and audits dependencies, builds the static site, checks TypeScript and publishes `dist/` to **GitHub Pages**. A failed check blocks publication.
 
 Generated output (`dist/`, `.astro/`), installed dependencies (`node_modules/`) and local environment files are excluded from version control through [.gitignore](.gitignore).
 

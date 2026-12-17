@@ -4,7 +4,7 @@ import { Icon } from '@astrojs/starlight/components';
 
 <orionis-menu-toggle aria-expanded="false" class="print:hidden">
   <button type="button" aria-expanded="false" aria-label={Astro.locals.t('menuButton.accessibleLabel')}
-    aria-controls="starlight__sidebar" class="md:sl-hidden">
+    aria-controls="starlight__sidebar" popovertarget="starlight__sidebar" class="md:sl-hidden">
     <Icon name="bars" class="open-menu" size="1.5rem" />
     <Icon name="close" class="close-menu" size="1.5rem" />
   </button>
@@ -13,25 +13,20 @@ import { Icon } from '@astrojs/starlight/components';
 <script>
   class OrionisMenuToggle extends HTMLElement {
     connectedCallback() {
-      const button = this.querySelector('button')!;
-      const sidebar = document.getElementById('starlight__sidebar')!;
-      const nav = this.closest('nav')!;
-      const main = document.querySelector<HTMLElement>('.main-frame');
+      this.cleanup?.();
+      const button = this.querySelector('button');
+      const sidebar = document.getElementById('starlight__sidebar');
+      const nav = this.closest('nav');
+      if (!button || !sidebar || !nav) return;
       const desktop = window.matchMedia('(min-width: 50rem)');
       const controller = new AbortController();
-      this.cleanup = () => {
-        controller.abort();
-        main?.removeAttribute('inert');
-        document.body.removeAttribute('data-mobile-menu-expanded');
-      };
       const options = { signal: controller.signal };
-      const expanded = () => button.getAttribute('aria-expanded') === 'true';
-      const setExpanded = (open: boolean, restoreFocus = false) => {
-        open = open && !desktop.matches;
+      const expanded = () => sidebar.matches(':popover-open');
+      const synchronize = () => {
+        const open = expanded();
         this.setAttribute('aria-expanded', String(open));
         button.setAttribute('aria-expanded', String(open));
         document.body.toggleAttribute('data-mobile-menu-expanded', open);
-        if (main) main.inert = open;
         if (open) {
           const current = sidebar.querySelector<HTMLElement>('a[aria-current="page"]');
           if (current && current.getClientRects().length) {
@@ -42,24 +37,36 @@ import { Icon } from '@astrojs/starlight/components';
               sidebar.scrollTop += link.top - pane.top - sidebar.clientHeight / 3;
             }
           }
-        } else if (restoreFocus) button.focus();
+        }
+      };
+      const closeMenu = (restoreFocus = false) => {
+        // PageFrame owns the popover and its inert content. Never emulate visibility.
+        if (expanded()) sidebar.hidePopover();
+        synchronize();
+        if (restoreFocus && !desktop.matches) button.focus();
+      };
+      this.cleanup = () => {
+        controller.abort();
+        closeMenu();
       };
 
-      button.addEventListener('click', () => setExpanded(!expanded()), options);
+      // Native activation, light dismiss and Escape all share the same state source.
+      sidebar.addEventListener('toggle', synchronize, options);
       nav.addEventListener('click', (event) => {
-        if ((event.target as Element).closest('a[href]')) setExpanded(false);
+        if ((event.target as Element).closest('a[href]')) closeMenu();
       }, options);
       document.addEventListener('click', (event) => {
-        if ((event.target as Element).closest('header.header')) setExpanded(false);
+        if ((event.target as Element).closest('header.header')) closeMenu();
       }, options);
       document.addEventListener('keydown', (event) => {
         if (!expanded()) return;
         if (event.key === 'Escape') {
           event.preventDefault();
-          setExpanded(false, true);
+          closeMenu(true);
         } else if (event.key === 'Tab') {
           const focusable = [...nav.querySelectorAll<HTMLElement>('button, a[href], summary, input, select')]
-            .filter((element) => !element.hasAttribute('disabled') && element.getClientRects().length > 0);
+            .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled')
+              && !element.closest('[inert]') && element.getClientRects().length > 0);
           const first = focusable[0];
           const last = focusable[focusable.length - 1];
           if (event.shiftKey && (document.activeElement === first || !nav.contains(document.activeElement))) {
@@ -73,13 +80,14 @@ import { Icon } from '@astrojs/starlight/components';
       }, options);
       desktop.addEventListener('change', () => {
         const focused = document.activeElement;
-        setExpanded(false);
+        closeMenu();
         if (!desktop.matches && sidebar.contains(focused)) button.focus();
         if (desktop.matches && focused === button) {
           sidebar.querySelector<HTMLElement>('a[aria-current="page"], input')?.focus({ preventScroll: true });
         }
       }, options);
-      window.addEventListener('pageshow', () => setExpanded(false), options);
+      window.addEventListener('pageshow', () => closeMenu(), options);
+      synchronize();
     }
 
     cleanup?: () => void;
