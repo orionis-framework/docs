@@ -13,6 +13,14 @@ Use the same job classes and compatible configuration in producers and workers. 
 
 For automatic retry rules, `JobContext`, and failure inspection, continue with [retries and failed jobs](/en/queues/failures-and-retries).
 
+## Deploy workers for unique jobs
+
+Before enabling [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) in producers, prepare the processes that consume and manage the queue.
+
+1. For `database`, run [`queue:migrate`](/en/queues/drivers-and-configuration#command-migrate) with version 1.16.2 to create the uniqueness tables. For `redis`, check that all processes use the same database and prefix.
+2. Upgrade and restart all workers. Upgrade any processes that run `queue:retry` or `queue:clear` too. Older versions may reject the new message fields or leave keys behind.
+3. Enable uniqueness in producers. Previously queued messages without a key still run independently.
+
 <a id="command-work"></a>
 
 ## Run queue:work
@@ -328,6 +336,6 @@ queue:clear [connection] [--queue QUEUE]
 | `--queue` | `"default"` | Clears exactly this queue. This literal CLI default does **not** inherit the connection's configured queue name. |
 | `-h` / `--help` | — | Shows help. |
 
-The command clears ready, delayed, **and reserved** jobs in the selected logical queue. It does not remove failed-job records and does not stop handlers already executing. Those handlers can still perform business effects but lose the cleared reservation's ability to acknowledge.
+The command clears ready, delayed, **and reserved** jobs in the selected logical queue along with their uniqueness keys. It preserves failure records. Running handlers can continue executing even though they can no longer acknowledge their reservations. Another submission with the same key can enter immediately. To prevent overlapping executions, pause producers and let workers finish before clearing the queue.
 
 There is no confirmation prompt or `--force` option. A successful operation prints `Cleared N job(s).` and returns `0`; a caught `QueueError` returns `1`. Use [queue:forget](/en/queues/failures-and-retries#command-forget) when the intention is to remove a failed-job record instead.

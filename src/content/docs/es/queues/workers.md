@@ -13,6 +13,14 @@ Utiliza las mismas clases de jobs y configuración compatible en productores y w
 
 Para las reglas de reintento automático, `JobContext` y la inspección de fallos, continúa con [reintentos y jobs fallidos](/es/queues/failures-and-retries).
 
+## Desplegar workers con jobs únicos
+
+Antes de activar los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en los productores, prepara los procesos que consumen y administran la cola.
+
+1. Si usas `database`, ejecuta [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) con la versión 1.16.2 para crear las tablas de unicidad. Con `redis`, verifica que todos los procesos compartan la misma base y el mismo prefijo.
+2. Actualiza y reinicia todos los workers. Actualiza también los procesos que ejecutan `queue:retry` o `queue:clear`. Las versiones anteriores pueden rechazar los campos nuevos del mensaje o dejar claves sin liberar.
+3. Activa la unicidad en los productores. Los mensajes ya encolados sin clave siguen procesándose por separado.
+
 <a id="command-work"></a>
 
 ## Ejecutar queue:work
@@ -329,6 +337,6 @@ queue:clear [connection] [--queue QUEUE]
 | `--queue` | `"default"` | Limpia exactamente esta cola. Este valor literal del CLI **no** hereda el nombre configurado de la conexión. |
 | `-h` / `--help` | — | Muestra la ayuda. |
 
-El comando elimina jobs listos, retrasados **y reservados** de la cola seleccionada. No elimina registros de jobs fallidos ni detiene handlers que ya se ejecutan. Estos todavía pueden realizar efectos de negocio, pero pierden la posibilidad de confirmar la reserva borrada.
+El comando elimina los jobs listos, retrasados **y reservados** de la cola seleccionada junto con sus claves de unicidad. Conserva los registros de fallos. Los handlers en curso pueden seguir ejecutándose, aunque ya no podrán confirmar su reserva. Otro envío con la misma clave puede entrar de inmediato. Para evitar ejecuciones simultáneas, pausa los productores y espera a que terminen los workers antes de vaciar la cola.
 
 No hay confirmación interactiva ni opción `--force`. Una operación exitosa imprime `Cleared N job(s).` y devuelve `0`; un `QueueError` capturado devuelve `1`. Utiliza [queue:forget](/es/queues/failures-and-retries#command-forget) cuando la intención sea eliminar un registro de fallo.

@@ -14,7 +14,7 @@ The default connection is `sync`: awaiting a dispatch runs the job in that same 
 | Driver | Storage | When execution happens | Uses and considerations |
 |---|---|---|---|
 | `sync` | No pending-job storage. | While awaiting the dispatch. | Useful when an attempt must finish before the producer continues, or to exercise the pipeline without a consumer. Dispatch returns the job ID, rather than `handle()`'s return value. The producer incurs execution time; delay and persistent retries are unavailable. |
-| `database` | A table in a [Database](/en/database) connection. | When a worker reserves an available row. | Reuses SQL infrastructure and can insert the job in the same transaction as business data. Queries, writes, and reservations add load to that database. |
+| `database` | A jobs table and a uniqueness table in [Database](/en/database). | When a worker reserves an available row. | Reuses SQL infrastructure and can insert the job in the same transaction as business data. Queries, writes, and reservations add load to that database. |
 | `redis` | Sorted sets and hashes in Redis. | When a worker reserves an available job. | Uses atomic Lua transitions and separates transport from the business database. Requires a Redis server and persistence settings appropriate for your needs. |
 
 The [configuration guide](/en/queues/configuration) covers every field, environment variable, and named connection.
@@ -34,6 +34,8 @@ Terminal failures are stored in SQL through `failed`, including when jobs use `s
 ## `sync`: immediate execution
 
 `SyncQueueDriver.push()` serializes the envelope, creates a reservation with `attempts=1`, and uses the same execution pipeline as workers. The producer waits for `handle()` to finish; the identifier is returned after successful execution. If the job fails, dispatch propagates its original exception after failure handling.
+
+With `unique=True` and `unique_until_processing=False`, a duplicate dispatch immediately returns the ID of the job already running on that driver instance. See [execution modes](/en/queues/execution-modes) for the scope of uniqueness.
 
 This backend has these characteristics:
 
@@ -73,7 +75,7 @@ uv run orionis queue:migrate
 
 The command takes no arguments or command-specific options; it supports `-h` / `--help`. It reads the application's queue configuration and creates missing tables with their columns and indexes:
 
-- The jobs table for **every** connection using the `database` driver, even when it is not the default queue connection.
+- The jobs table and its companion `<table>_unique` table for **every** connection using the `database` driver, even when it is not the default queue connection. The default names are `jobs` and `jobs_unique`.
 - The central `queue.failed` repository table, even if jobs only use `sync` or `redis`.
 
 It respects each definition's SQL connection, logical table name, and configured prefix. It neither opens Redis clients nor starts workers. Existing tables and records are preserved; repeated calls do not clear jobs or failures. It does not compare or update incompatible older structures or run the application migrations handled by `migrate`. It accepts neither `--database` nor a positional connection: its scope is all configured SQL queue definitions.
@@ -96,10 +98,14 @@ This command prepares queue storage; also see the [token, cache, scheduler, and 
 | `attempts` | `Integer()`. | Number of reservations; initially `0`. |
 | `available_at` | `Double()`. | Earliest reservation time, in epoch seconds. |
 | `reserved_until` | `Double().nullable()`. | Current reservation expiration. |
-| `reservation_token` | `String(32).nullable()`. | Reservation ownership token. |
+| `reservation_token` | `String(32).nullable()`. | Identifies the owner of an active reservation. While a job waits, this field may hold an internal uniqueness marker. |
 | `created_at` | `Double()`. | Insertion time. |
 
 A composite index on `queue`, `available_at`, and `reserved_until` accompanies the primary key. Timestamps preserve fractional seconds.
+
+Starting in 1.16.2, the driver stores keys for [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) in a separate table without changing the columns of `jobs`. It creates the table on demand if missing. The primary key of `jobs_unique` is `unique_key` (a hexadecimal SHA-256 digest). The table also stores `job_id`, `queue`, and `until_processing`, with separate indexes on `job_id` and `queue`.
+
+The driver writes the message and its key in one transaction. A rollback undoes both inserts. If another submission already holds the key, the driver returns the active job’s ID without inserting a second copy.
 
 ### Reservation, acknowledgement, and transactions
 
@@ -128,14 +134,17 @@ For prefix `example:queues` and queue `reports`, these keys are used:
 | `example:queues:{reports}:payloads` | Hash. | Each job's serialized envelope. |
 | `example:queues:{reports}:attempts` | Hash. | Each job's reservation count. |
 | `example:queues:{reports}:tokens` | Hash. | Each current reservation's owner. |
+| `example:queues:{reports}:unique` | Hash. | Maps each uniqueness key to the job ID and the event that releases it. |
 
 The `{reports}` hash tag colocates the keys needed for each transition. Prefixes cannot contain `{` or `}`; the driver constructor rejects them with `QueueStorageError`. This key format does not mean the manager configures a Redis Cluster client.
 
-`push`, `reserve`, `release`, and `delete` run Lua scripts with `EVALSHA`, falling back once to `EVAL` only after `NOSCRIPT` (see [script-cache recovery](#redis-script-cache)). They verify the five key types before changing state. Your server and permissions must allow the operations used by those scripts. Transport and script errors become `QueueStorageError`, preserving the Redis exception as their cause.
+`push`, `reserve`, `release`, and `delete` run Lua scripts with `EVALSHA`, falling back once to `EVAL` only after `NOSCRIPT` (see [script-cache recovery](#redis-script-cache)). They verify the types of all six keys before changing state. Your server and permissions must allow the operations used by those scripts. Transport and script errors become `QueueStorageError`, preserving the Redis exception as their cause.
 
 When reserving, the script reclaims up to 100 expired reservations into the available set. That operation prefers an already available job over an expired one being reclaimed. It then increments the counter, assigns a new token, and establishes one job's reservation. Queue selection follows configured priority order; there is no global ordering promise across queues.
 
-A late `release()` or `delete()` returns `False` if its token no longer owns the reservation or its lease expired. Pushing an identifier that already exists in that queue raises `QueueStorageError`.
+A late `release()` or `delete()` returns `False` if its token no longer owns the reservation or its lease expired. Calling `push()` directly with a message ID already in that queue raises `QueueStorageError`.
+
+When two messages with different IDs share an active uniqueness key, the Lua script returns the first job’s ID without adding another message. The script updates the `:unique` hash together with the rest of the queue. Deleting this hash or setting an independent expiry can let duplicates through.
 
 Jobs remain in Redis until acknowledged or cleared; no TTL is assigned to the envelope. Surviving a **server** restart depends on Redis persistence and memory policy. The driver does not enable AOF, RDB, or an eviction policy.
 
@@ -146,7 +155,7 @@ Jobs remain in Redis until acknowledged or cleared; no TTL is assigned to the en
 ```mermaid
 flowchart TD
     accTitle: Job processing lifecycle
-    A[Await dispatch] --> B[Store envelope and zero attempts]
+    A[Dispatch accepted] --> B[Store envelope and zero attempts]
     B --> C[Wait for available_at]
     C --> D[Worker acquires token and increments attempts]
     D --> E[Execute handle]
@@ -165,7 +174,7 @@ These methods belong to the **driver** returned by `Queue.connection()`. The inc
 
 See the complete injected inspection command in [facade and injection](/en/queues/manager-and-injection#facade).
 
-`size(queue)` counts all persisted jobs in that channel: available, delayed, and reserved. `clear(queue)` returns the number removed and also removes active reservations. It does not stop code already executing inside a job; a later acknowledgement no longer owns a valid reservation. Use it when deliberately discarding that channel's complete contents.
+`size(queue)` counts all persisted jobs in that channel: available, delayed, and reserved. `clear(queue)` also removes the corresponding reservations and uniqueness keys. Its return value counts only deleted jobs. It does not stop code already executing inside a job; a later acknowledgement no longer owns a valid reservation. Use it when deliberately discarding that channel's complete contents.
 
 <a id="schema-failed"></a>
 
@@ -173,7 +182,7 @@ See the complete injected inspection command in [facade and injection](/en/queue
 
 `build_failed_jobs_table(table)` defines primary key `id`, plus `job_id`, `connection`, `queue`, `payload`, `attempts`, `exception_type`, `exception_message`, `traceback`, and `failed_at`, with an index on `failed_at`. Identifiers use `String(36)`; connection/queue/exception type use `String(255)`; payload uses `LargeBinary`; messages and traceback use `Text`; attempts use `Integer`; timestamp uses `Double`.
 
-The failure repository creates its table lazily; it must differ from the jobs table when using the same configured connection. All queue connections share the application's `failed` repository; there is no native Redis failure repository.
+The failure repository creates its table on demand. On the same connection, choose a name distinct from both the jobs and uniqueness table names. All queue connections share the application's `failed` repository; there is no native Redis failure repository.
 
 See the [API reference](/en/queues/api-reference) for signatures of `IQueueDriver`, `SyncQueueDriver`, `DatabaseQueueDriver`, and `RedisQueueDriver`. Each exposes asynchronous `push`, `reserve`, `release`, `delete`, `size`, `clear`, and `close`. Implementing `IQueueDriver` alone does not add a driver to the included manager's resolution.
 
@@ -184,6 +193,7 @@ See the [API reference](/en/queues/api-reference) for signatures of `IQueueDrive
 |---|---|---|
 | `validate_table_name(table: str) -> str` | Returns the unchanged logical name. | Accepts only an unqualified ASCII SQL identifier such as `jobs` or `report_jobs`; otherwise raises `QueueConfigurationError`. |
 | `build_jobs_table(table: str) -> TableDefinition` | Complete job definition with key and index. | Calls `validate_table_name()`. Does not execute DDL itself. |
+| `build_unique_jobs_table(table: str) -> TableDefinition` | Definition of the companion uniqueness table. | Validates the logical jobs table name and appends `_unique`. |
 | `build_failed_jobs_table(table: str) -> TableDefinition` | Complete failure definition with key and index. | Calls `validate_table_name()`. Does not execute DDL itself. |
 
 Import them from `orionis.queues.schema`. They are infrastructure helpers; normal facade usage does not require constructing tables or envelopes manually.

@@ -1,6 +1,6 @@
 ---
 title: "Colas y jobs"
-description: "Declarar jobs de la aplicación, enviar tareas mediante la cola configurada y comprender la ejecución síncrona, los workers persistentes y la comprobación opcional."
+description: "Declara y envía jobs, evita duplicados y configura tiempos por envío. Prueba colas persistentes y workers con un ejemplo en SQLite."
 editUrl: true
 lastUpdated: false
 ---
@@ -9,7 +9,9 @@ Un **job** declara una tarea y los datos que necesita para ejecutarse. Una **col
 
 Usa los jobs, la selección de cola y la política de workers de tu aplicación existente. El job y la acción siguientes solicitan un informe mediante esa configuración. Conserva `.env`, claves, versión de dependencias, modelos, rutas y base de datos actuales. Más abajo se ofrece un perfil SQLite separado y módulos CLI/pruebas solo como comprobación reproducible opcional.
 
-En **Orionis 1.16.1** puedes [enviar la misma instancia dos veces a una cola](/es/queues/jobs-and-dispatch#per-job-timing) con tiempos distintos. `timeout` limita cada intento, `backoff` fija la espera tras un fallo y `retry_after` determina cuándo otro worker puede recuperar una reserva abandonada. También puedes definir los tres valores en la clase del job.
+En **Orionis 1.16.2** puedes evitar que dos peticiones encolen la misma tarea. Con `await Queue.dispatch(job, unique_id="informe:42")`, los envíos de la misma clase a la misma conexión y cola devuelven el UUID original mientras la clave siga ocupada. Consulta [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) para elegir la clave y cuándo liberarla.
+
+Desde **1.16.1** puedes [enviar la misma instancia dos veces a una cola](/es/queues/jobs-and-dispatch#per-job-timing) con tiempos distintos. `timeout` limita cada intento, `backoff` fija la espera tras un fallo y `retry_after` determina cuándo otro worker puede recuperar una reserva abandonada. También puedes definir los tres valores en la clase del job.
 
 ## Elegir el mecanismo
 
@@ -174,7 +176,7 @@ Usa tu servidor y origen actuales para una comprobación HTTP opcional; adapta l
 curl -X POST http://127.0.0.1:8000/api/demo/queues/exports
 ```
 
-Responde HTTP **202** con `job_id` y `export_id`, después de que responda el driver configurado. Un backend durable confirma la entrega; `sync` ya habrá esperado el intento. El recibo por sí solo no demuestra el resultado de negocio. Cada POST crea un UUID nuevo; esta ruta de práctica no implementa deduplicación de peticiones del cliente. Antes de exponer una operación real, integra la [autorización](/es/authentication/authorization), validación y límites de uso de tu aplicación. En PowerShell, utiliza `curl.exe` si `curl` está definido como alias.
+Responde HTTP **202** con `job_id` y `export_id`, después de que responda el driver configurado. Un backend durable confirma la entrega; `sync` ya habrá esperado el intento. El recibo por sí solo no demuestra el resultado de negocio. Cada POST crea un UUID nuevo. Si varios POST deben compartir el mismo trabajo, utiliza un [identificador estable](/es/queues/jobs-and-dispatch#jobs-unicos) para esa operación. Antes de exponer una operación real, integra la [autorización](/es/authentication/authorization), validación y límites de uso de tu aplicación. En PowerShell, utiliza `curl.exe` si `curl` está definido como alias.
 
 ## Alcance y siguientes pasos
 
@@ -295,7 +297,7 @@ El `retry_after` de esta conexión debe superar `worker.timeout` y el timeout de
 
 Reinicia los procesos productores y consumidores después de cambiar configuración o clases. Si utilizas bootstrap compilado, sigue el [procedimiento de actualización de caché](/es/application/paths-and-caching). Los procesos deben cargar el mismo código importable y la misma configuración.
 
-La tabla `queues_demo_jobs` se crea de forma diferida al usar ese backend, por lo que el primer recorrido requiere permisos de creación de tablas en su SQLite propia. `uv run orionis queue:migrate` permite preparar tablas anticipadamente, pero alcanza **todas las conexiones de cola SQL configuradas y el repositorio compartido de fallos**, sin filtro para este ejemplo. Revisa ese alcance en [drivers y migración](/es/queues/drivers-and-configuration#command-migrate) antes de ejecutarlo en una aplicación existente. No sustituye al Migrator de la aplicación ni modifica esquemas incompatibles existentes.
+El driver crea `queues_demo_jobs` al usar la cola y `queues_demo_jobs_unique` cuando necesita gestionar claves de unicidad. Si faltan estas tablas, requiere permiso para crearlas. `uv run orionis queue:migrate` permite preparar tablas anticipadamente, pero alcanza **todas las conexiones de cola SQL configuradas y el repositorio compartido de fallos**, sin filtro para este ejemplo. Revisa ese alcance en [drivers y migración](/es/queues/drivers-and-configuration#command-migrate) antes de ejecutarlo en una aplicación existente. No sustituye al Migrator de la aplicación ni modifica esquemas incompatibles existentes.
 
 <a id="despachar-e-inspeccionar-desde-comandos"></a>
 
@@ -530,6 +532,7 @@ Las tres pruebas deben pasar dentro de la aplicación actual. Las dos primeras u
 | Comparar persistencia, tablas y requisitos | [Drivers y persistencia](/es/queues/drivers-and-configuration) |
 | Configurar conexiones, canales y políticas | [Configuración](/es/queues/configuration) |
 | Declarar datos, serialización y opciones de envío | [Escribir y enviar jobs](/es/queues/jobs-and-dispatch) |
+| Evitar envíos duplicados por clase o identificador | [Jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) |
 | Reintentar a los 5 o 240 segundos en la misma cola | [Tiempos por envío](/es/queues/jobs-and-dispatch#per-job-timing) |
 | Elegir ejecución inmediata o consumidores | [Formas de ejecución](/es/queues/execution-modes) |
 | Gestionar consumidores, reservas y señales | [Workers](/es/queues/workers) |

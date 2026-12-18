@@ -27,6 +27,10 @@ With `backoff=(1.0, 5.0)`, attempt 1's retry waits one second, attempt 2's retry
 
 `delay` postpones initial availability. `backoff` determines the wait after a retryable failure. `retry_after` starts when the driver reserves the job and determines when another worker can recover an abandoned attempt. See [two retry schedules on one queue](/en/queues/jobs-and-dispatch#per-job-timing).
 
+By default, a [unique job](/en/queues/jobs-and-dispatch#unique-jobs) keeps its key across automatic retries, delays from `JobContext.release()`, and expired reservation recovery. During a 240-second `backoff`, another submission with the same key returns the original ID and leaves the delay intact. The driver releases the key when it deletes the job, including after a terminal failure. If deletion fails, recording the failure alone does not free the key.
+
+With `unique_until_processing=True`, the first reservation releases the key before `handle()`. Automatic retries of the same job do not reacquire it.
+
 ### What the worker retries automatically
 
 After an ordinary exception and while the context is unfinished, the worker releases the reservation only if:
@@ -459,9 +463,11 @@ It calls `retryFailed(failed_id: str) -> str` on the manager:
 
 1. Find the failure; a missing record raises `QueueRetryError`.
 2. Decode the original envelope and reject an expired original deadline.
-3. Push it onto its original connection and logical queue, with no added dispatch delay.
+3. Try to push it onto its original connection and logical queue, with no added dispatch delay.
 4. Forget that failure event **after** successful push.
 5. Return the preserved job ID; backend attempt state starts over from its initial push state.
+
+A manual retry of a unique job uses the key and release mode stored in the original message. If another job holds the key, `await Queue.retryFailed(failed_id)` raises `QueueRetryError` and `queue:retry` returns `1`. The active job continues and the failure record remains available. Once the key is free, you can retry with the same failure ID if the original deadline has not passed.
 
 The envelope keeps its job data, ID, max tries, timeout, backoff, deadline, and any explicit `retry_after`. Editing current defaults does not replace these values. A corrupt payload, unknown configured connection, expired deadline, or failed push leaves the failure record available.
 

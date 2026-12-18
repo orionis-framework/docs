@@ -11,11 +11,15 @@ Elige el modo de ejecución entre las conexiones de cola que ya tiene la aplicac
 
 La API es async en todos los drivers. Eso no significa que todo envío utilice otro proceso: el backend determina cuándo se ejecuta `handle()`.
 
-| Modalidad | Qué espera el productor | Qué ejecuta el job |
+| Modalidad | Qué espera el productor al enviar un job nuevo | Qué ejecuta el job |
 | --- | --- | --- |
 | `sync` | La ejecución completa del intento. | El proceso y event loop que realiza el envío. |
 | `database` | La inserción persistente del mensaje. | Un worker que consume la misma tabla y canal. |
 | `redis` | La escritura del mensaje en Redis. | Un worker que consume el mismo namespace y canal. |
+
+Con [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos), un envío duplicado devuelve el ID del job que tiene la clave sin esperar a que termine. `database` y `redis` coordinan los envíos entre procesos que comparten la misma cola.
+
+En `sync`, la clave solo protege llamadas simultáneas a la misma instancia del driver. Dos llamadas consecutivas con `await` ejecutan el job dos veces. Con `unique_until_processing=True`, la ejecución inmediata deja sin efecto la deduplicación.
 
 Database depende de la durabilidad de la base configurada; una SQLite en memoria no sobrevive al proceso. Redis depende de su configuración de persistencia y recuperación. Consulta [drivers y persistencia](/es/queues/drivers-and-configuration).
 

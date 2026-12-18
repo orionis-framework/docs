@@ -110,7 +110,7 @@ uv run orionis cache:migrate
 
 ### `queue:migrate`
 
-El comando existente prepara cada conexión de colas con driver `database` y el repositorio central `queue.failed`, incluidos los prefijos de sus tablas SQL. `QUEUE_DB_CONNECTION` selecciona la conexión SQL de la cola de base de datos estándar; `QUEUE_FAILED_DB_CONNECTION`, el almacenamiento de fallos. Funciona también con `QUEUE_CONNECTION=sync` o `redis`, sin abrir clientes Redis, crear drivers de colas ni arrancar consumidores. Consulta [preparación de colas](/es/queues/drivers-and-configuration#command-migrate).
+El comando existente prepara cada conexión de colas con driver `database` y el repositorio central `queue.failed`, incluidos los prefijos de sus tablas SQL. Desde Orionis 1.16.2, cada tabla de jobs tiene una tabla auxiliar de claves únicas, por ejemplo `jobs_unique` para `jobs`. `QUEUE_DB_CONNECTION` selecciona la conexión SQL de la cola de base de datos estándar; `QUEUE_FAILED_DB_CONNECTION`, el almacenamiento de fallos. Funciona también con `QUEUE_CONNECTION=sync` o `redis`, sin abrir clientes Redis, crear drivers de colas ni arrancar consumidores. Consulta [preparación de colas](/es/queues/drivers-and-configuration#command-migrate).
 
 ```shell
 uv run orionis queue:migrate

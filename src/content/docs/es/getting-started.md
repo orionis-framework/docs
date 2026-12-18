@@ -1,19 +1,19 @@
 ---
 title: "Fundamentos de Orionis"
-description: "Conoce Orionis Framework 1.16.1 y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
+description: "Conoce Orionis Framework 1.16.2 y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
 editUrl: true
 lastUpdated: false
 ---
 
 Orionis es un framework para Python que integra aplicaciones web, APIs, WebSockets, servidores MCP, acceso a datos y procesos de consola. Las guías de funcionalidades parten de una aplicación Orionis ya configurada; incorpora sus componentes a ese proyecto. Su archivo `bootstrap/app.py` configura `Application`, registra las rutas y exporta el objeto `app` que utilizan el servidor y la consola.
 
-Estas guías de primeros pasos corresponden a **Orionis Framework 1.16.1** y al **instalador 1.3.0**. El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
+Estas guías de primeros pasos corresponden a **Orionis Framework 1.16.2** y al **instalador 1.3.0**. El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-**Novedad de 1.16.1.** Puedes configurar `timeout`, `retry_after` y `backoff` para [cada envío a una misma cola](/es/queues/jobs-and-dispatch#per-job-timing), incluso si reutilizas la instancia del job.
+**Novedad de 1.16.2.** Con los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) puedes evitar envíos duplicados. Si un job conserva la clave `unique_id`, el siguiente envío devuelve el mismo UUID. También puedes ajustar `timeout`, `retry_after` y `backoff` [por envío](/es/queues/jobs-and-dispatch#per-job-timing).
 
 ## Tu primera sesión de desarrollo
 

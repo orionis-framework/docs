@@ -82,7 +82,7 @@ Para comprobar la reversión **solo en la conexión de aprendizaje desechable**,
 |---|---|---|
 | [`auth:migrate`](/es/database/commands#auth-migrate) | `AUTH_TOKEN_TABLE` (`personal_access_tokens`), `AUTH_PASSWORD_RESET_TABLE` (`password_reset_tokens`) y las cinco tablas de autorización. | Conexión predeterminada de la aplicación. |
 | [`cache:migrate`](/es/database/commands#cache-migrate) | `DB_CACHE_TABLE` (`cache`) y `DB_CACHE_LOCK_TABLE` (`cache_locks`) | `DB_CACHE_CONNECTION`. |
-| [`queue:migrate`](/es/database/commands#queue-migrate) | La tabla de cada cola SQL configurada, incluida `QUEUE_TABLE` (`jobs`), y `QUEUE_FAILED_TABLE` (`failed_jobs`) | La conexión SQL de cada cola, incluida `QUEUE_DB_CONNECTION`, y `QUEUE_FAILED_DB_CONNECTION` para fallos. |
+| [`queue:migrate`](/es/database/commands#queue-migrate) | Cada tabla de cola SQL y su tabla de claves únicas (`jobs` y `jobs_unique` con `QUEUE_TABLE=jobs`), además de `QUEUE_FAILED_TABLE` (`failed_jobs`) | La conexión SQL de cada cola, incluida `QUEUE_DB_CONNECTION`, y `QUEUE_FAILED_DB_CONNECTION` para fallos. |
 | [`schedule:migrate`](/es/database/commands#schedule-migrate) | `DB_TASK_TABLE` (`scheduler_tasks`) | `DB_TASK_CONNECTION`. |
 | [`session:migrate`](/es/database/commands#session-migrate) | `SESSION_DB_TABLE` (`sessions`) | `SESSION_DB_CONNECTION`. |
 

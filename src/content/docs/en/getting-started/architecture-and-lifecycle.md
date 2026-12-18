@@ -344,7 +344,7 @@ SSR inherits the built-in MCP configuration. Its `CORS_ALLOW_ORIGINS` default is
 
 ### `queue.py`: job execution
 
-`QUEUE_CONNECTION=sync` executes jobs in the dispatching process; alternatives are `database` and `redis`. `QUEUE_TABLE=jobs` and `QUEUE_FAILED_TABLE=failed_jobs` name tables without creating them. Worker defaults include `QUEUE_WORKER_CONCURRENCY=1`, `QUEUE_WORKER_TIMEOUT=60.0` seconds and `QUEUE_WORKER_TRIES=3`. Configuring a backend does not start a worker. See [Queues](/en/queues).
+`QUEUE_CONNECTION=sync` executes jobs in the dispatching process; alternatives are `database` and `redis`. `QUEUE_TABLE=jobs` and `QUEUE_FAILED_TABLE=failed_jobs` set the table names. For the `database` driver, [`queue:migrate`](/en/queues/drivers-and-configuration#command-migrate) also prepares `jobs_unique` for unique keys. Worker defaults include `QUEUE_WORKER_CONCURRENCY=1`, `QUEUE_WORKER_TIMEOUT=60.0` seconds and `QUEUE_WORKER_TRIES=3`. Configuring a backend does not start a worker. See [Queues](/en/queues).
 
 ### `realtime.py`: invocations and groups
 

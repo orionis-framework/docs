@@ -42,6 +42,8 @@ Los nombres de conexión y de cola aceptan de 1 a 128 caracteres ASCII: el prime
 
 Dos conexiones `database` con el mismo valor de `connection` deben utilizar tablas diferentes. Dos conexiones Redis con el mismo host, puerto y base de datos deben usar prefijos distintos. Cambiar solo el canal `queue` no convierte esos backends en dos almacenamientos independientes y la configuración lo rechaza.
 
+Desde la versión 1.16.2, cada cola SQL reserva también el nombre `<tabla>_unique`. Por ejemplo, con `QUEUE_TABLE=report_jobs`, Orionis usa `report_jobs_unique` para los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos). Comprueba que ambos nombres, incluido el prefijo SQL, respeten el límite de longitud del motor y queden libres de colisiones con otras tablas.
+
 La comparación Redis incluye `endpoint`, `port`, `db` y `prefix`; la contraseña no crea otro namespace. La comprobación SQL compara los nombres de conexión configurados y las tablas. Si dos nombres SQL apuntan realmente al mismo almacenamiento, debes mantener también la separación física: la validación no descubre alias de infraestructura.
 
 <a id="config-drivers"></a>
@@ -76,7 +78,7 @@ Aunque `sync` no almacena pendientes, su reserva se valida contra el timeout igu
 | `queue` | `str`. | `QUEUE_DB_QUEUE`. | `"default"`. | Canal lógico predeterminado. |
 | `retry_after` | `float` o `int`. | `QUEUE_DB_RETRY_AFTER`. | `90.0`. | Segundos positivos y finitos de propiedad de una reserva. Un job sin confirmación vuelve a ser elegible al vencerla. |
 
-Usa [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) para preparar todas las colas SQL configuradas y el repositorio central de fallos antes de arrancar workers. El comando forma parte de los [comandos de almacenamiento interno](/es/database/migrations#framework-storage-tables), conserva datos y utiliza las conexiones configuradas sin opción `--database`.
+Usa [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) para preparar las tablas de jobs y de unicidad de todas las colas SQL configuradas y el repositorio central de fallos antes de arrancar workers. El comando forma parte de los [comandos de almacenamiento interno](/es/database/migrations#framework-storage-tables), conserva datos y utiliza las conexiones configuradas sin opción `--database`.
 
 La tabla se crea en la primera operación que necesita el esquema. Su clave primaria debe imponer unicidad; una conexión sin restricciones únicas impuestas es rechazada por el driver. Más información en [persistencia SQL](/es/queues/drivers-and-configuration#driver-database).
 
@@ -104,7 +106,7 @@ La tabla se crea en la primera operación que necesita el esquema. Su clave prim
 | Campo | Tipo | Entorno | Predeterminado | Uso y validación |
 |---|---|---|---|---|
 | `connection` | `str` o `None`. | `QUEUE_FAILED_DB_CONNECTION`. | `None`. | Conexión SQL para los diagnósticos terminales; `None` utiliza la predeterminada de Database. |
-| `table` | `str`. | `QUEUE_FAILED_TABLE`. | `"failed_jobs"`. | Identificador SQL válido sin esquema. Debe ser distinto de la tabla de jobs cuando la conexión configurada coincide. |
+| `table` | `str`. | `QUEUE_FAILED_TABLE`. | `"failed_jobs"`. | Identificador SQL válido sin esquema. En la misma conexión SQL debe diferir de los nombres de las tablas de jobs y de unicidad. |
 
 `Failed` no tiene un campo `driver`: el repositorio incluido es SQL. Se resuelve de manera perezosa y se comparte entre las conexiones de colas. Utilizar Redis no elimina la necesidad de configurar una conexión SQL para conservar fallos terminales.
 

@@ -42,6 +42,8 @@ Connection and queue names accept 1–128 ASCII characters: a letter or digit fi
 
 Two `database` connections with the same `connection` value must use different tables. Two Redis connections using the same host, port, and database must use distinct prefixes. Changing only `queue` does not create independent storage and configuration rejects that overlap.
 
+Starting in 1.16.2, each SQL queue also reserves the name `<table>_unique`. For example, with `QUEUE_TABLE=report_jobs`, Orionis uses `report_jobs_unique` for [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs). Check that both names, including the SQL prefix, fit the database identifier length limit and do not collide with other tables.
+
 Redis comparison includes `endpoint`, `port`, `db`, and `prefix`; credentials do not create a different namespace. SQL validation compares configured connection names and tables. If two SQL names actually point to the same storage, preserve physical separation yourself: validation does not discover infrastructure aliases.
 
 <a id="config-drivers"></a>
@@ -76,7 +78,7 @@ Although `sync` stores no pending work, its reservation is validated against tim
 | `queue` | `str`. | `QUEUE_DB_QUEUE`. | `"default"`. | Default logical channel. |
 | `retry_after` | `float` or `int`. | `QUEUE_DB_RETRY_AFTER`. | `90.0`. | Positive finite reservation ownership seconds. An unacknowledged job becomes eligible again when they expire. |
 
-Use [`queue:migrate`](/en/queues/drivers-and-configuration#command-migrate) to prepare every configured SQL queue and the central failure repository before workers start. The command belongs to the [internal storage commands](/en/database/migrations#framework-storage-tables), preserves data, and uses configured connections without a `--database` option.
+Use [`queue:migrate`](/en/queues/drivers-and-configuration#command-migrate) to prepare the jobs and uniqueness tables for every configured SQL queue and the central failure repository before workers start. The command belongs to the [internal storage commands](/en/database/migrations#framework-storage-tables), preserves data, and uses configured connections without a `--database` option.
 
 The table is created by the first operation needing its schema. Its primary key must enforce uniqueness; the driver rejects a connection without enforced unique constraints. See [SQL persistence](/en/queues/drivers-and-configuration#driver-database).
 
@@ -104,7 +106,7 @@ Other project services may also use `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB`, and 
 | Field | Type | Environment | Default | Purpose and validation |
 |---|---|---|---|---|
 | `connection` | `str` or `None`. | `QUEUE_FAILED_DB_CONNECTION`. | `None`. | SQL connection for terminal diagnostics; `None` uses the Database default. |
-| `table` | `str`. | `QUEUE_FAILED_TABLE`. | `"failed_jobs"`. | Valid unqualified SQL identifier. Must differ from the jobs table when their configured connection names match. |
+| `table` | `str`. | `QUEUE_FAILED_TABLE`. | `"failed_jobs"`. | Valid unqualified SQL identifier. Must differ from the jobs and uniqueness table names on the same SQL connection. |
 
 `Failed` has no `driver` field: the included repository uses SQL. It resolves lazily and is shared by queue connections. Using Redis does not remove the SQL connection requirement for preserving terminal failures.
 

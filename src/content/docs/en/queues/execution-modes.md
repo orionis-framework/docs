@@ -11,11 +11,15 @@ Choose the execution mode from the queue connections the application already has
 
 The API is async for every driver. This does not mean every submission uses another process: the backend determines when `handle()` executes.
 
-| Mode | What the producer awaits | What executes the job |
+| Mode | What the producer awaits when submitting a new job | What executes the job |
 | --- | --- | --- |
 | `sync` | The complete attempt execution. | The submitting process and event loop. |
 | `database` | Persistent insertion of the message. | A worker consuming the same table and channel. |
 | `redis` | Writing the message to Redis. | A worker consuming the same namespace and channel. |
+
+For [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs), a duplicate dispatch returns the ID of the job holding the key without waiting for it to finish. `database` and `redis` coordinate submissions across processes that share the same queue.
+
+With `sync`, the key only covers concurrent calls to the same driver instance. Two consecutive calls with `await` run the job twice. Setting `unique_until_processing=True` skips deduplication because execution starts immediately.
 
 Database durability depends on the configured database; an in-memory SQLite database does not survive its process. Redis depends on its persistence and recovery configuration. See [drivers and persistence](/en/queues/drivers-and-configuration).
 

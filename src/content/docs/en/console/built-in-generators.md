@@ -251,7 +251,7 @@ Create an asynchronous queue job.
 |---|---|---|---|
 | `name` | str, required | — | File/class name; generators support nested directories. |
 
-Use `job.stub` and the `Job` suffix. It neither dispatches the job nor starts a worker; implement its serializable state and `handle()` before dispatching.
+The Orionis 1.16.2 [`job.stub` template](/en/queues/jobs-and-dispatch#generator) generates a class with the `Job` suffix and accepts `record_id: int | str | None`. Its `uniqueId()` method returns that identifier. Both `unique` and `unique_until_processing` default to `False`. Enable one of them to [prevent duplicates](/en/queues/jobs-and-dispatch#unique-jobs). Implement the serializable state and `handle()` before dispatching the job. The command only creates the file.
 
 **Default destination:** `app/jobs`. Class/file suffix: `Job`.
 

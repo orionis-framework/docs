@@ -344,7 +344,7 @@ SSR hereda la configuración MCP nativa. Su valor inicial de `CORS_ALLOW_ORIGINS
 
 ### `queue.py`: ejecución de trabajos
 
-`QUEUE_CONNECTION=sync` ejecuta trabajos en el proceso que los despacha; las alternativas son `database` y `redis`. `QUEUE_TABLE=jobs` y `QUEUE_FAILED_TABLE=failed_jobs` nombran tablas; no las crean. El worker propone `QUEUE_WORKER_CONCURRENCY=1`, `QUEUE_WORKER_TIMEOUT=60.0` segundos y `QUEUE_WORKER_TRIES=3`. Configurar un backend no inicia un worker. Consulta [Colas](/es/queues).
+`QUEUE_CONNECTION=sync` ejecuta trabajos en el proceso que los despacha; las alternativas son `database` y `redis`. `QUEUE_TABLE=jobs` y `QUEUE_FAILED_TABLE=failed_jobs` nombran las tablas. Con el driver `database`, [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) también prepara `jobs_unique` para las claves de unicidad. El worker propone `QUEUE_WORKER_CONCURRENCY=1`, `QUEUE_WORKER_TIMEOUT=60.0` segundos y `QUEUE_WORKER_TRIES=3`. Configurar un backend no inicia un worker. Consulta [Colas](/es/queues).
 
 ### `realtime.py`: invocaciones y grupos
 

@@ -27,6 +27,10 @@ Con `backoff=(1.0, 5.0)`, el reintento del intento 1 espera un segundo, el del i
 
 `delay` pospone la disponibilidad inicial. `backoff` determina la espera tras un fallo reintentable. `retry_after` empieza a contar al reservar el job y determina cuándo otro worker puede recuperar un intento abandonado. Consulta el ejemplo de [dos tiempos de reintento en una misma cola](/es/queues/jobs-and-dispatch#per-job-timing).
 
+Por defecto, un [job único](/es/queues/jobs-and-dispatch#jobs-unicos) conserva su clave durante los reintentos automáticos, las esperas de `JobContext.release()` y la recuperación de reservas vencidas. Si queda un `backoff` de 240 segundos, otro envío con la misma clave devuelve el ID original y respeta la espera. La clave se libera cuando el driver elimina el job, incluso tras un fallo terminal. Si falla esa eliminación, el registro de fallo por sí solo no libera la clave.
+
+Con `unique_until_processing=True`, la primera reserva libera la clave antes de `handle()`. Los reintentos automáticos del mismo job no vuelven a adquirirla.
+
 ### Qué reintenta automáticamente el worker
 
 Después de una excepción ordinaria y mientras el contexto no haya terminado, libera la reserva únicamente si:
@@ -459,9 +463,11 @@ Llama a `retryFailed(failed_id: str) -> str` del manager:
 
 1. Busca el fallo; si falta, genera `QueueRetryError`.
 2. Decodifica el sobre original y rechaza un deadline original vencido.
-3. Lo inserta en su conexión y cola originales, sin añadir delay de despacho.
+3. Intenta insertarlo en su conexión y cola originales, sin añadir delay de despacho.
 4. Elimina ese evento de fallo **después** de una inserción exitosa.
 5. Devuelve el ID conservado del job; el estado de intentos del backend vuelve al inicial de una inserción.
+
+Para un job único, el reintento manual usa la clave y el modo de liberación guardados en el mensaje original. Si otro job tiene esa clave, `await Queue.retryFailed(failed_id)` lanza `QueueRetryError` y `queue:retry` devuelve `1`. El job activo sigue su curso y el registro de fallo se conserva. Cuando la clave quede libre, puedes volver a usar el mismo ID de fallo si el plazo original sigue vigente.
 
 El sobre conserva los datos del job, ID, máximo de intentos, timeout, backoff, deadline y el `retry_after` si se definió. Cambiar los predeterminados actuales no reemplaza esos valores. Un payload corrupto, conexión no configurada, deadline vencido o inserción fallida conserva el registro para inspección.
 

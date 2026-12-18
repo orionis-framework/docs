@@ -17,6 +17,24 @@ Los ejemplos se ejecutan dentro de un controlador, comando u otro componente asy
 
 ## Inyección por constructor y por método
 
+Pide `IQueueManager` en el constructor de un servicio o en el método que ejecuta el contenedor. Con el [perfil SQL de ejemplo](/es/queues#queues-demo) y la clase [`QueuesDemoJob`](/es/queues/jobs-and-dispatch), pasa ese administrador y el UUID del registro a esta función para evitar envíos duplicados.
+
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def submit_demo(queue: IQueueManager, record_id: str) -> str:
+    job = QueuesDemoJob(record_id)
+    return await (
+        queue.dispatch(job, unique_id=job.record_id)
+        .onConnection("queues_demo")
+        .onQueue("queues_demo")
+    )
+```
+
+<a id="manager-construction"></a>
+
 ## Construcción del administrador
 
 ```text
@@ -51,12 +69,28 @@ def dispatch(
     timeout: float | None = None,
     retry_after: float | None = None,
     backoff: float | tuple[float, ...] | list[float] | None = None,
+    unique: bool | None = None,
+    unique_id: str | int | None = None,
+    unique_until_processing: bool | None = None,
 ) -> PendingDispatch: ...
 ```
 
 Tanto `IQueueManager.dispatch()` como `Queue.dispatch()` reciben una **instancia** de `BaseJob` y devuelven una operación configurable sin E/S. Pasar una clase u otro objeto produce `QueueConfigurationError`. Al esperar la operación, el manager registra la clase, serializa el job, envía el envelope al driver y devuelve el ID del job como `str`.
 
-Define los [tiempos del envío](/es/queues/jobs-and-dispatch#pending-timing) por nombre o encadena `.timeout()`, `.retryAfter()` y `.backoff()`. Cada valor del envío tiene prioridad sobre el de la clase y este sobre la configuración. Omite el argumento o pasa `None` para heredarlo. Puedes [enviar la misma instancia dos veces](/es/queues/jobs-and-dispatch#per-job-timing) con políticas distintas.
+Define los [tiempos del envío](/es/queues/jobs-and-dispatch#pending-timing) por nombre o encadena `.timeout()`, `.retryAfter()` y `.backoff()`. Cada valor del envío tiene prioridad sobre el de la clase y este sobre la configuración. Omite el argumento o pasa `None` para heredarlo. Consulta cómo [enviar la misma instancia con tiempos distintos](/es/queues/jobs-and-dispatch#per-job-timing).
+
+Desde **1.16.2** puedes configurar [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en cada envío.
+
+| Opción de `dispatch()` | Efecto |
+| --- | --- |
+| `unique=True` | Activa la unicidad con el identificador de `job.uniqueId()`. Si devuelve `None`, la clave abarca toda la clase. |
+| `unique_id="informe-42"` | Activa la unicidad y sustituye el identificador. Acepta cadenas UTF-8 con al menos un carácter que no sea un espacio en blanco o enteros excepto `bool`. `42` y `"42"` son claves distintas. |
+| `unique_until_processing=True` | Activa la unicidad y libera la clave al reservar el job por primera vez. |
+| `unique=False` | Omite la política de la clase en este envío. Combinarlo con un identificador explícito o con `unique_until_processing=True` produce `QueueConfigurationError`. |
+
+Si omites el modo de liberación, se hereda el de la clase. También puedes encadenar `.unique(record_id)` para mantener la clave durante los reintentos o `.uniqueUntilProcessing(record_id)` para liberarla en la primera reserva.
+
+Mientras la clave siga activa para la misma conexión, cola, clase e identificador, `await` devuelve el ID del primer job. El duplicado no cambia los datos, la demora ni los tiempos del original.
 
 `onConnection()` selecciona una conexión configurada, `onQueue()` un canal lógico y `delay()` los segundos antes de estar disponible. El driver `sync` rechaza una demora distinta de cero. Los errores de configuración, serialización o almacenamiento se producen al preparar o esperar la operación, según la validación. Con `sync` también puede propagarse la excepción de `handle()`; con un driver persistente se gestiona después en el worker.
 
@@ -109,7 +143,7 @@ El ID del registro fallido y el del job son diferentes. El [repositorio de fallo
 async def migrate(self) -> None: ...
 ```
 
-Crea las tablas faltantes de todas las conexiones de colas con driver `database` y del repositorio `queue.failed`, con sus columnas e índices. Usa las conexiones SQL, nombres de tablas y prefijos configurados, incluso cuando la conexión de colas predeterminada sea `sync` o `redis`. Conserva las tablas y los datos existentes; no actualiza una estructura antigua incompatible.
+Crea las tablas faltantes de todas las conexiones de colas con driver `database` y del repositorio `queue.failed`, con sus columnas e índices. Usa las conexiones SQL, nombres de tablas y prefijos configurados, incluso cuando la conexión de colas predeterminada sea `sync` o `redis`. Para cada tabla de jobs crea también `<tabla>_unique` (`jobs_unique` por defecto) si falta. Conserva las tablas y los datos existentes sin modificar estructuras antiguas incompatibles.
 
 Una implementación propia de `IQueueManager` debe implementar el método asíncrono `migrate()`. Los servicios de la aplicación también pueden llamarlo mediante un `IQueueManager` inyectado.
 
@@ -123,7 +157,9 @@ La aplicación debe estar inicializada. No recibe selección de conexión ni dev
 async def retryFailed(self, failed_id: str) -> str: ...
 ```
 
-Busca el registro, decodifica su envelope, comprueba `retry_until`, envía a la conexión y canal originales y, después, elimina el fallo. Devuelve el ID del job reencolado, conservando el mismo envelope, política e ID; el backend reinicia sus intentos. Un registro inexistente o un plazo vencido produce `QueueRetryError`; una carga inválida o un fallo del backend también puede impedirlo.
+Busca el registro, decodifica el envelope y comprueba `retry_until`. Reencola el job en su conexión y cola originales con el mismo ID y la misma política de unicidad. El backend reinicia los intentos. Si el envío tiene éxito, elimina el registro de fallo y devuelve el ID del job.
+
+Si otro job tiene la clave de unicidad, `retryFailed()` lanza `QueueRetryError` y conserva el registro de fallo. Esta excepción también se produce si el registro no existe o el plazo venció. Una carga inválida o un error del backend también pueden impedir el reintento.
 
 El envío y el borrado del fallo no forman una transacción común. Si el envío funciona y el borrado falla, el job ya puede estar en cola aunque el registro siga visible. Conserva operaciones de negocio repetibles y revisa el estado antes de volver a reintentar manualmente.
 
@@ -245,5 +281,3 @@ uv run orionis queues:inspect-demo
 ```
 
 El recuento incluye mensajes disponibles, diferidos y reservados; puede cambiar mientras actúan productores y consumidores. El comando crea de forma diferida la tabla propia de jobs si falta, sin consultar fallos ni vaciar mensajes. El provider gestiona arranque y cierre. La acción de un controlador o `handle()` de un job pueden solicitar el mismo contrato con anotaciones visibles en runtime. Los constructores de jobs solo reciben estado serializable; la restauración no ejecuta `__init__`.
-
-<a id="manager-construction"></a>

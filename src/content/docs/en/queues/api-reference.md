@@ -16,7 +16,7 @@ Only `BaseJob`, `JobContext`, `JobEnvelope` and `PendingDispatch` are exported f
 | Contract | Implementation and reference |
 | --- | --- |
 | `IQueueManager` | `QueueManager`: [all its methods](/en/queues/manager-and-injection#manager-construction), including [`migrate()`](/en/queues/manager-and-injection#manager-migrate) to prepare SQL storage. |
-| `IJob` | `BaseJob`: [`handle()`](/en/queues/jobs-and-dispatch#job-handle). |
+| `IJob` | Each concrete `BaseJob` subclass implements [`handle()`](/en/queues/jobs-and-dispatch#job-handle) and can override [`uniqueId()`](/en/queues/jobs-and-dispatch#unique-jobs). |
 | `IJobSerializer` | `JobSerializer`: [registration, state, and envelopes](/en/queues/jobs-and-dispatch#serializer). |
 | `IQueueDriver` | `SyncQueueDriver`, `DatabaseQueueDriver`, `RedisQueueDriver`: the API on this page. |
 | `IWorker` | `Worker`: [`run()`, `stop()`, and `execute()`](/en/queues/workers#worker-construction). |
@@ -59,11 +59,13 @@ Durability and reservation behavior differ: see [`sync`](/en/queues/drivers-and-
 async def push(self, envelope: JobEnvelope, delay: float = 0) -> str: ...
 ```
 
-The `delay` default is `0.0` in Sync and `0` in the contract, Database, and Redis. Accepts finite, nonnegative seconds. Stores the envelope and returns its ID; persistent backends initialize `attempts` to zero. It does not replace registration and validation performed by the manager before submission.
+The `delay` default is `0.0` in Sync and `0` in the contract, Database, and Redis. Accepts finite, nonnegative seconds. Storing a new message returns its ID. Persistent backends initialize `attempts` to zero. The manager registers and validates the job before calling `push()`.
 
-Sync executes and awaits a single attempt; nonzero delay raises `QueueDispatchError`. Errors from `handle()` may propagate. Database and Redis serialize the envelope and store its availability; Redis translates client errors into `QueueStorageError`. Database may propagate SQL connection exceptions. Duplicate IDs may be rejected depending on storage; do not use `push()` as a business deduplication API.
+Sync awaits a single attempt and rejects nonzero delay with `QueueDispatchError`. Errors from `handle()` may propagate. Database and Redis serialize the envelope and store its availability. Redis translates client errors into `QueueStorageError`. Database may propagate SQL connection exceptions.
 
-To construct valid envelopes, see [`JobEnvelope`](/en/queues/jobs-and-dispatch#job-envelope). In ordinary code, use `await Queue.dispatch(job)`.
+Starting with **1.16.2**, use `await Queue.dispatch(job, unique_id=record_id)` to [prevent duplicate jobs](/en/queues/jobs-and-dispatch#unique-jobs). The manager computes `JobEnvelope.unique_key` as a SHA-256 hash of the connection, queue, class, and typed identifier. Reusing an [envelope](/en/queues/jobs-and-dispatch#job-envelope) UUID can cause a storage error.
+
+Database and Redis check the key and enqueue the message atomically. If another job owns the key, `push()` returns that job's ID without replacing or rescheduling the message. Sync only prevents overlapping executions on the same driver instance when the key is held throughout execution.
 
 <a id="driver-reserve"></a>
 
@@ -77,6 +79,8 @@ async def reserve(
 
 Checks channels in priority order and returns a reservation for the first eligible message, or `None`. The positive `retry_after` argument supplies the default lease in seconds. An explicit `JobEnvelope.retry_after` overrides it for that job. Database uses a conditional update and Redis uses Lua scripts; a reservation includes a new token and increments `attempts`. Delayed messages and messages with an active reservation are ineligible. Sync always returns `None`.
 
+With `unique_until_processing=True`, the first reservation releases the key immediately. Another job with the same key can enter the queue before `handle()` finishes.
+
 Database rejects reservation inside an active transaction on the connection in the current context: it must publish the reservation immediately. It does not hold a SQL lock throughout `handle()`. There is no automatic lease renewal. The [reservation](/en/queues/workers#reserved-job) reference describes every field, and the [worker](/en/queues/workers) manages execution.
 
 <a id="driver-release"></a>
@@ -89,6 +93,8 @@ async def release(self, reserved: ReservedJob, delay: float = 0) -> bool: ...
 
 Sync declares `delay=0.0`; the contract and persistent drivers use `delay=0`. Release keeps the message and attempt count, removes its reservation, and sets a new availability time. Returns `True` only while the token still owns an active reservation; an old token or expired lease returns `False`. Seconds must be finite and nonnegative. Sync raises `QueueDispatchError` because it cannot return a message to a persistent queue.
 
+Full-lifecycle uniqueness survives release, lease expiry, and retries. If the first reservation released the key, retries do not reacquire it.
+
 Inside a job, use [`JobContext.release()`](/en/queues/failures-and-retries#job-context-release), which also updates the attempt's state; calling the driver directly does not mark the context as finished.
 
 <a id="driver-delete"></a>
@@ -99,7 +105,7 @@ Inside a job, use [`JobContext.release()`](/en/queues/failures-and-retries#job-c
 async def delete(self, reserved: ReservedJob) -> bool: ...
 ```
 
-Database and Redis delete only a message whose reservation remains active and matches the token. Return `False` if another consumer recovered the job, it was deleted, or its lease expired. Sync returns `True`. This does not reverse an external effect already performed by `handle()`.
+Database and Redis delete only a message whose reservation remains active and matches the token. Deletion releases the unique key only if that message still owns it. Both drivers return `False` if another consumer recovered the job, it was deleted, or its lease expired. Sync returns `True`. This does not reverse an external effect already performed by `handle()`.
 
 During normal execution, the worker automatically acknowledges a successful job. Inside `handle()`, use [`JobContext.delete()`](/en/queues/failures-and-retries#job-context-delete) to keep its state coordinated.
 
@@ -121,7 +127,7 @@ Counts every message in the channel, including delayed and reserved ones. Databa
 async def clear(self, queue: str) -> int: ...
 ```
 
-Removes every message in the channel and returns the count: ready, delayed, and **active reservations as well**. It does not stop code already executing; that consumer may complete an external effect and then fail to acknowledge it. Failure repository records are not deleted. Sync returns zero.
+Removes ready and delayed messages and **active reservations** from the channel, along with their unique keys. Returns the number of messages removed. Code already running may complete an external effect and then fail to acknowledge it. Failure records are preserved. Sync returns zero.
 
 Channel names must be valid. Redis modification operations use scripts and translate storage failures; Database may propagate SQL errors. The [`queue:clear` command](/en/queues/workers#command-clear) exposes this operation through the console.
 
@@ -147,7 +153,7 @@ This function from `orionis.queues.drivers.database` builds filters for the chan
 
 ## Schemas and entities
 
-The public [`validate_table_name()`, `build_jobs_table()`, and `build_failed_jobs_table()` functions](/en/queues/drivers-and-configuration#schema-functions) expose validation and schemas used by the repositories. See that guide for their columns, indexes, and signatures.
+The public [`validate_table_name()`, `build_jobs_table()`, `build_unique_jobs_table()`, and `build_failed_jobs_table()` functions](/en/queues/drivers-and-configuration#schema-functions) expose validation and schemas used by the repositories. See that guide for their columns, indexes, and signatures.
 
 Data contracts are [`JobEnvelope`](/en/queues/jobs-and-dispatch#job-envelope), [`ReservedJob`](/en/queues/workers#reserved-job), and [`FailedJob`](/en/queues/failures-and-retries#failed-job). Do not confuse a failure ID with its job ID or construct a reservation with an invented token.
 
@@ -187,9 +193,9 @@ Uses the application's `DateTime.now().timestamp()` and returns epoch seconds. U
 
 | Public type | Signature and purpose |
 | --- | --- |
-| `orionis.queues.types.DispatchCallback` | `Callable[[BaseJob, str \| None, str \| None, float], Awaitable[str]]` for `(job, connection, queue, delay)` without timing overrides. |
+| `orionis.queues.types.DispatchCallback` | `Callable[[BaseJob, str \| None, str \| None, float], Awaitable[str]]` for `(job, connection, queue, delay)` without timing or uniqueness overrides. |
 | `orionis.queues.types.TimedDispatchCallback` | Protocol for the same callback with `**timing: Unpack[DispatchTiming]`. [`PendingDispatch`](/en/queues/jobs-and-dispatch#pending-construction) passes only the options explicitly set on that submission. |
-| `orionis.queues.types.DispatchTiming` | `TypedDict` with optional keys `timeout: float`, `retry_after: float`, and `backoff: tuple[float, ...]`. |
+| `orionis.queues.types.DispatchTiming` | `TypedDict` with optional keys `timeout: float`, `retry_after: float`, `backoff: tuple[float, ...]`, `unique: bool`, `unique_id: str \| int`, and `unique_until_processing: bool`. |
 | `orionis.queues.context.FailureCallback` | `Callable[[ReservedJob, Exception], Awaitable[bool]]`: records a failure and finishes a reservation. |
 | `orionis.queues.worker.FailedResolver` | `Callable[[], Awaitable[IFailedJobRepository]]`: obtains the failure repository when needed. |
 
@@ -204,13 +210,13 @@ All are imported from `orionis.queues.exceptions` and derive from `QueueError`, 
 | Exception | When it matters |
 | --- | --- |
 | `QueueError` | Common base for subsystem-specific errors. |
-| `QueueConfigurationError` | Invalid destination, names, durations, or runtime configuration. |
+| `QueueConfigurationError` | Invalid destination, names, durations, uniqueness options, or runtime configuration. |
 | `QueuePayloadError` | Invalid state or envelope, unsupported type, or excessive size. |
 | `UnknownJobError` | Unregistered identity; extends `QueuePayloadError`. |
 | `QueueStorageError` | Storage operation errors wrapped by the driver. |
 | `QueueLeaseError` | The context already finished or cannot complete a transition with a valid reservation. |
 | `QueueDispatchError` | A pending operation already started, or an unsupported Sync operation. |
-| `QueueRetryError` | Invalid manual retry, or a policy/deadline that prevents continuation. |
+| `QueueRetryError` | Retry blocked by policy, an expired deadline, a missing failure record, or another active job with the same key. |
 
 Not every external error becomes `QueueError`: SQL, validation, and job exceptions may also propagate. The [exception and retry flow](/en/queues/failures-and-retries) distinguishes these cases.
 
@@ -235,4 +241,4 @@ def getFacadeAccessor(cls) -> type[IQueueManager]: ...
 
 `Queue.getFacadeAccessor()` returns `IQueueManager`. This links the facade to the container; use service methods to submit work. Import `Queue` from `orionis.support.facades`.
 
-Custom adapters must implement the entire `IQueueDriver` contract and preserve envelope encoding, fencing tokens, active-lease checks, expiry and attempt counts. The stock `QueueManager` recognizes only `sync`, `database` and `redis`; it has no `extend()` registry. To replace manager behavior, bind an application implementation of `IQueueManager` through the project provider and implement all its abstract methods, including `migrate()` and `close()`. Merely adding a driver string or extra config field cannot register it.
+Custom adapters must implement the entire `IQueueDriver` contract and preserve envelope encoding, fencing tokens, active-lease checks, expiry and attempt counts. They must also acquire unique keys atomically and release them according to the job's policy. The stock `QueueManager` recognizes only `sync`, `database` and `redis`; it has no `extend()` registry. To replace manager behavior, bind an application implementation of `IQueueManager` through the project provider and implement all its abstract methods, including `migrate()` and `close()`. Merely adding a driver string or extra config field cannot register it.

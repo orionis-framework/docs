@@ -48,9 +48,11 @@ Vacía una cola, incluidos jobs retrasados o reservados.
 | Argumento u opción | Tipo y presencia | Valor efectivo al omitir | Propósito |
 |---|---|---|---|
 | `connection` | str, opcional | Conexión predeterminada | Nombre de conexión de colas. |
-| `--queue` | str, opcional | `default` | Nombre de cola; queue:work acepta nombres separados por comas. |
+| `--queue` | str, opcional | `default` | Nombre de una sola cola. |
 
-`connection` es opcional (`None`: predeterminada). `--queue` es una cadena con default literal `default`, incluso si la conexión configura otro nombre de cola; no admite una lista separada por comas. Elimina jobs listos, retrasados y reservados y muestra el conteo. No pide confirmación ni tiene `--force`; no borra el repositorio de fallos ni puede deshacer efectos de un `handle()` que ya se ejecuta. Devuelve `0` o `1` ante `QueueError`.
+`connection` es opcional y usa la conexión predeterminada al omitirse. `--queue` usa el nombre literal `default` aunque la conexión configure otro nombre. El comando elimina los jobs listos, retrasados y reservados, y muestra el número de mensajes eliminados. Conserva los registros de fallos. Devuelve `0` o `1` ante `QueueError`.
+
+**El borrado es inmediato.** No pide confirmación ni admite `--force`. También libera las claves de unicidad de la cola. Otro envío con la misma clave podría entrar mientras un `handle()` anterior sigue ejecutándose.
 
 ```shell
 uv run orionis queue:clear database --queue reports
@@ -90,7 +92,7 @@ uv run orionis queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
 
 ## queue:migrate
 
-Crea las tablas faltantes de todas las conexiones de colas con driver `database` y el repositorio SQL central de fallos.
+Crea las tablas faltantes de todas las conexiones de colas con driver `database` y el repositorio SQL central de fallos. Desde **1.16.2** prepara también la tabla auxiliar `<tabla>_unique` para las claves de unicidad de cada cola SQL. Por ejemplo, si la tabla de jobs es `jobs`, crea `jobs_unique` si falta.
 
 No recibe argumentos ni opciones específicas; solo la ayuda automática.
 
@@ -112,7 +114,9 @@ Reenvía un job fallido identificado.
 |---|---|---|---|
 | `id` | str, obligatorio | — | ID del registro fallido, no el ID del job. |
 
-`id` es el identificador obligatorio del registro fallido mostrado por `queue:failed`. Reencola el envelope original en su conexión y cola, conserva el ID del job y elimina el registro fallido después del push. Si venció `retryUntil()` o no existe el fallo, devuelve `1` mediante `QueueError`. No tiene `all`, `--all` ni selección de conexión. El push y el borrado del fallo son pasos separados; consulta sus límites de atomicidad en Queues.
+Usa el `id` del registro mostrado por `queue:failed`. El comando reencola el envelope en su conexión y cola originales, conserva el ID y la política de unicidad del job y reinicia los intentos. Tras el envío elimina el registro de fallo en [un paso separado](/es/queues/manager-and-injection#manager-retryfailed). No acepta `all`, `--all` ni una conexión.
+
+Si otro job tiene la misma clave activa, el comando devuelve `1` y **conserva el registro de fallo**. Puedes reintentarlo cuando se libere la clave, siempre que siga vigente `retryUntil()`. Un registro inexistente o un plazo vencido también devuelven `1`.
 
 ```shell
 uv run orionis queue:retry 866a127d-3185-4e5c-b21c-65eef9cd78a8
@@ -137,6 +141,10 @@ Consume jobs persistidos en una conexión de colas.
 La conexión `sync` no permite crear workers. Los handlers de señales solicitan una parada ordenada. El comando muestra el número de intentos y devuelve `0` al terminar correctamente o `1` si captura un `QueueError`.
 
 El comando no admite `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-after`. Define los valores predeterminados en la [configuración de colas](/es/queues/configuration). Desde Orionis 1.16.1 puedes ajustar `timeout`, `backoff` y `retry_after` en la clase del job o [en cada envío](/es/queues/jobs-and-dispatch#pending-timing).
+
+Desde **1.16.2**, configura los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en `dispatch()`. No se requieren opciones adicionales de `queue:work`.
+
+**Antes de habilitar la unicidad en los productores**, ejecuta [`queue:migrate`](#command-queue-migrate) si usas colas SQL y actualiza y reinicia todos los workers. Las versiones anteriores pueden rechazar los campos nuevos y dejar claves sin liberar. Los mensajes ya encolados sin clave seguirán siendo independientes.
 
 ```shell
 uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty

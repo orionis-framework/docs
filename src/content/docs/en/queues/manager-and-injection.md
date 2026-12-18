@@ -17,6 +17,22 @@ The examples run inside a controller, command, or another async component of a b
 
 ## Constructor and method injection
 
+Request `IQueueManager` in a service constructor or in a method invoked by the container. With the [demo SQL profile](/en/queues#queues-demo) and the [`QueuesDemoJob` class](/en/queues/jobs-and-dispatch), pass that manager and the record UUID to this function to avoid duplicate submissions.
+
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def submit_demo(queue: IQueueManager, record_id: str) -> str:
+    job = QueuesDemoJob(record_id)
+    return await (
+        queue.dispatch(job, unique_id=job.record_id)
+        .onConnection("queues_demo")
+        .onQueue("queues_demo")
+    )
+```
+
 ## Manager construction
 
 ```text
@@ -51,12 +67,28 @@ def dispatch(
     timeout: float | None = None,
     retry_after: float | None = None,
     backoff: float | tuple[float, ...] | list[float] | None = None,
+    unique: bool | None = None,
+    unique_id: str | int | None = None,
+    unique_until_processing: bool | None = None,
 ) -> PendingDispatch: ...
 ```
 
 Both `IQueueManager.dispatch()` and `Queue.dispatch()` accept a `BaseJob` **instance** and return a configurable operation without I/O. Passing a class or another object raises `QueueConfigurationError`. Awaiting the operation registers the class, serializes the job, submits the envelope and returns the job ID as a `str`.
 
-Set [timing options](/en/queues/jobs-and-dispatch#pending-timing) by keyword or chain `.timeout()`, `.retryAfter()`, and `.backoff()`. A value on this submission overrides the class setting, which in turn overrides configuration. Omit a keyword or pass `None` to inherit that setting. You can [submit the same instance twice](/en/queues/jobs-and-dispatch#per-job-timing) with different policies.
+Set [timing options](/en/queues/jobs-and-dispatch#pending-timing) by keyword or chain `.timeout()`, `.retryAfter()`, and `.backoff()`. A value on this submission overrides the class setting, which in turn overrides configuration. Omit a keyword or pass `None` to inherit that setting. See how to [submit the same instance with different timings](/en/queues/jobs-and-dispatch#per-job-timing).
+
+Starting with **1.16.2**, you can configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or per dispatch.
+
+| `dispatch()` option | Effect |
+| --- | --- |
+| `unique=True` | Enables uniqueness using `job.uniqueId()`. If it returns `None`, the key covers the whole class. |
+| `unique_id="report-42"` | Enables uniqueness and overrides the identifier. Accepts nonblank UTF-8 strings or integers other than `bool`. `42` and `"42"` are distinct keys. |
+| `unique_until_processing=True` | Enables uniqueness and releases the key on the first reservation. |
+| `unique=False` | Bypasses the class policy for this dispatch. Combining it with an explicit identifier or `unique_until_processing=True` raises `QueueConfigurationError`. |
+
+Omitting the release mode inherits the class setting. You can also chain `.unique(record_id)` to keep the key across retries or `.uniqueUntilProcessing(record_id)` to release it on the first reservation.
+
+While the key is active for the same connection, queue, class, and identifier, `await` returns the first job's ID. A duplicate leaves the original payload, delay, and timing settings unchanged.
 
 `onConnection()` selects a configured connection, `onQueue()` a logical channel, and `delay()` the seconds before availability. The `sync` driver rejects nonzero delay. Configuration, serialization, or storage errors occur while preparing or awaiting the operation, depending on the validation. With `sync`, an exception from `handle()` may also propagate; persistent drivers handle it later in the worker.
 
@@ -109,7 +141,7 @@ The failure record ID differs from the job ID. The [failure repository](/en/queu
 async def migrate(self) -> None: ...
 ```
 
-Creates missing tables for every queue connection using the `database` driver and the `queue.failed` repository, with their columns and indexes. It uses configured SQL connections, table names, and prefixes even when the default queue connection is `sync` or `redis`. Existing tables and data are preserved; incompatible older structures are not updated.
+Creates missing tables for every queue connection using the `database` driver and the `queue.failed` repository, with their columns and indexes. It uses configured SQL connections, table names, and prefixes even when the default queue connection is `sync` or `redis`. For each jobs table it also creates `<table>_unique` (`jobs_unique` by default) if missing. It preserves existing tables and data without modifying incompatible older structures.
 
 A custom implementation of `IQueueManager` must implement the asynchronous `migrate()` method. Application services may also call it on an injected `IQueueManager`.
 
@@ -123,7 +155,9 @@ The application must be booted. The method accepts no connection selection and r
 async def retryFailed(self, failed_id: str) -> str: ...
 ```
 
-Finds the record, decodes its envelope, checks `retry_until`, submits to the original connection and channel, and then deletes the failure. Returns the requeued job ID, preserving the same envelope, policy, and ID; the backend resets its attempts. A missing record or expired deadline raises `QueueRetryError`; invalid payload data or backend errors may also prevent the operation.
+Finds the record, decodes the envelope, and checks `retry_until`. It requeues the job on the original connection and queue with the same ID and uniqueness policy. The backend resets the attempts. After successful submission, the manager deletes the failure record and returns the job ID.
+
+If another job owns the unique key, `retryFailed()` raises `QueueRetryError` and retains the failure record. A missing record or expired deadline also raises this exception. Invalid payload data or a backend error may also prevent a retry.
 
 Submission and failure deletion do not form a shared transaction. If submission succeeds and deletion fails, the job may already be queued while the record remains visible. Keep business operations repeatable and inspect the state before manually retrying again.
 

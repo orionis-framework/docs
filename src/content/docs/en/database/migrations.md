@@ -82,7 +82,7 @@ To test reversal **only in the owned disposable learning database**, run `uv run
 |---|---|---|
 | [`auth:migrate`](/en/database/commands#auth-migrate) | `AUTH_TOKEN_TABLE` (`personal_access_tokens`), `AUTH_PASSWORD_RESET_TABLE` (`password_reset_tokens`), and the five authorization tables. | Application default connection. |
 | [`cache:migrate`](/en/database/commands#cache-migrate) | `DB_CACHE_TABLE` (`cache`) and `DB_CACHE_LOCK_TABLE` (`cache_locks`) | `DB_CACHE_CONNECTION`. |
-| [`queue:migrate`](/en/database/commands#queue-migrate) | Every configured SQL queue table, including `QUEUE_TABLE` (`jobs`), plus `QUEUE_FAILED_TABLE` (`failed_jobs`) | Each queue's SQL connection, including `QUEUE_DB_CONNECTION`, and `QUEUE_FAILED_DB_CONNECTION` for failures. |
+| [`queue:migrate`](/en/database/commands#queue-migrate) | Each SQL queue table and its companion table for unique keys (`jobs` and `jobs_unique` with `QUEUE_TABLE=jobs`), plus `QUEUE_FAILED_TABLE` (`failed_jobs`) | Each queue's SQL connection, including `QUEUE_DB_CONNECTION`, and `QUEUE_FAILED_DB_CONNECTION` for failures. |
 | [`schedule:migrate`](/en/database/commands#schedule-migrate) | `DB_TASK_TABLE` (`scheduler_tasks`) | `DB_TASK_CONNECTION`. |
 | [`session:migrate`](/en/database/commands#session-migrate) | `SESSION_DB_TABLE` (`sessions`) | `SESSION_DB_CONNECTION`. |
 

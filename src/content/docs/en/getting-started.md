@@ -1,19 +1,19 @@
 ---
 title: "Orionis foundations"
-description: "Explore Orionis Framework 1.16.1 and use the existing application, its bootstrap and uv run orionis for development and testing."
+description: "Explore Orionis Framework 1.16.2 and use the existing application, its bootstrap and uv run orionis for development and testing."
 editUrl: true
 lastUpdated: false
 ---
 
 Orionis is a Python framework that integrates web applications, APIs, WebSockets, MCP servers, data access, and console processes. The feature guides assume you already have a configured Orionis application; add their components to that project. Its `bootstrap/app.py` configures `Application`, registers routes, and exports the `app` object used by the server and console.
 
-These getting-started guides cover **Orionis Framework 1.16.1** and **installer 1.3.0**. The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
+These getting-started guides cover **Orionis Framework 1.16.2** and **installer 1.3.0**. The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-**New in 1.16.1.** You can set `timeout`, `retry_after`, and `backoff` for [each dispatch to the same queue](/en/queues/jobs-and-dispatch#per-job-timing), even when you reuse the job instance.
+**New in 1.16.2.** Use [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) to prevent duplicate submissions. While a job holds its `unique_id` key, another dispatch with that key returns the same UUID. You can also set `timeout`, `retry_after`, and `backoff` [per dispatch](/en/queues/jobs-and-dispatch#per-job-timing).
 
 ## Your first development session
 

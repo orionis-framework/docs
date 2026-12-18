@@ -1,14 +1,18 @@
 ---
 title: "Write and dispatch jobs"
-description: "Set timeout, retry_after, and backoff per job or per dispatch in Orionis 1.16.1 and use different timings on the same queue."
+description: "Prevent duplicate jobs in Orionis 1.16.2 using string or integer keys. Configure uniqueness and timing on the class or at dispatch time."
 editUrl: true
 lastUpdated: false
 ---
 
 A job represents a unit of work with its own data and an asynchronous `handle()` method. The producer constructs the instance and submits its data; the consumer restores that state and invokes `handle()` through the container. The connection determines whether this happens during submission (`sync`) or in a separate worker (`database` or `redis`).
 
-:::note[Orionis 1.16.1 compatibility]
-`BaseJob.retry_after` and [per-dispatch timing](#per-job-timing) require **1.16.1 or later**. Check the version on the producer and workers with `uv run --no-sync python -c "from orionis.metadata import VERSION; print(VERSION)"`. Upgrade workers before sending messages with an explicit `retry_after`. Existing messages continue to use the connection's reservation duration.
+In **Orionis 1.16.2** you can [prevent duplicate jobs](#unique-jobs) with `await Queue.dispatch(job, unique_id="report:42")`. Uniqueness is optional. If you omit it on both the class and the dispatch, separate `dispatch()` calls can each create a message.
+
+:::note[Before enabling uniqueness]
+Upgrade workers to **1.16.2** and restart them first. Earlier workers reject the new fields. For SQL queues, prepare the [queue tables](/en/queues/drivers-and-configuration#command-migrate) with `uv run orionis queue:migrate`. Then enable uniqueness on producers. Existing messages keep their behavior.
+
+[Per-dispatch timing](#per-job-timing) and `BaseJob.retry_after` are available from 1.16.1. Check each process's version with `uv run --no-sync python -c "from orionis.metadata import VERSION; print(VERSION)"`.
 :::
 
 <a id="job-construction"></a>
@@ -25,10 +29,12 @@ Import `BaseJob` from `orionis.queues` and extend it with a concrete, importable
 | `timeout: ClassVar[float \| None]` | `None` | Positive, finite execution duration in seconds. |
 | `retry_after: ClassVar[float \| None]` | `None` | Positive, finite reservation duration in seconds. |
 | `backoff: ClassVar[tuple[float, ...] \| None]` | `None` | Nonempty tuple of finite, nonnegative delays between attempts. |
+| `unique: ClassVar[bool]` | `False` | Keep the key until the message is removed. |
+| `unique_until_processing: ClassVar[bool]` | `False` | Enable uniqueness and release the key on the first reservation. |
 
 For `tries`, `timeout`, and `backoff`, `None` selects the `queue.worker` defaults at dispatch. They default to `3`, `60.0`, and `(0.0,)` respectively. The generated template sets `timeout=30.0` and `backoff=(1.0, 5.0)`.
 
-Set `retry_after` on the class or [when dispatching](#per-job-timing) to store a specific reservation duration in the envelope for every attempt. If neither sets a duration, the driver uses the connection default at reservation time. Keep all four options out of instance slots.
+Set `retry_after` on the class or [when dispatching](#per-job-timing) to store a specific reservation duration in the envelope for every attempt. If neither sets a duration, the driver uses the connection default at reservation time. Declare policy settings on the class. For uniqueness options, use a plain assignment or a `ClassVar` annotation.
 
 <a id="job-handle"></a>
 
@@ -118,7 +124,7 @@ The local path comes from `app.path("storage")`. Reusing a record UUID writes th
 
 ### Dispatch the same instance twice to one queue
 
-Call `Queue.dispatch()` once per message. The first call below uses keyword arguments and the second chains methods on `PendingDispatch`. Each has its own settings and ID. Both use the same `QueuesDemoJob` instance and inherit `tries=3`.
+This example leaves uniqueness disabled and calls `Queue.dispatch()` once per message. The first call below uses keyword arguments and the second chains methods on `PendingDispatch`. Each has its own settings and ID. Both use the same `QueuesDemoJob` instance and inherit `tries=3`.
 
 ```python
 from uuid import uuid4
@@ -190,6 +196,81 @@ async def submit_reports() -> None:
 ```
 
 After a retryable failure or timeout, `BatchReportJob` becomes eligible again after 240 seconds and `QuickReportJob` after 5. Each allows up to two retries. If the worker crashes without releasing the job, the reservation expires 210 or 30 seconds **after the attempt started**. The driver can then reclaim it without adding `backoff`.
+
+<a id="unique-jobs"></a>
+
+## Prevent duplicate dispatches with unique jobs
+
+If two requests ask for the same export, give that work a stable key. While a matching job is active, **the second dispatch returns the first job's UUID and preserves the original message**. The first dispatch determines the payload, delay, retry settings and when to release the key.
+
+### Choose a key at dispatch time
+
+Run this example from an async command with the [SQL demo profile](/en/queues#queues-demo). Keep the demo channel free of consumers during the check. Supply the key with `unique_id` or chain `.unique()`.
+
+```python
+from uuid import uuid4
+
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.support.facades import Queue
+
+
+async def submit_once() -> str:
+    record_id = str(uuid4())
+    key = f"export:{record_id}"
+
+    first = await (
+        Queue.dispatch(QueuesDemoJob(record_id), unique_id=key, backoff=240)
+        .onConnection("queues_demo")
+        .onQueue("queues_demo")
+    )
+    second = await (
+        Queue.dispatch(QueuesDemoJob(record_id))
+        .onConnection("queues_demo")
+        .onQueue("queues_demo")
+        .unique(key)
+        .backoff(5)
+    )
+    assert second == first
+    return first
+```
+
+Call `await submit_once()`. Only one message is queued. If it fails, the first retry waits **240 seconds**. The second call leaves that delay unchanged. The example generates one UUID to simulate a new record. In your application, reuse the record ID across all requests for the same work.
+
+The key includes the **connection, queue, job class and typed identifier**. An identifier can be an integer, including `0`, or a UTF-8 string containing at least one non-whitespace character. `42` and `"42"` identify different jobs. If each tenant assigns its own report numbers, include the tenant in the key, for example `f"tenant:{tenant_id}:report:{report_id}"`.
+
+### Set a policy on the class
+
+To apply the same rule across producers, save this subclass in `app/jobs/unique_export_job.py`. It inherits the constructor and `handle()` from the previous example.
+
+```python
+from typing import ClassVar
+
+from app.jobs.queues_demo_job import QueuesDemoJob
+
+
+class UniqueExportJob(QueuesDemoJob):
+    __slots__ = ()
+    unique: ClassVar[bool] = True
+
+    def uniqueId(self) -> str:
+        return self.record_id
+```
+
+Now `await Queue.dispatch(UniqueExportJob(record_id))` applies the rule automatically. On a direct subclass of `BaseJob`, setting `unique = True` without overriding `uniqueId()` groups all instances of that class on the same connection and queue. The default method returns `None`. The [make:job template](#generator) already overrides it to return `record_id`.
+
+### Choose when to accept the next dispatch
+
+| Goal | Class or dispatch option | Fluent method |
+| --- | --- | --- |
+| Keep one job while it waits, runs or retries | `unique=True` | `.unique(key)` |
+| Allow another job as soon as a worker reserves the first one | `unique_until_processing=True` | `.uniqueUntilProcessing(key)` |
+| Bypass the class policy for an independent dispatch | `unique=False` | `.unique(enabled=False)` |
+
+For example, `await Queue.dispatch(job, unique_id=42, unique_until_processing=True)` is equivalent to `await Queue.dispatch(job).uniqueUntilProcessing(42)`.
+
+With `unique=True` and `unique_until_processing=False`, the key is released when the message is removed after success, explicit deletion, terminal failure or a queue clear. Delays, `release()` and lease expiry retain it. With `unique_until_processing=True`, the key is released at reservation, before `handle()` starts. The original job can overlap with its successor and its retries never reacquire the key.
+
+With `database` or `redis`, producers share the key through the backend. With `sync`, only overlapping executions on the same driver instance can share an ID. Two sequential awaited calls both run. With `sync` and `unique_until_processing=True`, every call runs immediately, even when calls overlap. A worker's lease can expire and the same message can run again, so keep the effects of `handle()` idempotent.
 
 <a id="dispatch-from-a-controller"></a>
 
@@ -281,9 +362,9 @@ The command's `handle(manager: IQueueManager, app: IApplication)` receives both 
 
 ## `PendingDispatch` reference
 
-`Queue.dispatch(job, *, timeout=None, retry_after=None, backoff=None) -> PendingDispatch` is synchronous. It retains the instance and returns a configurable operation. Construction does not serialize the job, open a backend, or submit anything. An instance that does not extend `BaseJob` raises `QueueConfigurationError` immediately.
+`Queue.dispatch(job, *, timeout=None, retry_after=None, backoff=None, unique=None, unique_id=None, unique_until_processing=None) -> PendingDispatch` is synchronous. It retains the instance and returns a configurable operation. Construction does not serialize the job, open a backend, or submit anything. An instance that does not extend `BaseJob` raises `QueueConfigurationError` immediately.
 
-Normally use `dispatch()`. If you construct `PendingDispatch(submit: DispatchCallback, job: BaseJob)` directly, the async callback receives four positional arguments `(job, connection, queue, delay)` and returns the job ID. Only explicit timing options add keyword arguments. For example, `.retryAfter(30).backoff(5)` also passes `retry_after=30.0` and `backoff=(5.0,)`. The callback must accept the keywords used.
+Normally use `dispatch()`. If you construct `PendingDispatch(submit, job, *, unique=None, unique_id=None, unique_until_processing=None)` directly, the async callback receives four positional arguments `(job, connection, queue, delay)` and returns the job ID. Explicit timing and uniqueness options are passed by keyword. For example, `.retryAfter(30).backoff(5)` also passes `retry_after=30.0` and `backoff=(5.0,)`. The callback must accept the keywords used.
 
 <a id="pending-onconnection"></a>
 
@@ -322,6 +403,18 @@ The facade and [`IQueueManager.dispatch()`](/en/queues/manager-and-injection#man
 Each setting is independent. An omitted keyword or `None` inherits the class setting, then the worker default for `timeout` and `backoff` or the connection default for `retry_after`. The last value for each option wins. For example, `Queue.dispatch(job, backoff=240).backoff([5, 15])` uses `(5.0, 15.0)` for that message.
 
 Each supplied value is validated immediately. Booleans are invalid. The manager checks `timeout < retry_after` when you await the operation, once it knows both effective values. Invalid settings raise `QueueConfigurationError`.
+
+<a id="pending-unique"></a>
+
+### Per-dispatch uniqueness
+
+- `.unique(identifier=None, *, enabled=True)` holds the key until the job is removed.
+- `.uniqueUntilProcessing(identifier=None, *, enabled=True)` releases it at the first reservation.
+- Both methods return the same `PendingDispatch`. The last method selects the mode. Omitting the identifier keeps the previous explicit key or uses `job.uniqueId()`. Passing `enabled=False` clears the explicit key and disables uniqueness for this dispatch.
+
+In `Queue.dispatch()`, `unique_id` enables uniqueness and overrides `job.uniqueId()`. With `unique=True`, the class selects the release mode unless you also set `unique_until_processing`. Use `unique=True, unique_until_processing=False` to keep the key through completion even when the class releases it at reservation.
+
+Combining `unique=False` with an explicit identifier or `unique_until_processing=True` raises `QueueConfigurationError`. Flags must be booleans. Identifiers reject booleans, floats, empty strings and whitespace-only strings. Explicit options are validated when set and the result of `uniqueId()` is checked when awaited.
 
 <a id="pending-__await__"></a>
 
@@ -573,8 +666,10 @@ The manager constructs `JobEnvelope` with keyword arguments. It is an immutable 
 | `retry_after` | `float \| msgspec.UnsetType = msgspec.UNSET` | Reservation duration in seconds. Omitted from JSON when unset. |
 | `retry_until` | `float \| None = None` | Finite absolute deadline. |
 | `version` | `int = 1` | Internal envelope format version. |
+| `unique_key` | `str \| msgspec.UnsetType = msgspec.UNSET` | SHA-256 digest of the scoped key. Only unique jobs include it. |
+| `unique_until_processing` | `bool \| msgspec.UnsetType = msgspec.UNSET` | The manager sends `True` only when releasing the key at reservation. |
 
-Workers older than 1.16.1 reject unknown fields. The optional field requires no table or message migration. If a job class used `retry_after` as instance data, rename that field and drain messages using the old format before deploying the updated class.
+The `retry_after` field alone is available from 1.16.1 and requires no extra table. Uniqueness in 1.16.2 uses an auxiliary table per SQL queue connection. If a job class used `retry_after` as instance data, rename that field and drain messages using the old format before deploying the updated class.
 
 The constructor accepts `timeout=None` at the format level, but the worker rejects it when validating a reservation. Normal dispatch policy prevents this case. The envelope version describes its storage format, not a framework version you must pin in application code.
 
@@ -622,7 +717,7 @@ Missing directories are created automatically. An existing file reports an error
 
 ### Generated code
 
-For `send_welcome`, `app/jobs/send_welcome_job.py` contains this template with the requested class name. Return documentation is completed below without changing its behavior:
+Running `uv run orionis make:job send_welcome` with Orionis 1.16.2 generates `app/jobs/send_welcome_job.py`. Set `unique` to `True` to group submissions by `record_id`. If you omit the ID, all submissions without an ID share the same key for that class and queue.
 
 ```python
 from typing import ClassVar
@@ -630,30 +725,57 @@ from orionis.logging.contracts.logger import ILogger
 from orionis.queues import BaseJob
 
 class SendWelcomeJob(BaseJob):
-    """Log processing of the stored record identifier."""
+    """
+    Log processing of the stored record identifier.
+
+    Override timeout, retry_after and backoff per message with Queue.dispatch().
+    Override retryUntil() to set an absolute retry deadline in Unix seconds.
+    """
 
     __slots__ = ("record_id",)
 
-    record_id: int
+    record_id: int | str | None
+
+    # Set unique to True to coalesce pending and running jobs by uniqueId().
+    unique: ClassVar[bool] = False
+
+    # Set to True to allow a new dispatch once a worker reserves the job.
+    unique_until_processing: ClassVar[bool] = False
+
+    # Total attempts, including the first execution.
     tries: ClassVar[int] = 3
+
+    # Execution limit in seconds per attempt.
     timeout: ClassVar[float] = 30.0
+
+    # Reservation duration in seconds. Use None for the connection default
+    # or set a value greater than timeout, such as 90.0.
+    retry_after: ClassVar[float | None] = None
+
+    # Seconds to wait after each failure before retrying.
     backoff: ClassVar[tuple[float, ...]] = (1.0, 5.0)
 
-    def __init__(self, record_id: int) -> None:
+    def __init__(self, record_id: int | str | None = None) -> None:
         """
         Store the persistent record identifier.
 
         Parameters
         ----------
-        record_id : int
+        record_id : int, str or None, optional
             Record identifier restored when the job is executed.
+        """
+        self.record_id = record_id
+
+    def uniqueId(self) -> int | str | None:
+        """
+        Select the record used to identify duplicate submissions.
 
         Returns
         -------
-        None
-            Retain the supplied dependencies or serializable job state.
+        int, str or None
+            A record identifier or None for one job per class and queue.
         """
-        self.record_id = record_id
+        return self.record_id
 
     async def handle(self, logger: ILogger) -> None:
         """
@@ -663,14 +785,9 @@ class SendWelcomeJob(BaseJob):
         ----------
         logger : ILogger
             Application logger resolved for this job execution.
-
-        Returns
-        -------
-        None
-            Complete processing without returning a result.
         """
         message = f"Queue job processed record {self.record_id}."
         logger.info(message)
 ```
 
-The requested name adds no business behavior: this generated example logs its record identifier; it does not send a welcome email yet. Replace `handle()` with your application's work.
+The template logs the identifier. Implement the actual task, such as sending a welcome email, in `handle()`.

@@ -1,6 +1,6 @@
 ---
 title: "Queues and jobs"
-description: "Declare application jobs, submit work through the configured queue and understand synchronous execution, persistent workers and optional verification."
+description: "Define and dispatch jobs, prevent duplicates and configure timing per dispatch. Try persistent queues and workers with a SQLite example."
 editUrl: true
 lastUpdated: false
 ---
@@ -9,7 +9,9 @@ A **job** declares a task and the data needed to execute it. A **persistent queu
 
 Use your existing application's job, queue selection and worker policy. The job and action below submit one report through that configuration. Keep the current `.env`, keys, dependency version, models, routes and database. A separate SQLite profile and CLI/test modules appear later only as an optional reproducible check.
 
-In **Orionis 1.16.1**, you can [dispatch the same instance twice to one queue](/en/queues/jobs-and-dispatch#per-job-timing) with different timings. `timeout` limits each attempt, `backoff` sets the wait after a failure, and `retry_after` determines when another worker can reclaim an abandoned reservation. You can also set all three on the job class.
+In **Orionis 1.16.2**, you can prevent two requests from queuing the same task. With `await Queue.dispatch(job, unique_id="report:42")`, repeated submissions of the same class to the same connection and queue return the original UUID while the key is held. See [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) to choose a key and when to release it.
+
+Since **1.16.1**, you can [dispatch the same instance twice to one queue](/en/queues/jobs-and-dispatch#per-job-timing) with different timings. `timeout` limits each attempt, `backoff` sets the wait after a failure, and `retry_after` determines when another worker can reclaim an abandoned reservation. You can also set all three on the job class.
 
 ## Choose the mechanism
 
@@ -174,7 +176,7 @@ Use your current server and origin for an optional HTTP check; adapt the illustr
 curl -X POST http://127.0.0.1:8000/api/demo/queues/exports
 ```
 
-The response is HTTP **202** with `job_id` and `export_id`, after the configured driver responds. A durable backend confirms submission; `sync` has already awaited the attempt. The receipt alone does not establish the business result. Each POST generates a new UUID; this practice route implements no client-request deduplication. Before exposing a real operation, integrate your application's [authorization](/en/authentication/authorization), validation and usage limits. Use `curl.exe` if PowerShell defines `curl` as an alias.
+The response is HTTP **202** with `job_id` and `export_id`, after the configured driver responds. A durable backend confirms submission; `sync` has already awaited the attempt. The receipt alone does not establish the business result. Each POST generates a new UUID. If multiple requests should share the same job, use a [stable identifier](/en/queues/jobs-and-dispatch#unique-jobs) for that operation. Before exposing a real operation, integrate your application's [authorization](/en/authentication/authorization), validation and usage limits. Use `curl.exe` if PowerShell defines `curl` as an alias.
 
 ## Scope and next steps
 
@@ -295,7 +297,7 @@ This connection's `retry_after` must exceed `worker.timeout` and the timeout of 
 
 Restart producer and consumer processes after changing configuration or classes. When using compiled bootstrap, follow the [cache update procedure](/en/application/paths-and-caching). Processes must load the same importable code and configuration.
 
-The `queues_demo_jobs` table is created lazily when using that backend, so the first journey needs table-creation permission on its dedicated SQLite database. `uv run orionis queue:migrate` can prepare tables beforehand, but targets **every configured SQL queue connection and shared failure repository**, without filtering for this example. Review [drivers and migration](/en/queues/drivers-and-configuration#command-migrate) before running it in an existing application. It neither replaces application Migrator nor alters existing incompatible schemas.
+The driver creates `queues_demo_jobs` when using the queue and `queues_demo_jobs_unique` when it needs to manage unique keys. It needs permission to create any missing tables. `uv run orionis queue:migrate` can prepare tables beforehand, but targets **every configured SQL queue connection and shared failure repository**, without filtering for this example. Review [drivers and migration](/en/queues/drivers-and-configuration#command-migrate) before running it in an existing application. It neither replaces application Migrator nor alters existing incompatible schemas.
 
 <a id="dispatch-and-inspect-from-commands"></a>
 
@@ -530,6 +532,7 @@ All three tests must pass inside the current application. The first two own thei
 | Compare persistence, tables and requirements | [Drivers and persistence](/en/queues/drivers-and-configuration) |
 | Configure connections, channels and policies | [Configuration](/en/queues/configuration) |
 | Declare state, serialization and dispatch options | [Writing and dispatching jobs](/en/queues/jobs-and-dispatch) |
+| Prevent duplicate submissions by class or identifier | [Unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) |
 | Retry after 5 or 240 seconds on the same queue | [Per-dispatch timing](/en/queues/jobs-and-dispatch#per-job-timing) |
 | Choose immediate execution or consumers | [Execution modes](/en/queues/execution-modes) |
 | Manage consumers, reservations and signals | [Workers](/en/queues/workers) |

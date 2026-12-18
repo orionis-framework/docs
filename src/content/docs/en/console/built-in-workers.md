@@ -48,9 +48,11 @@ Clear a queue, including delayed or reserved jobs.
 | Argument or option | Type and presence | Effective value when omitted | Purpose |
 |---|---|---|---|
 | `connection` | str, optional | Default connection | Queue connection name. |
-| `--queue` | str, optional | `default` | Queue name; queue:work accepts comma-separated names. |
+| `--queue` | str, optional | `default` | Name of a single queue. |
 
-`connection` is optional (`None`: default). `--queue` is a string with the literal default `default`, even if the connection configures another queue name; it does not take a comma-separated list. Remove ready, delayed and reserved jobs and display the count. There is no confirmation or `--force`; failure records are retained and side effects of an already running `handle()` cannot be undone. Return `0`, or `1` on `QueueError`.
+`connection` is optional and uses the default connection when omitted. `--queue` uses the literal name `default` even if the connection specifies a different queue. The command removes ready, delayed, and reserved jobs and displays the number of messages removed. It preserves failure records and returns `0` on success or `1` on `QueueError`.
+
+**Deletion is immediate.** The command skips confirmation and has no `--force` option. It also releases the queue’s unique keys. A new submission with the same key can enter the queue while the previous `handle()` is still running.
 
 ```shell
 uv run orionis queue:clear database --queue reports
@@ -90,7 +92,7 @@ uv run orionis queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
 
 ## queue:migrate
 
-Creates missing tables for every queue connection using the `database` driver and the central SQL failure repository.
+Creates missing tables for every queue connection using the `database` driver and the central SQL failure repository. Starting with **1.16.2**, the command also prepares a `<table>_unique` table for unique keys in each SQL jobs table. For example, if the jobs table is `jobs`, it creates `jobs_unique` if missing.
 
 Takes no arguments or command-specific options; only automatic help.
 
@@ -112,7 +114,9 @@ Requeue one identified failed job.
 |---|---|---|---|
 | `id` | str, required | — | Failure-record ID, rather than the job ID. |
 
-`id` is the required failure-record identifier displayed by `queue:failed`. Push the original envelope to its original connection/queue, preserve the job ID, then remove the failure record. An expired `retryUntil()` or absent failure returns `1` through `QueueError`. There is no `all`, `--all` or connection selector. Push and failure deletion are separate steps; see Queues for atomicity limits.
+Use the record `id` shown by `queue:failed`. The command requeues the envelope on the original connection and queue, preserves the job ID and uniqueness policy, and resets the attempt count. After submission, it removes the failure record in [a separate step](/en/queues/manager-and-injection#manager-retryfailed). It accepts no `all`, `--all`, or connection selector.
+
+If another job holds the same key, the command returns `1` and **keeps the failure record**. Retry once the key is released, provided the `retryUntil()` deadline has not passed. A missing record or expired deadline also returns `1`.
 
 ```shell
 uv run orionis queue:retry 866a127d-3185-4e5c-b21c-65eef9cd78a8
@@ -137,6 +141,10 @@ Consume persisted jobs from a queue connection.
 The `sync` connection cannot create workers. Signal handlers request graceful shutdown. The command prints the attempt count and returns `0` on success or `1` if it catches a `QueueError`.
 
 The command has no `--tries`, `--timeout`, `--backoff`, `--sleep` or `--retry-after` options. Set defaults in [queue configuration](/en/queues/configuration). Starting with Orionis 1.16.1, you can set `timeout`, `backoff` and `retry_after` on the job class or [per dispatch](/en/queues/jobs-and-dispatch#pending-timing).
+
+Starting with **1.16.2**, configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or in `dispatch()`. No additional `queue:work` options are required.
+
+**Before enabling uniqueness on producers**, run [`queue:migrate`](#command-queue-migrate) for SQL queues and upgrade and restart all workers. Older workers may reject the new fields and leave keys behind. Previously queued messages without keys remain independent.
 
 ```shell
 uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty

@@ -14,7 +14,7 @@ La conexión predeterminada es `sync`: esperar un dispatch ejecuta el job en ese
 | Driver | Almacenamiento | Cuándo se ejecuta | Uso y consideraciones |
 |---|---|---|---|
 | `sync` | Ninguno para los jobs pendientes. | Durante el `await` del dispatch. | Útil cuando necesitas que el intento termine antes de continuar o quieres verificar el flujo sin un consumidor. El dispatch devuelve el ID del job, no el retorno de `handle()`. El productor asume su tiempo de ejecución; no admite delay ni reintentos persistentes. |
-| `database` | Una tabla de una conexión de [Database](/es/database). | Cuando un worker reserva el registro disponible. | Reutiliza infraestructura SQL y puede insertar el job en la misma transacción que tus datos. Las consultas, escrituras y reservas añaden carga a esa base de datos. |
+| `database` | Una tabla de jobs y otra de unicidad en [Database](/es/database). | Cuando un worker reserva el registro disponible. | Reutiliza infraestructura SQL y puede insertar el job en la misma transacción que tus datos. Las consultas, escrituras y reservas añaden carga a esa base de datos. |
 | `redis` | Conjuntos ordenados y hashes en Redis. | Cuando un worker reserva el job disponible. | Permite transiciones atómicas mediante Lua y separa el transporte de la base de datos de negocio. Necesita un servidor Redis y una política de persistencia adecuada a tus necesidades. |
 
 La [configuración](/es/queues/configuration) explica cada campo, las variables de entorno y las conexiones con nombre.
@@ -34,6 +34,8 @@ Los fallos terminales se guardan en SQL mediante `failed`, incluso si los jobs s
 ## `sync`: ejecución inmediata
 
 `SyncQueueDriver.push()` serializa el envelope, construye una reserva con `attempts=1` y utiliza el mismo pipeline de ejecución que los workers. El productor espera a que termine `handle()`; el identificador se devuelve después de una ejecución correcta. Si el job falla, el dispatch propaga su excepción original tras el tratamiento del fallo.
+
+Con `unique=True` y `unique_until_processing=False`, un envío duplicado devuelve de inmediato el ID del job que ya está ejecutando esa instancia del driver. Consulta los [modos de ejecución](/es/queues/execution-modes) para elegir el alcance de la unicidad.
 
 Este backend tiene las siguientes particularidades:
 
@@ -73,7 +75,7 @@ uv run orionis queue:migrate
 
 No recibe argumentos ni opciones propias; admite `-h` / `--help`. Lee la configuración de colas de la aplicación y crea las tablas faltantes con sus columnas e índices:
 
-- La tabla de jobs de **cada** conexión cuyo driver sea `database`, aunque no sea la conexión predeterminada.
+- La tabla de jobs y su tabla auxiliar `<tabla>_unique` para **cada** conexión con driver `database`, aunque no sea la predeterminada. Los nombres predeterminados son `jobs` y `jobs_unique`.
 - La tabla del repositorio central `queue.failed`, incluso si los jobs utilizan únicamente `sync` o `redis`.
 
 Respeta la conexión SQL, el nombre lógico de tabla y el prefijo configurados para cada definición. No abre clientes Redis ni inicia workers. Las tablas existentes y sus registros se conservan; repetirlo no vacía jobs ni fallos. No compara ni actualiza estructuras antiguas incompatibles, ni ejecuta las migraciones de aplicación de `migrate`. No acepta `--database` ni una conexión posicional: su alcance son todas las definiciones SQL de colas configuradas.
@@ -96,10 +98,14 @@ Este comando prepara el almacenamiento de colas; consulta también los [comandos
 | `attempts` | `Integer()`. | Reservas realizadas; se inserta en `0`. |
 | `available_at` | `Double()`. | Instante a partir del cual puede reservarse, en segundos de época. |
 | `reserved_until` | `Double().nullable()`. | Vencimiento de la reserva actual. |
-| `reservation_token` | `String(32).nullable()`. | Token que identifica al propietario de la reserva. |
+| `reservation_token` | `String(32).nullable()`. | Identifica al propietario de una reserva activa. Mientras el job espera, puede contener una marca interna de unicidad. |
 | `created_at` | `Double()`. | Instante de inserción. |
 
 Un índice compuesto sobre `queue`, `available_at` y `reserved_until` acompaña a la clave primaria. Los tiempos conservan fracciones de segundo.
+
+Desde la versión 1.16.2, el driver guarda las claves de los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en una tabla auxiliar sin cambiar las columnas de `jobs`. La crea cuando la necesita si aún no existe. `jobs_unique` tiene como clave primaria `unique_key` (SHA-256 en hexadecimal), guarda `job_id`, `queue` y `until_processing`, e incluye índices separados sobre `job_id` y `queue`.
+
+El driver guarda el mensaje y su clave en una sola transacción. Un rollback revierte ambas inserciones. Si otro envío ya tiene la clave, el driver devuelve el ID del job activo sin insertar una segunda copia.
 
 ### Reserva, confirmación y transacciones
 
@@ -128,14 +134,17 @@ Para el prefijo `example:queues` y la cola `reports`, se utilizan estas claves:
 | `example:queues:{reports}:payloads` | Hash. | Envelope serializado de cada job. |
 | `example:queues:{reports}:attempts` | Hash. | Contador de reservas de cada job. |
 | `example:queues:{reports}:tokens` | Hash. | Propietario de cada reserva vigente. |
+| `example:queues:{reports}:unique` | Hash. | Asocia cada clave de unicidad con el ID del job y el evento que la libera. |
 
 El hash tag `{reports}` coloca juntas las claves que necesita cada transición. El prefijo no puede contener `{` ni `}`; el constructor del driver lo rechaza con `QueueStorageError`. Este formato de claves no implica que el manager configure un cliente Redis Cluster.
 
-`push`, `reserve`, `release` y `delete` usan scripts Lua con `EVALSHA` y recurren una vez a `EVAL` solo ante `NOSCRIPT` (consulta [la recuperación de scripts](#redis-script-cache)). Comprueban los tipos de las cinco claves antes de modificar el estado. El servidor y sus permisos deben permitir las operaciones utilizadas por esos scripts. Los errores de transporte o de script se presentan como `QueueStorageError`, conservando la excepción Redis como causa.
+`push`, `reserve`, `release` y `delete` usan scripts Lua con `EVALSHA` y recurren una vez a `EVAL` solo ante `NOSCRIPT` (consulta [la recuperación de scripts](#redis-script-cache)). Comprueban los tipos de las seis claves antes de modificar el estado. El servidor y sus permisos deben permitir las operaciones utilizadas por esos scripts. Los errores de transporte o de script se presentan como `QueueStorageError`, conservando la excepción Redis como causa.
 
 Al reservar, el script recupera hasta 100 reservas vencidas y las devuelve al conjunto de disponibles. En esa operación prefiere un job ya disponible frente a uno de los vencidos que está recuperando. Después incrementa el contador, asigna un token nuevo y fija la reserva de un job. La selección entre colas respeta el orden de prioridad configurado; no hay una promesa de orden global entre colas.
 
-Un `release()` o `delete()` atrasado devuelve `False` si su token ya no es propietario o la reserva venció. Enviar de nuevo un identificador que ya existe en esa cola produce `QueueStorageError`.
+Un `release()` o `delete()` atrasado devuelve `False` si su token ya no es propietario o la reserva venció. Si llamas directamente a `push()` con un ID de mensaje ya almacenado, obtienes `QueueStorageError`.
+
+Cuando dos mensajes con IDs distintos comparten una clave de unicidad activa, el script Lua devuelve el ID del primer job sin añadir otro mensaje. El hash `:unique` se actualiza junto con el resto de la cola. Evita borrarlo o asignarle una caducidad independiente porque podrías admitir duplicados.
 
 Los jobs permanecen en Redis hasta confirmarlos o limpiarlos; no se asigna un TTL al envelope. Su supervivencia a un reinicio del **servidor** depende de la persistencia y la política de memoria que configures en Redis. El driver no habilita AOF, RDB ni una política de evicción.
 
@@ -146,7 +155,7 @@ Los jobs permanecen en Redis hasta confirmarlos o limpiarlos; no se asigna un TT
 ```mermaid
 flowchart TD
     accTitle: Ciclo de procesamiento de jobs
-    A[Esperar el dispatch] --> B[Guardar envelope e intentos en cero]
+    A[Envío aceptado] --> B[Guardar envelope e intentos en cero]
     B --> C[Esperar available_at]
     C --> D[Worker adquiere token e incrementa intentos]
     D --> E[Ejecutar handle]
@@ -165,7 +174,7 @@ Estos métodos están en el **driver** devuelto por `Queue.connection()`. No exi
 
 Consulta el comando completo de inspección con inyección en [fachada e inyección](/es/queues/manager-and-injection#facade).
 
-`size(queue)` cuenta todos los jobs persistidos de ese canal: disponibles, retrasados y reservados. `clear(queue)` devuelve cuántos eliminó y también elimina las reservas activas. No detiene el código de un job que ya está ejecutándose; su confirmación posterior deja de tener una reserva válida. Úsalo cuando quieras descartar deliberadamente el contenido completo de ese canal.
+`size(queue)` cuenta todos los jobs persistidos de ese canal: disponibles, retrasados y reservados. `clear(queue)` elimina también las reservas y claves de unicidad correspondientes. Devuelve solo el número de jobs eliminados. No detiene el código de un job que ya está ejecutándose; su confirmación posterior deja de tener una reserva válida. Úsalo cuando quieras descartar deliberadamente el contenido completo de ese canal.
 
 <a id="schema-failed"></a>
 
@@ -173,7 +182,7 @@ Consulta el comando completo de inspección con inyección en [fachada e inyecci
 
 `build_failed_jobs_table(table)` define `id` como clave primaria, `job_id`, `connection`, `queue`, `payload`, `attempts`, `exception_type`, `exception_message`, `traceback` y `failed_at`, además de un índice por `failed_at`. Los identificadores usan `String(36)`, conexión/cola/tipo de excepción `String(255)`, payload `LargeBinary`, mensajes y traceback `Text`, intentos `Integer` y fecha `Double`.
 
-La tabla se crea de forma perezosa por el repositorio de fallos y debe ser distinta de la tabla de jobs de la misma conexión. Cada conexión de colas comparte el repositorio `failed` de la aplicación; no existe un repositorio nativo de fallos en Redis.
+El repositorio de fallos crea su tabla cuando la necesita. En la misma conexión, reserva un nombre distinto de los de las tablas de jobs y de unicidad. Cada conexión de colas comparte el repositorio `failed` de la aplicación; no existe un repositorio nativo de fallos en Redis.
 
 Consulta la [referencia de API](/es/queues/api-reference) para las firmas de `IQueueDriver`, `SyncQueueDriver`, `DatabaseQueueDriver` y `RedisQueueDriver`. Cada uno expone `push`, `reserve`, `release`, `delete`, `size`, `clear` y `close` asíncronos. Implementar `IQueueDriver` por sí solo no añade un driver a la resolución del manager incluido.
 
@@ -185,6 +194,7 @@ Consulta la [referencia de API](/es/queues/api-reference) para las firmas de `IQ
 |---|---|---|
 | `validate_table_name(table: str) -> str` | Devuelve el nombre lógico sin modificarlo. | Solo acepta un identificador SQL ASCII sin calificación, como `jobs` o `report_jobs`; otro valor produce `QueueConfigurationError`. |
 | `build_jobs_table(table: str) -> TableDefinition` | Definición completa de jobs, con clave e índice. | Llama a `validate_table_name()`. No ejecuta DDL por sí misma. |
+| `build_unique_jobs_table(table: str) -> TableDefinition` | Definición de la tabla auxiliar de unicidad. | Recibe el nombre lógico de la tabla de jobs, lo valida y añade `_unique`. |
 | `build_failed_jobs_table(table: str) -> TableDefinition` | Definición completa de fallos, con clave e índice. | Llama a `validate_table_name()`. No ejecuta DDL por sí misma. |
 
 Se importan desde `orionis.queues.schema`. Son herramientas de infraestructura; el uso habitual de la fachada no requiere construir tablas ni envelopes manualmente.
