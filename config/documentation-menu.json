@@ -198,6 +198,134 @@
       }
     },
     {
+      "id": "openapi-overview",
+      "kind": "doc",
+      "title": {
+        "es": "OpenAPI y Swagger UI",
+        "en": "OpenAPI and Swagger UI"
+      },
+      "label": {
+        "en": "First contract",
+        "es": "Primer contrato"
+      },
+      "slug": {
+        "es": "/es/openapi",
+        "en": "/en/openapi"
+      }
+    },
+    {
+      "id": "openapi-configuration",
+      "kind": "doc",
+      "title": {
+        "es": "Configuración y metadatos",
+        "en": "Configuration and metadata"
+      },
+      "label": {
+        "en": "Configuration and metadata",
+        "es": "Configuración y metadatos"
+      },
+      "slug": {
+        "es": "/es/openapi/configuration",
+        "en": "/en/openapi/configuration"
+      }
+    },
+    {
+      "id": "openapi-operations",
+      "kind": "doc",
+      "title": {
+        "es": "Rutas y operaciones",
+        "en": "Routes and operations"
+      },
+      "label": {
+        "en": "Routes and operations",
+        "es": "Rutas y operaciones"
+      },
+      "slug": {
+        "es": "/es/openapi/operations",
+        "en": "/en/openapi/operations"
+      }
+    },
+    {
+      "id": "openapi-schemas",
+      "kind": "doc",
+      "title": {
+        "es": "Modelos e inferencia",
+        "en": "Models and inference"
+      },
+      "label": {
+        "en": "Models and inference",
+        "es": "Modelos e inferencia"
+      },
+      "slug": {
+        "es": "/es/openapi/schemas",
+        "en": "/en/openapi/schemas"
+      }
+    },
+    {
+      "id": "openapi-requests",
+      "kind": "doc",
+      "title": {
+        "es": "Parámetros y cuerpos",
+        "en": "Parameters and request bodies"
+      },
+      "label": {
+        "en": "Parameters and request bodies",
+        "es": "Parámetros y cuerpos"
+      },
+      "slug": {
+        "es": "/es/openapi/requests",
+        "en": "/en/openapi/requests"
+      }
+    },
+    {
+      "id": "openapi-responses",
+      "kind": "doc",
+      "title": {
+        "es": "Respuestas y tipos de contenido",
+        "en": "Responses and media types"
+      },
+      "label": {
+        "en": "Responses and media types",
+        "es": "Respuestas y tipos de contenido"
+      },
+      "slug": {
+        "es": "/es/openapi/responses",
+        "en": "/en/openapi/responses"
+      }
+    },
+    {
+      "id": "openapi-security",
+      "kind": "doc",
+      "title": {
+        "es": "Seguridad y visibilidad",
+        "en": "Security and visibility"
+      },
+      "label": {
+        "en": "Security and visibility",
+        "es": "Seguridad y visibilidad"
+      },
+      "slug": {
+        "es": "/es/openapi/security",
+        "en": "/en/openapi/security"
+      }
+    },
+    {
+      "id": "openapi-testing",
+      "kind": "doc",
+      "title": {
+        "es": "Pruebas, despliegue y diagnóstico",
+        "en": "Testing, deployment and troubleshooting"
+      },
+      "label": {
+        "en": "Testing and troubleshooting",
+        "es": "Pruebas y diagnóstico"
+      },
+      "slug": {
+        "es": "/es/openapi/testing",
+        "en": "/en/openapi/testing"
+      }
+    },
+    {
       "id": "http-client-overview",
       "kind": "doc",
       "title": {

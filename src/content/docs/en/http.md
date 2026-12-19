@@ -1,13 +1,15 @@
 ---
 title: "HTTP: from routes to responses"
-description: "Develop HTTP routes and APIs with Orionis 1.16.0, from parameters and validation to middleware, responses, files, and errors."
+description: "Develop HTTP routes and APIs with Orionis 1.17.0, from parameters and validation to middleware, responses, files, and errors."
 editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.16.0** provides a common HTTP API over ASGI and RSGI. The kernel prepares routes, applies HTTP policies, opens a container scope, and invokes the handler with its dependencies. You can receive validated input and return JSON, HTML, files, streams, or SSE events. WebSocket connections use their own handlers and middleware.
+Orionis **1.17.0** provides a common HTTP API over ASGI and RSGI. The kernel prepares routes, applies HTTP policies, opens a container scope, and invokes the handler with its dependencies. You can receive validated input and return JSON, HTML, files, streams, or SSE events. WebSocket connections use their own handlers and middleware.
 
 Continue in your running Orionis application with Python 3.14 or later. Add the handler to a route file already registered for the required HTTP context, and retain its authentication and middleware policy. CLI inventory queries and request clients below are optional ways to check the integration.
+
+To explore operations in the browser, follow the [OpenAPI and Swagger UI guide](/en/openapi). Publish a route in the public contract, try its inputs and compare the response with its schema.
 
 ## Your first JSON endpoint
 

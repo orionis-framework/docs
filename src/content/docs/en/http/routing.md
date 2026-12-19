@@ -7,6 +7,8 @@ lastUpdated: false
 
 Routes associate an HTTP method and path with the function or controller action that handles the request. Orionis registers them during startup and prepares their resolution before executing their handlers.
 
+Use [`.document()`](/en/openapi/operations) to describe an operation, its parameters and responses. Configure [contract visibility](/en/openapi/security) and the middleware authorizing requests separately.
+
 ## Separating API and WEB routes
 
 In `bootstrap/app.py`, the `api` and `web` arguments of `app.withRouting(...)` identify the files for each context; these are usually `routes/api.py` and `routes/web.py`. The loader tags declarations from each file with that context, and the kernel selects their processing:

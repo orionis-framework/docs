@@ -142,6 +142,62 @@
       ]
     },
     {
+      "id": "openapi",
+      "band": "build",
+      "icon": "openapi",
+      "title": {
+        "en": "OpenAPI and Swagger UI",
+        "es": "OpenAPI y Swagger UI"
+      },
+      "pageIds": [
+        "openapi-overview",
+        "openapi-configuration",
+        "openapi-operations",
+        "openapi-schemas",
+        "openapi-requests",
+        "openapi-responses",
+        "openapi-security",
+        "openapi-testing"
+      ],
+      "groups": [
+        {
+          "id": "openapi-start",
+          "title": {
+            "es": "Primeros pasos",
+            "en": "Getting started"
+          },
+          "pageIds": [
+            "openapi-overview",
+            "openapi-configuration"
+          ]
+        },
+        {
+          "id": "openapi-contract",
+          "title": {
+            "es": "Contrato HTTP",
+            "en": "HTTP contract"
+          },
+          "pageIds": [
+            "openapi-operations",
+            "openapi-schemas",
+            "openapi-requests",
+            "openapi-responses"
+          ]
+        },
+        {
+          "id": "openapi-publish",
+          "title": {
+            "es": "Publicación y control",
+            "en": "Publishing and checks"
+          },
+          "pageIds": [
+            "openapi-security",
+            "openapi-testing"
+          ]
+        }
+      ]
+    },
+    {
       "id": "http-client",
       "band": "build",
       "icon": "http-client",

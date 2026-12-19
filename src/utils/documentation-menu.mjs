@@ -13,7 +13,7 @@ export const documentationRedirects = {
   '/es/http-client/query': '/es/http-client/requests#query',
 };
 const groupedSections = new Set([
-  'getting-started', 'http', 'http-client', 'realtime', 'mcp', 'views', 'localization',
+  'getting-started', 'http', 'openapi', 'http-client', 'realtime', 'mcp', 'views', 'localization',
   'authentication', 'sessions', 'cryptography', 'validation',
   'database', 'orm', 'faker', 'storage', 'cache', 'mail', 'queues', 'console', 'environment', 'application', 'logging', 'exceptions', 'deployment', 'testing', 'utilities',
 ]);

@@ -454,6 +454,8 @@ Los tres archivos API son una organización propuesta: debes crearlos con sus de
 
 `health` es distinto: acepta una cadena o `None` y representa la URL de salud, no un archivo ni una lista. Si falta o vale `None`, la aplicación utiliza `/up`. Consulta [Rutas HTTP](/es/http/routing) y [Servidores MCP](/es/mcp).
 
+El argumento opcional `docs="/docs"` habilita [Swagger UI y el contrato OpenAPI](/es/openapi). Si omites `docs` o pasas `None`, Orionis deja desactivadas ambas rutas de documentación.
+
 ## Directorio storage
 
 `storage/app/private/` es la raíz inicial del disco `local`, apropiada para documentos internos. Ese disco no proporciona URL pública. `storage/app/public/` es la del disco `public`, cuya URL inicial es `/static`; `asset()` utiliza este disco por defecto.

@@ -1,13 +1,15 @@
 ---
 title: "HTTP: de la ruta a la respuesta"
-description: "Desarrolla rutas HTTP y APIs con Orionis 1.16.0, desde los parámetros y la validación hasta middleware, respuestas, archivos y errores."
+description: "Desarrolla rutas HTTP y APIs con Orionis 1.17.0, desde los parámetros y la validación hasta middleware, respuestas, archivos y errores."
 editUrl: true
 lastUpdated: false
 ---
 
-La capa HTTP de Orionis **1.16.0** ofrece una API común sobre ASGI y RSGI. El kernel prepara las rutas, aplica las políticas HTTP, abre un scope del contenedor e invoca el manejador con sus dependencias. Puedes recibir datos validados y devolver JSON, HTML, archivos, streams o eventos SSE. Las conexiones WebSocket utilizan sus propios manejadores y middleware.
+La capa HTTP de Orionis **1.17.0** ofrece una API común sobre ASGI y RSGI. El kernel prepara las rutas, aplica las políticas HTTP, abre un scope del contenedor e invoca el manejador con sus dependencias. Puedes recibir datos validados y devolver JSON, HTML, archivos, streams o eventos SSE. Las conexiones WebSocket utilizan sus propios manejadores y middleware.
 
 Continúa en tu aplicación Orionis activa con Python 3.14 o posterior. Añade el handler a un archivo ya registrado para el contexto HTTP necesario y conserva sus políticas de autenticación y middleware. Las consultas CLI y los clientes siguientes son formas opcionales de comprobar la integración.
+
+Para explorar las operaciones desde el navegador, sigue la [guía de OpenAPI y Swagger UI](/es/openapi). Allí puedes exponer una ruta en el contrato público, probar sus datos de entrada y comparar la respuesta con el esquema.
 
 ## Tu primer endpoint JSON
 

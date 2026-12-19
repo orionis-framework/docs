@@ -454,6 +454,8 @@ The three API files are a proposed organization: create them with their HTTP rou
 
 `health` is different: it accepts a string or `None` and represents the health URL, not a file or a list. When omitted or set to `None`, the application uses `/up`. See [HTTP routing](/en/http/routing) and [MCP servers](/en/mcp).
 
+The optional `docs="/docs"` argument enables [Swagger UI and the OpenAPI contract](/en/openapi). Omitting `docs` or passing `None` leaves both documentation routes disabled.
+
 ## The storage directory
 
 `storage/app/private/` is the initial root of the `local` disk, suitable for internal documents. That disk does not provide public URLs. `storage/app/public/` belongs to the `public` disk, whose initial URL is `/static`; `asset()` uses this disk by default.
