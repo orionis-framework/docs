@@ -9,6 +9,8 @@ Routes associate an HTTP method and path with the function or controller action 
 
 Use [`.document()`](/en/openapi/operations) to describe an operation, its parameters and responses. Configure [contract visibility](/en/openapi/security) and the middleware authorizing requests separately.
 
+On the `feature/inertia` branch, register [Inertia pages](/en/inertia) alongside other route files with `app.withRouting(inertia=...)`. Pages keep sessions and CSRF protection. Their [forms](/en/inertia/forms) can deliver errors through redirects.
+
 ## Separating API and WEB routes
 
 In `bootstrap/app.py`, the `api` and `web` arguments of `app.withRouting(...)` identify the files for each context; these are usually `routes/api.py` and `routes/web.py`. The loader tags declarations from each file with that context, and the kernel selects their processing:

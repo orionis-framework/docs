@@ -142,6 +142,58 @@
       ]
     },
     {
+      "id": "inertia",
+      "band": "build",
+      "icon": "inertia",
+      "title": {
+        "en": "Inertia.js",
+        "es": "Inertia.js"
+      },
+      "pageIds": [
+        "inertia-overview",
+        "inertia-configuration",
+        "inertia-properties",
+        "inertia-forms",
+        "inertia-rendering",
+        "inertia-testing"
+      ],
+      "groups": [
+        {
+          "id": "inertia-start",
+          "title": {
+            "es": "Primeros pasos",
+            "en": "Getting started"
+          },
+          "pageIds": [
+            "inertia-overview",
+            "inertia-configuration"
+          ]
+        },
+        {
+          "id": "inertia-data",
+          "title": {
+            "es": "Datos de la página",
+            "en": "Page data"
+          },
+          "pageIds": [
+            "inertia-properties",
+            "inertia-forms"
+          ]
+        },
+        {
+          "id": "inertia-operations",
+          "title": {
+            "es": "Entornos y entregas",
+            "en": "Release operations"
+          },
+          "pageIds": [
+            "inertia-rendering",
+            "inertia-testing"
+          ]
+        }
+      ]
+    },
+    {
       "id": "openapi",
       "band": "build",
       "icon": "openapi",

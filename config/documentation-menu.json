@@ -198,6 +198,102 @@
       }
     },
     {
+      "id": "inertia-overview",
+      "kind": "doc",
+      "title": {
+        "es": "Primera página con Inertia.js",
+        "en": "Your first Inertia.js page"
+      },
+      "label": {
+        "es": "Primera página",
+        "en": "First page"
+      },
+      "slug": {
+        "es": "/es/inertia",
+        "en": "/en/inertia"
+      }
+    },
+    {
+      "id": "inertia-configuration",
+      "kind": "doc",
+      "title": {
+        "es": "Rutas y configuración de Inertia",
+        "en": "Inertia routes and configuration"
+      },
+      "label": {
+        "es": "Rutas y configuración",
+        "en": "Routes and configuration"
+      },
+      "slug": {
+        "es": "/es/inertia/configuration",
+        "en": "/en/inertia/configuration"
+      }
+    },
+    {
+      "id": "inertia-properties",
+      "kind": "doc",
+      "title": {
+        "es": "Propiedades y recargas parciales",
+        "en": "Properties and partial reloads"
+      },
+      "label": {
+        "es": "Propiedades y recargas",
+        "en": "Props and reloads"
+      },
+      "slug": {
+        "es": "/es/inertia/properties",
+        "en": "/en/inertia/properties"
+      }
+    },
+    {
+      "id": "inertia-forms",
+      "kind": "doc",
+      "title": {
+        "es": "Formularios, sesión y validación",
+        "en": "Forms, sessions and validation"
+      },
+      "label": {
+        "es": "Formularios y seguridad",
+        "en": "Forms and security"
+      },
+      "slug": {
+        "es": "/es/inertia/forms",
+        "en": "/en/inertia/forms"
+      }
+    },
+    {
+      "id": "inertia-rendering",
+      "kind": "doc",
+      "title": {
+        "es": "Vite, adaptadores y renderizado en servidor",
+        "en": "Vite, adapters and server-side rendering"
+      },
+      "label": {
+        "es": "Vite y SSR",
+        "en": "Vite and SSR"
+      },
+      "slug": {
+        "es": "/es/inertia/rendering",
+        "en": "/en/inertia/rendering"
+      }
+    },
+    {
+      "id": "inertia-testing",
+      "kind": "doc",
+      "title": {
+        "es": "Pruebas y despliegue de Inertia",
+        "en": "Testing and deploying Inertia"
+      },
+      "label": {
+        "es": "Pruebas y despliegue",
+        "en": "Testing and deployment"
+      },
+      "slug": {
+        "es": "/es/inertia/testing",
+        "en": "/en/inertia/testing"
+      }
+    },
+    {
       "id": "openapi-overview",
       "kind": "doc",
       "title": {

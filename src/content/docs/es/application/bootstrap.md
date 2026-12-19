@@ -111,7 +111,9 @@ withRouting(
     console: str | list[str] | None = None,
     health: str | None = None,
     ai: str | list[str] | None = None,
-    *, websocket: str | list[str] | None = None,
+    *,
+    websocket: str | list[str] | None = None,
+    docs: str | None = None,
 ) -> Self
 ```
 
@@ -122,7 +124,10 @@ withRouting(
 | `console` | Registros de comandos por rutas de Reactor. |
 | `ai` | Archivos de registros MCP. |
 | `websocket` | Rutas WebSocket y Realtime; solo por nombre. |
+| `docs` | URL opcional de [Swagger UI](/es/openapi). |
 | `health` | URL de salud, no archivo. Sin valor efectivo, `routeHealthCheck` utiliza `/up`. |
+
+En la rama `feature/inertia`, añade `inertia=` a esta misma llamada para seleccionar los archivos de páginas. Consulta [rutas y configuración de Inertia](/es/inertia/configuration).
 
 Las listas conservan el orden. `None` produce una lista vacía; no se admiten tuplas. Cada llamada sustituye **todos** los contextos: llamadas parciales sucesivas no acumulan opciones.
 
