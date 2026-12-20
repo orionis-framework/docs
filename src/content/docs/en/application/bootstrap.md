@@ -127,7 +127,7 @@ withRouting(
 | `docs` | Optional [Swagger UI](/en/openapi) URL. |
 | `health` | Health URL, not a file. Without an effective value, `routeHealthCheck` uses `/up`. |
 
-On the `feature/inertia` branch, add `inertia=` to this same call to select page route files. See [Inertia routing and configuration](/en/inertia/configuration).
+Starting with Orionis 1.18.0, add `inertia=` to this same call to select page route files. See [Inertia routing and configuration](/en/inertia/configuration).
 
 Lists preserve order. `None` produces an empty list; tuples are not accepted. Each call replaces **all** contexts: successive partial calls do not accumulate options.
 

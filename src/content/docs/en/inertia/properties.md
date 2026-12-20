@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**In development.** This guide covers the Orionis `feature/inertia` branch. Published version 1.17.0 does not include this integration.
+**Version requirement.** Native Inertia support requires Orionis 1.18.0 or later.
 
 ## Compute only authorized, selected data
 

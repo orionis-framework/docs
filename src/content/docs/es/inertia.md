@@ -5,11 +5,11 @@ editUrl: true
 lastUpdated: false
 ---
 
-**En desarrollo.** Esta guía corresponde a la rama `feature/inertia` de Orionis. La versión 1.17.0 publicada carece de esta integración.
+**Requisito de versión.** La integración nativa de Inertia requiere Orionis 1.18.0 o posterior.
 
 Una ruta de Orionis escoge el componente y sus datos. Al abrir el enlace directamente recibes HTML. Después, `Link` solicita JSON y el adaptador actualiza la página. La sesión y los permisos siguen en el servidor.
 
-Usa una aplicación Orionis configurada con la rama indicada, Node 24 y Vue 3. El adaptador Python forma parte del framework. Elige un solo [adaptador frontend](/es/inertia/rendering) por aplicación.
+Usa una aplicación con Orionis 1.18.0 o posterior, Node 24 y Vue 3. El adaptador Python forma parte del framework. Elige un solo [adaptador frontend](/es/inertia/rendering) por aplicación.
 
 ## 1. Declara las rutas de página
 
@@ -44,7 +44,7 @@ Route.get("/archive", archive)
 
 ## 2. Prepara Vue y Vite
 
-Desde la raíz de la aplicación integra estas dependencias en el proyecto npm. Conserva los archivos de configuración y bloqueo existentes. Las versiones corresponden al perfil de prueba de esta rama.
+Desde la raíz de la aplicación integra estas dependencias en el proyecto npm. Conserva los archivos de configuración y bloqueo existentes. Las versiones corresponden al perfil de pruebas de Orionis 1.18.0.
 
 ```shell
 npm install --save-exact @inertiajs/vue3@3.12.0 vue@3.5.46

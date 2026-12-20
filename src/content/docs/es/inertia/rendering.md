@@ -5,11 +5,11 @@ editUrl: true
 lastUpdated: false
 ---
 
-**En desarrollo.** Esta guía corresponde a la rama `feature/inertia` de Orionis. La versión 1.17.0 publicada carece de esta integración.
+**Requisito de versión.** La integración nativa de Inertia requiere Orionis 1.18.0 o posterior.
 
 ## Elige el perfil del cliente
 
-Usa la [configuración de desarrollo](/es/inertia) como base. Los ejemplos de la rama usan Node 24, Vite 8.4.1, `@inertiajs/vite@3.12.0` y el adaptador oficial 3.12.0 que corresponda. Conserva una sola resolución de `@inertiajs/core` en el archivo de bloqueo.
+Usa la [configuración de desarrollo](/es/inertia) como base. Los ejemplos usan Node 24, Vite 8.4.1, `@inertiajs/vite@3.12.0` y el adaptador oficial 3.12.0 que corresponda. Conserva una sola resolución de `@inertiajs/core` en el archivo de bloqueo.
 
 | Cliente | Dependencias de ejecución | Complemento de Vite | Entrada y componentes |
 | --- | --- | --- | --- |

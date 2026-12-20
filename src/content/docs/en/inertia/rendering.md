@@ -5,11 +5,11 @@ editUrl: true
 lastUpdated: false
 ---
 
-**In development.** This guide covers the Orionis `feature/inertia` branch. Published version 1.17.0 does not include this integration.
+**Version requirement.** Native Inertia support requires Orionis 1.18.0 or later.
 
 ## Choose a client profile
 
-Start from the [development setup](/en/inertia). The branch examples use Node 24, Vite 8.4.1, `@inertiajs/vite@3.12.0` and the corresponding 3.12.0 client adapter. Keep a single resolved copy of `@inertiajs/core` in your lockfile.
+Start from the [development setup](/en/inertia). The examples use Node 24, Vite 8.4.1, `@inertiajs/vite@3.12.0` and the corresponding 3.12.0 client adapter. Keep a single resolved copy of `@inertiajs/core` in your lockfile.
 
 | Client | Runtime dependencies | Vite plugin | Entry and components |
 | --- | --- | --- | --- |

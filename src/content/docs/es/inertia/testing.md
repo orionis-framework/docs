@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**En desarrollo.** Esta guía corresponde a la rama `feature/inertia` de Orionis. La versión 1.17.0 publicada carece de esta integración.
+**Requisito de versión.** La integración nativa de Inertia requiere Orionis 1.18.0 o posterior.
 
 ## Verifica las dos representaciones
 
