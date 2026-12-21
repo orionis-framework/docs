@@ -77,8 +77,20 @@ Construye el cliente y el servidor desde el mismo código. El nombre de la entra
 ```shell
 npx vite build
 npx vite build --ssr resources/js/app.ts
-node storage/inertia/ssr/server.mjs
 ```
+
+La plantilla Inertia incluye `ssr-production.mjs` y un script `ssr` en `package.json`. Inicia el servicio con `npm run ssr`. Para una instalación manual, crea el siguiente archivo en la raíz de la aplicación e inclúyelo en el despliegue. La precarga selecciona las versiones de producción de las dependencias externas antes de importar el renderer. Sólo afecta a este proceso. Mantén el servidor de desarrollo de Vite sin cambios.
+
+```js
+// ssr-production.mjs
+process.env.NODE_ENV = 'production'
+```
+
+```shell
+node --optimize-for-size --import ./ssr-production.mjs storage/inertia/ssr/server.mjs
+```
+
+En Node 24, `--optimize-for-size` indica a V8 que priorice el ahorro de memoria. No fija un límite absoluto. Compara la memoria residente (RSS), la CPU y la latencia con una carga representativa. Al actualizar Node, revisa `node --v8-options` porque [las opciones de V8 pueden cambiar](https://nodejs.org/download/release/latest-v24.x/docs/api/cli.html#useful-v8-options). Para usar la política predeterminada de V8, omite sólo `--optimize-for-size` y conserva la precarga de producción.
 
 Ejecuta Node mediante un supervisor con las dependencias de ejecución disponibles. Mantén el bundle fuera del directorio público. Sólo el supervisor debe acceder a `GET /health`. Orionis usa `POST /render`. Nunca publiques este servicio ni `/shutdown` en el proxy web.
 

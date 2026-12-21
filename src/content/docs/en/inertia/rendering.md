@@ -77,8 +77,20 @@ Build the client and server from the same source. The entry passed to the SSR co
 ```shell
 npx vite build
 npx vite build --ssr resources/js/app.ts
-node storage/inertia/ssr/server.mjs
 ```
+
+The Inertia starter includes `ssr-production.mjs` and a `ssr` script in `package.json`. Start it with `npm run ssr`. For a manual setup, create the following file in your application root and include it in your deployment. Preloading it selects production builds of external dependencies before Node imports the renderer. It only affects this process. Leave the Vite development server unchanged.
+
+```js
+// ssr-production.mjs
+process.env.NODE_ENV = 'production'
+```
+
+```shell
+node --optimize-for-size --import ./ssr-production.mjs storage/inertia/ssr/server.mjs
+```
+
+On Node 24, `--optimize-for-size` asks V8 to favor lower memory use. It does not set a hard limit. Compare resident memory (RSS), CPU and latency under representative load. Check `node --v8-options` after a runtime upgrade because [V8 flags may change](https://nodejs.org/download/release/latest-v24.x/docs/api/cli.html#useful-v8-options). To use the default V8 policy, omit only `--optimize-for-size` and keep the production preload.
 
 Supervise the Node process and provide its runtime dependencies. Keep the bundle outside the public directory. Only the supervisor should access `GET /health`. Orionis sends `POST /render`. Never expose the renderer or `/shutdown` through the public proxy.
 
