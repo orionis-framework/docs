@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-Encryption protects a value that the application must read again. For example, a server stores an integration credential encrypted and later recovers it to contact that integration. Orionis **1.16.0** provides authenticated AES-GCM through the `Crypt` facade and `IEncrypter` contract.
+Encryption protects a value that the application must read again. For example, a server stores an integration credential encrypted and later recovers it to contact that integration. Orionis **1.21.0** provides authenticated AES-GCM through the `Crypt` facade and `IEncrypter` contract.
 
 For login passwords, use [password hashing](/en/cryptography/hashing). A password is checked against its hash; application encryption recovers the original text. A JWT is another format with different purposes; the encrypted value in this chapter is not a JWT or a login credential.
 

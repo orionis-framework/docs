@@ -266,6 +266,6 @@ Un error de red del navegador puede deberse a CORS, DNS, TLS u otro problema de 
 
 ## Referencia y próximos pasos
 
-[mcp.py](https://github.com/orionis-framework/framework/blob/v1.16.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.16.0/orionis/test/cases/case.py)
+[mcp.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/test/cases/case.py)
 
 [Volver al índice de MCP](/es/mcp) · [Guía general de pruebas](/es/testing).

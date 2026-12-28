@@ -10,7 +10,7 @@ lastUpdated: false
 For a reusable notification, return `Content` from [`Mailable.content()`](/en/mail/composing-mail#mailable-content). You can also pass `Content` directly to `send()`; its variants and callbacks are covered in [sending and results](/en/mail/sending-and-results).
 
 <a id="content"></a>
-From your existing application root, see the [application context guide](/en/mail#mail-demo), using the existing configured runtime; API details match Orionis **1.16.0**. The following components run inside that application; `Content`, `Envelope` and `Attachment` declarations can also be constructed without booting it.
+From your existing application root, see the [application context guide](/en/mail#mail-demo), using the existing configured runtime; API details match Orionis **1.21.0**. The following components run inside that application; `Content`, `Envelope` and `Attachment` declarations can also be constructed without booting it.
 
 ## Complete Content declaration
 

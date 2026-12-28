@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-From your existing application root, see the [application context guide](/en/mail#mail-demo). Run examples from that application with Orionis **1.16.0**, its native provider and a configured `file` mailer.
+From your existing application root, see the [application context guide](/en/mail#mail-demo). Run examples from that application with Orionis **1.21.0**, its native provider and a configured `file` mailer.
 
 <a id="facade"></a>
 

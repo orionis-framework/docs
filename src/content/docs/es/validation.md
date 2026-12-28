@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-Un schema de validación describe los datos que acepta la aplicación: nombres de campos, tipos, valores obligatorios y condiciones adicionales. En **Orionis 1.16.0**, `Schema` construye ese registro sobre `msgspec.Struct`; la validación asíncrona devuelve una instancia tipada o lanza `ValidationException` con fallos estructurados. Es distinto de un esquema de base de datos o una migración.
+Un schema de validación describe los datos que acepta la aplicación: nombres de campos, tipos, valores obligatorios y condiciones adicionales. En **Orionis 1.21.0**, `Schema` construye ese registro sobre `msgspec.Struct`; la validación asíncrona devuelve una instancia tipada o lanza `ValidationException` con fallos estructurados. Es distinto de un esquema de base de datos o una migración.
 
 La validación no guarda registros, autentica ni autoriza al solicitante. Comprueba el contrato de datos declarado. Integra primero el schema en tu controlador actual; las comprobaciones CLI posteriores son opcionales. El [recorrido HTTP](/es/validation/controllers-and-http) amplía el ejemplo con formularios, respuestas y CSRF; las [integraciones MCP y Realtime](/es/validation/integrations) explican otros transportes.
 
@@ -32,7 +32,7 @@ La validación no guarda registros, autentica ni autoriza al solicitante. Compru
 
 ## Usar el proyecto actual
 
-Trabaja dentro de la aplicación actual, con su versión instalada de Orionis, lockfile, entorno y rutas registradas. Los ejemplos usan la API 1.16.0. El controlador previsualiza datos sintéticos sin cambios de base de datos; el comando opcional comprueba los mismos contratos sin HTTP.
+Trabaja dentro de la aplicación actual, con su versión instalada de Orionis, lockfile, entorno y rutas registradas. Los ejemplos usan la API 1.21.0. El controlador previsualiza datos sintéticos sin cambios de base de datos; el comando opcional comprueba los mismos contratos sin HTTP.
 
 ## Validar el body en un controlador existente
 

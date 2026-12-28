@@ -1,6 +1,6 @@
 ---
 title: "JWT access and refresh"
-description: "Configure optional JWT, select the guard, issue short access, and rotate or revoke refresh families in Orionis 1.16.0."
+description: "Configure optional JWT, select the guard, issue short access, and rotate or revoke refresh families in Orionis 1.21.0."
 editUrl: true
 lastUpdated: false
 ---
@@ -10,7 +10,7 @@ This guide starts from **your existing, configured and running Orionis applicati
 
 An access JWT is a signed credential that a client application sends to identify itself to an API. **Its signature proves who issued the credential; it does not automatically permit every operation.** Orionis resolves the current account, and you choose which permissions or policies each route requires.
 
-This guide integrates JWT into your existing application's controllers with Orionis **1.16.0**: issue access from an already authorized session, protect an operation, rotate refresh and revoke it. Reuse the project's existing keys and accounts; creating them is shown only when that capability is missing or when you choose to run the optional demonstration matrix.
+This guide integrates JWT into your existing application's controllers with Orionis **1.21.0**: issue access from an already authorized session, protect an operation, rotate refresh and revoke it. Reuse the project's existing keys and accounts; creating them is shown only when that capability is missing or when you choose to run the optional demonstration matrix.
 
 <a id="what-you-will-build"></a>
 
@@ -903,12 +903,18 @@ is bounded by `access_ttl`, and expiration is checked against the application
 clock including configured leeway. Maximum sizes are 8192 compact bytes,
 1024 decoded header bytes and 4096 decoded payload bytes.
 
-Authentication failures return 401 Bearer challenges; ambiguous Authorization
-returns 400. Authorization remains 403. Invalid refresh returns a generic 400;
-database failures use `JwtStorageException` and a sanitized 503, not guest
-authentication. Missing, mistyped, or additional fields in `RefreshInput` produce
-a schema-validation 422 before the service is called. The default JWT error responses are JSON and non-cacheable.
-Custom exception handlers must preserve those semantics.
+The default exception handler maps these public exceptions from `orionis.auth` to HTTP responses. When testing an error, check the status and `WWW-Authenticate` without logging the submitted credentials.
+
+| Exception | Cause | HTTP | `WWW-Authenticate` |
+| --- | --- | --- | --- |
+| `AuthenticationException` | A required JWT is missing in the JWT guard. | 401 | `Bearer` |
+| `JwtAuthenticationException` | Invalid access token. | 401 | `Bearer error="invalid_token"` |
+| `JwtRequestException` | Ambiguous bearer request, such as duplicate authorization headers. | 400 | `Bearer error="invalid_request"` |
+| `JwtRefreshException` | Invalid, expired, revoked or reused refresh credential. | 400 | None |
+| `AuthorizationException` | The authenticated identity lacks permission. | 403 | None |
+| `JwtStorageException` | JWT state is temporarily unavailable. | 503 | None |
+
+Missing, mistyped or additional fields in `RefreshInput` produce a schema-validation `422` before the service runs. The default JWT error responses use JSON and `Cache-Control: no-store, private`. Preserve both properties in custom handlers.
 
 Use TLS, trusted proxies, explicit allowed hosts and shared issuance/refresh
 rate limits; the global HTTP limiter is disabled by default. Do not log tokens,

@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-This reference covers **172 public names** in the A-D range. For Orionis **1.16.0**, the complete catalog contains **675 typed provider methods** (**694 declarations including overloads**), **7 dynamically exposed backend helpers** and **6 additional runtime-only providers**. Availability and concrete defaults below were checked against **Faker 40.69.0 and its 111 locales**. The Orionis typing file was originally derived from Faker 40.43.0: typed declarations and installed runtime signatures are shown separately instead of assuming they always match.
+This A-D reference covers **173 names**. The full catalog has **695 names**, including 688 typed provider methods (707 declarations with overloads) and 7 dynamic backend helpers. The typed signatures come from **Orionis 1.21.0**. Runtime signatures and availability were checked with **Faker 40.83.0** across 111 locales.
 
 In an existing factory, use `self.fake`; in a service, use an owned `Fake` generator as in the [current project’s preview](/en/faker#generate-data-from-the-current-service-and-controller). Each entry uses `SampleFactory` only as a verification-fixture alias. Retain the entry’s explicit locale and choose providers available in the installed backend. Using Faker in the application requires no new model, migration or dependency version.
 
@@ -800,6 +800,32 @@ value = fake.bban()
 print(type(value).__name__, value)
 ```
 
+<a id="faker-bharatserieslicenseplate"></a>
+
+## `bharatSeriesLicensePlate`
+
+Generate a sample Indian Bharat Series plate with a year and the `BH` marker.
+
+Orionis typed contract:
+
+```text
+def bharatSeriesLicensePlate() -> str
+```
+
+Actual signature for `en_IN`:
+
+```text
+fake.bharatSeriesLicensePlate() -> str
+```
+
+Verified availability: 1 locale. Example locale: `en_IN`.
+
+```python
+fake = SampleFactory(locale="en_IN", seed=7).fake
+value = fake.bharatSeriesLicensePlate()
+print(type(value).__name__, value)
+```
+
 <a id="faker-bic"></a>
 
 ## `bic`
@@ -1495,7 +1521,11 @@ print(type(value).__name__, value)
 
 Generate Venezuelan identity-card text for an `es_VE` fixture. `cedula_type="V"` selects a Venezuelan card and `"E"` a foreigner's card; `None` chooses between them. Another value raises `ValueError`. The result is formatted text, not verified identity.
 
-Runtime-only provider in the verified Faker 40.69.0 snapshot; Orionis 1.16.0's `_ProviderMethods` does not declare this name. An earlier backend can raise `AttributeError`.
+Orionis typed contract:
+
+```text
+def cedula(cedula_type: str | None=...) -> str
+```
 
 Actual signature for `es_VE`:
 
@@ -2653,7 +2683,11 @@ print(type(value).__name__, value)
 
 Generate an Argentine company CUIT string with a check digit for an `es_AR` fixture. It is a sample format, not evidence of a registered taxpayer or an unused real identifier.
 
-Runtime-only provider in the verified Faker 40.69.0 snapshot; Orionis 1.16.0's `_ProviderMethods` does not declare this name. An earlier backend can raise `AttributeError`.
+Orionis typed contract:
+
+```text
+def companyCuit() -> str
+```
 
 Actual signature for `es_AR`:
 
@@ -3443,7 +3477,11 @@ print(type(value).__name__, value)
 
 Generate an Argentine person's CUIL string with its prefix and check digit. Use it for `es_AR` format fixtures; it does not identify a verified worker.
 
-Runtime-only provider in the verified Faker 40.69.0 snapshot; Orionis 1.16.0's `_ProviderMethods` does not declare this name. An earlier backend can raise `AttributeError`.
+Orionis typed contract:
+
+```text
+def cuil() -> str
+```
 
 Actual signature for `es_AR`:
 
@@ -3465,7 +3503,11 @@ print(type(value).__name__, value)
 
 Generate an Argentine CUIT for either a person or a company in `es_AR`. The provider selects between the personal CUIL and company-CUIT generators. It produces test text, not an operational tax identity.
 
-Runtime-only provider in the verified Faker 40.69.0 snapshot; Orionis 1.16.0's `_ProviderMethods` does not declare this name. An earlier backend can raise `AttributeError`.
+Orionis typed contract:
+
+```text
+def cuit() -> str
+```
 
 Actual signature for `es_AR`:
 
@@ -4654,7 +4696,11 @@ print(type(value).__name__, value)
 
 Generate an Argentine DNI number as a string in `es_AR`. Keep it as text when the destination field represents an identifier. It is generated sample data, without identity validation or global uniqueness.
 
-Runtime-only provider in the verified Faker 40.69.0 snapshot; Orionis 1.16.0's `_ProviderMethods` does not declare this name. An earlier backend can raise `AttributeError`.
+Orionis typed contract:
+
+```text
+def dni() -> str
+```
 
 Actual signature for `es_AR`:
 
@@ -4797,7 +4843,7 @@ print(type(value).__name__, value)
 
 **Optional CLI runner.** Copy this module only to execute literal catalog entries without adapting them; its model is test metadata, not an application requirement.
 
-Use the [current Faker application](/en/faker#faker-demo) and preserve its installed backend and lockfile. The 40.69.0 catalog is a versioned reference, not an instruction to replace your dependency. A locale is a language/country selection such as `en_US` or `es_CO`, not an application timezone.
+Use the [current Faker application](/en/faker#faker-demo) and preserve its installed backend and lockfile. The 40.83.0 catalog is a versioned reference, not an instruction to replace your dependency. A locale is a language/country selection such as `en_US` or `es_CO`, not an application timezone.
 
 Save this **complete native command** as `app/console/commands/docs_faker_reference_command.py` at the project root. Its model is only factory metadata: no new table, connection, migration or HTTP route is needed. Accessing `factory.fake` does not call `definition()` or persist a model.
 

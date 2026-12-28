@@ -1,0 +1,245 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["orionis==1.21.0"]
+# ///
+"""
+Check bilingual guides against an isolated Orionis installation and the built site.
+"""
+
+import ast
+import json
+import re
+import subprocess
+import sys
+from collections import Counter
+from html.parser import HTMLParser
+from importlib import import_module
+from importlib.metadata import version
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from textwrap import dedent
+from urllib.parse import unquote, urljoin, urlsplit
+
+from orionis.foundation import config as core_config
+from orionis.foundation.core_config import get_core_config_mapping
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDES = ROOT / "src/content/docs"
+SITE = ROOT / "dist"
+ORIGIN = "https://docs.orionis-framework.com"
+FENCES = re.compile(
+    r"^([ \t]*)(`{3,}|~{3,})([^\n]*)\n(.*?)^\1\2[ \t]*$",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def command_names() -> set[str]:
+    """
+    Read native signatures from the noninteractive launcher in a temporary project.
+    """
+    with TemporaryDirectory() as directory:
+        bootstrap = Path(directory) / "bootstrap"
+        bootstrap.mkdir()
+        (bootstrap / "app.py").write_text(
+            "from pathlib import Path\nfrom orionis import Application\n"
+            "app = Application(base_path=Path.cwd()).create()\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "orionis.console.cli", "reactor", "--plain"],
+            cwd=directory,
+            check=True,
+            timeout=90,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            encoding="utf-8",
+        )
+    names = set(re.findall(r"^[ \t]*\d+[ \t]+([\w:-]+)", result.stdout, re.MULTILINE))
+    if not names:
+        raise ValueError("No native commands found in the Reactor listing")
+    return names
+
+
+def check_imports(source: str, location: str) -> None:
+    """
+    Resolve Orionis symbols without running code from the guides.
+    """
+    for node in ast.walk(ast.parse(dedent(source), filename=location)):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        for alias in node.names:
+            module = node.module if isinstance(node, ast.ImportFrom) else alias.name
+            if not module or module.split(".")[0] != "orionis":
+                continue
+            try:
+                package = import_module(module)
+                if (
+                    isinstance(node, ast.ImportFrom)
+                    and alias.name != "*"
+                    and not hasattr(package, alias.name)
+                ):
+                    import_module(f"{module}.{alias.name}")
+            except ImportError as error:
+                raise ImportError(f"{location} +{node.lineno - 1}: {error}") from error
+
+
+def compare(label: str, expected: set[str], found: set[str]) -> None:
+    """
+    Report missing and unexpected values for a published inventory.
+    """
+    if expected != found:
+        raise ValueError(
+            f"{label}: missing {sorted(expected - found)}, "
+            f"unexpected {sorted(found - expected)}"
+        )
+
+
+def configuration_variables() -> set[str]:
+    """
+    Collect literal environment keys from the installed configuration entities.
+    """
+    keys = set()
+    for path in Path(core_config.__file__).parent.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+                and re.fullmatch(r"[A-Z][A-Z0-9_]{2,}", node.args[0].value)
+                and ast.unparse(node.func)
+                in {"Env.get", "env", "getenv", "os.getenv", "os.environ.get"}
+            ):
+                keys.add(node.args[0].value)
+    return keys
+
+
+def check_guides(
+    locale: str, commands: set[str], keys: set[str]
+) -> dict[str, Counter[str]]:
+    """
+    Verify catalog coverage, translated routes and Python examples for one locale.
+    """
+    menu = json.loads((ROOT / "config/documentation-menu.json").read_text("utf-8"))
+    expected = {p["slug"][locale] for p in menu["pages"] if p["kind"] == "doc"}
+    paths = {
+        file.relative_to(GUIDES / locale).with_suffix("").as_posix(): file
+        for file in (GUIDES / locale).rglob("*.md")
+    }
+    compare(locale, expected, {f"/{locale}/{key}" for key in paths})
+    catalog = paths["console/built-in-commands"].read_text("utf-8")
+    names = re.findall(r"^\| \[`([\w:-]+)`\]", catalog, re.MULTILINE)
+    compare(f"{locale} commands", commands, set(names))
+    if len(names) != len(set(names)):
+        raise ValueError(f"{locale}: repeated command in the catalog")
+    config = paths["application/configuration"].read_text("utf-8")
+    table = config.split('id="configuration-sections"', 1)[1].split(
+        'id="configuration-container"', 1
+    )[0]
+    sections = set(re.findall(r"^\| `(\w+)` \| `\w+` \|", table, re.MULTILINE))
+    compare(f"{locale} sections", set(get_core_config_mapping()), sections)
+    release = version("orionis")
+    if release not in paths["getting-started"].read_text("utf-8"):
+        raise ValueError(f"{locale}: missing Orionis {release} in the introduction")
+    missing_keys = keys.copy()
+    inventory = {}
+    for name, path in paths.items():
+        text = path.read_text("utf-8")
+        missing_keys.difference_update(re.findall(r"\b[A-Z][A-Z0-9_]{2,}\b", text))
+        languages = Counter()
+        for match in FENCES.finditer(text):
+            language = (match[3].strip() or "text").split()[0]
+            languages[language] += 1
+            if language in {"python", "py"}:
+                line = text.count("\n", 0, match.start()) + 2
+                check_imports(match[4], f"{locale}/{name}.md:{line}")
+        inventory[name] = languages
+    print(
+        f"{locale}: {len(paths)} guides, {sum(x['python'] for x in inventory.values())} Python blocks"
+    )
+    if missing_keys:
+        raise ValueError(
+            f"{locale}: undocumented configuration variables {sorted(missing_keys)}"
+        )
+    return inventory
+
+
+class Page(HTMLParser):
+    """
+    Collect internal references and detect ambiguous fragment destinations.
+    """
+
+    def __init__(self, path: str) -> None:
+        """
+        Initialize the document URL, identifiers and links.
+        """
+        super().__init__()
+        self.path = path
+        self.ids = set()
+        self.links = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """
+        Record actual HTML attributes, ignoring escaped examples and script text.
+        """
+        values = dict(attrs)
+        if identifier := values.get("id"):
+            if identifier in self.ids:
+                raise ValueError(f"{self.path}: duplicate id {identifier}")
+            self.ids.add(identifier)
+        if tag == "a" and (href := values.get("href")):
+            self.links.add(href)
+
+
+def check_site(routes: set[str]) -> None:
+    """
+    Require emitted pages and validate internal links and fragments after Astro builds.
+    """
+    pages = {}
+    targets = {}
+    for file in SITE.rglob("*.html"):
+        path = "/" + file.relative_to(SITE).as_posix().removesuffix("index.html")
+        page = Page(path)
+        page.feed(file.read_text("utf-8"))
+        page.close()
+        pages[path.rstrip("/") or "/"] = page.ids
+        for href in page.links:
+            url = urlsplit(urljoin(ORIGIN + path, href))
+            if url.hostname != "docs.orionis-framework.com":
+                continue
+            target = unquote(url.path).removesuffix("/index.html").rstrip("/") or "/"
+            targets.setdefault((target, unquote(url.fragment)), path)
+    missing = routes - pages.keys()
+    if missing:
+        raise ValueError(f"Missing compiled pages: {sorted(missing)}")
+    for (path, fragment), source in targets.items():
+        if path not in pages:
+            if not (SITE / path.lstrip("/")).is_file():
+                raise ValueError(f"{source} links to missing page {path}")
+        elif fragment and fragment not in pages[path]:
+            raise ValueError(f"{source} links to missing fragment {path}#{fragment}")
+    print(f"{len(pages)} HTML files, {len(targets)} distinct internal destinations")
+
+
+def main() -> None:
+    """
+    Compare both locales with the installed release and check the generated HTML.
+    """
+    commands = command_names()
+    print(f"Orionis {version('orionis')}: {len(commands)} native commands")
+    keys = configuration_variables()
+    print(f"{len(keys)} environment keys in configuration entities")
+    en = check_guides("en", commands, keys)
+    es = check_guides("es", commands, keys)
+    compare("Translated pages", set(en), set(es))
+    for name, counts in en.items():
+        if es[name] != counts:
+            raise ValueError(
+                f"{name}: different code blocks, en={counts}, es={es[name]}"
+            )
+    if "--guides-only" not in sys.argv:
+        check_site({f"/{locale}/{name}" for name in en for locale in ("en", "es")})
+
+
+if __name__ == "__main__":
+    main()

@@ -5,9 +5,11 @@ editUrl: true
 lastUpdated: false
 ---
 
+Run `uv run orionis reactor` to [browse and review commands](/en/console/reactor) interactively. The CLI opens this explorer separately from the 76 registered signatures.
+
 The console exposes application operations as **commands**: each signature selects a handler, its arguments are validated and the container injects its services. **Reactor** discovers and executes commands. The **scheduler** schedules their execution through the **`Schedule`** facade and a dedicated process.
 
-This section uses **Orionis 1.16.0, Python 3.14 or later and your existing application**. Keep its environment, dependencies, `APP_KEY`, routes, providers and data. Examples add modules to the current project; the CLI and native test runner own its lifecycle.
+This section uses **Orionis 1.21.0, Python 3.14 or later and your existing application**. Keep its environment, dependencies, `APP_KEY`, routes, providers and data. Examples add modules to the current project; the CLI and native test runner own its lifecycle.
 
 `Scheduler` is a conventional name for an application class extending `BaseScheduler`; the public facade is `Schedule`. Its configuration lives in `config/scheduler.py`. [Queues](/en/queues) use `config/queue.py`: persisting a job and scheduling a command are separate operations.
 

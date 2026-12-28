@@ -839,6 +839,8 @@ These four rules share the same measure:
 - Text and other sized objects: `len(value)`.
 - File objects: `size / 1024`, in KiB, when `size` is an integer.
 
+An unavailable measure skips the comparison. A numeric **NaN** has a measure but cannot be ordered. For `GreaterThanOrEqualField` and `LessThanOrEqualField`, either operand being `float("nan")`, `Decimal("NaN")` or `Decimal("sNaN")` makes the comparison fail validation, even with decimal traps enabled. Test these inputs directly in Python without sending them in JSON.
+
 An unmeasurable value adds no failure for these rules; the type annotation remains necessary. `Between` requires `minimum <= maximum` and includes both endpoints. Field comparison references are schema attribute names rather than dotted paths or literal bounds:
 
 ```python
@@ -1662,7 +1664,7 @@ Import the following objects from `orionis.schemas.metadata`, rather than `const
 | `Title` | `Title(value: str)` | A descriptive field title. |
 | `Description` | `Description(value: str)` | A field description. |
 | `Examples` | `Examples(values: list[object])` | JSON-serializable JSON Schema examples. |
-| `ExtraJsonSchema` | `ExtraJsonSchema(data: dict[str, object])` | Additional JSON Schema properties; no executable validation is added. |
+| `ExtraJsonSchema` | `ExtraJsonSchema(data: dict[str, object])` | Adds descriptive properties. The [contract compiler](/en/validation/declaring-schemas#schema-consumers) can reject unsupported extensions and unenforced constraints. |
 | `Extra` | `Extra(data: dict[str, object])` | Additional data associated with the field. |
 | `Message` | `Message(text: str)` | A custom type-error message; it does not override every rule message. |
 

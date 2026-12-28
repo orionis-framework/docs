@@ -841,6 +841,8 @@ Estas cuatro reglas usan la misma medida:
 - Texto y otros objetos con longitud: `len(value)`.
 - Objetos de archivo: `size / 1024`, en KiB, si `size` es entero.
 
+Una medida ausente hace que se omita la comparación. Un **NaN** numérico tiene medida, pero no se puede ordenar. Con `GreaterThanOrEqualField` y `LessThanOrEqualField`, si cualquiera de los operandos es `float("nan")`, `Decimal("NaN")` o `Decimal("sNaN")`, la comparación falla la validación sin propagar una excepción decimal. Prueba estos valores directamente en Python sin enviarlos en JSON.
+
 Un valor sin medida no produce un fallo de estas reglas; la anotación de tipo sigue siendo necesaria. `Between` exige `minimum <= maximum`; ambos extremos son inclusivos. Las referencias de las reglas entre campos son nombres de atributos del schema, no rutas punteadas ni valores límite literales:
 
 ```python
@@ -1664,7 +1666,7 @@ Los siguientes objetos se importan de `orionis.schemas.metadata`, no de `constra
 | `Title` | `Title(value: str)` | Título descriptivo del campo. |
 | `Description` | `Description(value: str)` | Descripción del campo. |
 | `Examples` | `Examples(values: list[object])` | Ejemplos serializables para JSON Schema. |
-| `ExtraJsonSchema` | `ExtraJsonSchema(data: dict[str, object])` | Propiedades adicionales para JSON Schema; no añade validación ejecutable. |
+| `ExtraJsonSchema` | `ExtraJsonSchema(data: dict[str, object])` | Añade propiedades descriptivas. El [compilador del contrato](/es/validation/declaring-schemas#schema-consumers) puede rechazar extensiones incompatibles y restricciones que el tipo no aplica. |
 | `Extra` | `Extra(data: dict[str, object])` | Datos adicionales asociados al campo. |
 | `Message` | `Message(text: str)` | Mensaje personalizado para errores de tipo; no sustituye el mensaje de todas las reglas. |
 

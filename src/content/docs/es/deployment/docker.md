@@ -105,6 +105,35 @@ Quedan fuera los secretos, entornos locales, archivos de usuarios y cachés de e
 
 Si tu frontend genera assets, compílalos antes de publicar y añádelos explícitamente a la etapa correspondiente de tu imagen o a su mecanismo de publicación. Este `.dockerignore` excluye todo `storage`, incluido su contenido público; no depende de los archivos locales del equipo que construye.
 
+<a id="inertia-release"></a>
+
+### Distribuye los recursos de Inertia y el SSR opcional
+
+Para una plantilla preparada de Vue, React o Svelte con el paquete local del plugin, añade esta etapa **después de compilar Python y antes de la etapa de ejecución**. El ejemplo usa el disco público predeterminado y un directorio con solo el frontend. Sin `reactor`, el plugin empaquetado utiliza sus rutas predeterminadas. Para rutas propias usa la [compilación integrada](/es/inertia/rendering) con Python y la configuración de la aplicación. Para un [cliente manual](/es/inertia#manual-client), copia su configuración real y usa sus scripts. Omite `vendor/npm` si el archivo de bloqueo solo utiliza paquetes públicos.
+
+```dockerfile
+FROM node:24-bookworm-slim AS client
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY vendor/npm/ ./vendor/npm/
+RUN npm ci
+COPY resources/ ./resources/
+COPY vite.config.ts tsconfig.json ./
+RUN npm run check && npm run build && npm run build:ssr
+```
+
+En la etapa de ejecución, después de `COPY --from=build /app /app` y antes del cambio de usuario, copia los archivos de la versión explícitamente.
+
+```dockerfile
+COPY --from=client /app/storage/app/public/build/ /app/storage/app/public/build/
+COPY --from=client /app/storage/inertia/client/ /app/storage/inertia/client/
+COPY --from=client /app/storage/inertia/ssr/ /app/storage/inertia/ssr/
+```
+
+Mantén privados `storage/inertia/client/manifest.json` y `storage/inertia/ssr/server.mjs`. El volumen persistente en `/app/storage/app` del ejemplo de Compose puede ocultar una compilación nueva. En esta variante monta `app_files` en `/app/storage/app/private` y separa los archivos públicos que suban los usuarios. Migra los datos existentes antes de cambiar los puntos de montaje. Comprueba GET y HEAD sobre una URL generada en `/build/assets/…` y verifica que ninguno de los dos archivos privados se publique.
+
+Para renderizar solo en el cliente, omite `npm run build:ssr` y la copia de SSR. Deja `INERTIA_SSR_URL` sin definir. Para SSR, ejecuta el [renderizador privado](/es/inertia/rendering) con Node 24, sus dependencias de ejecución y la compilación correspondiente bajo un supervisor. Una imagen que solo incluye Python no puede iniciar Node. Usa un endpoint privado, configura el origen permitido y comprueba `/health` desde esa red. Usa los [comandos de Inertia](/es/console/built-in-application) para verificar el supervisor local. Detén el renderizador en preproducción para probar el renderizado en el navegador con `INERTIA_SSR_REQUIRED=False` y el flujo de error con `True`.
+
 <a id="docker-environment"></a>
 
 ## 3. Proporcionar la configuración de producción

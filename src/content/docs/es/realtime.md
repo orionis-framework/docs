@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.16.0** permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El cliente oficial JavaScript **1.0.2** implementa el protocolo Realtime v1 con JSON.
+Orionis **1.21.0** permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El cliente oficial JavaScript **1.0.2** implementa el protocolo Realtime v1 con JSON.
 
 Esta sección amplía tu aplicación Orionis existente. Trabaja desde su raíz y conserva su configuración y sus registros de bootstrap. Los ejemplos indican qué archivos crear, cómo registrar sus rutas, qué ejecutar en Python y cómo conectarse desde el navegador.
 

@@ -825,6 +825,16 @@ The `socket_settings` value must be assigned to `BootstrapHTTP.websocket` in pla
 
 Select the development interface with `uv run orionis serve --interface asgi`; use `rsgi` for the other alternative. The `2.1` and `2.3` versions above identify ASGI's HTTP/WebSocket sub-specification. Check the server's advertised capabilities for your chosen handshake options. [ASGI HTTP and WebSocket specification](https://asgi.readthedocs.io/en/latest/specs/www.html).
 
+### Diagnose rejected connections
+
+| Symptom | What to check |
+| --- | --- |
+| The first connection succeeds, then an immediate reconnect is rejected with HTTP `429`. | When enabled, the global HTTP rate limiter counts handshakes before acceptance. With one request per 60 seconds and an unused budget, a second attempt for the same key within that window exceeds the limit even after the first socket closes. |
+| A new socket is rejected with HTTP `503` while many remain open. | Check the worker's `max_connections`. Freeing a slot can restore capacity. |
+| The connection opens and closes after a large message. | Compare the incoming size with `max_message_size`. The logical close code is `1009`. |
+
+For the first two cases, ASGI needs `websocket.http.response` to send that HTTP status. A browser may surface only a connection error. Check the server's handshake result when diagnosing retries.
+
 ## Errors and cleanup
 
 Disconnection can be observed while receiving or sending; handle `WebSocketDisconnected` and release resources in `finally`. Cancel and await tasks created by the handler: do not leave tasks reading a connection that has ended.

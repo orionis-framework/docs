@@ -165,6 +165,8 @@ app.withRouting(
 
 `Mcp.web()` creates a **POST** route with API semantics and returns a fluent route. `Mcp.local()` registers a STDIO handle and does not create a URL. Always import `Mcp` from `orionis.support.facades`. MCP registration uses `Mcp.web()`, not a `Route.mcp()` method.
 
+During startup, the MCP provider calls `Mcp.finalizeRoutes()` through the manager to index final paths after group prefixes have been applied. Each normalized HTTP endpoint must be fixed and unique. If two declarations resolve to the same path, correct the registrations before serving requests. This operation belongs to route setup. Ordinary request handlers can rely on the [built-in dispatcher](/en/mcp/http-and-clients#mcp-dispatch).
+
 Use the AI file your application's bootstrap already loads; Slim MCP commonly uses `routes/ai.py`. Only if the application genuinely lacks that context and needs MCP registration, the optional `bootstrap:ai` helper can connect it. Keep existing transports and server declarations.
 
 For HTTP, the existing application process serves the registered MCP path after its normal reload. Use its current origin and endpoint, with any deployment prefix. [HTTP and clients](/en/mcp/http-and-clients) provides optional wire checks with the required headers and JSON-RPC; opening an MCP URL with browser GET does not list tools.

@@ -12,7 +12,7 @@ Un schema describe datos, no un transporte. Cada adaptador decide de dónde obti
 
 ## Un contrato compartido
 
-Utiliza la [aplicación actual](/es/validation#validation-demo) con Orionis 1.16.0. Los ejemplos usan direcciones ficticias y no necesitan cuentas ni base de datos. Crea los directorios indicados si faltan y conserva los registros de rutas existentes.
+Utiliza la [aplicación actual](/es/validation#validation-demo) con Orionis 1.21.0. Los ejemplos usan direcciones ficticias y no necesitan cuentas ni base de datos. Crea los directorios indicados si faltan y conserva los registros de rutas existentes.
 
 Guarda `app/http/schemas/contact_schema.py`:
 

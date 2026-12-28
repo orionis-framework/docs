@@ -144,6 +144,8 @@ El comando no admite `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-
 
 Desde **1.16.2**, configura los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en `dispatch()`. No se requieren opciones adicionales de `queue:work`.
 
+Al actualizar a 1.21.0, prepara las tablas SQL con `uv run orionis queue:migrate` cuando corresponda. Reinicia los workers con 1.21.0 antes de que los productores envíen jobs que necesiten el nuevo comportamiento. Mantén productores y workers en la misma versión.
+
 **Antes de habilitar la unicidad en los productores**, ejecuta [`queue:migrate`](#command-queue-migrate) si usas colas SQL y actualiza y reinicia todos los workers. Las versiones anteriores pueden rechazar los campos nuevos y dejar claves sin liberar. Los mensajes ya encolados sin clave seguirán siendo independientes.
 
 ```shell

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Requisito de versión.** La integración nativa de Inertia requiere Orionis 1.18.0 o posterior.
+**Compatibilidad.** Estas API de páginas están disponibles desde Orionis 1.18.0. La guía usa el [entorno de desarrollo de 1.21.0](/es/inertia).
 
 ## Calcula sólo lo autorizado y solicitado
 
@@ -71,6 +71,54 @@ class SharedPageData:
 Cada grupo de `defer` provoca otra petición con permisos y sesión propios. `rescue=True` permite recuperar fallos de conexión o tiempo de espera del productor, anunciando el nombre en `rescuedProps`. Las denegaciones de acceso, cancelaciones y los fallos de representación se propagan. Evita trabajo bloqueante en el bucle de eventos.
 
 `once` permite al cliente recordar un valor. Usa `expires_at` en milisegundos Unix, una clave nueva o `fresh=True` para actualizarlo. Una parcial que lo pide también fuerza su cálculo. Elige datos públicos estables como formatos de archivo. Nunca uses datos recordados para decidir permisos.
+
+<a id="page-translations"></a>
+
+## Comparte traducciones públicas
+
+La guía de [configuración](/es/inertia/configuration) distingue los valores de cada proyecto. En el núcleo, `translations=False` y `translation_groups=()`. Los esqueletos de Vue, React y Svelte activan el catálogo y eligen el grupo `ui`. Para habilitarlo en otro proyecto, define `INERTIA_TRANSLATIONS=True` e `INERTIA_TRANSLATION_GROUPS="list:['ui']"`. Si activas las traducciones sin grupos explícitos, falla la validación.
+
+Para probar el idioma de respaldo, guarda `{"nav":{"skip":"Skip to content","home":"Home"}}` en `resources/lang/en/ui.json` y `{"nav":{"skip":"Saltar al contenido"}}` en `resources/lang/es/ui.json`. Con `APP_LOCALE=es` y `APP_FALLBACK_LOCALE=en`, el mensaje `ui.nav.skip` se muestra en español y `ui.nav.home` en inglés. El [traductor](/es/localization) resuelve el respaldo antes de enviar los mensajes. Mantén los textos privados fuera de los grupos públicos.
+
+Cuando se activa esta opción, Orionis reserva `page.props.i18n` y sus claves hijas. Contiene el idioma activo en `locale`, los idiomas con grupos públicos en `locales` y un mapa plano de claves y textos en `messages`. Las visitas HTML, SSR y parciales usan el mismo catálogo y sus bytes cuentan para `max_page_bytes`. Una página `Error` puede incluirlo incluso antes de autenticar al usuario. Si falla la carga, esa página prescinde del catálogo y conserva el estado HTTP. Tampoco expone propiedades compartidas de la aplicación.
+
+Si el proyecto incluye el [plugin de Orionis](/es/inertia/rendering), elige el ejemplo correspondiente a tu layout. Con un cliente manual puedes leer `page.props.i18n?.messages?.['ui.nav.skip']` desde el objeto de página del adaptador. Muestra cada traducción como texto.
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { useTranslations } from '@orionis-framework/vite-plugin/i18n/vue'
+const { __ } = useTranslations()
+</script>
+
+<template>
+  <a href="#content">{{ __('ui.nav.skip', {}, 'Skip to content') }}</a>
+</template>
+```
+
+**React**
+
+```tsx
+import { useTranslations } from '@orionis-framework/vite-plugin/i18n/react'
+
+export default function SkipLink() {
+  const { __ } = useTranslations()
+  return <a href="#content">{__('ui.nav.skip', {}, 'Skip to content')}</a>
+}
+```
+
+**Svelte**
+
+```svelte
+<script lang="ts">
+  import { useTranslations } from '@orionis-framework/vite-plugin/i18n/svelte'
+  const { __ } = useTranslations()
+  const label = $derived(__('ui.nav.skip', {}, 'Skip to content'))
+</script>
+
+<a href="#content">{label}</a>
+```
 
 ## Combina páginas de una colección
 

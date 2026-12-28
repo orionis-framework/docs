@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.16.0** supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official JavaScript client **1.0.2** implements Realtime protocol v1 with JSON.
+Orionis **1.21.0** supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official JavaScript client **1.0.2** implements Realtime protocol v1 with JSON.
 
 This section extends your existing Orionis application. Work from its root and preserve its configuration and bootstrap registrations. The examples explain which files to create, how to register their routes, what to run in Python, and how to connect from a browser.
 

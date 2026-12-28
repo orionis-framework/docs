@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-El ORM de Orionis **1.16.0** implementa **Active Record**: una clase representa una tabla y cada instancia representa una fila. Añade políticas de atributos, conversiones de tipos, estado de cambios, relaciones y eventos sobre la infraestructura de [Database](/es/database). No necesitas escribir SQL para las operaciones habituales, pero las tablas, restricciones y transacciones siguen siendo responsabilidad de la base de datos.
+El ORM de Orionis **1.21.0** implementa **Active Record**: una clase representa una tabla y cada instancia representa una fila. Añade políticas de atributos, conversiones de tipos, estado de cambios, relaciones y eventos sobre la infraestructura de [Database](/es/database). No necesitas escribir SQL para las operaciones habituales, pero las tablas, restricciones y transacciones siguen siendo responsabilidad de la base de datos.
 
 El caso principal utiliza un modelo ya definido por tu aplicación desde un servicio y controlador actuales. Conserva su conexión y esquema. Las páginas siguientes explican cada API; los modelos, datos y comandos de referencia son comprobaciones opcionales, no una nueva aplicación ni un recorrido de instalación.
 
@@ -154,7 +154,7 @@ Todo este recorrido es opcional. Ejecútalo solo si quieres una tabla sintética
 
 ### Preparar la conexión del ejemplo en tu aplicación
 
-Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y configuración actuales. Estos ejemplos corresponden a **1.16.0**; consulta la versión instalada sin modificar dependencias:
+Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y configuración actuales. Estos ejemplos corresponden a **1.21.0**; consulta la versión instalada sin modificar dependencias:
 
 ```shell
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"

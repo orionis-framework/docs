@@ -215,9 +215,9 @@ assert bool(Stringable("false")) is True
 
 <a id="stringable-method-todate"></a>
 
-**`toDate(format_str: str | None='%Y-%m-%d') -> datetime | None`**
+**`toDate(format_str: str | None='%Y-%m-%d') -> datetime`**
 
-Parses with `datetime.strptime`, using `%Y-%m-%d` by default. Passing `None` uses `datetime.fromisoformat`. Naive values receive `DateTime.getZoneInfo()` without changing wall-clock fields; an explicit input offset is preserved. Returns a timezone-aware standard `datetime`. Invalid formats/values propagate errors.
+Parses with `datetime.strptime`, using `%Y-%m-%d` by default. Passing `None` uses `datetime.fromisoformat`. Naive values receive `DateTime.getZoneInfo()` without changing wall-clock fields; an explicit input offset is preserved. Returns a timezone-aware standard `datetime`. An invalid date or format raises `ValueError`.
 
 ```python
 # ruff: noqa: PLR2004, S101
@@ -1213,9 +1213,11 @@ assert Stringable("abcdef").wordWrap(3, "|", cut_long_words=True) == "abc|def"
 
 <a id="stringable-method-replace"></a>
 
-**`replace(search: str | Iterable[str], replace: str | Iterable[str], *, case_sensitive: bool=True) -> Stringable`**
+**`replace(search: str | Iterable[str], replace: str | Iterable[str], count: SupportsIndex = -1, *, case_sensitive: bool = True) -> Stringable`**
 
 Applies equally sized search/replacement pairs sequentially; later pairs see earlier results. Strings become one-item lists. A length mismatch raises `ValueError`; replacements are not broadcast. Both case-sensitive and case-insensitive modes use literal replacement text, including backslashes. `case_sensitive=False` uses `re.IGNORECASE` for matching.
+
+The optional third positional argument, `count`, limits replacements **per pair**. Zero leaves the text unchanged. A negative value (the default is `-1`) replaces all matches.
 
 ```python
 # ruff: noqa: S101
@@ -1224,6 +1226,10 @@ from orionis.support.types import Stringable
 
 assert Stringable("ab").replace(["a", "b"], ["b", "c"]) == "cc"
 assert Stringable("Hello HELLO").replace("hello", "hi", case_sensitive=False) == "hi hi"
+sample = Stringable("aa bb")
+assert sample.replace("a", "x", 0) == "aa bb"
+assert sample.replace(["a", "b"], ["x", "y"], 1) == "xa yb"
+assert sample.replace("a", "x", -1) == "xx bb"
 ```
 
 <a id="stringable-method-replacearray"></a>

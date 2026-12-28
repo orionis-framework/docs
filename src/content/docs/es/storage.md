@@ -1,11 +1,11 @@
 ---
 title: "Storage"
-description: "Guardar y leer archivos de la aplicación con Orionis 1.16.0, inyectar storage en controladores y servicios y comprender discos, rutas y recursos."
+description: "Guardar y leer archivos de la aplicación con Orionis 1.21.0, inyectar storage en controladores y servicios y comprender discos, rutas y recursos."
 editUrl: true
 lastUpdated: false
 ---
 
-Storage es la API asíncrona de Orionis **1.16.0** para guardar, leer, copiar, mover y eliminar archivos. Puedes usar almacenamiento local, memoria, Amazon S3, Azure Blob Storage o Google Cloud Storage. La API común organiza las operaciones, pero cada driver conserva sus requisitos, permisos, URLs y límites.
+Storage es la API asíncrona de Orionis **1.21.0** para guardar, leer, copiar, mover y eliminar archivos. Puedes usar almacenamiento local, memoria, Amazon S3, Azure Blob Storage o Google Cloud Storage. La API común organiza las operaciones, pero cada driver conserva sus requisitos, permisos, URLs y límites.
 
 El flujo de aplicación siguiente guarda y consulta un informe privado mediante `IStorageManager` inyectado. Reutiliza esa operación en tu controlador o servicio actual. Los ejercicios en memoria, comandos CLI y pruebas nativas son comprobaciones opcionales de la misma API; no necesitan base de datos ni credenciales de nube.
 
@@ -46,7 +46,7 @@ La fachada es un servicio diferido: antes de sus selectores síncronos utiliza `
 
 ## Usar el disco local de tu aplicación
 
-Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y configuración actuales. Los ejemplos corresponden a **1.16.0**. Conserva `bootstrap/app.py`, las rutas, los providers y los discos configurados. No cambies `FILESYSTEM_DISK` ni `LOCAL_PATH` para seguir esta guía.
+Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y configuración actuales. Los ejemplos corresponden a **1.21.0**. Conserva `bootstrap/app.py`, las rutas, los providers y los discos configurados. No cambies `FILESYSTEM_DISK` ni `LOCAL_PATH` para seguir esta guía.
 
 El flujo persistente selecciona explícitamente el disco `local` de tu aplicación y utiliza solo la clave reservada `docs-storage-demo/reports/42.txt`. Comprueba que ese disco esté configurado como local, sea privado y escribible, y que la ruta reservada pertenezca a este ejercicio. Si utilizas otro disco o rutas personalizadas, adapta los nombres en todos los componentes. Una ruta relativa de su configuración se resuelve contra la raíz actual de la aplicación. Local y Memory no necesitan dependencias opcionales.
 

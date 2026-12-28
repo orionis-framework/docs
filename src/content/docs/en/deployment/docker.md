@@ -105,6 +105,35 @@ Secrets, local environments, user files and runtime caches stay outside the imag
 
 If your frontend generates assets, compile them before publishing and explicitly add them to the appropriate image stage or asset publication mechanism. This `.dockerignore` excludes all of `storage`, including its public contents; it does not depend on local files on the build machine.
 
+<a id="inertia-release"></a>
+
+### Ship Inertia assets and optional SSR
+
+For a prepared Vue, React or Svelte starter with the local plugin archive, insert this stage **after the Python build stage and before the runtime stage**. This example uses the default public disk and a frontend-only workspace. Without `reactor` the packaged plugin uses its default paths. With custom paths, use the [integrated build](/en/inertia/rendering) with Python and the matching application configuration. For a [manual client](/en/inertia#manual-client), copy its actual configuration and use its own scripts, omitting `vendor/npm` when the lockfile uses only public packages.
+
+```dockerfile
+FROM node:24-bookworm-slim AS client
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY vendor/npm/ ./vendor/npm/
+RUN npm ci
+COPY resources/ ./resources/
+COPY vite.config.ts tsconfig.json ./
+RUN npm run check && npm run build && npm run build:ssr
+```
+
+In the runtime stage, after `COPY --from=build /app /app` and before changing user, copy the release artifacts explicitly.
+
+```dockerfile
+COPY --from=client /app/storage/app/public/build/ /app/storage/app/public/build/
+COPY --from=client /app/storage/inertia/client/ /app/storage/inertia/client/
+COPY --from=client /app/storage/inertia/ssr/ /app/storage/inertia/ssr/
+```
+
+Keep `storage/inertia/client/manifest.json` and `storage/inertia/ssr/server.mjs` private. A persistent volume at `/app/storage/app` in the Compose example below can hide a newer build. For this variant mount `app_files` at `/app/storage/app/private` instead and mount any mutable public uploads separately. Migrate existing data before changing mount paths. Verify that a generated `/build/assets/…` URL answers GET and HEAD, and that neither private file is served.
+
+For client rendering alone, omit `npm run build:ssr` and the SSR copy. Leave `INERTIA_SSR_URL` unset. For SSR, run the [private renderer](/en/inertia/rendering) with Node 24, its runtime dependencies and the matching bundle under a supervisor. A Python-only image cannot start Node. Keep the renderer on a private endpoint, configure the allowed origin and check `/health` from that network. Use the [Inertia commands](/en/console/built-in-application) to check the local supervisor. Stop the renderer in staging to test browser fallback with `INERTIA_SSR_REQUIRED=False` and the error path with `True`.
+
 <a id="docker-environment"></a>
 
 ## 3. Provide production configuration

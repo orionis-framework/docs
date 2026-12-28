@@ -15,7 +15,7 @@ The detailed [Workers](/en/utilities/helpers/workers) and [PerformanceCounter](/
 
 A facade is a class-level proxy to an object resolved by the Orionis service container. Imports are lazy, so importing `orionis.support.facades` does not eagerly load every subsystem. Runtime implementations are intentionally small, while adjacent `.pyi` files expose the proxied API to type checkers and editors.
 
-Most facades are process-wide. `Session` is scoped, so its resolution follows the active request or execution scope. Do not retain resolved request services across scopes.
+Most facades are process-wide. `Session` follows the current request or execution scope. The `Inertia` facade resolves the same `IInertia` service as dependency injection during an active page request. Keep resolved services within their scope.
 
 ### Utility values
 
@@ -47,6 +47,7 @@ Import facades from `orionis.support.facades`:
 | [`Debug`](/en/utilities/helpers/debug) | Value inspection through `dump()` and `dd()`. |
 | `Hash` | Password and value hashing. |
 | `Http` | Outbound HTTP client, not the incoming request. |
+| [`Inertia`](/en/inertia) | Render pages and navigate within the current Inertia visit. |
 | `Lang` | Translation. |
 | `Log` | Text event logging with severity filtering. |
 | `Mail` | Mail construction and delivery. |
@@ -65,6 +66,16 @@ Import facades from `orionis.support.facades`:
 Except for `DateTime`, these classes obtain their target from the container. Consult the owning module documentation for the complete proxied contract.
 
 ### Types and helpers
+
+`ternary(condition, if_true, if_false)` from `orionis.support.helpers` returns the selected object unchanged. Python evaluates both arguments before the call. Use `build_preview() if preview else load_report()` when only the chosen operation should run.
+
+```python
+from orionis.support.helpers import ternary
+
+draft = {"status": "draft"}
+published = {"status": "published"}
+assert ternary(True, draft, published) is draft
+```
 
 - `Collection(items=None)`: fluent selection, mapping, grouping, aggregation, pagination, serialization, and list-like protocols.
 - `DotDict(mapping)`: key and attribute access; `export()` recursively restores dictionaries and `copy()` deeply copies mutable contents.
@@ -209,6 +220,7 @@ These utilities require Python 3.14 or newer. Public names use Orionis's camelCa
 | `entities/` | Dataclass-oriented `BaseEntity` serialization and field metadata. |
 | `facades/` | Lazy service proxies and their `.pyi` public contracts. |
 | `formatter/` | Exception-to-dictionary formatting. |
+| `helpers/` | The `ternary` conditional selection helper. |
 | `inspirational/` | Quote provider and quote catalog. |
 | `patterns/final/` | `Final` metaclass. |
 | `patterns/singleton/` | Thread-safe `Singleton` metaclass. |
@@ -219,7 +231,7 @@ These utilities require Python 3.14 or newer. Public names use Orionis's camelCa
 
 ## Reference and next steps
 
-[__init__.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/system/workers.py)
+[__init__.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/system/workers.py)
 
 [Return to the module index](/en/utilities).
 

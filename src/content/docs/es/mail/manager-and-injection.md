@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo). Ejecuta los ejemplos desde esa aplicación con Orionis **1.16.0**, su proveedor nativo y el mailer `file` configurado.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo). Ejecuta los ejemplos desde esa aplicación con Orionis **1.21.0**, su proveedor nativo y el mailer `file` configurado.
 
 <a id="facade"></a>
 

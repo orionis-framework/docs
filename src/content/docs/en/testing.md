@@ -18,7 +18,16 @@ Extend `orionis.test.TestCase` when a test method needs a service from the appli
 | [Dependencies and isolation](/en/testing/dependency-injection) | Inject services, resolve them in fixtures and control scopes and persistent resources. |
 | [Results and configuration](/en/testing/results-and-reference) | Configure `config/testing.py`, choose verbosity, filter the suite and save JSON results. |
 
-[Database and ORM tests](/en/orm/testing) and [MCP tests](/en/mcp/testing) retain dedicated guides in their respective component menus.
+## Choose an integration test
+
+| What you want to verify | Guide |
+| --- | --- |
+| Queries, persistence and isolation of database changes | [Database and ORM](/en/orm/testing) |
+| Tool inputs, resources, prompts and protocol responses | [MCP](/en/mcp/testing) |
+| An outgoing request, response or transport failure without network traffic | [HTTP client and fakes](/en/http-client/testing) |
+| Operations and schemas in the generated API contract | [OpenAPI](/en/openapi/testing) |
+| The HTML and JSON representations of a page, its component and props | [Inertia server tests](/en/inertia/testing) |
+| Navigation, forms and state after the frontend initializes | [Inertia browser checks](/en/inertia/testing) |
 
 ## Execution flow
 

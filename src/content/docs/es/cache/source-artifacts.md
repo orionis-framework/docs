@@ -241,7 +241,7 @@ __data__:
     diccionario de la aplicación
 ```
 
-`generatedAt` registra cuándo se generó el archivo; no actúa como un TTL. Los datos se serializan a un temporal hermano con sufijo aleatorio y `.tmp`, que reemplaza el destino al terminar. Si falla el staging o reemplazo con `OSError`, se intenta eliminar el temporal y se propaga el error. La publicación no coordina a varios compiladores: otro resultado puede reemplazar el tuyo.
+`generatedAt` registra el momento de generación. Cada escritor prepara su propio archivo `.tmp` junto al destino y lo reemplaza de forma atómica. Dos compilaciones concurrentes aún pueden sustituirse entre sí. En Windows, si el reemplazo lanza `PermissionError` con `winerror` 5, 32 o 33, Orionis reintenta hasta cinco veces tras el primer intento. Los demás errores de E/S se propagan de inmediato. Si el reemplazo falla definitivamente, se conserva el artefacto anterior y se intenta eliminar el temporal antes de propagar el error.
 
 <a id="artifact-clear"></a>
 ### clear() -> bool
@@ -453,7 +453,7 @@ Los tipos y enums se resuelven por módulo y nombre de clase. Usa clases importa
 <a id="serializer-dumptofile"></a>
 ### dumpToFile(data: Any, file_path: Path) -> None
 
-Escribe JSON enriquecido compacto mediante un temporal hermano `<nombre>.<16 hex>.tmp` y reemplazo. No crea el directorio padre ni devuelve un booleano. Un `OSError` durante escritura/reemplazo intenta eliminar el temporal y se propaga; errores de serialización también se propagan. Cada escritor utiliza un temporal diferente, pero dos resultados pueden reemplazarse: no hay un bloqueo de compilación.
+Escribe JSON enriquecido compacto en un temporal `<nombre>.<16 hex>.tmp` junto al destino antes del reemplazo. No crea directorios padre ni devuelve un booleano. Los errores de serialización se propagan. Solo se reintentan los errores de Windows descritos arriba durante el reemplazo. Ante un error de E/S definitivo se intenta eliminar el temporal y se propaga el error.
 
 <a id="serializer-loadfromfile"></a>
 ### loadFromFile(file_path: Path) -> Any

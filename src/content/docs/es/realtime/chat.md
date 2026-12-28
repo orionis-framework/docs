@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework **1.16.0**, `Hub`, schemas de Orionis y el [cliente JavaScript](/es/realtime/javascript-client) **1.0.2** publicado como `@orionis-framework/realtime-client`.
+Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework **1.21.0**, `Hub`, schemas de Orionis y el [cliente JavaScript](/es/realtime/javascript-client) **1.0.2** publicado como `@orionis-framework/realtime-client`.
 
 Es una demostración **anónima**: el nombre lo proporciona el usuario y cualquier persona que conozca la URL puede entrar. Una aplicación privada debe resolver la identidad y autorizar la sala antes de incorporarla al grupo. Aquí no se guarda historial ni se promete entrega a usuarios desconectados.
 

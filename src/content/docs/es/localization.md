@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-La localización permite que tu aplicación muestre un mensaje en distintos idiomas sin repetir el texto en cada controlador o plantilla. Orionis **1.16.0** carga archivos JSON, resuelve claves, aplica reemplazos y selecciona formas plurales mediante un traductor compartido.
+La localización permite que tu aplicación muestre un mensaje en distintos idiomas sin repetir el texto en cada controlador o plantilla. Orionis **1.21.0** carga archivos JSON, resuelve claves, aplica reemplazos y selecciona formas plurales mediante un traductor compartido.
 
 El componente `orionis/localization` es el motor de traducciones. Las vistas lo utilizan a través de globals de Jinja, y el mismo servicio está disponible en controladores, comandos y otros servicios de la aplicación.
 
@@ -101,6 +101,8 @@ En el origen actual de la aplicación, `GET /hello/es` devuelve `{"message":"Hol
 | Plantilla dentro de `resources/views` | `{{ trans("quickstart.greeting", locale=page_language, name="Ada") }}` | Traducir durante el renderizado con el idioma recibido en el contexto. |
 
 La fachada se importa con `from orionis.support.facades import Lang`. El contrato se importa desde `orionis.localization.contracts.translator`. Los globals `trans`, `__`, `choice`, `locale` y `locales` están registrados por el provider de vistas. Consulta [Fachada, inyección y vistas](/es/localization/application-and-views) para ejemplos completos de cada alternativa.
+
+Para enviar al frontend un conjunto de traducciones públicas, usa [`Lang.catalog(("ui",), locale="es")`](/es/localization/messages-and-locales#public-catalog). La [integración con Inertia](/es/inertia/configuration) utiliza esta API para la propiedad opcional `i18n` de la página.
 
 ## Idioma de la aplicación e idioma de una petición
 

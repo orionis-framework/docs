@@ -1,11 +1,13 @@
 ---
 title: "Comandos incluidos"
-description: "Catálogo completo de los 72 comandos nativos de Orionis, organizado por tarea y vinculado a cada referencia de argumentos y opciones."
+description: "Catálogo completo de los 76 comandos nativos de Orionis, organizado por tarea y vinculado a cada referencia de argumentos y opciones."
 editUrl: true
 lastUpdated: false
 ---
 
-El registro nativo de Reactor incluye **72 comandos**. Las referencias de esta sección cubren sus argumentos, opciones, valores predeterminados, efectos y ejemplos de ejecución. La aplicación puede incorporar firmas adicionales mediante clases y [rutas de consola](/es/console/command-routing).
+Ejecuta `uv run orionis reactor` para [explorar y revisar comandos](/es/console/reactor) de forma interactiva. La CLI abre el explorador por separado de las 76 firmas registradas.
+
+El registro nativo de Reactor incluye **76 comandos**. Las referencias de esta sección cubren sus argumentos, opciones, valores predeterminados, efectos y ejemplos de ejecución. La aplicación puede incorporar firmas adicionales mediante clases y [rutas de consola](/es/console/command-routing).
 
 Ejecuta **`uv run orionis ...` desde la raíz de tu aplicación existente**. Así se utiliza su entorno y se carga su bootstrap. Consulta primero el registro y la ayuda:
 
@@ -27,6 +29,8 @@ uv run orionis make:console-command --help
 | [Comandos de workers y scheduler](/es/console/built-in-workers) | 11 | Preparación de tablas de colas y scheduler, workers, operaciones sobre fallos y MCP. |
 | [Comandos adicionales de almacenamiento interno](/es/database/commands#internal-storage-commands) | 3 | Tablas de autenticación, cache y sesiones; las de colas y scheduler se cubren en la referencia de workers. |
 | [Bootstrap y recuperación del proyecto](/es/console/built-in-bootstrap) | 7 | Habilitar contextos y recuperar configuración faltante. |
+| [Renderizador de Inertia](/es/inertia/rendering) | 3 | Iniciar, consultar y detener el renderizador local. |
+| [Vite en Jinja](/es/views/vite) | 1 | Resolver las rutas de compilación del cliente y del servidor de desarrollo. |
 
 ## Índice de firmas
 
@@ -54,6 +58,9 @@ Cada enlace lleva a las opciones y ejemplos completos de ese comando.
 | [`db:wipe`](/es/console/built-in-database#command-db-wipe) | Elimina los objetos de usuario de una base de datos. |
 | [`down`](/es/console/built-in-application#command-down) | Activa el estado de mantenimiento HTTP. |
 | [`env`](/es/console/built-in-application#command-env) | Muestra el entorno de la aplicación. |
+| [`inertia:start-ssr`](/es/inertia/rendering) | Inicia el renderizador SSR local en primer plano. |
+| [`inertia:status`](/es/inertia/rendering) | Consulta el bloqueo del supervisor SSR local. |
+| [`inertia:stop-ssr`](/es/inertia/rendering) | Solicita al supervisor local que detenga su renderizador. |
 | [`key:generate`](/es/console/built-in-application#command-key-generate) | Genera y guarda la clave de cifrado de la aplicación. |
 | [`list`](/es/console/built-in-application#command-list) | Lista el registro de comandos cargado por Reactor. |
 | [`make:console-command`](/es/console/built-in-generators#command-make-console-command) | Crea un comando con firma única y descripción. |
@@ -102,10 +109,11 @@ Cada enlace lleva a las opciones y ejemplos completos de ese comando.
 | [`schedule:migrate`](/es/console/built-in-workers#command-schedule-migrate) | Crea la tabla nativa del scheduler sin arrancar tareas. |
 | [`schedule:work`](/es/console/built-in-workers#command-schedule-work) | Inicia el proceso del scheduler. |
 | [`seed`](/es/console/built-in-database#command-seed) | Ejecuta los seeders pendientes. |
-| [`serve`](/es/console/built-in-application#command-serve) | Inicia el servidor HTTP Granian de la aplicación. |
+| [`serve`](/es/console/built-in-application#command-serve) | Inicia Granian y permite ejecutar Vite con `--hot`. Define `APP_PORT` y `VITE_PORT` en `.env` o usa `--port` y `--vite-port`. |
 | [`session:migrate`](/es/database/commands#session-migrate) | Crea la tabla SQL configurada para sesiones. |
 | [`test`](/es/console/built-in-application#command-test) | Ejecuta las pruebas de la aplicación. |
 | [`up`](/es/console/built-in-application#command-up) | Desactiva el estado de mantenimiento HTTP. |
+| [`vite:paths`](/es/console/built-in-application#command-vite-paths) | Muestra el disco público y las rutas de Vite en JSON. |
 
 ## Interpretar resultados
 
@@ -115,4 +123,4 @@ Un generador devuelve `1` cuando informa de un error al crear archivos, incluido
 
 Para encadenar comandos desde código e inyectar servicios consulta la guía de [Reactor y ejecución programática](/es/console/reactor-and-injection).
 
-`tests` es el alias de ejecución del runner `test`, no una clase nativa adicional. Un comando `tests` propio de la aplicación tiene precedencia. El registro nativo contiene 72 firmas; `list` puede mostrar más por las extensiones del proyecto.
+`tests` es el alias de ejecución del runner `test`, no una clase nativa adicional. Un comando `tests` propio de la aplicación tiene precedencia. El registro nativo contiene 76 firmas; `list` puede mostrar más por las extensiones del proyecto.

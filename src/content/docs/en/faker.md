@@ -18,9 +18,11 @@ All provider calls are **synchronous**. They generate Python values; they do not
 
 ## Inspect Faker in the existing application
 
-Faker is already a dependency of the current application. Keep its installed release and `uv.lock`; do not upgrade or pin it to follow this guide. Orionis 1.16.0's core lock uses Faker 40.54.0, while the provider catalog records a separately verified 40.69.0 snapshot. Providers and signatures introduced in that snapshot may be absent in your release. Inspect the environment with `uv run python -c "from importlib.metadata import version; print(version('faker'))"` and use compatible providers. A seed reproduces a sequence only with the same backend, locale, call order and relevant clock inputs.
+Faker is included with **Orionis 1.21.0**. The framework lockfile selects **Faker 40.83.0**. Check your project with `uv run python -c "from importlib.metadata import version; print(version('faker'))"`. Keep your existing lockfile. To reproduce a sequence, use the same backend version, locale, call order and relevant clock inputs.
 
-A separate native check with the core lock's Faker **40.54.0** ran 682 of the 688 catalog examples. Its `es_AR` provider lacks `companyCuit`, `cuil`, `cuit` and `dni`; its 110-locale catalog lacks `es_VE`, required by the `cedula` and `rif` examples. Those six entries are valid in the documented **40.69.0** snapshot, not guaranteed by Orionis 1.16.0 alone. Keep your existing dependency policy and choose a provider available in that installed backend; no introduction version is inferred from this comparison.
+The catalog covers **695 names** across 111 locales. Orionis declares 688 provider methods (707 signatures including overloads) and exposes 7 backend helpers dynamically. The typed providers include Argentine and Venezuelan identifiers and seven Indian vehicle registration formats. For example, select `en_IN` for [`bharatSeriesLicensePlate`](/en/faker/reference/a-d#faker-bharatserieslicenseplate) and [`registrationNumber`](/en/faker/reference/q-t#faker-registrationnumber). Check the availability of each method before changing locales.
+
+**Older projects.** The 1.16.0 framework lockfile selected Faker 40.54.0. That version lacked `companyCuit`, `cuil`, `cuit` and `dni` in `es_AR` and did not include `es_VE` for `cedula` and `rif`. Those six examples were available in the earlier 40.69.0 catalog.
 
 Use the service and controller below within the existing application. The later commands are optional checks; the model/factory section is a separate optional ORM integration. Neither is required to call `Fake` or serve a generated preview.
 
@@ -706,7 +708,7 @@ class DocsOptionalDemoCommand(BaseCommand):
 ```
 
 
-`prob` is the probability of **generating the value**, not omitting it. The view returns the native result or `None`; `prob=1` always generates and `prob=0` is rejected. Faker 40.69.0 quantizes using `int(prob * 100)`: a positive probability below 1% can always produce `None`. It is not an arbitrary-precision continuous probability. A small sample also has no guaranteed exact ratio.
+`prob` is the probability of **generating the value**, not omitting it. The view returns the native result or `None`; `prob=1` always generates and `prob=0` is rejected. Faker 40.83.0 quantizes using `int(prob * 100)`: a positive probability below 1% can always produce `None`. It is not an arbitrary-precision continuous probability. A small sample also has no guaranteed exact ratio.
 
 Columns receiving optional values must accept `None` or transform it explicitly. `prob` belongs to this view; other arguments keep the provider's names. If an executed provider fails, its exception propagates. Optional selection also consumes random state and affects later calls.
 

@@ -194,6 +194,31 @@ Selecting `locale=` for a query does not change the shared active locale. Use th
 
 Populated maps do not watch the filesystem and remain cached until eviction or explicit invalidation. `Lang.reload("es")` discards one locale; `Lang.reload()` or `Lang.flush()` discards all entries. The next lookup reads the files: reloading does not validate JSON in advance or change the active locale. In a multi-worker deployment, invalidate or restart every process that may retain earlier data. Loading stays synchronous; preload required locales at startup when first-request file I/O is undesirable. Cached maps are shared within the repository, so consumers should not mutate them.
 
+<a id="public-catalog"></a>
+
+## Share selected groups with the frontend
+
+Use `Lang.catalog(groups, locale=None, *, refresh=False, max_bytes=None)` in an application with active providers. Choose only group files whose **entire contents** can be public. Provide a tuple of unique group names without paths or extensions. For example, with `en` as the fallback locale, prepare these entries under the application's language path.
+
+| File | Contents |
+| --- | --- |
+| `en/ui.json` | `{"title": "Hello", "save": "Save"}` |
+| `es/ui.json` | `{"title": "Hola"}` |
+
+```python
+from orionis.support.facades import Lang
+
+catalog = Lang.catalog(("ui",), locale="es", max_bytes=16_384)
+title = catalog["messages"]["ui.title"]
+save = catalog["messages"]["ui.save"]
+```
+
+The returned dictionary has `locale="es"`, the sorted list `locales` of languages with selected groups and a fresh, flat `messages` map. Here `title` is `"Hola"` and `save` is `"Save"`. The requested language overrides the fallback one key at a time. Root locale overrides such as `es.json` and unrelated groups stay out of the catalog. Passing `locale` leaves the shared locale unchanged. Without it, the translator uses its active locale. Mutating a returned catalog leaves later calls unaffected.
+
+The repository caches one group selection and byte budget separately from its merged server translations. Changing either replaces that group cache. In development, `refresh=True` rechecks the source files and invalidates changed languages. `max_bytes` counts the UTF-8 bytes of flattened keys and message text **per language**, before merging. Exceeding it raises `TranslationSyntaxException`. This budget measures translation content, so the serialized page can be larger.
+
+A custom `ITranslator` must implement public group isolation to support `catalog()`. The default contract raises `NotImplementedError`. The built-in translator requires its group-aware repository and loader. Configure [Inertia translations](/en/inertia/configuration) only after confirming that the chosen translator supports these groups.
+
 ## Loader and repository integration
 
 `TranslationLoader(path: Path)` implements `ITranslationLoader`. Its synchronous `load(locale)` returns a flattened translation map, and `availableLocales()` returns sorted discovered locale codes. Loading a missing locale returns an empty map. Invalid codes raise `InvalidLocaleException`; malformed JSON raises `TranslationSyntaxException`; a file disappearing during loading raises `TranslationFileNotFoundException`. A resolved source outside the language root raises `TranslationException`, including symbolic links that escape that root.

@@ -7,6 +7,8 @@ lastUpdated: false
 
 This guide uses a Debian/Ubuntu server with `systemd`, an application at `/srv/orionis-app`, an `orionis` service account and the example domain `app.example.com`. Replace the domain and provide a valid certificate for it. The application listens exclusively on `127.0.0.1:8000`; Nginx receives public connections.
 
+**Deploying Inertia pages?** Ship the public build and private manifest together. Follow the [release checklist](/en/deployment/docker#inertia-release), configure [optional SSR](/en/inertia/rendering) and monitor the [renderer process](/en/console/built-in-application) separately from the HTTP service.
+
 ```mermaid
 flowchart TD
     accTitle: Linux service with Nginx and Orionis
@@ -107,7 +109,7 @@ sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis route:li
 sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis serve --export
 ```
 
-`serve --export` prints the generated command without starting the server. On Linux, `serve` selects one worker in development and the available CPU count in production. `--host` overrides optional `app.host`; without either the address follows the environment, and the port comes from `--port`, optional `app.port` or 8000. This guide’s service explicitly uses loopback and one worker; review the topology before copying those values from the exported command. Apply the [migrations](/en/database/migrations) required by your release as a controlled operation before accepting traffic.
+`serve --export` prints the generated command without starting the server. On Linux, `serve` selects one worker in development and the available CPU count in production. `--host` overrides `APP_HOST`, then `serve` checks optional `app.host` before applying the environment default. The port comes from `--port`, `APP_PORT`, optional `app.port` or 8000, in that order. This guide’s service explicitly uses loopback and one worker; review the topology before copying those values from the exported command. Apply the [migrations](/en/database/migrations) required by your release as a controlled operation before accepting traffic.
 
 ## 4. Register the systemd service
 

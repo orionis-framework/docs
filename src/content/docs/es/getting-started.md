@@ -1,19 +1,37 @@
 ---
 title: "Fundamentos de Orionis"
-description: "Conoce Orionis Framework 1.17.0 y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
+description: "Conoce Orionis Framework 1.21.0 y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
 editUrl: true
 lastUpdated: false
 ---
 
 Orionis es un framework para Python que integra aplicaciones web, APIs, WebSockets, servidores MCP, acceso a datos y procesos de consola. Las guías de funcionalidades parten de una aplicación Orionis ya configurada; incorpora sus componentes a ese proyecto. Su archivo `bootstrap/app.py` configura `Application`, registra las rutas y exporta el objeto `app` que utilizan el servidor y la consola.
 
-Estas guías de primeros pasos corresponden a **Orionis Framework 1.17.0** y al **instalador 1.3.0**. El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
+Estas guías de primeros pasos corresponden a **Orionis Framework 1.21.0** y al **instalador 1.3.0**. El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-**Novedad de 1.17.0.** Abre [OpenAPI y Swagger UI](/es/openapi) para publicar el contrato de tus rutas en `/openapi.json` y probar peticiones desde `/docs`. Elige las operaciones que verán los clientes y comprueba la validación y la autenticación con tu aplicación.
+**Explora la consola.** Ejecuta `uv run orionis reactor` para buscar y revisar comandos. El [explorador Reactor](/es/console/reactor) se abre en inglés de forma predeterminada. Usa `--lang es` para ver la interfaz en español.
+
+**Desarrolla la interfaz.** Sigue la [guía de Inertia](/es/inertia) para servir páginas de Vue, React o Svelte desde Python. Para vistas Jinja renderizadas en el servidor, consulta [recursos de Vite](/es/views/vite).
+
+## Consulta la documentación de la versión instalada
+
+Los manuales incluidos en el paquete corresponden al framework instalado en tu proyecto. Ejecuta estos comandos desde su raíz.
+
+```bash
+uv run python -m orionis.guidelines --help
+uv run python -m orionis.guidelines --find reactor --module console --lang es
+uv run python -m orionis.guidelines console/docs/es/built-in-commands.md --lines 23:66
+```
+
+Usa `--find` para localizar secciones. Indica la ruta del documento y `--lines` para leer hasta 80 líneas consecutivas. El idioma de búsqueda predeterminado es inglés.
+
+## Explora el framework
+
+**Referencia de API.** Abre [OpenAPI y Swagger UI](/es/openapi) para publicar el contrato de tus rutas en `/openapi.json` y probar peticiones desde `/docs`. Elige las operaciones que verán los clientes y comprueba la validación y la autenticación con tu aplicación.
 
 **Colas.** Con los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) puedes evitar envíos duplicados. Si un job conserva la clave `unique_id`, el siguiente envío devuelve el mismo UUID. También puedes ajustar `timeout`, `retry_after` y `backoff` [por envío](/es/queues/jobs-and-dispatch#per-job-timing).
 

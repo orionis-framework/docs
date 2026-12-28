@@ -9,7 +9,7 @@ Un **job** declara una tarea y los datos que necesita para ejecutarse. Una **col
 
 Usa los jobs, la selección de cola y la política de workers de tu aplicación existente. El job y la acción siguientes solicitan un informe mediante esa configuración. Conserva `.env`, claves, versión de dependencias, modelos, rutas y base de datos actuales. Más abajo se ofrece un perfil SQLite separado y módulos CLI/pruebas solo como comprobación reproducible opcional.
 
-En **Orionis 1.16.2** puedes evitar que dos peticiones encolen la misma tarea. Con `await Queue.dispatch(job, unique_id="informe:42")`, los envíos de la misma clase a la misma conexión y cola devuelven el UUID original mientras la clave siga ocupada. Consulta [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) para elegir la clave y cuándo liberarla.
+En **Orionis 1.21.0** puedes evitar que dos peticiones encolen la misma tarea. Con `await Queue.dispatch(job, unique_id="informe:42")`, los envíos de la misma clase a la misma conexión y cola devuelven el UUID original mientras la clave siga ocupada. Consulta [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) para elegir la clave y cuándo liberarla.
 
 Desde **1.16.1** puedes [enviar la misma instancia dos veces a una cola](/es/queues/jobs-and-dispatch#per-job-timing) con tiempos distintos. `timeout` limita cada intento, `backoff` fija la espera tras un fallo y `retry_after` determina cuándo otro worker puede recuperar una reserva abandonada. También puedes definir los tres valores en la clase del job.
 

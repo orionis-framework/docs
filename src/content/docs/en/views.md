@@ -5,9 +5,13 @@ editUrl: true
 lastUpdated: false
 ---
 
-Views generate server-side HTML from a template and data supplied by your application. Orionis **1.16.0** integrates Jinja2 with its container, HTTP responses, sessions, and framework helpers. The engine uses asynchronous rendering and can await asynchronous callables from templates without writing `await` in them.
+Views generate server-side HTML from a template and data supplied by your application. Orionis integrates Jinja2 with its container, HTTP responses, sessions, and framework helpers. The engine uses asynchronous rendering and can await asynchronous callables from templates without writing `await` in them.
 
 Application templates belong in `resources/views` by default. The core supplies configuration even when `config/view.py` is absent. You can create that file to customize it, as explained in the [configuration guide](/en/views/configuration-and-cache). Prepare queries and authorization in controllers or services and pass presentation data to the template.
+
+Starting in Orionis 1.19.0, the built-in [Vite integration for Jinja](/en/views/vite) loads JavaScript, styles and images from a development server or a production manifest.
+
+On Orionis 1.21.0 you can [build with plain Vite](/en/views/vite#standalone-build) for a Jinja view. When the document wraps an [Inertia page](/en/inertia), Orionis already inserts the client assets in the initial document.
 
 ## Your first page
 
@@ -104,7 +108,7 @@ resources/views/
 
 These directories organize your files; they do not automatically register components. A layout defines blocks; pages extend it, partials are included, and macros encapsulate reusable fragments. See [Templates and inheritance](/en/views/template-language).
 
-With Jinja2 **3.1.6**, the default environment includes **56 filters** —54 standard and 2 Orionis filters—, **36 global names** —30 Orionis and 6 standard names—, and the `{% csrf %}` extension. The catalogs give an example for every filter and global and identify the required services and contexts.
+With Jinja2 **3.1.6**, the default environment includes **56 filters** —54 standard and 2 Orionis filters—, **37 global names** —31 Orionis and 6 standard names—, and the `{% csrf %}` extension. The catalogs give an example for every filter and global and identify the required services and contexts.
 
 - [Filters](/en/views/filters): transformations, formatting, collections, JSON, Markdown, and escaping.
 - [Globals and context](/en/views/globals): routes, assets, sessions, forms, translations, and other helpers.

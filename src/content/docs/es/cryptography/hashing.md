@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-El hashing transforma una contraseña en un valor que puedes guardar y comprobar sin disponer de una operación de descifrado. En **Orionis 1.16.0**, la fachada `Hash` y el servicio `IHashManager` utilizan **Argon2id** de forma predeterminada. También se incluye el driver `bcrypt` para credenciales existentes compatibles.
+El hashing transforma una contraseña en un valor que puedes guardar y comprobar sin disponer de una operación de descifrado. En **Orionis 1.21.0**, la fachada `Hash` y el servicio `IHashManager` utilizan **Argon2id** de forma predeterminada. También se incluye el driver `bcrypt` para credenciales existentes compatibles.
 
 ## Elegir hashing o cifrado
 

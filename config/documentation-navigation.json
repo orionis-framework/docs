@@ -459,6 +459,7 @@
         "view-template-language",
         "view-filters",
         "view-globals",
+        "view-vite",
         "view-configuration-and-extensions",
         "view-providers-and-extensions"
       ],
@@ -483,7 +484,8 @@
           },
           "pageIds": [
             "view-filters",
-            "view-globals"
+            "view-globals",
+            "view-vite"
           ]
         },
         {
@@ -1212,6 +1214,7 @@
       },
       "pageIds": [
         "console-overview",
+        "console-command-explorer",
         "console-creating-commands",
         "console-commands-and-arguments",
         "console-command-routing",
@@ -1242,6 +1245,7 @@
           },
           "pageIds": [
             "console-overview",
+            "console-command-explorer",
             "console-creating-commands",
             "console-commands-and-arguments",
             "console-command-routing"

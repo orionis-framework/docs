@@ -176,7 +176,7 @@ Todo este recorrido es opcional. Ejecútalo solo si quieres una tabla sintética
 
 ### Preparar una conexión SQLite de aprendizaje
 
-Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y configuración actuales. Estos ejemplos corresponden a **1.16.0**; consulta la versión instalada sin modificar dependencias:
+Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y configuración actuales. Estos ejemplos corresponden a **1.21.0**; consulta la versión instalada sin modificar dependencias:
 
 ```shell
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"

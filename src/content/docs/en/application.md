@@ -7,7 +7,7 @@ lastUpdated: false
 
 `Application` coordinates configuration, services and execution. It extends `Container`: **the application is also the container** that builds and injects dependencies. `IApplication` includes that contract; controllers and commands receive the instance already handling their work.
 
-This section uses **your existing application, Orionis 1.16.0 and Python 3.14 or later**. Work at the root containing `pyproject.toml` and `bootstrap/app.py`. Keep its bootstrap, `.env`, dependencies, routes and providers; examples add components without constructing another application or container.
+This section uses **your existing application, Orionis 1.21.0 and Python 3.14 or later**. Work at the root containing `pyproject.toml` and `bootstrap/app.py`. Keep its bootstrap, `.env`, dependencies, routes and providers; examples add components without constructing another application or container.
 
 ## How the components connect
 

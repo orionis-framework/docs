@@ -46,6 +46,14 @@ jobs:
       - name: Check TypeScript
         run: npx tsc --noEmit
 
+      - name: Set up uv for documentation checks
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.11.30'
+
+      - name: Check translated guides, framework contracts and generated links
+        run: uv run --python 3.14 --script scripts/check_docs.py
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
 

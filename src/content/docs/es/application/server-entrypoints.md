@@ -49,9 +49,9 @@ Para seleccionar RSGI explícitamente:
 uv run orionis serve --interface rsgi
 ```
 
-`--interface` tiene el alias `-i`; solo admite `asgi` o `rsgi`. `--port` tiene el alias `-p`. `--host` permite seleccionar la dirección de escucha. Las otras opciones específicas son `--log`, `--no-reload` y `--export`. Consulta sus efectos y las diferencias de plataforma en la [referencia completa de `serve`](/es/console/built-in-application#command-serve).
+`--interface` tiene el alias `-i`; solo admite `asgi` o `rsgi`. `--port` tiene el alias `-p`. `--host` permite seleccionar la dirección de escucha. Las otras opciones específicas son `--hot`, `--vite-port`, `--log`, `--no-reload` y `--export`. Consulta sus efectos y las diferencias de plataforma en la [referencia completa de `serve`](/es/console/built-in-application#command-serve).
 
-`serve` prepara Granian usando `app.entryPoint`. Las opciones explícitas prevalecen sobre `app.host` y `app.port`; sin valores de aplicación, los fallbacks son puerto `8000` y host `127.0.0.1` fuera de producción o `0.0.0.0` en producción. `--no-reload` desactiva la recarga, que también está desactivada en producción. Las rutas con espacios siguen siendo válidas.
+`serve` prepara Granian usando `app.entryPoint`. `--host` y `--port` tienen prioridad sobre `APP_HOST` y `APP_PORT` del `.env`. Si faltan esos valores, `serve` consulta `app.host` y `app.port`. Por defecto usa el puerto `8000` y el host `127.0.0.1` fuera de producción o `0.0.0.0` en producción. Con `--hot`, usa una dirección de bucle local y, si quieres fijar el puerto de Vite, define `VITE_PORT`. El panel **Orionis HTTP Server** muestra las URL de la aplicación y de Vite. `--no-reload` desactiva los reinicios automáticos del proceso HTTP y conserva la actualización del frontend mediante Vite. En producción la recarga del proceso HTTP está desactivada. Las rutas con espacios siguen siendo válidas.
 
 ```shell
 uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload --export

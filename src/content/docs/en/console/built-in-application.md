@@ -213,8 +213,10 @@ Start the application's Granian development server. Explicit options override th
 | Argument or option | Type | Value when omitted | Purpose |
 | --- | --- | --- | --- |
 | `--interface` / `-i` | str | `rsgi` | Select `rsgi` or `asgi`. |
-| `--host` | str | `app.host`, then `127.0.0.1` outside production or `0.0.0.0` in production | Bind address. |
-| `--port` / `-p` | int | `app.port`, then `8000` if unset | TCP port. |
+| `--host` | str | `APP_HOST`, then `app.host`, then `127.0.0.1` outside production or `0.0.0.0` in production | Bind address. |
+| `--port` / `-p` | int | `APP_PORT`, then `app.port`, then `8000` | TCP port. |
+| `--hot` | Flag | `False` | Start Vite with the application for hot module replacement (HMR). |
+| `--vite-port` | int | `VITE_PORT` or a free port starting at `5173` with `--hot` | Choose a free port from 1 to 65535 for Vite. |
 | `--log` | Flag | `False` | Enable Granian logs at level `info`. |
 | `--no-reload` | Flag | `False` | Disable automatic worker reload. |
 | `--export` | Flag | `False` | Print the resolved invocation without starting the server. |
@@ -232,6 +234,31 @@ uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 The second command lets you inspect the invocation; the third keeps the server running. `--export` produces PowerShell syntax on Windows and POSIX shell syntax elsewhere. On Windows an attached debugger allows serving in-process when reload is disabled; the normal mode uses a separate worker. The launcher waits for shutdown before ending the console lifecycle. Stop the server with Ctrl+C.
 
 To bind all interfaces, select `--host 0.0.0.0` and connect through the server's IP address or domain. The bind address and [HTTP CORS](/en/http/middleware#http-cors) are independent settings. `serve` targets development; see [deployment](/en/deployment) for production operation.
+
+### Start Vite and Orionis together
+
+Use a trusted [Inertia](/en/inertia/rendering) or [Jinja](/en/views/vite) project with `APP_ENV=development` and `APP_DEBUG=True`. Stop any existing Vite server for the project. To reuse the same ports on each start, save these optional settings in the application’s `.env` and run the command from its root.
+
+```dotenv
+APP_HOST=127.0.0.1
+APP_PORT=8001
+VITE_PORT=5174
+```
+
+```shell
+uv run orionis serve --hot
+```
+
+The **Orionis HTTP Server** panel shows the application URL and the actual Vite URL under **Vite HMR**. Open the application URL. With `--hot`, frontend edits and templates in `view.paths` leave the HTTP worker running. Changes to watched controllers and other backend files restart the worker. Use `app.compile(invalidation_paths=...)` to select the paths to watch. `--no-reload` disables worker restarts while Vite continues to handle HMR.
+
+Open `http://127.0.0.1:8001/`. Vite serves the modules on port 5174. Each project can use its own address and ports with the same command. Restart `serve` after changing them.
+
+- `--host`, `--port` and `--vite-port` override individual settings for one run. For example, `uv run orionis serve --hot --port=8080 --vite-port=5175` keeps `APP_HOST`.
+- `serve` reads `VITE_PORT` only with `--hot`. The ports must differ. A busy fixed port prevents startup. Omit both `VITE_PORT` and `--vite-port` to search from 5173.
+- `--vite-port` requires `--hot`. Production mode and `--export` are incompatible with `--hot`.
+- Use the URL printed by Orionis. The managed Vite server allows `localhost` and `127.0.0.1` as aliases for each other on the selected HTTP port. Other loopback hosts require an exact match. Keep the same host throughout a session because cookies are scoped by host.
+
+Press Ctrl+C to stop both servers. Run `uv run orionis serve` to use compiled assets. If you already manage Vite in another terminal, keep using that command without `--hot`.
 
 <a id="command-test"></a>
 
@@ -272,5 +299,17 @@ Write `up` to the same shared maintenance marker; it neither removes the file no
 ```shell
 uv run orionis up
 ```
+
+<a id="command-vite-paths"></a>
+
+## vite:paths
+
+Print the resolved [Vite paths for Jinja](/en/views/vite) as JSON. The default Orionis plugin invokes this command when Vite starts or builds the client. It reports local paths, so keep its output private.
+
+```shell
+uv run orionis vite:paths --json
+```
+
+Omit `--json` for indented output. Both formats contain `root`, `publicPath`, `publicUrl`, `hotFile`, `buildDirectory` and `manifestFilename`. The command returns `0` after printing these values. It does not start Node.js or build assets.
 
 See [Cache](/en/cache), [Views](/en/views), [Encryption](/en/cryptography/encryption) and [Testing](/en/testing) for related services. [Command caching](/en/console/command-cache) explains when Reactor's registry is rebuilt.

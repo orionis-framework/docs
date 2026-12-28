@@ -165,6 +165,8 @@ app.withRouting(
 
 `Mcp.web()` crea una ruta **POST** con semántica API y devuelve una ruta fluida. `Mcp.local()` registra un handle STDIO y no crea una URL. Importa siempre `Mcp` desde `orionis.support.facades`. El mecanismo de registro MCP es `Mcp.web()`, no un método `Route.mcp()`.
 
+Durante el arranque, el proveedor MCP ejecuta `Mcp.finalizeRoutes()` a través del gestor para indexar las rutas finales con los prefijos de grupo aplicados. Cada endpoint HTTP normalizado debe ser fijo y único. Si dos declaraciones acaban en la misma ruta, corrige el registro antes de servir peticiones. Esta operación corresponde a la configuración de rutas. Los handlers habituales pueden usar el [despacho integrado](/es/mcp/http-and-clients#mcp-dispatch).
+
 Utiliza el archivo AI que ya carga el bootstrap de tu aplicación; Slim MCP suele utilizar `routes/ai.py`. Solo si realmente falta ese contexto y la aplicación necesita registrar MCP, el helper opcional `bootstrap:ai` puede conectarlo. Conserva los transportes y declaraciones de servidor existentes.
 
 En HTTP, el proceso existente de la aplicación atiende la ruta MCP registrada tras su recarga habitual. Utiliza su origen y endpoint actuales, con el prefijo de despliegue correspondiente. [HTTP y clientes](/es/mcp/http-and-clients) ofrece comprobaciones opcionales con las cabeceras y JSON-RPC necesarios; abrir una URL MCP con GET del navegador no lista herramientas.

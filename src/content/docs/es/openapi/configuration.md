@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Un proyecto puede ejecutar Orionis `1.17.0`, publicar la versión `2.4.0` de su API y entregar un contrato OpenAPI `3.1.0`. Cada número responde a una pregunta distinta.
+Un proyecto puede ejecutar Orionis `1.21.0`, publicar la versión `2.4.0` de su API y entregar un contrato OpenAPI `3.1.0`. Cada número responde a una pregunta distinta.
 
 | Pregunta | Fuente | Resultado |
 | --- | --- | --- |

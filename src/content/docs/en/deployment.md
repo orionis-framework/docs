@@ -7,6 +7,8 @@ lastUpdated: false
 
 Publish your **complete application project**: code, `bootstrap/`, `config/`, `routes/`, `resources/`, `database/`, `pyproject.toml` and `uv.lock`, together with any frontend build artifacts it uses. Installing only the framework package does not publish your application.
 
+**Deploying Inertia pages?** Ship the public build and private manifest together. Follow the [release checklist](/en/deployment/docker#inertia-release), configure [optional SSR](/en/inertia/rendering) and monitor the [renderer process](/en/console/built-in-application) separately from the HTTP service.
+
 The guides assume an installed, tested application. Replace the example domain `app.example.com`, paths and credentials with your own.
 
 | Scenario | Application process | Proxy and HTTPS |
@@ -73,11 +75,11 @@ Run these checks with the service identity and working directory. `serve --expor
 uv run --no-sync orionis serve --interface asgi --host 127.0.0.1 --port 8000 --no-reload --log
 ```
 
-`serve` accepts `--interface` (`rsgi` by default or `asgi`), `--host`, `--port`, `--log`, `--no-reload` and `--export`. Explicit host and port values override `app.host` and `app.port`, if your configuration defines them. Without those values, the fallback is port 8000 and loopback in development or `0.0.0.0` in production. Set `--host 127.0.0.1` behind a local proxy and `--no-reload` to disable reload outside production too. The launcher retains a supervisor and a managed worker; it does not replace the CLI process on Unix. `--workers` and advanced server options belong to Granian.
+`serve` accepts `--interface` (`rsgi` by default or `asgi`), `--host`, `--port`, `--log`, `--no-reload` and `--export`. Explicit options override `APP_HOST` and `APP_PORT`, which take precedence over optional `app.host` and `app.port`. Reserve [`--hot` and `--vite-port`](/en/console/built-in-application#command-serve) for local development. Without those values, the fallback is port 8000 and loopback in development or `0.0.0.0` in production. Set `--host 127.0.0.1` behind a local proxy and `--no-reload` to disable reload outside production too. The launcher retains a supervisor and a managed worker; it does not replace the CLI process on Unix. `--workers` and advanced server options belong to Granian.
 
 | Decision | `serve` | Services in these guides |
 | --- | --- | --- |
-| Address | `--host` → optional `app.host` → environment fallback | Loopback on Windows/Linux; private network in Docker |
+| Address | `--host` → `APP_HOST` → optional `app.host` → environment fallback | Loopback on Windows/Linux; private network in Docker |
 | Workers | One in development or Windows; CPU count on Unix in production | Explicitly one |
 | Reload | Outside production unless `--no-reload` | Explicitly disabled |
 | Public files | Reads the `public` disk | Equivalent mount configured in Granian |

@@ -7,7 +7,7 @@ lastUpdated: false
 
 El componente de entorno interpreta valores de `.env` y del proceso para construir la configuración de la aplicación. Por ejemplo, `REPORTS_LIMIT=int:100` puede convertirse en el entero que limita un informe, en lugar de repetirse como un valor fijo en cada servicio.
 
-Esta guía trabaja con **tu aplicación existente, Orionis 1.16.0 y Python 3.14 o posterior**. Ejecuta los comandos desde su raíz, donde están `pyproject.toml` y `bootstrap/app.py`. Conserva su entorno, dependencias, `APP_KEY`, bootstrap y configuración actual. Empieza consumiendo los ajustes ya resueltos por esta aplicación. Añadir una sección personalizada, variables o un comando de diagnóstico es opcional.
+Esta guía trabaja con **tu aplicación existente, Orionis 1.21.0 y Python 3.14 o posterior**. Ejecuta los comandos desde su raíz, donde están `pyproject.toml` y `bootstrap/app.py`. Conserva su entorno, dependencias, `APP_KEY`, bootstrap y configuración actual. Empieza consumiendo los ajustes ya resueltos por esta aplicación. Añadir una sección personalizada, variables o un comando de diagnóstico es opcional.
 
 ## De `.env` a la configuración
 

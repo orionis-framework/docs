@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Run `uv run orionis reactor` to [browse and review commands](/en/console/reactor) interactively. The CLI opens this explorer separately from the 76 registered signatures.
+
 Reactor locates, parses and executes commands. The CLI, scheduled commands and calls from other components pass through this same service. Import the public facade as follows:
 
 `from orionis.support.facades import Reactor`

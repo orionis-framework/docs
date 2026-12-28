@@ -10,7 +10,7 @@ lastUpdated: false
 Para organizar una notificación reutilizable, devuelve `Content` desde [`Mailable.content()`](/es/mail/composing-mail#mailable-content). También puedes pasar un `Content` directamente a `send()`; sus variantes y callbacks están en [envío y resultados](/es/mail/sending-and-results).
 
 <a id="content"></a>
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.16.0**. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.21.0**. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
 
 ## Declaración completa de Content
 

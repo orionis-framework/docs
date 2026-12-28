@@ -76,7 +76,7 @@ Las firmas siguientes existen en ambas implementaciones. Son asíncronas y recib
 
 ### get(key: str, default: Any = None) → Any
 
-Devuelve el valor o `default` si la entrada falta o expiró. Un `None` guardado se conserva como valor presente. La expiración se limpia al leer; File y Database usan segundos Unix epoch del reloj de pared. File trata errores de lectura/JSON como ausencia; Database propaga errores SQL y convierte un payload JSON inválido a `None`.
+Devuelve el valor o `default` si la entrada falta o expiró. Un `None` guardado se conserva como valor presente. La expiración se limpia al leer; File y Database usan segundos Unix epoch del reloj de pared. La lectura ordinaria de File trata los errores de E/S o de JSON como ausencia. `add` exige una lectura más estricta. Database propaga errores SQL y convierte un payload JSON inválido a `None`.
 
 <a id="backend-set"></a>
 
@@ -112,7 +112,9 @@ File elimina los `*.json` y temporales `*.tmp` de su directorio; conserva los ar
 
 ### multiGet(keys: list[str], default: Any = None) → list[Any]
 
-Lee secuencialmente las claves y devuelve una lista en el mismo orden, utilizando `default` por ausencia. `multi_get = multiGet` es un alias público en ambos backends; el repositorio utiliza ese alias y construye un diccionario.
+`multiGet([])` devuelve `[]`. File lee las entradas en secuencia. Database agrupa hasta 500 claves solicitadas por lote y consulta mediante `IN` con las claves distintas de cada lote. Una solicitud de 501 claves necesita dos lotes. La limpieza de entradas expiradas y las comparaciones según la intercalación de la base de datos pueden requerir consultas adicionales.
+
+Ambos backends devuelven una lista en el orden solicitado, incluidos los duplicados. Las claves ausentes o expiradas reciben `default`. Un `None` almacenado sigue siendo `None`. El repositorio utiliza el alias `multi_get` y devuelve un diccionario desde `getMany()`, donde cada clave repetida aparece una sola vez.
 
 <a id="backend-multiset"></a>
 
@@ -124,7 +126,7 @@ Escribe cada par secuencialmente con un TTL común y devuelve `True`. File reali
 
 ### add(key: str, value: Any, ttl: float | None = None) → bool
 
-Devuelve `True` si creó la entrada. Si ya existe una vigente lanza `ValueError`; el repositorio convierte ese error a `False`. File comprueba la ausencia bajo un lock de archivo entre procesos, publica atómicamente una entrada preparada y permite reintentar tras limpiar una entrada expirada. Database elimina primero una fila vencida e intenta insertar bajo la restricción única. Si falla el SQL y la clave no existe, propaga el error SQL.
+Devuelve `True` al crear la entrada. Una entrada vigente provoca `ValueError`, que el repositorio convierte en `False`. File comprueba la entrada y publica su reemplazo bajo el mismo bloqueo entre procesos. Puede sustituir una entrada expirada o un JSON dañado. Un error de lectura como `PermissionError` se propaga y deja intacto el archivo anterior. Database elimina primero la fila vencida e intenta insertar bajo una restricción única. Si falla el SQL y la clave no existe, se propaga el error.
 
 <a id="backend-increment"></a>
 
@@ -227,7 +229,7 @@ El manager no implementa un fallback automático a memoria si un servidor falla.
 
 ## Ejecución por lotes de File
 
-`FileCacheBackend.multiGet()` y `multiSet()` ejecutan el lote completo mediante una invocación al worker. Conservan el orden de las claves, duplicados en lecturas, valores predeterminados, bloqueos por archivo y TTL por clave. Las escrituras siguen siendo secuenciales y sin rollback; la cancelación se detiene entre entradas después de completar la operación nativa en curso. El backend de base de datos conserva su ejecución secuencial. Estos métodos retornan listas o booleanos; `getMany()` del repositorio sigue retornando un diccionario.
+`FileCacheBackend.multiGet()` y `multiSet()` ejecutan el lote completo mediante una invocación al worker. Conservan el orden de las claves, duplicados en lecturas, valores predeterminados, bloqueos por archivo y TTL por clave. Las escrituras siguen siendo secuenciales y sin rollback; la cancelación se detiene entre entradas después de completar la operación nativa en curso. Database agrupa las lecturas de `multiGet()` en lotes de hasta 500 claves y mantiene las escrituras de `multiSet()` en secuencia. Estos métodos retornan listas o booleanos; `getMany()` del repositorio sigue retornando un diccionario.
 
 ## Comprobación opcional: inspeccionar contratos del backend
 

@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-Esta referencia cubre **172 nombres públicos** del tramo A-D. Para Orionis **1.16.0**, el catálogo completo contiene **675 métodos de proveedor tipados** (**694 declaraciones con overloads**), **7 helpers del backend expuestos dinámicamente** y **6 proveedores adicionales disponibles solo en runtime**. La disponibilidad y los valores predeterminados concretos se comprobaron con **Faker 40.69.0 y sus 111 locales**. El archivo de tipos de Orionis se derivó originalmente de Faker 40.43.0: por eso se muestran por separado el contrato tipado y la firma instalada, sin asumir que siempre coinciden.
+Esta referencia de A-D cubre **173 nombres**. El catálogo completo tiene **695 nombres**, con 688 métodos de proveedores tipados (707 declaraciones con sobrecargas) y 7 auxiliares dinámicos del backend. Las firmas tipadas proceden de **Orionis 1.21.0**. Las firmas en ejecución y la disponibilidad se comprobaron con **Faker 40.83.0** en 111 locales.
 
 En una factory existente, usa `self.fake`; en un servicio, usa un generador `Fake` propio como el [preview del proyecto actual](/es/faker#generar-datos-desde-un-servicio-y-controlador-actuales). Los ejemplos de cada entrada usan `SampleFactory` solo como alias del fixture de comprobación. Conserva el locale explícito de la entrada y elige proveedores disponibles en tu backend instalado. No necesitas crear ese modelo, ejecutar migraciones ni instalar otra versión para usar Faker en tu aplicación.
 
@@ -800,6 +800,32 @@ value = fake.bban()
 print(type(value).__name__, value)
 ```
 
+<a id="faker-bharatserieslicenseplate"></a>
+
+## `bharatSeriesLicensePlate`
+
+Genera una matrícula de ejemplo de la serie Bharat de India con el año y el marcador `BH`.
+
+Contrato tipado de Orionis:
+
+```text
+def bharatSeriesLicensePlate() -> str
+```
+
+Firma real para `en_IN`:
+
+```text
+fake.bharatSeriesLicensePlate() -> str
+```
+
+Disponibilidad verificada: 1 locale. Locale de ejemplo: `en_IN`.
+
+```python
+fake = SampleFactory(locale="en_IN", seed=7).fake
+value = fake.bharatSeriesLicensePlate()
+print(type(value).__name__, value)
+```
+
 <a id="faker-bic"></a>
 
 ## `bic`
@@ -1495,7 +1521,11 @@ print(type(value).__name__, value)
 
 Genera el texto de una cédula venezolana para un fixture `es_VE`. `cedula_type="V"` selecciona una cédula venezolana y `"E"` una de extranjero; `None` elige entre ambas. Otro valor produce `ValueError`. El resultado es texto con formato, no una identidad verificada.
 
-Proveedor disponible solo en runtime en el snapshot verificado de Faker 40.69.0; `_ProviderMethods` de Orionis 1.16.0 no declara este nombre. Un backend anterior puede producir `AttributeError`.
+Contrato tipado de Orionis:
+
+```text
+def cedula(cedula_type: str | None=...) -> str
+```
 
 Firma real para `es_VE`:
 
@@ -2653,7 +2683,11 @@ print(type(value).__name__, value)
 
 Genera un CUIT argentino de empresa con dígito verificador para un fixture `es_AR`. Es un formato de ejemplo, no una constancia de inscripción tributaria ni un identificador real garantizado como libre.
 
-Proveedor disponible solo en runtime en el snapshot verificado de Faker 40.69.0; `_ProviderMethods` de Orionis 1.16.0 no declara este nombre. Un backend anterior puede producir `AttributeError`.
+Contrato tipado de Orionis:
+
+```text
+def companyCuit() -> str
+```
 
 Firma real para `es_AR`:
 
@@ -3443,7 +3477,11 @@ print(type(value).__name__, value)
 
 Genera un CUIL argentino de persona con prefijo y dígito verificador. Úsalo en fixtures de formato `es_AR`; no identifica a un trabajador verificado.
 
-Proveedor disponible solo en runtime en el snapshot verificado de Faker 40.69.0; `_ProviderMethods` de Orionis 1.16.0 no declara este nombre. Un backend anterior puede producir `AttributeError`.
+Contrato tipado de Orionis:
+
+```text
+def cuil() -> str
+```
 
 Firma real para `es_AR`:
 
@@ -3465,7 +3503,11 @@ print(type(value).__name__, value)
 
 Genera un CUIT argentino de persona o empresa en `es_AR`. El proveedor selecciona entre los generadores de CUIL personal y CUIT de empresa. Produce texto de prueba, no una identidad tributaria operativa.
 
-Proveedor disponible solo en runtime en el snapshot verificado de Faker 40.69.0; `_ProviderMethods` de Orionis 1.16.0 no declara este nombre. Un backend anterior puede producir `AttributeError`.
+Contrato tipado de Orionis:
+
+```text
+def cuit() -> str
+```
 
 Firma real para `es_AR`:
 
@@ -4654,7 +4696,11 @@ print(type(value).__name__, value)
 
 Genera un número de DNI argentino como cadena en `es_AR`. Consérvalo como texto cuando el campo destino represente un identificador. Es un dato generado, sin validación de identidad ni unicidad global.
 
-Proveedor disponible solo en runtime en el snapshot verificado de Faker 40.69.0; `_ProviderMethods` de Orionis 1.16.0 no declara este nombre. Un backend anterior puede producir `AttributeError`.
+Contrato tipado de Orionis:
+
+```text
+def dni() -> str
+```
 
 Firma real para `es_AR`:
 
@@ -4797,7 +4843,7 @@ print(type(value).__name__, value)
 
 **Runner CLI opcional.** Copia este módulo solo si quieres ejecutar sin adaptar cada entrada literal del catálogo; su modelo es metadata de prueba, no un modelo que requiera tu aplicación.
 
-Usa la [aplicación actual con Faker](/es/faker#faker-demo) y conserva el backend instalado y su lockfile. El catálogo 40.69.0 es una referencia versionada, no una instrucción de sustituir la dependencia. Un locale identifica idioma/país, como `en_US` o `es_CO`; no es la zona horaria de la aplicación.
+Usa la [aplicación actual con Faker](/es/faker#faker-demo) y conserva el backend instalado y su lockfile. El catálogo 40.83.0 es una referencia versionada, no una instrucción de sustituir la dependencia. Un locale identifica idioma/país, como `en_US` o `es_CO`; no es la zona horaria de la aplicación.
 
 Guarda este **comando nativo completo** como `app/console/commands/docs_faker_reference_command.py` en la raíz del proyecto. El modelo solo aporta metadatos a la factory: no requiere tabla, conexión, migración, ruta HTTP ni arranque de la aplicación. Acceder a `factory.fake` no ejecuta `definition()` ni persiste modelos.
 

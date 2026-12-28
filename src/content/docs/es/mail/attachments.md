@@ -9,7 +9,7 @@ Los adjuntos de Mail son declaraciones de archivos de Storage. Se validan al dec
 
 <a id="attachment"></a>
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.16.0**. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.21.0**. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
 
 ## Attachment: declaración y campos
 

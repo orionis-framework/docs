@@ -452,6 +452,8 @@ JWT es opcional y comienza deshabilitado. Después de configurar `auth.jwt.enabl
 
 `security.allowed_hosts` lee `ALLOWED_HOSTS`, inicialmente `[]`. La entidad también añade el hostname no local de `APP_URL` cuando está configurado. Una lista resultante vacía o el literal `"*"` deshabilita la lista de hosts; las comprobaciones de formato de cabeceras y Host duplicado siguen activas. Una entrada `"*.example.com"` admite tanto ese dominio como sus subdominios. Un host rechazado o cabeceras mal formadas producen `400`.
 
+Con `allowed_hosts=["::1", "api.example.com"]`, el middleware valida la autoridad completa antes de comparar el host sin puerto. El navegador envía `Host: [::1]:8443` con corchetes para IPv6. Guarda `::1` sin corchetes en la lista. El puerto numérico admite valores de 0 a 65535. `Host: api.example.com:65536` o `Host: [::1]:443:80` producen `400` antes del despacho.
+
 `proxies.trusted_proxies` consume `TRUSTED_PROXIES`, inicialmente `["127.0.0.1"]`. Admite direcciones IP y rangos CIDR. La normalización utiliza `X-Forwarded-For` y `X-Forwarded-Proto` cuando el peer inmediato es de confianza. La IP del cliente es el primer salto no confiable al recorrer la cadena de derecha a izquierda. El esquema admitido es `http` o `https`. Configura la red real de proxies y controla esos encabezados en el proxy. La IP resuelta identifica también el bucket del limitador. Consulta [proxies inversos de confianza](/es/deployment/reverse-proxies) para la configuración completa.
 
 ### Límites de peticiones y almacenamiento
@@ -505,6 +507,8 @@ La capa automática WEB utiliza `csrf` (`HTTPCsrf`) con estos valores:
 | `cookie_domain` | `CSRF_COOKIE_DOMAIN` | `None` |
 
 `GET`, `HEAD`, `OPTIONS` y `TRACE` no comparan un token enviado. Los demás métodos WEB, incluido `QUERY`, deben enviar el token de sesión mediante `X-CSRF-Token`, después `X-XSRF-Token`, o un campo de formulario `_csrf` / `csrf_token`. Los cuerpos JSON deben usar cabecera. Las cabeceras se inspeccionan antes de parsear el formulario. Un token ausente o incorrecto lanza `CSRFTokenMismatchException` y normalmente produce `419`.
+
+Para leer un campo de formulario, Orionis compara solo el tipo de medio antes del primer punto y coma, sin distinguir mayúsculas. Por ejemplo, `Content-Type: Multipart/Form-Data; boundary=AaB03x` conserva `AaB03x` al leer las partes de la petición. También se admiten formularios URL-encoded. Mencionar un formulario en un parámetro de otro tipo, como `application/json; note="multipart/form-data"`, no activa la lectura del formulario. Con JSON envía el token en una cabecera.
 
 Incluye `{% csrf %}` en los formularios HTML, como muestra [sesiones](/es/sessions). Con `xsrf_cookie=True`, JavaScript puede leer la cookie XSRF separada y copiar su token a `X-XSRF-Token`; la petición también debe enviar la cookie de sesión. La cookie XSRF no es HttpOnly de forma intencional. Utilizar `cookie_same_site="none"` con esta cookie exige `cookie_secure=True` en la configuración. El login reemplaza el token, el logout elimina la sesión y regenerar solo el identificador conserva sus datos y token.
 

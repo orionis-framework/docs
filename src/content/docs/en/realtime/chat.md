@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-This example connects multiple tabs to a public room, validates messages, and broadcasts them to its participants. It uses Orionis Framework **1.16.0**, `Hub`, Orionis schemas, and the [JavaScript client](/en/realtime/javascript-client) **1.0.2** published as `@orionis-framework/realtime-client`.
+This example connects multiple tabs to a public room, validates messages, and broadcasts them to its participants. It uses Orionis Framework **1.21.0**, `Hub`, Orionis schemas, and the [JavaScript client](/en/realtime/javascript-client) **1.0.2** published as `@orionis-framework/realtime-client`.
 
 This is an **anonymous** demonstration: users supply their names and anyone who knows a room URL can join. A private application must resolve identity and authorize room access before joining the group. This example stores no history and does not promise delivery to disconnected users.
 

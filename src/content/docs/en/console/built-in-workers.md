@@ -144,6 +144,8 @@ The command has no `--tries`, `--timeout`, `--backoff`, `--sleep` or `--retry-af
 
 Starting with **1.16.2**, configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or in `dispatch()`. No additional `queue:work` options are required.
 
+When upgrading to 1.21.0, prepare SQL tables with `uv run orionis queue:migrate` where applicable. Restart the workers on 1.21.0 before producers submit jobs that need the new behavior. Keep producers and workers on the same release.
+
 **Before enabling uniqueness on producers**, run [`queue:migrate`](#command-queue-migrate) for SQL queues and upgrade and restart all workers. Older workers may reject the new fields and leave keys behind. Previously queued messages without keys remain independent.
 
 ```shell

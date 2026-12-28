@@ -241,7 +241,7 @@ __data__:
     application dictionary
 ```
 
-`generatedAt` records generation time rather than a TTL. Data is serialized into a randomly suffixed sibling `.tmp`, which replaces the destination on completion. An `OSError` during staging/replacement attempts temporary-file removal and propagates. Publication does not coordinate multiple compilers: another result can replace yours.
+`generatedAt` records generation time. Each writer stages a separate sibling `.tmp` file, then replaces the destination atomically. Concurrent compilations can still replace one another. On Windows, a `PermissionError` with `winerror` 5, 32 or 33 during replacement allows up to five retries after the first attempt. Other I/O errors propagate immediately. If replacement ultimately fails, the previous artifact remains intact and the writer attempts to remove its temporary file before propagating the error.
 
 <a id="artifact-clear"></a>
 ### clear() -> bool
@@ -453,7 +453,7 @@ Types and enums resolve by module and class name. Use importable classes and enu
 <a id="serializer-dumptofile"></a>
 ### dumpToFile(data: Any, file_path: Path) -> None
 
-Writes compact enriched JSON through a sibling `<name>.<16 hex>.tmp` and replacement. It does not create parent directories or return a boolean. An `OSError` during writing/replacement attempts temporary removal and propagates; serialization errors also propagate. Each writer has a unique staging file, but results can replace one another without a compilation lock.
+Writes compact enriched JSON to a sibling `<name>.<16 hex>.tmp` before replacement. It does not create parent directories or return a boolean. Serialization errors propagate. Replacement retries only the Windows errors described above. On an unrecoverable I/O error the writer attempts temporary-file cleanup and propagates the error.
 
 <a id="serializer-loadfromfile"></a>
 ### loadFromFile(file_path: Path) -> Any

@@ -204,4 +204,4 @@ Cases extend `orionis.test.TestCase`; run the command from the same root. Select
 
 ## Reference and next steps
 
-[BaseEntity](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/entities/base.py) · [DotDict](/en/utilities/helpers/dot-dict) · [StdClass](/en/utilities/helpers/std-class) · [FreezeThaw](/en/utilities/helpers/freeze-thaw)
+[BaseEntity](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/entities/base.py) · [DotDict](/en/utilities/helpers/dot-dict) · [StdClass](/en/utilities/helpers/std-class) · [FreezeThaw](/en/utilities/helpers/freeze-thaw)

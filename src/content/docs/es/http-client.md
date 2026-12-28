@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Usa el cliente HTTP saliente desde un controlador o servicio de tu aplicación Orionis **1.16.0** existente. `Http` utiliza el cliente que ya administra su runtime. Los ejemplos consultan y actualizan un catálogo remoto; adapta el perfil y el contrato del proveedor a tu integración. No necesitas otro proyecto, otra instancia de aplicación ni otro bucle de eventos.
+Usa el cliente HTTP saliente desde un controlador o servicio de tu aplicación Orionis **1.21.0** existente. `Http` utiliza el cliente que ya administra su runtime. Los ejemplos consultan y actualizan un catálogo remoto; adapta el perfil y el contrato del proveedor a tu integración. No necesitas otro proyecto, otra instancia de aplicación ni otro bucle de eventos.
 
 ## Hacer la primera petición
 

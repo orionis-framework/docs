@@ -5,6 +5,8 @@ editUrl: true
 lastUpdated: false
 ---
 
+Ejecuta `uv run orionis reactor` para [explorar y revisar comandos](/es/console/reactor) de forma interactiva. La CLI abre el explorador por separado de las 76 firmas registradas.
+
 Reactor es el servicio que localiza, analiza y ejecuta comandos. El CLI, los comandos programados y las llamadas desde otros componentes pasan por este mismo servicio. La fachada pública se importa así:
 
 `from orionis.support.facades import Reactor`

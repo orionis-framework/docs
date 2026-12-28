@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Use the outbound HTTP client from a controller or service in your existing Orionis **1.16.0** application. `Http` uses the client already managed by that application's runtime. The examples read and update a remote product catalog; adapt their profile and provider contract to your existing integration. No new project, application instance or event loop is required.
+Use the outbound HTTP client from a controller or service in your existing Orionis **1.21.0** application. `Http` uses the client already managed by that application's runtime. The examples read and update a remote product catalog; adapt their profile and provider contract to your existing integration. No new project, application instance or event loop is required.
 
 ## Make your first request
 

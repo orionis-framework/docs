@@ -21,13 +21,15 @@ Import `Env` and `env` from `orionis.environment`. They are the package root exp
 ## Read: Env.get() and env()
 
 ```text
-Env.get(key: str, default: object | None = None) -> object
-env(key: str, default: object | None = None) -> object
+Env.get(key: str, default: object | None = None) -> Any
+env(key: str, default: object | None = None) -> Any
 ```
 
 Both validate the exact key, read its **current process value**, and apply the [typing rules](/en/environment/typed-configuration). `env()` delegates to `Env.get()` and accepts those two arguments; it has no conversion argument. Public lookup and mutation names must match `[A-Z][A-Z0-9_]*`: the first character is an uppercase letter, followed by uppercase letters, digits, or underscores.
 
 The default is returned unchanged only when the key is absent from the process. A present blank or null value can return `None`; an invalid recognized prefix such as `int:invalid` raises a conversion error. A default does not validate a configuration field's annotation or rescue malformed content. The operations command below demonstrates both forms of reading.
+
+`Any` reflects the range of possible results. In `config/`, pass the result directly to the field. Orionis converts the environment value and the configuration entity validates the field when it is built.
 
 <a id="env-set"></a>
 ## Write: Env.set()

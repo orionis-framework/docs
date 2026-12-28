@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Groups select connections belonging to one hub, such as chat participants, dashboard viewers, or clients following an operation. In Orionis **1.16.0**, the built-in manager stores this membership in the current worker. Authenticate the connection and authorize access to application resources before joining or publishing.
+Groups select connections belonging to one hub, such as chat participants, dashboard viewers, or clients following an operation. In Orionis **1.21.0**, the built-in manager stores this membership in the current worker. Authenticate the connection and authorize access to application resources before joining or publishing.
 
 The [chat with rooms](/en/realtime/chat) provides a complete example. This chapter covers targeting alternatives and execution conditions.
 
@@ -268,7 +268,13 @@ With only two ready tabs in the same room, both counters are `2`. Check applicat
 
 These counters describe transport writes. The server's completed write and completion of the client's JavaScript handler are separate events. Use a single-client `invoke()` when the operation needs a correlated result from that handler. With an empty selection, both counters are zero. Sending to an explicit unavailable ID counts as one failure. Encoding a payload for the selected recipients happens before delivery begins. Encoding failures propagate to the caller; a transport write failure contributes to `failed`.
 
-Selection snapshots identifiers and checks availability again before sending. Every recipient belongs to the namespace of a **hub class**. Registering the same class at two URLs shares its connections and groups; URL prefixes do not create separate namespaces.
+Each broadcast targets the registrations that were ready at its start. The manager checks the original registration again before writing. If a socket disconnects and another takes its ID, that attempt counts as `failed`. The replacement receives no earlier message. An explicitly selected ID that only connects or becomes ready during delivery also counts as failed. A later broadcast can reach those new connections.
+
+Each recipient belongs to the namespace of a **hub class**. Registering the same class at two URLs shares its connections and groups.
+
+### Deliver a protocol envelope directly
+
+Most hub code uses `self.clients.clients(connection_ids).send(...)`, which removes duplicate identifiers. If an integration already has an envelope accepted by the connection codecs, import `Realtime` from `orionis.support.facades` and call `await Realtime.broadcast(NotificationHub, ("a", "a"), envelope)`. This lower-level method attempts **each occurrence** in the tuple. For a ready connection `"a"` in `NotificationHub`, two successful writes produce `sent=2`. An unavailable ID repeated twice produces `failed=2`. Both counters are zero for an empty tuple.
 
 ## Limit configuration
 
@@ -338,7 +344,7 @@ The registry is designed for the application's event loop; it is not a global co
 
 ### Native Node.js shutdown on Windows
 
-The complete integration check used ASGI with Orionis 1.16.0, client 1.0.2, Node 22.22.1, Granian 2.8.9 and Winloop 0.8.4 on Windows; calls, stream cancellation, client callbacks and process shutdown completed. If you maintain a local instance and deliberately select that interface, `--interface asgi` is an option of its existing `uv run orionis serve` launch. It is not a prerequisite to create another server beside the running application.
+**Historical integration check.** The ASGI test ran with Orionis 1.16.0, client 1.0.2, Node 22.22.1, Granian 2.8.9 and Winloop 0.8.4 on Windows. Calls, stream cancellation, client callbacks and process shutdown completed. If you maintain a local instance and deliberately select that interface, `--interface asgi` is an option of its existing `uv run orionis serve` launch. It is not a prerequisite to create another server beside the running application.
 
 Under the same conditions, RSGI completed the messages and each client's `dispose()` promise, but a Node process exercising several connections, cancelled streams and client callbacks retained open sockets. The external validation supervisor had to terminate it. A separate echo-and-dispose case did exit normally. Therefore neither a completed invocation nor `state === "disposed"` establishes that every native socket handle has been released in that combination.
 

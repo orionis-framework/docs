@@ -9,7 +9,7 @@ Mail attachments declare files from Storage. They are validated when declared an
 
 <a id="attachment"></a>
 
-From your existing application root, see the [application context guide](/en/mail#mail-demo), using the existing configured runtime; API details match Orionis **1.16.0**. The following components run inside that application; `Content`, `Envelope` and `Attachment` declarations can also be constructed without booting it.
+From your existing application root, see the [application context guide](/en/mail#mail-demo), using the existing configured runtime; API details match Orionis **1.21.0**. The following components run inside that application; `Content`, `Envelope` and `Attachment` declarations can also be constructed without booting it.
 
 ## Attachment: declaration and fields
 

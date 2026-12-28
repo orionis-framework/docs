@@ -7,6 +7,8 @@ lastUpdated: false
 
 Publica el **proyecto completo de tu aplicación**: código, `bootstrap/`, `config/`, `routes/`, `resources/`, `database/`, `pyproject.toml` y `uv.lock`, además de los artefactos de frontend que utilice. Instalar únicamente el paquete del framework no publica tu aplicación.
 
+**¿Vas a desplegar páginas Inertia?** Distribuye juntos los recursos públicos y el manifiesto privado. Sigue la [lista de despliegue](/es/deployment/docker#inertia-release), configura el [SSR opcional](/es/inertia/rendering) y supervisa el [proceso de renderizado](/es/console/built-in-application) por separado del servicio HTTP.
+
 Las guías parten de una aplicación instalada y probada. Sustituye el dominio de ejemplo `app.example.com`, las rutas y las credenciales por los de tu entorno.
 
 | Escenario | Proceso de aplicación | Proxy y HTTPS |
@@ -73,11 +75,11 @@ Ejecuta las comprobaciones con la identidad y el directorio del servicio. `serve
 uv run --no-sync orionis serve --interface asgi --host 127.0.0.1 --port 8000 --no-reload --log
 ```
 
-`serve` admite `--interface` (`rsgi` por defecto o `asgi`), `--host`, `--port`, `--log`, `--no-reload` y `--export`. Una dirección o puerto explícitos prevalecen sobre `app.host` y `app.port`, si tu configuración los define. Sin esos valores, usa el puerto 8000 y loopback en desarrollo o `0.0.0.0` en producción. Fija `--host 127.0.0.1` detrás de un proxy local y `--no-reload` para desactivar recarga también fuera de producción. El launcher mantiene un supervisor y un worker administrado; no reemplaza el proceso CLI en Unix. `--workers` y las opciones avanzadas del servidor pertenecen a Granian.
+`serve` admite `--interface` (`rsgi` por defecto o `asgi`), `--host`, `--port`, `--log`, `--no-reload` y `--export`. Las opciones explícitas prevalecen sobre `APP_HOST` y `APP_PORT`, que a su vez tienen prioridad sobre `app.host` y `app.port` si tu configuración los define. Reserva [`--hot` y `--vite-port`](/es/console/built-in-application#command-serve) para desarrollo local. Sin esos valores, usa el puerto 8000 y loopback en desarrollo o `0.0.0.0` en producción. Fija `--host 127.0.0.1` detrás de un proxy local y `--no-reload` para desactivar recarga también fuera de producción. El launcher mantiene un supervisor y un worker administrado; no reemplaza el proceso CLI en Unix. `--workers` y las opciones avanzadas del servidor pertenecen a Granian.
 
 | Decisión | `serve` | Servicios de estas guías |
 | --- | --- | --- |
-| Dirección | `--host` → `app.host` opcional → fallback según entorno | Loopback en Windows/Linux; red privada en Docker |
+| Dirección | `--host` → `APP_HOST` → `app.host` opcional → fallback según entorno | Loopback en Windows/Linux; red privada en Docker |
 | Workers | Uno en desarrollo o Windows; CPU en Unix en producción | Uno explícito |
 | Recarga | Fuera de producción, salvo `--no-reload` | Deshabilitada explícitamente |
 | Archivos públicos | Lee el disco `public` | Montaje equivalente configurado en Granian |

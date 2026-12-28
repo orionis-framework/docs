@@ -7,7 +7,7 @@ lastUpdated: false
 
 The environment component interprets `.env` and process values to build application configuration. For example, `REPORTS_LIMIT=int:100` can become the integer limiting a report, instead of repeating a fixed value in every service.
 
-This guide works with **your existing application, Orionis 1.16.0 and Python 3.14 or later**. Run commands at its root containing `pyproject.toml` and `bootstrap/app.py`. Keep its environment, dependencies, `APP_KEY`, bootstrap and current configuration. Start by consuming settings already resolved in this application. Adding a custom section, variables or a diagnostic command is optional.
+This guide works with **your existing application, Orionis 1.21.0 and Python 3.14 or later**. Run commands at its root containing `pyproject.toml` and `bootstrap/app.py`. Keep its environment, dependencies, `APP_KEY`, bootstrap and current configuration. Start by consuming settings already resolved in this application. Adding a custom section, variables or a diagnostic command is optional.
 
 ## From `.env` to configuration
 

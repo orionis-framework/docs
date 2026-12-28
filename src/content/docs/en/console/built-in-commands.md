@@ -1,11 +1,13 @@
 ---
 title: "Built-in commands"
-description: "Complete catalog of Orionis's 72 native commands, grouped by task and linked to argument/option references."
+description: "Complete catalog of Orionis's 76 native commands, grouped by task and linked to argument/option references."
 editUrl: true
 lastUpdated: false
 ---
 
-Reactor's native registry includes **72 commands**. These references cover their arguments, options, defaults, effects and execution examples. Applications can add signatures through classes and [console routes](/en/console/command-routing).
+Run `uv run orionis reactor` to [browse and review commands](/en/console/reactor) interactively. The CLI opens this explorer separately from the 76 registered signatures.
+
+Reactor's native registry includes **76 commands**. These references cover their arguments, options, defaults, effects and execution examples. Applications can add signatures through classes and [console routes](/en/console/command-routing).
 
 Run **`uv run orionis ...` from your existing application root** to use its environment and load its bootstrap. Inspect the registry and help first:
 
@@ -27,6 +29,8 @@ uv run orionis make:console-command --help
 | [Worker and scheduler commands](/en/console/built-in-workers) | 11 | Queue and scheduler table preparation, workers, failure operations and MCP. |
 | [Additional internal storage commands](/en/database/commands#internal-storage-commands) | 3 | Authentication, cache and session tables; queue and scheduler preparation are covered in the worker reference. |
 | [Project bootstrap and recovery](/en/console/built-in-bootstrap) | 7 | Enable contexts and restore missing configuration. |
+| [Inertia renderer](/en/inertia/rendering) | 3 | Start, inspect and stop the local renderer. |
+| [Vite for Jinja](/en/views/vite) | 1 | Resolve the browser build and development paths. |
 
 ## Signature index
 
@@ -54,6 +58,9 @@ Each link opens the complete options and examples for that command.
 | [`db:wipe`](/en/console/built-in-database#command-db-wipe) | Drop database user objects. |
 | [`down`](/en/console/built-in-application#command-down) | Enable the HTTP maintenance state. |
 | [`env`](/en/console/built-in-application#command-env) | Show the application environment. |
+| [`inertia:start-ssr`](/en/inertia/rendering) | Start the local SSR renderer in the foreground. |
+| [`inertia:status`](/en/inertia/rendering) | Inspect the local SSR supervisor lock. |
+| [`inertia:stop-ssr`](/en/inertia/rendering) | Ask the local supervisor to stop its renderer. |
 | [`key:generate`](/en/console/built-in-application#command-key-generate) | Generate and persist the application encryption key. |
 | [`list`](/en/console/built-in-application#command-list) | List Reactor's loaded command registry. |
 | [`make:console-command`](/en/console/built-in-generators#command-make-console-command) | Create a command with a unique signature and description. |
@@ -102,10 +109,11 @@ Each link opens the complete options and examples for that command.
 | [`schedule:migrate`](/en/console/built-in-workers#command-schedule-migrate) | Create the native scheduler table without starting tasks. |
 | [`schedule:work`](/en/console/built-in-workers#command-schedule-work) | Start the scheduler process. |
 | [`seed`](/en/console/built-in-database#command-seed) | Run pending seeders. |
-| [`serve`](/en/console/built-in-application#command-serve) | Start the application's Granian HTTP server. |
+| [`serve`](/en/console/built-in-application#command-serve) | Start Granian and optionally run Vite with `--hot`. Set `APP_PORT` and `VITE_PORT` in `.env` or pass `--port` and `--vite-port`. |
 | [`session:migrate`](/en/database/commands#session-migrate) | Create the configured SQL session table. |
 | [`test`](/en/console/built-in-application#command-test) | Run application tests. |
 | [`up`](/en/console/built-in-application#command-up) | Disable the HTTP maintenance state. |
+| [`vite:paths`](/en/console/built-in-application#command-vite-paths) | Report the public disk and Vite paths in JSON. |
 
 ## Interpret outcomes
 
@@ -115,4 +123,4 @@ A code generator returns `1` when it reports a file creation error, including a 
 
 For calling commands from code and injecting services, see [Reactor and programmatic execution](/en/console/reactor-and-injection).
 
-`tests` is a dispatch alias for the `test` runner, not another native class. An application's own `tests` command takes precedence. The native registry contains 72 signatures; `list` may show more through project extensions.
+`tests` is a dispatch alias for the `test` runner, not another native class. An application's own `tests` command takes precedence. The native registry contains 76 signatures; `list` may show more through project extensions.

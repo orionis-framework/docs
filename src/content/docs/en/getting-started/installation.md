@@ -1,29 +1,29 @@
 ---
 title: "Installation and your first project"
-description: "Create an Orionis 1.16.0 application with installer 1.3.0, configure its services, and start it with uv run orionis."
+description: "Create an Orionis 1.21.0 application with installer 1.3.0, choose a published stack and verify the project with uv."
 editUrl: true
 lastUpdated: false
 ---
 
-The official **`orionis-installer`** creates an application from your chosen skeleton, configures its environment, and installs its dependencies in a project-local `.venv`. This guide covers installer **1.3.0** and Orionis Framework **1.16.0**. Start the wizard from the directory where you want to create your project.
+The **`orionis-installer` 1.3.0** wizard sets up an application, configures its services and installs dependencies in a project-local `.venv`. Start in the parent directory of the project. Choose one of the seven published stacks. For Vue, React or Svelte, follow the [Inertia setup](#inertia-starter) below.
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new blog
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new blog
 ```
 
 For a server-rendered web application with SQLite and its tables prepared, run the following commands.
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new portal --stack ssr --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new portal --stack ssr --no-interaction --migrate
 cd portal
 uv run orionis serve
 ```
 
-All seven skeletons declare `orionis>=1.16.0,<2.0` in `pyproject.toml`. The installer preserves that constraint, adds selected extras, and records resolved versions in `uv.lock`. A new installation can resolve a later compatible 1.x release.
+The seven published skeletons declare `orionis>=1.21.0,<2.0` in `pyproject.toml`. The installer preserves this range and adds the extras you select. A fresh resolution can select a later compatible 1.x version.
 
-Use **`uv run orionis ...`** from the application root to run commands in the project's environment. The `reactor` file remains available for compatibility and delegates to the same framework CLI. You can check it with `uv run python reactor list`.
+At the project root, use `uv run orionis reactor` to [explore commands](/en/console/reactor) or `uv run orionis list` to print them. The compatibility file `reactor` can also dispatch commands, for example `uv run python reactor list`.
 
-Check the resolved version from the generated project and keep `uv.lock` in version control. To reproduce 1.16.0 specifically, declare `orionis==1.16.0`, retain selected driver extras such as `orionis[pgsql]==1.16.0`, and run `uv sync`.
+Check the resolved version below and commit `uv.lock`. To reproduce this guide exactly, use `orionis==1.21.0` in your project, keeping selected extras such as `orionis[pgsql]==1.21.0`, then run `uv sync`.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -37,7 +37,7 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 - Choose a **new destination directory with an existing, writable parent**. An existing destination is rejected even when it is empty.
 - Allow access to GitHub, the package index, and Python download servers when an interpreter download is needed.
 
-Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to native executables. The skeletons do not require Node.js or a frontend build for their initial startup. Use your preferred editor; the installer does not launch one.
+Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to native executables. The seven published skeletons can start without Node.js. For a separate frontend build, use Node.js 24 and npm. Use your preferred editor; the installer does not launch one.
 
 ## Installation and execution
 
@@ -46,8 +46,8 @@ Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to 
 The explicit invocation identifies the package providing the command.
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new
-uvx --python 3.14 --from orionis-installer orionis new blog
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new blog
 ```
 
 Without a name, the wizard asks for one and suggests `orionis-app`. With `new blog`, the default destination is `blog` inside the current directory. To choose another location, supply `--path` with the final project path.
@@ -57,7 +57,7 @@ Check the command's identity and available options:
 ```bash
 uvx --python 3.14 --from orionis-installer orionis --version
 uvx --python 3.14 --from orionis-installer orionis --help
-uvx --python 3.14 --from orionis-installer orionis new --help
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new --help
 ```
 
 If uv has cached an older installer, refresh it before creating another project:
@@ -66,7 +66,7 @@ If uv has cached an older installer, refresh it before creating another project:
 uvx --refresh --python 3.14 --from orionis-installer orionis --version
 ```
 
-To select the installer version described in this guide, use `--from orionis-installer==1.3.0`. Skeleton branches can receive updates, so retain the generated project and its lockfile to reproduce the application. See [uv’s tool guide](https://docs.astral.sh/uv/guides/tools/) for tool environments and version selection.
+To select the installer version for the general examples, use `--from orionis-installer==1.3.0`. Skeleton branches can receive updates, so retain the generated project and its lockfile to reproduce the application. See [uv’s tool guide](https://docs.astral.sh/uv/guides/tools/) for tool environments and version selection.
 
 ### Install as a uv tool
 
@@ -88,7 +88,7 @@ Check that `orionis --version` identifies **`orionis-installer`** before creatin
 
 ## Available stacks
 
-All seven variants come from the [official skeleton repository](https://github.com/orionis-framework/skeleton). The installer downloads the exact branch shown below. **Blank** is the default.
+The variants come from the [official skeleton repository](https://github.com/orionis-framework/skeleton). The installer downloads the exact branch shown below. **Blank** is the default.
 
 | Stack | `--stack` | Starting point | Branch |
 | --- | --- | --- | --- |
@@ -103,6 +103,21 @@ All seven variants come from the [official skeleton repository](https://github.c
 The bootstrap determines which route files each variant registers. Master and Blank register web, API, console, WebSocket, and AI routes. SSR registers web, API, and console. Slim API registers API, Slim MCP registers AI, Slim Realtime registers WebSocket, and Slim Worker registers console. Server variants register `/up` to check HTTP. Slim Worker is intended for command-line processes.
 
 The installer preserves the selected skeleton's configuration and resources. Installing all database or storage drivers does not change its routes or turn a slim variant into the full application.
+
+<a id="inertia-starter"></a>
+<a id="start-an-inertia-project"></a>
+
+### Use Inertia with Vue, React or Svelte
+
+Orionis 1.21.0 supports all three adapters. Installer 1.3.0 has no `--frontend` option or `inertia` stack. Start with Blank and follow the [manual client setup](/en/inertia#manual-client). Run the first command outside an existing application.
+
+```shell
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new reports --stack blank --no-interaction
+cd reports
+uv run orionis about
+```
+
+If you already have a prepared Inertia project, keep its chosen entry point, `config/inertia.py` and lockfile. A `file:vendor/npm/` dependency requires the matching archive in your checkout. See [client builds and SSR](/en/inertia/rendering). The manual route above works independently of a published Orionis npm plugin.
 
 ## Installation process step by step
 
@@ -194,32 +209,32 @@ Storage and database values are lowercase. A default driver cannot be `all`; wit
 Create a JSON API and initialize Git:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new service --stack slim_api --no-interaction --git
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new service --stack slim_api --no-interaction --git
 ```
 
 Create a worker with its database queue tables:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new jobs --stack slim_worker --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new jobs --stack slim_worker --no-interaction --migrate
 ```
 
 Create an MCP or realtime application:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new tools --stack slim_mcp --no-interaction
-uvx --python 3.14 --from orionis-installer orionis new live --stack slim_realtime --no-interaction
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new tools --stack slim_mcp --no-interaction
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new live --stack slim_realtime --no-interaction
 ```
 
 Install every driver in the full application while keeping local storage and SQLite active:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
 ```
 
 Select external services and a custom destination:
 
 ```bash
-uvx --python 3.14 --from orionis-installer orionis new analytics --no-interaction --path "./Project with spaces" --description "Reporting service" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
+uvx --python 3.14 --from orionis-installer==1.3.0 orionis new analytics --no-interaction --path "./Project with spaces" --description "Reporting service" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
 ```
 
 The last command installs the drivers; configure the external services before using them. Non-interactive mode never requests credentials. Git and migrations are skipped unless their positive flags are supplied.

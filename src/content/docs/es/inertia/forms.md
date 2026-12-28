@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Requisito de versión.** La integración nativa de Inertia requiere Orionis 1.18.0 o posterior.
+**Compatibilidad.** Estas API de páginas están disponibles desde Orionis 1.18.0. La guía usa el [entorno de desarrollo de 1.21.0](/es/inertia).
 
 ## Envía un título de prueba
 
@@ -85,6 +85,8 @@ Route.post("/reports", submit).middleware(AuthenticateSessionMiddleware).pageFor
     precognition=True,
 )
 ```
+
+Si el usuario pierde la sesión, el [middleware nativo de autenticación](/es/authentication/middleware) aplica la redirección del navegador al destino de inicio de sesión configurado en una página de Inertia compilada. Una petición JSON ordinaria sin autenticar recibe `401`. Prueba ambos recorridos.
 
 Mantén CSRF activo. En un GET de página Orionis prepara la cookie `XSRF-TOKEN` que el cliente oficial puede reenviar al mismo origen en `X-XSRF-TOKEN`. La cookie del ID de sesión debe seguir siendo `HttpOnly`. Usa HTTPS, cookies seguras y un alcance restringido en producción. Si el token vence, vuelve a abrir la página y confirma el estado de la operación antes de reenviar.
 

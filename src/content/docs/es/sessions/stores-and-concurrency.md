@@ -16,7 +16,7 @@ Conserva el driver actual. Consulta estas alternativas solo si el proyecto neces
 |---|---|---|
 | `memory` | Una instancia del store dentro de un proceso; se pierde al reiniciar. | Desarrollo y pruebas con un solo proceso. |
 | `file` | Archivos en el directorio configurado. | Conservar sesiones entre reinicios en un servidor con almacenamiento persistente. |
-| `cache` | Repositorio de caché configurado; alcance y duración física según su backend. | Reutilizar Redis, Memcached u otro store de caché disponible. |
+| `cache` | Repositorio de caché configurado. El alcance y la retención dependen del backend. | Reutiliza un almacén como Redis o Memcached. Con Inertia, consulta los [requisitos de las sesiones protegidas](#guarded-sessions). |
 | `database` | Filas en una tabla de la conexión elegida. | Compartir sesiones entre procesos que consultan la misma base de datos. |
 
 Integra el ejemplo en tu [aplicación actual](/es/sessions#session-demo), conservando su entorno, `APP_KEY`, almacén y archivo WEB ya registrado. Solo guarda preferencias anónimas: no necesita usuarios, login ni tablas de autenticación. Las variables de las recetas describen cambios deliberados; no reemplaces el entorno para probar el controlador. Tras un cambio real de configuración, recarga los procesos mediante el flujo normal del proyecto.
@@ -117,7 +117,7 @@ Route.get("/sessions/storage/csrf", [DisplayPreferencesController, "csrf"])
 
 Estas rutas son WEB y no llevan `.public()`: necesitan el perfil de sesión y [CSRF](/es/sessions/configuration-and-security/). El `PUT` modifica estado y exige esa prueba; el `GET` lee las preferencias con la misma cookie. `/sessions/storage/csrf` permite iniciar la demostración sin login; mantenlo bajo la política de origen de la aplicación, sin un CORS permisivo para sitios ajenos. `worker_pid` es un diagnóstico local para identificar el proceso, no un identificador de sesión.
 
-File y database serializan el payload como JSON mediante `msgspec`. El adaptador de sesión `cache` delega la serialización en su repositorio; los backends nativos construidos por `CacheManager` utilizan JSON. Si reemplazas ese gestor o backend, comprueba su serializador y contrato. Para mantener datos portables, guarda cadenas, números, booleanos, `None`, listas y diccionarios con claves de texto. Una fecha puede volver como cadena y una tupla como lista; transforma esos valores explícitamente si necesitas reconstruir sus tipos.
+File y database serializan el payload como JSON mediante `msgspec`. El adaptador de sesión `cache` delega la serialización en su repositorio; los backends nativos construidos por `CacheManager` utilizan JSON. Con sesiones ordinarias, comprueba el contrato y el serializador del backend personalizado. Las sesiones protegidas también requieren comparación atómica. Para mantener datos portables, guarda cadenas, números, booleanos, `None`, listas y diccionarios con claves de texto. Una fecha puede volver como cadena y una tupla como lista; transforma esos valores explícitamente si necesitas reconstruir sus tipos.
 
 El store `memory` copia los registros y puede conservar objetos que no tienen el mismo comportamiento al serializarse. Evita guardar modelos ORM, conexiones, peticiones u otros objetos vivos suponiendo que funcionarán igual al cambiar de driver.
 
@@ -180,9 +180,11 @@ REDIS_DB=int:0
 
 Este ejemplo usa la configuración Redis de `config/cache.py` y necesita un servidor Redis accesible en esa dirección. Si requiere autenticación, configura también `REDIS_PASSWORD`.
 
-El store de sesión no cifra el payload: sus archivos, la columna SQL y el valor de caché contienen los datos serializados. No existe un ajuste `SESSION_ENCRYPT` en 1.16.0. `REDIS_PASSWORD` autentica el acceso a Redis; no cifra por sí solo los datos ni el transporte. La entidad Redis integrada expone host, puerto, base y contraseña, sin una opción TLS propia. Configura la protección del servicio y del almacenamiento en tu despliegue y guarda en sesión únicamente lo necesario. Las opciones `Secure` y `HttpOnly` de la cookie tampoco cifran el payload del servidor.
+El store de sesión no cifra el payload: sus archivos, la columna SQL y el valor de caché contienen los datos serializados. No existe un ajuste `SESSION_ENCRYPT` en 1.21.0. `REDIS_PASSWORD` autentica el acceso a Redis; no cifra por sí solo los datos ni el transporte. La entidad Redis integrada expone host, puerto, base y contraseña, sin una opción TLS propia. Configura la protección del servicio y del almacenamiento en tu despliegue y guarda en sesión únicamente lo necesario. Las opciones `Secure` y `HttpOnly` de la cookie tampoco cifran el payload del servidor.
 
 Los nombres nativos de repositorio son `memory`, `file`, `redis`, `memcached` y `database`. Su configuración y requisitos pertenecen al [sistema de caché](/es/cache/stores-and-drivers/). Si no defines `SESSION_CACHE_STORE`, se utiliza el repositorio predeterminado de caché, seleccionado con `CACHE_STORE` en la configuración del proyecto.
+
+Si activas rutas de página Inertia, el driver `cache` exige un `CacheRepository` con uno de estos cinco backends admitidos. Si un adaptador personalizado solo expone los mismos métodos, Orionis lanza `SessionStorageException` al preparar la entrega de páginas durante el arranque HTTP. Selecciona un almacén de caché admitido o un driver directo de sesión como `file` o `database`.
 
 El store guarda cada sesión bajo `session:<identificador>` y aplica también `CACHE_PREFIX` cuando está configurado. El payload representa el vencimiento en UTC y el TTL se calcula en segundos completos a partir del tiempo restante. Al actualizar una sesión existente utiliza el reemplazo condicional de la caché, no una creación incondicional de la clave.
 
@@ -235,7 +237,7 @@ Orionis diferencia entre crear una sesión nueva y actualizar una existente. Si 
 
 La garantía afecta al registro persistido: no cancela un controlador que ya se está ejecutando ni revierte acciones de negocio que haya realizado. Esas operaciones necesitan sus propios controles de autorización y concurrencia.
 
-Esto protege la revocación, pero **no combina los cambios de dos peticiones** sobre una sesión todavía válida. Por ejemplo:
+Con el gestor de sesión ordinario, dos peticiones pueden sobrescribir los cambios de la otra en una sesión vigente.
 
 1. Dos peticiones cargan el mismo carrito de sesión.
 2. Cada una añade un producto a su copia.
@@ -244,9 +246,17 @@ Esto protege la revocación, pero **no combina los cambios de dos peticiones** s
 
 Los locks de archivo y las actualizaciones condicionales de database/cache protegen sus operaciones de almacenamiento; no constituyen una transacción sobre todo el controlador. Para cantidades que deban actualizarse sin pérdida, utiliza datos de dominio y su control de concurrencia, por ejemplo una [transacción de base de datos](/es/database/transactions/).
 
-La actualización condicional comprueba que el ID siga existiendo y vigente; no compara una versión del payload ni detecta que otra petición lo haya cambiado. Un `get("count")` seguido de `put("count", count + 1)` no es un contador atómico, tampoco al usar Redis. Igualmente, un lock interno por archivo no equivale a mantener un lock durante todo el handler. Una transacción de dominio necesita su propia estrategia para lecturas y escrituras concurrentes; poner datos en sesión no la proporciona.
+La actualización condicional ordinaria comprueba que el ID existe y sigue vigente. No compara los datos con el estado original. Leer `get("count")` y después ejecutar `put("count", count + 1)` no garantiza un incremento atómico, incluso con Redis.
 
 Si la actualización de una sesión restaurada falla porque el registro fue eliminado o venció, el manager invalida el estado de esa petición y no publica otra cookie de sesión. Durante una rotación de una sesión restaurada, si ya no puede eliminar el ID anterior, tampoco crea el sucesor. Esta protección usa `update` para sesiones existentes; llamar manualmente a `write()` es una operación distinta y no debe utilizarse para eludirla. El controlador de aplicación solo trabaja con `ISession`; el middleware se encarga de guardar.
+
+<a id="guarded-sessions"></a>
+
+### Sesiones protegidas con Inertia
+
+Activar [páginas Inertia](/es/inertia/configuration) protege también el middleware de sesión web compartido. Al guardar cambios, Orionis compara el registro persistido con el que cargó la petición. Si dos escrituras parten del mismo registro, la primera puede completarse y la segunda recibir **409 Conflict**. Si se revocó el ID, la escritura obsoleta recibe **401 Unauthorized**. Una respuesta de navegación con `409` y `X-Inertia-Location` tiene otro significado. Consulta la [guía de pruebas de Inertia](/es/inertia/testing) para distinguir estos casos.
+
+Un fallo al guardar la sesión no revierte un pago o una escritura en la base de datos que haya realizado el controlador. Antes de repetir una operación, comprueba el usuario actual y el estado de los datos de negocio.
 
 ## Expiración, limpieza y cambios de backend
 
@@ -276,7 +286,7 @@ En la segunda:
 uv run orionis serve --host 127.0.0.1 --port 8002 --no-reload
 ```
 
-Son dos procesos independientes con la misma configuración, como dos workers respecto al alcance del almacenamiento. `serve` no ofrece un argumento `--workers` en 1.16.0; usamos dos puertos para dirigir cada llamada a un proceso concreto. Un balanceador no garantiza alternancia entre workers. Conserva `127.0.0.1` en ambas URL: cambiarlo por `localhost` en una de ellas cambia el host de la cookie.
+Son dos procesos independientes con la misma configuración, como dos workers respecto al alcance del almacenamiento. `serve` no ofrece un argumento `--workers` en 1.21.0; usamos dos puertos para dirigir cada llamada a un proceso concreto. Un balanceador no garantiza alternancia entre workers. Conserva `127.0.0.1` en ambas URL: cambiarlo por `localhost` en una de ellas cambia el host de la cookie.
 
 Crea `app/console/commands/docs_try_session_storage_command.py` y ejecútalo desde una tercera terminal. El cliente conserva la cookie en memoria, obtiene CSRF del primer proceso, escribe y lee allí, y después consulta al segundo. No imprime la cookie ni el token CSRF.
 

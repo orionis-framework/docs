@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-The Orionis **1.16.0** ORM implements **Active Record**: a class represents a table and each instance represents a row. It adds attribute policies, type conversions, change tracking, relationships and events on top of [Database](/en/database). Common operations do not require handwritten SQL, but tables, constraints and transactions remain database responsibilities.
+The Orionis **1.21.0** ORM implements **Active Record**: a class represents a table and each instance represents a row. It adds attribute policies, type conversions, change tracking, relationships and events on top of [Database](/en/database). Common operations do not require handwritten SQL, but tables, constraints and transactions remain database responsibilities.
 
 The main case uses a model already defined by the application from its current service and controller. Retain its connection and schema. Subsequent pages explain each API; reference models, data and commands are optional checks, not a new application or installation walkthrough.
 
@@ -154,7 +154,7 @@ This entire walkthrough is optional. Use it only when you want an independent sy
 
 ### Prepare the example connection in your application
 
-Work from the root of your **existing Orionis application**, using its current environment and configuration. These examples describe **1.16.0**; inspect the installed version without changing dependencies:
+Work from the root of your **existing Orionis application**, using its current environment and configuration. These examples describe **1.21.0**; inspect the installed version without changing dependencies:
 
 ```shell
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"

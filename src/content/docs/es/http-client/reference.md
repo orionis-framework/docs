@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Utiliza `Http` de `orionis.support.facades` o inyecta `IHttpManager` de `orionis.http.client` para consultar una API externa. Ambos utilizan el cliente asíncrono administrado por la aplicación en Orionis **1.16.0**. Espera el método terminal de petición para recibir una `ClientResponse` con el cuerpo en memoria.
+Utiliza `Http` de `orionis.support.facades` o inyecta `IHttpManager` de `orionis.http.client` para consultar una API externa. Ambos utilizan el cliente asíncrono administrado por la aplicación en Orionis **1.21.0**. Espera el método terminal de petición para recibir una `ClientResponse` con el cuerpo en memoria.
 
 ## Configurar destinos y perfiles
 
@@ -71,6 +71,10 @@ En una aplicación arrancada, la fachada ofrece las mismas operaciones mediante 
 ## Componer builders independientes
 
 Los métodos de `PendingRequest`, como `acceptJson()`, `withHeaders()`, `withToken()`, `asForm()`, `timeout()` y `deadline()`, son síncronos y devuelven un builder nuevo. Conserva el builder devuelto para utilizar sus cambios. Derivar uno autenticado deja el original disponible para otra operación. Un builder con base conserva su URL seleccionada.
+
+<a id="response-byte-limit"></a>
+
+`maxResponseBytes(limit: int)` devuelve un `PendingRequest` nuevo con el menor valor entre `limit` y el límite actual de respuesta en bytes. Puedes usar `Http.maxResponseBytes(limit)` para el cliente predeterminado o llamar al método en un cliente con nombre. Repetir la llamada solo permite reducir el límite. Un cero, un número negativo, un booleano o una fracción producen `HttpRequestException` de inmediato. Si la respuesta **supera** el límite efectivo, se lanza `HttpSizeLimitException`. [Comprueba ambos casos sin acceso a la red](/es/http-client/testing#response-byte-test).
 
 Espera `get()`, `head()`, `options()`, `query()`, `post()`, `put()`, `patch()`, `delete()` o `send(method, url, ...)`. Los métodos terminales admiten estas opciones de petición.
 

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Utiliza el cliente desde un servicio y controlador de tu aplicación Orionis 1.16.0 existente. `IHttpManager` también se inyecta en sus comandos y workers de colas; esas entradas opcionales aparecen después del ejemplo HTTP. Conserva las anotaciones inyectables disponibles en tiempo de ejecución. La fachada `Http` de la [primera petición](/es/http-client) resuelve el mismo manager. Una función de servicio ofrece a todos los consumidores la misma interpretación de un producto inexistente.
+Utiliza el cliente desde un servicio y controlador de tu aplicación Orionis 1.21.0 existente. `IHttpManager` también se inyecta en sus comandos y workers de colas; esas entradas opcionales aparecen después del ejemplo HTTP. Conserva las anotaciones inyectables disponibles en tiempo de ejecución. La fachada `Http` de la [primera petición](/es/http-client) resuelve el mismo manager. Una función de servicio ofrece a todos los consumidores la misma interpretación de un producto inexistente.
 
 Si necesitas el objeto que gestiona los clientes en una aplicación ya iniciada, importa `Http` con `from orionis.support.facades import Http` y usa `await Http.resolve()`. Obtendrás la misma instancia que con `await app.make(IHttpManager)`. En un método con inyección ya la tienes en el argumento `http`.
 

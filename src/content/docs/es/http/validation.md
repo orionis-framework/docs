@@ -1,11 +1,11 @@
 ---
 title: "Validación HTTP con schemas"
-description: "Valida el cuerpo HTTP mediante inyección o lectura explícita y comprende la validación de salida y los errores API y WEB en Orionis 1.16.0."
+description: "Valida el cuerpo HTTP mediante inyección o lectura explícita y comprende la validación de salida y los errores API y WEB en Orionis 1.21.0."
 editUrl: true
 lastUpdated: false
 ---
 
-Los schemas describen los campos, tipos y reglas que acepta un payload. En Orionis **1.16.0**, el contenedor puede inyectar un schema validado en una función de ruta o acción de controlador. El kernel también valida una instancia de `Schema` devuelta directamente como respuesta.
+Los schemas describen los campos, tipos y reglas que acepta un payload. En Orionis **1.21.0**, el contenedor puede inyectar un schema validado en una función de ruta o acción de controlador. El kernel también valida una instancia de `Schema` devuelta directamente como respuesta.
 
 Esta página desarrolla el flujo HTTP. La [guía de Validación](/es/validation) cubre la declaración de schemas, el generador CLI y las reglas. Las integraciones de [MCP y Realtime](/es/validation/integrations) eligen sus propias fuentes de datos y respuestas de protocolo.
 

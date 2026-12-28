@@ -176,7 +176,7 @@ This entire walkthrough is optional. Use it only when you want an independent sy
 
 ### Prepare a dedicated SQLite connection
 
-Work from the root of your **existing Orionis application**, using its current environment and configuration. These examples describe **1.16.0**; inspect the installed version without changing dependencies:
+Work from the root of your **existing Orionis application**, using its current environment and configuration. These examples describe **1.21.0**; inspect the installed version without changing dependencies:
 
 ```shell
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-A project can run Orionis `1.17.0`, publish version `2.4.0` of its API and serve an OpenAPI `3.1.0` contract. Each number answers a different question.
+A project can run Orionis `1.21.0`, publish version `2.4.0` of its API and serve an OpenAPI `3.1.0` contract. Each number answers a different question.
 
 | Question | Source | Result |
 | --- | --- | --- |

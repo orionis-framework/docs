@@ -265,6 +265,12 @@ flowchart TD
 
 The hash uses sorted, deduplicated absolute file paths, nanosecond mtime and size. Each cache instance memoizes it for 0.5 seconds; edits preserving size and mtime can escape detection. The bootstrap always monitors `core_paths.py`, `core_config.py` and `core_providers.py`, checks the cache version and requires native configuration sections and providers. Directories contribute `*.py` files; `.env` must be declared as a file and exist when `compile()` is called. Changes exclusively to system variables do not alter that fingerprint. Configuration in already running processes is not rebuilt.
 
+<a id="compiled-pages"></a>
+
+**Page routes and compiled state.** On a cold start, register `withRouting(inertia=...)` and any `withConfigInertia(...)` options before `create()`. When a later process restores the snapshot, `create()` compares these declarations with the saved page routes and options. Matching declarations reuse the snapshot. A change rebuilds the effective configuration and persists the updated state. Removing the page declaration also removes its saved routes. This check does not watch changes inside a running worker.
+
+To verify the transition, start once with pages enabled and again with the same configuration. Then remove only the `inertia` argument, restart and inspect `uv run orionis route:list`. The previous page routes should be absent. Keep ordinary bootstrap files in `invalidation_paths`.
+
 Missing or structurally invalid decoded artifacts produce a cache miss; malformed JSON, unknown type tags or unavailable imported types can raise decoding/import errors. Remove an unusable artifact from the actual compiled directory before starting a new process. Use only trusted, deployment-owned files.
 
 To clear compiled metadata with the broader native cleanup command in the affected installation, run either alternative:

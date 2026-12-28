@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Un filtro transforma el valor situado a la izquierda de `|`. Puedes encadenarlos y pasar argumentos: `{{ names | sort | join(", ") }}`. En Orionis 1.16.0 con Jinja 3.1.6, el entorno contiene los 54 filtros estándar y añade `json` y `markdown`. Los ejemplos siguientes cubren los 56 nombres registrados por defecto, incluidos sus alias.
+Un filtro transforma el valor situado a la izquierda de `|`. Puedes encadenarlos y pasar argumentos: `{{ names | sort | join(", ") }}`. En Orionis 1.21.0 con Jinja 3.1.6, el entorno contiene los 54 filtros estándar y añade `json` y `markdown`. Los ejemplos siguientes cubren los 56 nombres registrados por defecto, incluidos sus alias.
 
 Los filtros que producen un iterador se combinan con `|list` cuando necesitas mostrar su contenido o reutilizarlo. Consumir un iterador lo agota; materialízalo antes de recorrerlo varias veces. Los ejemplos son fragmentos de archivos dentro de `resources/views/`; no se ejecutan como código Python. Sus comentarios muestran el texto visible: el HTML fuente puede contener entidades por el autoescape.
 

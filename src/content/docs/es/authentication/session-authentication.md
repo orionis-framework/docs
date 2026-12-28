@@ -544,6 +544,8 @@ A diferencia del método síncrono de bajo nivel `SessionGuard.login(request, id
 
 `await Auth.logout()` revoca el recuerdo, elimina identificador y huella, invalida la sesión y convierte el contexto actual en invitado. El middleware web aplica la eliminación de las cookies a la respuesta. Para este flujo no basta con borrar una variable, eliminar la cookie en JavaScript o redirigir a `/login`.
 
+Consulta `request.csrfToken()` en la misma petición. Al iniciar sesión, el token CSRF se renueva. En cuanto `await Auth.logout()` invalida la sesión, el método devuelve `None`, antes de que el navegador reciba la respuesta. La revocación de un token personal o una credencial de renovación JWT es una operación independiente.
+
 `attempt()`, `login()` y `logout()` del manager siempre operan con el guard de sesión, incluso si `auth.default` es `"token"`. Necesitan una petición HTTP activa; el login además necesita la sesión del pipeline web. Para clientes API utiliza [tokens personales](/es/authentication/personal-access-tokens) o el mecanismo opcional [JWT](/es/authentication/jwt).
 
 ## Utilizar las rutas integradas

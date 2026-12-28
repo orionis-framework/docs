@@ -1,11 +1,11 @@
 ---
 title: "OpenAPI and Swagger UI"
-description: "Enable /docs in Orionis 1.17.0, publish your first operation, call it from Swagger UI and verify the 200 and 422 responses in the OpenAPI contract."
+description: "Enable /docs in Orionis 1.21.0, publish your first operation, call it from Swagger UI and verify the 200 and 422 responses in the OpenAPI contract."
 editUrl: true
 lastUpdated: false
 ---
 
-In Orionis **1.17.0** you can open `/docs` and send a request to your application from a browser. In this walkthrough you will build a document preview that writes nothing to storage. By the end you can check what the endpoint accepts, what it returns and why it rejects an incomplete request.
+In Orionis **1.21.0** you can open `/docs` and send a request to your application from a browser. In this walkthrough you will build a document preview that writes nothing to storage. By the end you can check what the endpoint accepts, what it returns and why it rejects an incomplete request.
 
 | Open | What you get | When to use it |
 | --- | --- | --- |

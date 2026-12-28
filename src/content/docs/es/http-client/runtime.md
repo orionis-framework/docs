@@ -19,6 +19,12 @@ Un controlador puede reutilizar el cliente que devuelve `Http.client("catalog")`
 
 Cada pool pertenece a una aplicación, un proceso y un bucle de eventos. Los procesos worker del servidor tienen sus propios pools y límites. Usa el cliente de la aplicación que ejecuta el trabajo. Los [ejemplos de integración](/es/http-client/integrations) muestran cómo inyectar el gestor.
 
+## Precargar las dependencias del transporte
+
+En un servicio asíncrono que recibe `http: IHttpManager` de `orionis.http.client`, llama a `await http.preload()` para anticipar las importaciones que haría el primer envío. El gestor carga las dependencias en un hilo de trabajo. Los pools siguen creándose bajo demanda y la precarga no envía peticiones, por lo que su éxito no comprueba la disponibilidad del destino.
+
+Cuando [SSR de Inertia](/es/inertia/rendering) tiene una `ssr_url` configurada, Orionis ya espera esa precarga al preparar el renderizador. La primera petición real sigue siendo la que establece la conexión.
+
 <a id="ejecutar-un-script-desde-la-terminal"></a>
 ### Ejecutar un comando de la aplicación
 

@@ -90,9 +90,9 @@ The template constructs all six entities even when only one is used. `DB_HOST`, 
 | `tns_name: str \| None` | `DB_TNS` | `None` | TNS alias used as connect_args.dsn when explicit DSN is absent. The connector must resolve it. |
 | `encoding: str \| OracleEncoding` | `DB_ENCODING` | `'AL32UTF8'` | Oracle compatibility field validated against OracleEncoding; not passed to the current connector. |
 | `nencoding: str \| OracleNencoding` | `DB_NENCODING` | `'AL16UTF16'` | Oracle compatibility field validated against OracleNencoding; not passed to the current connector. |
+| `thick_mode: bool` | `DB_ORACLE_THICK_MODE` | `False` | Thin is native async; True selects Oracle Client libraries and a worker-backed synchronous engine. One mode per process; restart after changing it. |
 
 Without DSN/TNS requires nonempty host, valid port and at least a service or SID. DSN/TNS bypass that addressing validation. Current encoding/nencoding choices appear in the enum catalog.
-| `thick_mode: bool` | `DB_ORACLE_THICK_MODE` | `False` | Thin is native async; True selects Oracle Client libraries and a worker-backed synchronous engine. One mode per process; restart after changing it. |
 
 ## SQLServer
 

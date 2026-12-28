@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**MCP (Model Context Protocol)** lets a client discover an application's capabilities and use them through JSON-RPC messages. Orionis **1.16.0** implements the server: it exposes your business services as tools, resources, and prompts, validates their contracts, and executes their components through the dependency container.
+**MCP (Model Context Protocol)** lets a client discover an application's capabilities and use them through JSON-RPC messages. Orionis **1.21.0** implements the server: it exposes your business services as tools, resources, and prompts, validates their contracts, and executes their components through the dependency container.
 
 Declare the classes, assemble them in a `Server`, and register their transports. Orionis handles the protocol; you do not need a JSON-RPC parser, an HTTP controller for each tool, or a STDIO loop.
 

@@ -7,6 +7,8 @@ lastUpdated: false
 
 Esta guía utiliza Windows Server de 64 bits, una aplicación en `C:\Apps\Orionis\current`, Granian ASGI en `127.0.0.1:8000` y Caddy como entrada HTTPS pública. Sustituye `app.example.com` por tu dominio. Completa primero la [preparación de producción](/es/deployment).
 
+**¿Vas a desplegar páginas Inertia?** Distribuye juntos los recursos públicos y el manifiesto privado. Sigue la [lista de despliegue](/es/deployment/docker#inertia-release), configura el [SSR opcional](/es/inertia/rendering) y supervisa el [proceso de renderizado](/es/console/built-in-application) por separado del servicio HTTP.
+
 ```mermaid
 flowchart TD
     A["Cliente: HTTPS / WebSocket / SSE"] --> B["Caddy: puertos 80 y 443"]
@@ -123,7 +125,7 @@ Desde la raíz, inicia temporalmente el mismo proceso que utilizará el servicio
 
 El target es la instancia `app` exportada por `bootstrap/app.py`. ASGI ejecuta el lifespan de arranque y cierre. Puedes elegir `--interface rsgi` conservando el mismo target; en ese caso se utilizan los hooks RSGI. No añadas `--factory`: el bootstrap exporta una instancia, no una factory. Más detalles en [ASGI y RSGI](/es/application/server-entrypoints).
 
-Se utiliza Granian directamente para fijar todos los argumentos del servicio, incluidos loopback, workers y recarga. `uv run orionis serve --host 127.0.0.1` también permite elegir loopback; al omitir `--host`, consulta `app.host` opcional y solo después aplica el fallback del entorno. En Windows ese comando selecciona un worker y loop `auto`; esta guía conserva esas decisiones. `--no-reload` evita recargar el código durante la ejecución del servicio.
+Se utiliza Granian directamente para fijar todos los argumentos del servicio, incluidos loopback, workers y recarga. `uv run orionis serve --host 127.0.0.1` también permite elegir loopback; al omitir `--host`, `serve` consulta `APP_HOST` y `app.host` opcional antes de usar el valor predeterminado del entorno. En Windows ese comando selecciona un worker y loop `auto`; esta guía conserva esas decisiones. `--no-reload` evita recargar el código durante la ejecución del servicio.
 
 En otra consola, comprueba la ruta de salud configurada en `app.withRouting(health="/up")`:
 

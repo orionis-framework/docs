@@ -265,6 +265,12 @@ Las reglas se ejecutan después de obtener tipos compatibles, también en schema
 
 `Title`, `Description` y `Examples` describen documentación de schemas; no restringen los valores admitidos. `ExtraJsonSchema` añade propiedades para consumidores del esquema y `Extra` transporta metadatos de aplicación. No hacen ejecutar reglas Python en un cliente JSON Schema. `Message` personaliza una **incompatibilidad de tipo**; usa `message=` en la constraint o regla concreta para su propio error. No sustituye los mensajes de campos faltantes ni todos los errores de ese campo.
 
+<a id="schema-consumers"></a>
+
+**Comprueba el consumidor antes de compartir un tipo.** Al compilar el contrato se comprueba cada propiedad de `ExtraJsonSchema`. Una restricción debe coincidir con la restricción nativa, incluidos el valor y su tipo. Por ejemplo, añadir `{"const": "only"}` a un `str` sin restricciones puede impedir la compilación porque el tipo acepta otros valores. Declara las restricciones en el tipo o con sus restricciones nativas. Se rechazan las referencias `$ref` arbitrarias.
+
+El [transporte MCP](/es/mcp/http-and-clients#mirrored-region) reconoce `x-mcp-header`. La proyección HTTP de esquemas para [OpenAPI](/es/openapi) rechaza esta extensión. Comparte el tipo del valor y reserva los metadatos del transporte para el campo de entrada MCP.
+
 Se admiten las anotaciones diferidas nativas de Python 3.14, `from __future__ import annotations` y las asignaciones explícitas compatibles de anotaciones. Mantén disponibles los tipos y metadatos al resolver la declaración; una importación escondida solo bajo `TYPE_CHECKING` puede faltar en runtime.
 
 Los ejemplos usan anotaciones nativas. Con `from __future__ import annotations`, usa el nombre canónico `typing.ClassVar` para atributos solo de clase en lugar de su alias `Static`: en la implementación actual, `Static[int]` convertido en cadena puede confundirse con un campo del payload y fallar al convertir. Esto no impide compilar constraints y reglas con anotaciones de cadena normales.

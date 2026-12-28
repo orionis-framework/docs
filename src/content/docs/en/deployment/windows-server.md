@@ -7,6 +7,8 @@ lastUpdated: false
 
 This guide uses 64-bit Windows Server, an application at `C:\Apps\Orionis\current`, Granian ASGI at `127.0.0.1:8000`, and Caddy as the public HTTPS entry point. Replace `app.example.com` with your domain. Complete the [production preparation](/en/deployment) first.
 
+**Deploying Inertia pages?** Ship the public build and private manifest together. Follow the [release checklist](/en/deployment/docker#inertia-release), configure [optional SSR](/en/inertia/rendering) and monitor the [renderer process](/en/console/built-in-application) separately from the HTTP service.
+
 ```mermaid
 flowchart TD
     A["Client: HTTPS / WebSocket / SSE"] --> B["Caddy: ports 80 and 443"]
@@ -123,7 +125,7 @@ From the root, temporarily start the same process the service will use:
 
 The target is the `app` instance exported by `bootstrap/app.py`. ASGI runs the startup and shutdown lifespan. You can select `--interface rsgi` with the same target; that uses RSGI hooks instead. Do not add `--factory`: the bootstrap exports an instance, not a factory. See [ASGI and RSGI](/en/application/server-entrypoints).
 
-Granian is invoked directly to fix all service arguments, including loopback, workers and reloading. `uv run orionis serve --host 127.0.0.1` also selects loopback; omitting `--host` checks optional `app.host` before applying the environment fallback. On Windows that command selects one worker and loop `auto`; this guide preserves those choices. `--no-reload` prevents code reloading while the service runs.
+Granian is invoked directly to fix all service arguments, including loopback, workers and reloading. `uv run orionis serve --host 127.0.0.1` also selects loopback; omitting `--host` makes `serve` check `APP_HOST` and optional `app.host` before applying the environment default. On Windows that command selects one worker and loop `auto`; this guide preserves those choices. `--no-reload` prevents code reloading while the service runs.
 
 In another console, check the health route configured by `app.withRouting(health="/up")`:
 

@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-Orionis **1.16.0** separates **authentication**, which identifies the user making a request, from **authorization**, which decides whether that user may perform an operation. A signed-in user may still lack permission to publish, manage accounts, or modify somebody else's resource.
+Orionis **1.21.0** separates **authentication**, which identifies the user making a request, from **authorization**, which decides whether that user may perform an operation. A signed-in user may still lack permission to publish, manage accounts, or modify somebody else's resource.
 
 The `Auth` facade and container contracts expose both mechanisms to controllers and services. Identity belongs to the request context; shared services consult that context when used.
 

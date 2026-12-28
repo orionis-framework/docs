@@ -5,9 +5,11 @@ editUrl: true
 lastUpdated: false
 ---
 
+Ejecuta `uv run orionis reactor` para [explorar y revisar comandos](/es/console/reactor) de forma interactiva. La CLI abre el explorador por separado de las 76 firmas registradas.
+
 La consola convierte operaciones de tu aplicación en **comandos**: cada firma selecciona un handler, sus argumentos se validan y el contenedor inyecta sus servicios. **Reactor** descubre y ejecuta esos comandos. El **scheduler** programa sus ejecuciones con la fachada **`Schedule`** y un proceso dedicado.
 
-Esta sección utiliza **Orionis 1.16.0, Python 3.14 o posterior y tu aplicación existente**. Conserva su entorno, dependencias, `APP_KEY`, rutas, providers y datos. Los ejemplos añaden módulos al proyecto actual; el CLI y el runner de pruebas se encargan de su ciclo de vida.
+Esta sección utiliza **Orionis 1.21.0, Python 3.14 o posterior y tu aplicación existente**. Conserva su entorno, dependencias, `APP_KEY`, rutas, providers y datos. Los ejemplos añaden módulos al proyecto actual; el CLI y el runner de pruebas se encargan de su ciclo de vida.
 
 `Scheduler` suele ser el nombre de una clase de aplicación que extiende `BaseScheduler`; la fachada pública es `Schedule`. Su configuración está en `config/scheduler.py`. Las [colas](/es/queues) usan `config/queue.py`: persistir un job y programar un comando son operaciones diferentes.
 

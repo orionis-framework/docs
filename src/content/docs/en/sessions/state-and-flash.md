@@ -186,7 +186,7 @@ assert not state.invalidated
 
 Keys are literal: `get("draft.subject")` does not navigate the dictionary stored under `draft`. `all()` is shallow, so its nested dictionary remains shared. When updating a collection, make a copy, change it, and pass the replacement to `put()`. Writing an equal value does not mark a new change; mutable values can still require conservative persistence. Do not return `all()` from an endpoint: it may contain CSRF, authentication, navigation, and flash bags.
 
-There is **no native `pull()`** in Orionis 1.16.0. For one application key, `get()` followed by `forget()` expresses read-and-remove in the current request, as above. That is not an atomic operation across competing requests; it is unsuitable as a one-use security proof. `clear()` also removes CSRF and authentication data but does not expire the cookie. Use `Auth.logout()` for an authenticated logout, and read [rotation and invalidation](/en/sessions/configuration-and-security) before manipulating session lifecycle.
+There is **no native `pull()`** in Orionis 1.21.0. For one application key, `get()` followed by `forget()` expresses read-and-remove in the current request, as above. That is not an atomic operation across competing requests; it is unsuitable as a one-use security proof. `clear()` also removes CSRF and authentication data but does not expire the cookie. Use `Auth.logout()` for an authenticated logout, and read [rotation and invalidation](/en/sessions/configuration-and-security) before manipulating session lifecycle.
 
 ## Flash data: this request and the next
 

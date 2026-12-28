@@ -452,6 +452,8 @@ JWT is optional and disabled initially. After configuring `auth.jwt.enabled` and
 
 `security.allowed_hosts` reads `ALLOWED_HOSTS`, initially `[]`. The entity also adds a nonlocal hostname from `APP_URL` when configured. An empty resulting list or the literal `"*"` disables the host allowlist; header format and duplicate-Host checks still run. A list entry `"*.example.com"` matches both that domain and its subdomains. Rejected hosts or malformed headers produce `400`.
 
+With `allowed_hosts=["::1", "api.example.com"]` the middleware validates the entire authority before matching the host without its port. A browser sends `Host: [::1]:8443` with brackets for IPv6. Store `::1` without brackets in the allowlist. A numeric port in the range 0–65535 is valid. `Host: api.example.com:65536` or `Host: [::1]:443:80` fails with `400` before dispatch.
+
 `proxies.trusted_proxies` reads `TRUSTED_PROXIES`, initially `["127.0.0.1"]`. It accepts IP addresses and CIDR ranges. Forwarding normalization uses `X-Forwarded-For` and `X-Forwarded-Proto` only when the immediate peer is trusted. The client is the first untrusted hop when walking the forwarded chain from right to left. The accepted scheme is `http` or `https`. Configure the actual proxy network and control those headers at the proxy. The resolved client IP also identifies the rate-limit bucket. See [trusted reverse proxies](/en/deployment/reverse-proxies) for the full configuration.
 
 ### Rate limits and storage
@@ -505,6 +507,8 @@ The automatic WEB layer uses `csrf` (`HTTPCsrf`), with these defaults:
 | `cookie_domain` | `CSRF_COOKIE_DOMAIN` | `None` |
 
 `GET`, `HEAD`, `OPTIONS`, and `TRACE` do not compare a submitted token. Other WEB methods, including `QUERY`, must send the session token through `X-CSRF-Token`, then `X-XSRF-Token`, or a form's `_csrf` / `csrf_token` field. JSON bodies must use a header. Headers are checked before form parsing. A missing or mismatched token raises `CSRFTokenMismatchException` and normally produces `419`.
+
+For a form field, Orionis compares only the media type before the first semicolon, ignoring case. For example, `Content-Type: Multipart/Form-Data; boundary=AaB03x` preserves `AaB03x` when the request parser reads the parts. URL-encoded forms also qualify. A parameter mentioning a form type in another media type, such as `application/json; note="multipart/form-data"`, does not trigger a form read. Send a token header with JSON.
 
 Render `{% csrf %}` inside HTML forms, as shown in [sessions](/en/sessions). With `xsrf_cookie=True`, browser scripts can read the separate XSRF cookie and copy its token into `X-XSRF-Token`; the session cookie must accompany the request too. The XSRF cookie is intentionally not HttpOnly. Using `cookie_same_site="none"` with this cookie requires `cookie_secure=True` in configuration. Login replaces the token, logout clears the session, and session identifier regeneration alone preserves its data and token.
 

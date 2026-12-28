@@ -11,6 +11,10 @@ Utiliza el endpoint MCP que tu aplicación ya publica. Los ejemplos conservan `D
 
 Todas las operaciones se envían mediante **POST al mismo endpoint**. Para listar herramientas no creas `/mcp/demo/tools` ni utilizas GET: envías `method: "tools/list"` en el cuerpo JSON-RPC.
 
+<a id="mcp-dispatch"></a>
+
+Para integraciones de aplicación, `await Mcp.dispatchHttp(request)` recibe una `Request` de Orionis que ya corresponde a un endpoint MCP y devuelve una `Response`. Localiza el transporte mediante la ruta normalizada y delega en él las comprobaciones del protocolo. La ruta creada por `Mcp.web()` ya realiza este despacho a través del gestor. Mantén la lógica de aplicación en el handler de la herramienta, recurso o prompt. Una integración personalizada debe conservar los middleware de la ruta y el contexto de confianza de la petición.
+
 | Operación | Método MCP | Parámetros además de `_meta` |
 | --- | --- | --- |
 | Descubrir el servidor | `server/discover` | Ninguno. |
@@ -42,6 +46,28 @@ Estos requisitos de versión, método y nombre corresponden a solicitudes con `i
 Las herramientas cuyo schema declare `x-mcp-header` requieren reflejar los argumentos presentes y no nulos en `MCP-Param-<nombre>`. Una cabecera para un argumento ausente o nulo también se rechaza. El transporte comprueba los valores antes de ejecutar el handler. No envíes una cabecera de sesión MCP: cada petición se procesa de forma independiente.
 
 `MCP-Name` y los parámetros string reflejados admiten texto ASCII válido o el formato `=?base64?<Base64 de los bytes UTF-8>?=` para valores Unicode o que no pueden representarse literalmente en una cabecera. Los booleanos se reflejan como `true` o `false`; los enteros deben estar dentro del intervalo seguro de JSON, de `-9007199254740991` a `9007199254740991`. Utiliza una única ocurrencia de cada cabecera requerida. Los ejemplos siguientes usan nombres y URI ASCII.
+
+<a id="mirrored-region"></a>
+
+### Reflejar un argumento en una cabecera HTTP
+
+Para una herramienta registrada como `weather`, usa este esquema de entrada.
+
+```python
+from orionis.schemas import Schema
+from orionis.schemas.fields import Field
+from orionis.schemas.metadata import ExtraJsonSchema
+
+
+class WeatherInput(Schema):
+    """
+    Require a region mirrored in the HTTP request.
+    """
+
+    region: Field[str, ExtraJsonSchema({"x-mcp-header": "Region"})]
+```
+
+Si `params.arguments` es `{"region": "us-west1"}`, envía `MCP-Param-Region: us-west1` junto con `MCP-Name: weather` y las cabeceras habituales de `tools/call`. En una petición válida, la coincidencia permite el despacho. Si falta la cabecera o su valor es distinto, el transporte devuelve HTTP `400` con el error JSON-RPC `-32020` antes de ejecutar el handler. Esta vinculación pertenece a MCP. [Mantenla separada de la entrada de OpenAPI](/es/validation/declaring-schemas#schema-consumers).
 
 ### Orígenes del navegador
 

@@ -12,7 +12,7 @@ Edita el `bootstrap/app.py` existente. Su instancia `app` y el `app.create()` fi
 
 El proyecto distribuido construye la aplicación, activa opcionalmente compilación, registra callbacks de lifespan, define rutas, selecciona scheduler y handler, declara proveedores y middleware, y llama a `create()`.
 
-Los `with...` devuelven `Self`. `compile()` devuelve `None`: úsalo en una instrucción independiente. Una instantánea válida restaurada por `compile()` hace que los `with...` reutilicen el bootstrap y retornen sin aplicar cambios. Sin esa instantánea, modificar estos registros después de congelarlos produce `RuntimeError`.
+Los métodos `with...` devuelven `Self`. Llama a `compile()` por separado porque devuelve `None`. Una instantánea válida restaura el bootstrap y la mayoría de los registros reutiliza los valores guardados. Orionis [vuelve a comprobar las declaraciones de página](/es/application/paths-and-caching#compiled-pages) durante `create()`. Cambiar un registro congelado en un arranque en frío produce `RuntimeError`.
 
 Los callbacks `on()` permanecen en memoria y no se serializan. Regístralos antes de su evento; el código no exige que sea antes de `create()`.
 
@@ -114,6 +114,7 @@ withRouting(
     *,
     websocket: str | list[str] | None = None,
     docs: str | None = None,
+    inertia: str | list[str] | None = None,
 ) -> Self
 ```
 
@@ -125,9 +126,10 @@ withRouting(
 | `ai` | Archivos de registros MCP. |
 | `websocket` | Rutas WebSocket y Realtime; solo por nombre. |
 | `docs` | URL opcional de [Swagger UI](/es/openapi). |
+| `inertia` | [Archivos de rutas de página](/es/inertia/configuration), solo por nombre. |
 | `health` | URL de salud, no archivo. Sin valor efectivo, `routeHealthCheck` utiliza `/up`. |
 
-A partir de Orionis 1.18.0, añade `inertia=` a esta misma llamada para seleccionar los archivos de páginas. Consulta [rutas y configuración de Inertia](/es/inertia/configuration).
+La opción `inertia` se incorporó en 1.18.0. Desde 1.19.0, `serve` puede preparar el cliente antes de iniciar los workers HTTP. Los valores de `docs` y `health` indican las URL de los endpoints.
 
 Las listas conservan el orden. `None` produce una lista vacía; no se admiten tuplas. Cada llamada sustituye **todos** los contextos: llamadas parciales sucesivas no acumulan opciones.
 
@@ -268,6 +270,8 @@ Todos los setters son síncronos, aceptan campos opcionales por nombre y devuelv
 | `withConfigMcp(**mcp_config: Unpack[options.McpOptions]) -> Self` | `mcp` |
 | `withConfigCache(**cache_config: Unpack[options.CacheOptions]) -> Self` | `cache` |
 | `withConfigHttp(**http_config: Unpack[options.HttpOptions]) -> Self` | `http` |
+| `withConfigInertia(**inertia_config: Unpack[options.InertiaOptions]) -> Self` | [`inertia`](/es/inertia/configuration) |
+| `withConfigOpenAPI(**openapi_config: Unpack[options.OpenAPIOptions]) -> Self` | [`openapi`](/es/openapi/configuration) |
 | `withConfigHttpClient(**http_client_config: Unpack[options.HttpClientOptions]) -> Self` | `http_client` |
 | `withConfigDatabase(**database_config: Unpack[options.DatabaseOptions]) -> Self` | `database` |
 | `withConfigFilesystems(**filesystems_config: Unpack[options.FilesystemsOptions]) -> Self` | `filesystems` |
@@ -276,6 +280,7 @@ Todos los setters son síncronos, aceptan campos opcionales por nombre y devuelv
 | `withConfigQueue(**queue_config: Unpack[options.QueueOptions]) -> Self` | `queue` |
 | `withConfigSession(**session_config: Unpack[options.SessionOptions]) -> Self` | `session` |
 | `withConfigTesting(**testing_config: Unpack[options.TestingOptions]) -> Self` | `testing` |
+| `withConfigVite(**vite_config: Unpack[options.ViteOptions]) -> Self` | [`vite`](/es/views/vite) |
 
 Repetir un setter reemplaza su diccionario pendiente de sección. Después, los archivos de configuración sobrescriben los campos coincidentes del primer nivel; un valor anidado del archivo reemplaza el valor pendiente coincidente. Durante `create()` en frío se construyen y validan las secciones nativas efectivas mediante sus entidades. El setter solo registra opciones. Consulta descubrimiento, defaults y errores en [Configuración tipada](/es/application/configuration).
 

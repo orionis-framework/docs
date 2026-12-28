@@ -1,19 +1,37 @@
 ---
 title: "Orionis foundations"
-description: "Explore Orionis Framework 1.17.0 and use the existing application, its bootstrap and uv run orionis for development and testing."
+description: "Explore Orionis Framework 1.21.0 and use the existing application, its bootstrap and uv run orionis for development and testing."
 editUrl: true
 lastUpdated: false
 ---
 
 Orionis is a Python framework that integrates web applications, APIs, WebSockets, MCP servers, data access, and console processes. The feature guides assume you already have a configured Orionis application; add their components to that project. Its `bootstrap/app.py` configures `Application`, registers routes, and exports the `app` object used by the server and console.
 
-These getting-started guides cover **Orionis Framework 1.17.0** and **installer 1.3.0**. The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
+These getting-started guides cover **Orionis Framework 1.21.0** and **installer 1.3.0**. The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-**New in 1.17.0.** Follow [OpenAPI and Swagger UI](/en/openapi) to publish your routes at `/openapi.json` and send requests from `/docs`. Choose which operations clients can see and check validation and authentication against your application.
+**Explore the CLI.** Run `uv run orionis reactor` to search and review commands. The [Reactor explorer](/en/console/reactor) opens in English by default.
+
+**Build a frontend.** Follow the [Inertia guide](/en/inertia) to serve Vue, React or Svelte pages from Python. For server-rendered Jinja pages, see [Vite assets](/en/views/vite).
+
+## Find documentation for your installed version
+
+The manuals bundled with the package follow the framework installed in your project. Run these commands at its root.
+
+```bash
+uv run python -m orionis.guidelines --help
+uv run python -m orionis.guidelines --find reactor --module console --lang en
+uv run python -m orionis.guidelines console/docs/en/built-in-commands.md --lines 23:66
+```
+
+Use `--find` to locate sections. Pass a document path and `--lines` to read up to 80 consecutive lines. The search language defaults to English.
+
+## Explore the framework
+
+**API reference.** Follow [OpenAPI and Swagger UI](/en/openapi) to publish your routes at `/openapi.json` and send requests from `/docs`. Choose which operations clients can see and check validation and authentication against your application.
 
 **Queues.** Use [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) to prevent duplicate submissions. While a job holds its `unique_id` key, another dispatch with that key returns the same UUID. You can also set `timeout`, `retry_after`, and `backoff` [per dispatch](/en/queues/jobs-and-dispatch#per-job-timing).
 

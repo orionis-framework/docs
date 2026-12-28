@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-From your existing application root, see the [application context guide](/en/cache#cache-demo). All commands below run from its root with Orionis **1.16.0**. These examples do not need Redis or Memcached; external-service configuration is shown separately and requires a service you provision.
+From your existing application root, see the [application context guide](/en/cache#cache-demo). All commands below run from its root with Orionis **1.21.0**. These examples do not need Redis or Memcached; external-service configuration is shown separately and requires a service you provision.
 
 <a id="facade"></a>
 

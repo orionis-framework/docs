@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-This guide describes Orionis **1.16.0**, from application bootstrap to HTTP and CLI execution. The project tree and bootstrap example use the current **SSR** skeleton. Each stack registers its own routes and services. Run application commands from the project root with `uv run orionis ...`.
+This guide describes Orionis **1.21.0**, from application bootstrap to HTTP and CLI execution. The project tree and bootstrap example use the current **SSR** skeleton. Each stack registers its own routes and services. Run application commands from the project root with `uv run orionis ...`.
 
 ## General architecture and ASGI/RSGI
 
@@ -71,6 +71,9 @@ project/
 │   ├── app.py
 │   └── lifespan.py
 ├── config/
+│   ├── openapi.py
+│   ├── vite.py
+│   └── …
 ├── database/
 │   ├── factories/
 │   ├── migrations/
@@ -294,7 +297,7 @@ The application must already be able to import its bootstrap to run this generat
 
 Files in `config/` customize application subsystems through frozen dataclasses that inherit core entities. On a cold bootstrap, Orionis collects programmatic settings, then the fields of local dataclasses. Local fields override programmatic fields within each section, including replacement of nested values. The core entities validate those effective values and supply omitted defaults. The filename identifies the section, so `config/cache.py` supplies `cache`. A valid compiled snapshot restores the saved configuration.
 
-The core registers **17 configuration sections**, including `http_client`. SSR currently includes 14 local files and inherits `mcp`, `realtime` and `testing` from the core. The summaries below identify each section and representative defaults. Effective values also depend on the selected stack, its `.env` and local overrides. See [Typed configuration](/en/application/configuration) to inspect effective values.
+The core registers [20 configuration sections](/en/application/configuration#configuration-sections). The SSR starter has 16 local files and inherits `inertia`, `mcp`, `realtime` and `testing` from the core. The project, its environment and bootstrap determine the effective settings.
 
 ### `app.py`: identity and environment
 
@@ -328,6 +331,10 @@ Groups body and multipart limits, WebSockets, proxies, hosts, CORS, CSRF and rat
 
 Configures outbound destinations, named clients, timeouts, connection pooling and byte limits. `HTTP_CLIENT_ALLOWED_ORIGINS` starts empty and `HTTP_CLIENT_CLIENTS` starts with no named profiles. Authorize each destination origin before sending requests through the HTTP client. Its connections follow HTTP, CLI or headless runtime ownership. See [HTTP](/en/http) for the transport APIs.
 
+### `inertia.py`
+
+[Inertia options](/en/inertia/configuration) control page assets, translations and optional SSR. Use `withRouting(inertia=...)` to register pages.
+
 ### `logging.py`: files and rotation
 
 `LOG_CHANNEL=stack` and `LOG_LEVEL=info` select the channel and severity. Here, `stack` writes a single plain file, `storage/logs/stack.log`; it does not aggregate other channels. Alternatives include `hourly`, `daily`, `weekly`, `monthly` and `chunked`. `LOG_PATH` changes the active channel's path; `LOG_RETENTION` sets how many rotated files a time-based channel keeps. Older copies are removed on rotation once that count is exceeded. For size rotation, `LOG_MB_SIZE=10` and `LOG_FILES=5` define size and count. Files are generated according to the channel used.
@@ -341,6 +348,10 @@ Configures outbound destinations, named clients, timeouts, connection pooling an
 `MCP_DEFAULT_PAGE_SIZE=50` and `MCP_MAX_PAGE_SIZE=100` control pagination. `MCP_MAX_REQUEST_SIZE` falls back to `HTTP_MAX_BODY_SIZE`, then to 1 MiB; concurrency falls back to `HTTP_MAX_CONCURRENT_REQUESTS`, then to 32. These are environment variables, rather than effective `http.py` values. The configuration also limits subscriptions, tool search and responses. Servers are registered through AI routes.
 
 SSR inherits the built-in MCP configuration. Its `CORS_ALLOW_ORIGINS` default is empty. The official `master` configuration template supplies the Orionis inspector origin when this variable is absent. Use explicit trusted HTTP(S) origins for browser clients and inspect your effective `mcp` settings. See [MCP configuration](/en/mcp/stdio-and-configuration#allowed-http-origins).
+
+### `openapi.py`
+
+Set [schema details and API metadata](/en/openapi/configuration). Register the optional documentation endpoint with `docs` in `withRouting()`.
 
 ### `queue.py`: job execution
 
@@ -365,6 +376,10 @@ Configures the test runner: `TESTING_START_DIR=tests`, `TESTING_FILE_PATTERN=tes
 ### `view.py`: Jinja2 templates
 
 `VIEW_PATHS=["resources/views"]` identifies template search directories. `VIEW_CACHE_SIZE=400` limits the in-memory LRU cache: `0` disables it and `-1` removes the limit. `VIEW_CACHE_PATH=storage/framework/views` enables disk bytecode caching; `None` disables it. `APP_DEBUG=True` controls automatic reload and `VIEW_AUTOESCAPE=True` enables HTML escaping. This does not mean every view is compiled at startup. See [Views](/en/views).
+
+### `vite.py`
+
+Configure the [Vite manifest and development server](/en/views/vite) for Jinja assets. Inertia pages keep a separate client manifest.
 
 ### Environment variables and defaults
 
@@ -423,7 +438,7 @@ These schemas describe relational storage; those in `app/http/schemas/` validate
 
 ## The routes directory
 
-`withRouting()` accepts five contexts. SSR registers `web`, `api` and `console`. Add other contexts through the corresponding bootstrap command when your application needs them.
+`withRouting()` accepts six file contexts. The SSR starter registers `web`, `api` and `console`. For Inertia, create a page route file and pass its path with the `inertia` keyword.
 
 | Context | File | Responsibility |
 | --- | --- | --- |
@@ -432,6 +447,7 @@ These schemas describe relational storage; those in `app/http/schemas/` validate
 | `websocket` | `routes/websocket.py` | WebSockets and hubs, with their own connection middleware. |
 | `console` | `routes/console.py` | Commands declared through the Reactor facade. |
 | `ai` | `routes/ai.py` | MCP server registration through the Mcp facade. |
+| `inertia` | `routes/pages.py` | [Inertia pages](/en/inertia/configuration) using the web session. |
 
 Each context accepts a string, a list of strings or `None`, but not tuples. Lists preserve order and let you split registrations by domain. This example distributes API routes across user, product, and order files:
 

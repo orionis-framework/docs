@@ -7,6 +7,8 @@ lastUpdated: false
 
 Esta guía utiliza un servidor Debian/Ubuntu con `systemd`, una aplicación en `/srv/orionis-app`, un usuario de servicio `orionis` y el dominio de ejemplo `app.example.com`. Sustituye el dominio y proporciona un certificado válido para él. La aplicación atiende exclusivamente en `127.0.0.1:8000`; Nginx recibe las conexiones públicas.
 
+**¿Vas a desplegar páginas Inertia?** Distribuye juntos los recursos públicos y el manifiesto privado. Sigue la [lista de despliegue](/es/deployment/docker#inertia-release), configura el [SSR opcional](/es/inertia/rendering) y supervisa el [proceso de renderizado](/es/console/built-in-application) por separado del servicio HTTP.
+
 ```mermaid
 flowchart TD
     accTitle: Servicio Linux con Nginx y Orionis
@@ -107,7 +109,7 @@ sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis route:li
 sudo -u orionis -H /var/lib/orionis/.local/bin/uv run --no-sync orionis serve --export
 ```
 
-`serve --export` muestra el comando generado sin iniciar el servidor. En Linux, `serve` selecciona un worker en desarrollo y tantos workers como CPU disponibles en producción. `--host` prevalece sobre `app.host` opcional; sin ambos, la dirección depende del entorno, y el puerto procede de `--port`, `app.port` opcional o 8000. El servicio de esta guía usa explícitamente loopback y un worker; no copies esos valores del comando exportado sin revisar la topología. Aplica las [migraciones](/es/database/migrations) que tu entrega requiera como una operación controlada, antes de atender tráfico.
+`serve --export` muestra el comando generado sin iniciar el servidor. En Linux, `serve` selecciona un worker en desarrollo y tantos workers como CPU disponibles en producción. `--host` prevalece sobre `APP_HOST`. Si faltan ambos, `serve` consulta `app.host` antes de usar el valor predeterminado del entorno. El puerto procede de `--port`, `APP_PORT`, `app.port` opcional o 8000, en ese orden. El servicio de esta guía usa explícitamente loopback y un worker; no copies esos valores del comando exportado sin revisar la topología. Aplica las [migraciones](/es/database/migrations) que tu entrega requiera como una operación controlada, antes de atender tráfico.
 
 ## 4. Registrar el servicio systemd
 

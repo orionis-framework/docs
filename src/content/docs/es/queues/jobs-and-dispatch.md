@@ -1,16 +1,16 @@
 ---
 title: "Escribir y enviar jobs"
-description: "Evita jobs duplicados en Orionis 1.16.2 con claves de texto o enteras. Configura la unicidad y los tiempos por clase o al hacer el dispatch."
+description: "Evita jobs duplicados en Orionis 1.21.0 con claves de texto o enteras. Configura la unicidad y los tiempos por clase o al hacer el dispatch."
 editUrl: true
 lastUpdated: false
 ---
 
 Un job representa una unidad de trabajo con datos propios y un método `handle()` asíncrono. El productor construye la instancia y envía sus datos; el consumidor reconstruye ese estado y ejecuta `handle()` mediante el contenedor. La conexión determina si esto sucede durante el envío (`sync`) o en un worker separado (`database` o `redis`).
 
-En **Orionis 1.16.2** puedes [evitar jobs duplicados](#jobs-unicos) con `await Queue.dispatch(job, unique_id="informe:42")`. La unicidad es opcional. Si la omites tanto en la clase como en el envío, cada llamada independiente a `dispatch()` puede crear un mensaje.
+En **Orionis 1.21.0** puedes [evitar jobs duplicados](#jobs-unicos) con `await Queue.dispatch(job, unique_id="informe:42")`. La unicidad es opcional. Si la omites tanto en la clase como en el envío, cada llamada independiente a `dispatch()` puede crear un mensaje.
 
 :::note[Antes de activar la unicidad]
-Actualiza primero los workers a **1.16.2** y reinícialos. Los anteriores rechazan los campos nuevos. Si usas SQL, prepara [las tablas de colas](/es/queues/drivers-and-configuration#command-migrate) con `uv run orionis queue:migrate`. Después activa la unicidad en los productores. Los mensajes anteriores conservan su comportamiento.
+Para colas SQL, prepara [las tablas de colas](/es/queues/drivers-and-configuration#command-migrate) con `uv run orionis queue:migrate` desde la versión 1.21.0. Actualiza y reinicia primero todos los workers, incluidos los procesos que reintentan o eliminan jobs. Después despliega los productores en **1.21.0** y activa la unicidad. Los workers anteriores a 1.16.2 rechazan los campos de unicidad. Los mensajes sin clave siguen procesándose por separado.
 
 Los [tiempos por envío](#per-job-timing) y `BaseJob.retry_after` están disponibles desde 1.16.1. Comprueba la versión de cada proceso con `uv run --no-sync python -c "from orionis.metadata import VERSION; print(VERSION)"`.
 :::
@@ -669,7 +669,7 @@ El manager construye `JobEnvelope` con argumentos nombrados. Es una estructura i
 | `unique_key` | `str \| msgspec.UnsetType = msgspec.UNSET` | Huella SHA-256 de la clave completa. Solo se incluye en los jobs únicos. |
 | `unique_until_processing` | `bool \| msgspec.UnsetType = msgspec.UNSET` | El gestor envía `True` solo cuando la clave se libera al reservar. |
 
-El campo `retry_after` por sí solo está disponible desde 1.16.1 y no requiere una tabla adicional. La unicidad de 1.16.2 utiliza una tabla auxiliar por conexión SQL. Si una clase antigua usaba `retry_after` como dato de instancia, cambia el nombre de ese campo y procesa los mensajes con el formato anterior antes de desplegar la nueva clase.
+El campo `retry_after` por sí solo está disponible desde 1.16.1 y no requiere una tabla adicional. La unicidad, disponible desde 1.16.2, utiliza una tabla auxiliar por conexión SQL. Si una clase antigua usaba `retry_after` como dato de instancia, cambia el nombre de ese campo y procesa los mensajes con el formato anterior antes de desplegar la nueva clase.
 
 El constructor admite `timeout=None` en el formato, pero el worker lo rechaza al validar la reserva. La política normal de envío evita ese caso. La versión del envelope describe el formato de almacenamiento, no una versión del framework que debas fijar en la aplicación.
 
@@ -717,7 +717,7 @@ Los directorios faltantes se crean automáticamente. Si el archivo existe, se in
 
 ### Código generado
 
-Al ejecutar `uv run orionis make:job send_welcome` con Orionis 1.16.2, se genera `app/jobs/send_welcome_job.py`. Cambia `unique` a `True` para agrupar los envíos por `record_id`. Si omites el ID, todos los envíos sin ID comparten la misma clave en esa clase y cola.
+Al ejecutar `uv run orionis make:job send_welcome` con Orionis 1.21.0, se genera `app/jobs/send_welcome_job.py`. Cambia `unique` a `True` para agrupar los envíos por `record_id`. Si omites el ID, todos los envíos sin ID comparten la misma clave en esa clase y cola.
 
 ```python
 from typing import ClassVar

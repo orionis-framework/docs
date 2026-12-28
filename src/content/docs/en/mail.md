@@ -1,6 +1,6 @@
 ---
 title: "Mail"
-description: "Create and inspect messages with Orionis 1.16.0: Mailable, alternative bodies, configuration, facade, injection and local previews without SMTP."
+description: "Create and inspect messages with Orionis 1.21.0: Mailable, alternative bodies, configuration, facade, injection and local previews without SMTP."
 editUrl: true
 lastUpdated: false
 ---
@@ -29,7 +29,7 @@ Compose the notification in a `Mailable` and call the existing mail manager from
 
 ## Use the existing application
 
-Use the component in your existing Orionis application, keeping its environment, dependency version, keys and registered services. The following controller consumes the application's manager directly; adapt its action to an existing route or service when that already owns the operation. The APIs shown match Orionis **1.16.0**.
+Use the component in your existing Orionis application, keeping its environment, dependency version, keys and registered services. The following controller consumes the application's manager directly; adapt its action to an existing route or service when that already owns the operation. The APIs shown match Orionis **1.21.0**.
 
 Add HTTP registrations to the route file the current bootstrap already loads, retaining its middleware and other routes. The CLI examples and `TestCase` modules later in the guide are optional checks; place them under the project's configured command/test paths only when using them. The existing server and dispatchers own startup and cleanup.
 

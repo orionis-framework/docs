@@ -1,6 +1,6 @@
 ---
 title: "JWT y renovación de acceso"
-description: "Configura JWT opcional, selecciona el guard, emite acceso breve y rota o revoca familias de renovación con Orionis 1.16.0."
+description: "Configura JWT opcional, selecciona el guard, emite acceso breve y rota o revoca familias de renovación con Orionis 1.21.0."
 editUrl: true
 lastUpdated: false
 ---
@@ -10,7 +10,7 @@ Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecuci
 
 Un JWT de acceso es una credencial firmada que una aplicación cliente envía para identificarse ante una API. **La firma demuestra quién emitió la credencial; no concede por sí sola permisos para cualquier operación.** Orionis resuelve la cuenta actual y tú decides qué permisos o policies exige cada ruta.
 
-Esta guía integra JWT en los controladores de tu aplicación existente con Orionis **1.16.0**: emitir acceso desde una sesión ya autorizada, proteger una operación, renovar y revocar refresh. Reutiliza las claves y cuentas que ya administra el proyecto; su creación solo se muestra cuando falta esa capacidad o cuando eliges ejecutar la matriz opcional de demostración.
+Esta guía integra JWT en los controladores de tu aplicación existente con Orionis **1.21.0**: emitir acceso desde una sesión ya autorizada, proteger una operación, renovar y revocar refresh. Reutiliza las claves y cuentas que ya administra el proyecto; su creación solo se muestra cuando falta esa capacidad o cuando eliges ejecutar la matriz opcional de demostración.
 
 <a id="qué-vas-a-construir"></a>
 
@@ -895,14 +895,18 @@ comprueba `exp` con el reloj de Orionis y la tolerancia configurada. Los límite
 son 8.192 bytes para el JWT compacto, 1.024 para la cabecera decodificada y
 4.096 para el payload decodificado.
 
-| Resultado HTTP | Situación |
-| --- | --- |
-| 401 con desafío Bearer | Falta una credencial requerida o el JWT de acceso es inválido. |
-| 400 | Cabeceras de autorización ambiguas o secreto de renovación inválido. |
-| 403 | La identidad carece de autorización. |
-| 503 | El servicio de identidad o el almacenamiento JWT sufren un fallo de base de datos. |
+El manejador de excepciones predeterminado convierte estas excepciones públicas de `orionis.auth` en respuestas HTTP. Al probar un error, comprueba el estado y `WWW-Authenticate` sin registrar las credenciales recibidas.
 
-Los errores JWT nativos se entregan en JSON y con `Cache-Control: no-store`.
+| Excepción | Causa | HTTP | `WWW-Authenticate` |
+| --- | --- | --- | --- |
+| `AuthenticationException` | Falta el JWT requerido por el guard JWT. | 401 | `Bearer` |
+| `JwtAuthenticationException` | Token de acceso inválido. | 401 | `Bearer error="invalid_token"` |
+| `JwtRequestException` | Petición Bearer ambigua, por ejemplo con cabeceras de autorización duplicadas. | 400 | `Bearer error="invalid_request"` |
+| `JwtRefreshException` | Credencial de renovación inválida, vencida, revocada o reutilizada. | 400 | Ninguna |
+| `AuthorizationException` | La identidad autenticada carece de permiso. | 403 | Ninguna |
+| `JwtStorageException` | El almacenamiento de estado JWT no está disponible temporalmente. | 503 | Ninguna |
+
+Los errores JWT nativos se entregan en JSON y con `Cache-Control: no-store, private`.
 Conserva estas propiedades si personalizas el manejador de excepciones.
 Los campos ausentes, de tipo incorrecto o adicionales de `RefreshInput` producen 422 de validación antes de llamar al servicio. Configura hosts y proxies confiables, cuotas compartidas y TLS en el despliegue; el limitador HTTP global está deshabilitado por defecto. JWT está firmado, no cifrado, y una credencial Bearer puede reutilizarse mientras siga vigente. No registres secretos ni datos locales sensibles de excepciones.
 

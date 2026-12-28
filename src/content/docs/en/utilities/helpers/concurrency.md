@@ -43,8 +43,6 @@ The same module exposes three helpers with different ownership contracts:
 
 These are cleanup primitives, not timeout handlers or task schedulers. Wait for a Future on its owning loop: `wait_for_completion()` is not a cross-loop bridge. When `close_abandoned_awaitable()` receives a Future, invoke it from an operation with a running loop so it can identify whether cancellation must be scheduled on another loop. Keep ownership explicit rather than discarding the task after cancelling a wait.
 
-<a id="framework-worker-budgets"></a>
-
 ## Framework worker budgets
 
 Defaults below are **per process**, not shared across server worker processes:

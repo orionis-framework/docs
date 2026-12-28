@@ -53,6 +53,42 @@ class TestCatalog(TestCase):
 
 `Http.response(...)` prepares the fixture and `async with Http.fake(fixtures)` activates it. `await catalog.post(...)` returns a `ClientResponse` that you read as you would in production. The block intercepts sends from a client built before entering it, including sends made through an `IHttpManager` injected by the same application.
 
+<a id="response-byte-test"></a>
+
+## Check the byte limit without a download
+
+Run this test in a separate module such as `tests/test_response_budget.py`. The `catalog` profile must allow at least three bytes. A three-byte body fits exactly under a limit of three. The derived chain still enforces two bytes after a second call with ten, and the original client keeps its profile limit.
+
+```python
+from orionis.http.client.exceptions import HttpRequestException, HttpSizeLimitException
+from orionis.support.facades import Http
+from orionis.test import TestCase
+
+
+class TestResponseBudget(TestCase):
+    """
+    Check response limits with a local fixture.
+    """
+
+    async def testResponseBudget(self) -> None:
+        """
+        Verify that the response limit only narrows the derived request.
+        """
+        catalog = Http.client("catalog")
+        url = "https://catalog.example.com/products/42/label"
+        restricted = catalog.maxResponseBytes(2)
+        async with Http.fake({("GET", url): Http.response(b"abc")}):
+            with self.assertRaises(HttpSizeLimitException):
+                await restricted.maxResponseBytes(10).get("/products/42/label")
+            original = await catalog.get("/products/42/label")
+            exact = await catalog.maxResponseBytes(3).get("/products/42/label")
+            self.assertEqual(original.body(), b"abc")
+            self.assertEqual(exact.body(), b"abc")
+        for value in (0, -1, True, 1.5):
+            with self.assertRaises(HttpRequestException):
+                catalog.maxResponseBytes(value)
+```
+
 ## Match the exact request
 
 Use a tuple `(method, absolute_url)` as the key. The fake uppercases the method and looks up the **final URL** exactly, including the encoded query and the order of repeated parameters. A relative path, a different port or an extra parameter will miss. Fixture keys do not accept wildcards or request callbacks. Headers and bodies can be verified with an assertion.

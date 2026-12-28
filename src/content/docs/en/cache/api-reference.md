@@ -76,7 +76,7 @@ The following signatures exist on both implementations. Methods are asynchronous
 
 ### get(key: str, default: Any = None) → Any
 
-Returns the value or `default` when absent or expired. A stored `None` remains a present value. Expiration is cleaned on read; File and Database use Unix epoch wall-clock time. File treats read/JSON errors as a miss; Database propagates SQL errors and converts invalid stored JSON to `None`.
+Returns the value or `default` when absent or expired. A stored `None` remains a present value. Expiration is cleaned on read; File and Database use Unix epoch wall-clock time. An ordinary File read treats I/O or decoding errors as a miss. `add` uses stricter I/O checks. Database propagates SQL errors and converts invalid stored JSON to `None`.
 
 <a id="backend-set"></a>
 
@@ -112,7 +112,9 @@ File removes `*.json` entries and `*.tmp` staging files in its directory, keepin
 
 ### multiGet(keys: list[str], default: Any = None) → list[Any]
 
-Reads keys sequentially and returns a list in the same order, using `default` for each miss. Both backends expose the public alias `multi_get = multiGet`; the repository calls this alias and builds a dictionary.
+`multiGet([])` returns `[]`. File reads entries in sequence. Database reads batches of at most 500 requested keys, using `IN` with distinct keys in each batch. A request for 501 keys takes two batches. Cleanup of expired entries and comparisons under database collation can require additional queries.
+
+Both backends return a list in input order, including duplicates. Missing and expired entries use `default`. A stored `None` remains `None`. The repository calls the `multi_get` alias and returns a dictionary from `getMany()`, so repeated keys have a single entry.
 
 <a id="backend-multiset"></a>
 
@@ -124,7 +126,7 @@ Writes each pair sequentially with the common TTL and returns `True`. File perfo
 
 ### add(key: str, value: Any, ttl: float | None = None) → bool
 
-Returns `True` when creating an entry. Raises `ValueError` if a live entry exists; the repository converts that error to `False`. File checks absence under a cross-process file lock, atomically publishes a staged entry, and retries after evicting an expired entry. Database first removes an expired row and attempts insertion under its unique constraint. If SQL fails and the key does not exist, it propagates the SQL error.
+Returns `True` on creation. A live entry raises `ValueError`, which the repository converts to `False`. File checks the entry and publishes its replacement under the same cross-process lock. An expired entry or malformed JSON can be replaced. A read failure such as `PermissionError` propagates and leaves the original file intact. Database removes an expired row first and inserts under a unique constraint. If the SQL operation fails and the key is absent, the error propagates.
 
 <a id="backend-increment"></a>
 
@@ -227,7 +229,7 @@ The manager does not fall back automatically to memory if a server fails. Explic
 
 ## File batch execution
 
-`FileCacheBackend.multiGet()` and `multiSet()` perform the complete batch within one worker invocation. They preserve key order, duplicates in batch reads, missing-value defaults, per-file locks and per-key TTL. Writes remain sequential without rollback; cancellation stops between entries after the current native operation completes. The database backend retains its existing sequential path. These backend methods return lists or booleans; repository `getMany()` still returns a dictionary.
+`FileCacheBackend.multiGet()` and `multiSet()` perform the complete batch within one worker invocation. They preserve key order, duplicates in batch reads, missing-value defaults, per-file locks and per-key TTL. Writes remain sequential without rollback; cancellation stops between entries after the current native operation completes. Database groups `multiGet()` reads into batches of up to 500 keys and keeps `multiSet()` writes sequential. These backend methods return lists or booleans; repository `getMany()` still returns a dictionary.
 
 ## Optional check: inspect backend contracts
 

@@ -1,11 +1,11 @@
 ---
 title: "HTTP validation with schemas"
-description: "Validate HTTP bodies through injection or explicit readers and understand output validation and API and WEB errors in Orionis 1.16.0."
+description: "Validate HTTP bodies through injection or explicit readers and understand output validation and API and WEB errors in Orionis 1.21.0."
 editUrl: true
 lastUpdated: false
 ---
 
-Schemas describe the fields, types, and rules accepted by a payload. In Orionis **1.16.0**, the container can inject a validated schema into a route function or controller action. The kernel also validates a `Schema` instance returned directly as the response.
+Schemas describe the fields, types, and rules accepted by a payload. In Orionis **1.21.0**, the container can inject a validated schema into a route function or controller action. The kernel also validates a `Schema` instance returned directly as the response.
 
 This page covers the HTTP flow. The [Validation guide](/en/validation) covers schema declarations, the CLI generator, and rules. [MCP and Realtime integrations](/en/validation/integrations) select their own data sources and protocol responses.
 

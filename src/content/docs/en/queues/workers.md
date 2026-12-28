@@ -17,9 +17,9 @@ For automatic retry rules, `JobContext`, and failure inspection, continue with [
 
 Before enabling [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) in producers, prepare the processes that consume and manage the queue.
 
-1. For `database`, run [`queue:migrate`](/en/queues/drivers-and-configuration#command-migrate) with version 1.16.2 to create the uniqueness tables. For `redis`, check that all processes use the same database and prefix.
-2. Upgrade and restart all workers. Upgrade any processes that run `queue:retry` or `queue:clear` too. Older versions may reject the new message fields or leave keys behind.
-3. Enable uniqueness in producers. Previously queued messages without a key still run independently.
+1. For `database`, run [`queue:migrate`](/en/queues/drivers-and-configuration#command-migrate) with version 1.21.0 to create the uniqueness tables. For `redis`, check that all processes use the same database and prefix.
+2. Upgrade all workers to Orionis 1.21.0 and restart them before updating producers. Upgrade any processes that run `queue:retry` or `queue:clear` too. Older versions may reject the new message fields or leave keys behind.
+3. Upgrade producers to 1.21.0, then enable uniqueness. Previously queued messages without a key still run independently.
 
 <a id="command-work"></a>
 

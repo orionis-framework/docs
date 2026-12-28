@@ -16,7 +16,7 @@ Keep the current driver. Consult these alternatives only when the project needs 
 |---|---|---|
 | `memory` | One store instance within one process; lost on restart. | Development and tests with a single process. |
 | `file` | Files in the configured directory. | Keeping sessions across restarts on a server with persistent storage. |
-| `cache` | Configured cache repository; scope and physical retention depend on its backend. | Reusing Redis, Memcached or another available cache store. |
+| `cache` | A configured cache repository. Scope and retention depend on its backend. | Reuse a cache store such as Redis or Memcached. Check the [guarded session requirements](#guarded-sessions) for Inertia. |
 | `database` | Rows in a table on the selected connection. | Sharing sessions among processes using the same database. |
 
 Integrate the example into the [current application](/en/sessions#session-demo), retaining its environment, `APP_KEY`, store and registered WEB file. It only stores anonymous preferences, requiring no users, login or authentication tables. Recipe variables describe deliberate changes; do not replace the environment to try the controller. After an actual configuration change, reload processes through the project’s normal flow.
@@ -117,7 +117,7 @@ Route.get("/sessions/storage/csrf", [DisplayPreferencesController, "csrf"])
 
 These are WEB routes without `.public()`: they need the session and [CSRF](/en/sessions/configuration-and-security/) profile. The modifying `PUT` requires that proof; `GET` reads preferences using the same cookie. `/sessions/storage/csrf` starts this demonstration without login; keep it under the application's origin policy rather than permissive CORS for unrelated sites. `worker_pid` identifies the process for local diagnosis; it is not a session identifier.
 
-File and database serialize payloads as JSON through `msgspec`. The `cache` session adapter delegates serialization to its repository; native backends constructed by `CacheManager` use JSON. If replacing that manager or backend, check its serializer and contract. For portable data, store strings, numbers, booleans, `None`, lists and dictionaries with string keys. A date may return as a string and a tuple as a list; transform those values explicitly if you need to reconstruct their types.
+File and database serialize payloads as JSON through `msgspec`. The `cache` session adapter delegates serialization to its repository; native backends constructed by `CacheManager` use JSON. For an ordinary session, check the contract and serializer of a custom backend. Guarded sessions also require atomic comparison. For portable data, store strings, numbers, booleans, `None`, lists and dictionaries with string keys. A date may return as a string and a tuple as a list; transform those values explicitly if you need to reconstruct their types.
 
 The `memory` store copies records and can retain objects that do not behave the same when serialized. Avoid storing ORM models, connections, requests or other live objects assuming they will behave identically after switching drivers.
 
@@ -180,9 +180,11 @@ REDIS_DB=int:0
 
 This example uses the Redis configuration from `config/cache.py` and needs an accessible Redis server at that address. If it requires authentication, also configure `REDIS_PASSWORD`.
 
-The session store does not encrypt its payload: files, the SQL column, and cache values contain serialized data. There is no `SESSION_ENCRYPT` setting in 1.16.0. `REDIS_PASSWORD` authenticates access to Redis; it does not itself encrypt stored data or transport. The integrated Redis entity exposes host, port, database and password, without its own TLS option. Configure service and storage protection in the deployment and keep only necessary session data. Cookie `Secure` and `HttpOnly` settings do not encrypt the server-side payload either.
+The session store does not encrypt its payload: files, the SQL column, and cache values contain serialized data. There is no `SESSION_ENCRYPT` setting in 1.21.0. `REDIS_PASSWORD` authenticates access to Redis; it does not itself encrypt stored data or transport. The integrated Redis entity exposes host, port, database and password, without its own TLS option. Configure service and storage protection in the deployment and keep only necessary session data. Cookie `Secure` and `HttpOnly` settings do not encrypt the server-side payload either.
 
 The native repository names are `memory`, `file`, `redis`, `memcached` and `database`. Their configuration and requirements belong to the [cache system](/en/cache/stores-and-drivers/). If you do not define `SESSION_CACHE_STORE`, the default cache repository is used, selected through `CACHE_STORE` in the project configuration.
+
+With Inertia page routes enabled, the `cache` driver requires a `CacheRepository` backed by one of these five supported implementations. A custom adapter that merely exposes the same methods fails with `SessionStorageException` when Orionis prepares page delivery at HTTP startup. Select a supported cache store or a direct session driver such as `file` or `database`.
 
 The store saves each session under `session:<identifier>` and also applies `CACHE_PREFIX` when configured. The payload records the expiration instant in UTC and the TTL uses the whole seconds remaining. Updating an existing session uses the cache's conditional replacement operation rather than unconditionally creating the key.
 
@@ -235,7 +237,7 @@ Orionis distinguishes between creating a new session and updating an existing on
 
 The guarantee concerns the persisted record: it does not cancel a controller already running or undo business actions it performed. Those operations need their own authorization and concurrency controls.
 
-This protects revocation, but **does not merge changes from two requests** to a still-valid session. For example:
+With the ordinary session manager, two requests can overwrite each other’s changes to a live session.
 
 1. Two requests load the same session cart.
 2. Each adds a product to its own copy.
@@ -244,9 +246,17 @@ This protects revocation, but **does not merge changes from two requests** to a 
 
 File locks and conditional database/cache updates protect storage operations; they do not provide a transaction around the whole controller. For quantities that must be updated without loss, use domain data and its concurrency controls, such as a [database transaction](/en/database/transactions/).
 
-The conditional update checks that the ID still exists and is live; it neither compares a payload version nor detects another request's edits. `get("count")` followed by `put("count", count + 1)` is not an atomic counter, including with Redis. An internal file lock does not remain held throughout a handler either. Domain transactions need their own concurrent read/write strategy; session state does not provide it.
+The ordinary conditional update checks that the ID exists and is live. It does not compare the payload with the original. Reading `get("count")` followed by `put("count", count + 1)` cannot guarantee an atomic increment, even with Redis.
 
 When a restored session update fails because its record was removed or expired, the manager invalidates that request's state and does not issue another session cookie. During rotation of a restored session, failing to delete the prior ID also prevents creating a successor. This protection uses `update` for existing sessions; manually calling `write()` is a different operation and must not bypass it. Application controllers use `ISession`; middleware handles persistence.
+
+<a id="guarded-sessions"></a>
+
+### Guarded sessions with Inertia
+
+Enabling [Inertia pages](/en/inertia/configuration) also protects the shared web session middleware. When saving changes, Orionis compares the stored record with the one the request loaded. If two writers start with the same record, the first can succeed and the other can receive **409 Conflict**. If the ID was revoked, the stale write receives **401 Unauthorized**. A navigation response with `409` and `X-Inertia-Location` has a different meaning. Follow the [Inertia testing guide](/en/inertia/testing) to distinguish these cases.
+
+A failed session save does not undo a payment or a database write made by the handler. Recheck the current user and domain state before attempting an operation again.
 
 ## Expiration, cleanup and backend changes
 
@@ -276,7 +286,7 @@ In the second:
 uv run orionis serve --host 127.0.0.1 --port 8002 --no-reload
 ```
 
-These are independent processes with the same configuration, like two workers for storage scope. `serve` has no `--workers` argument in 1.16.0; separate ports direct each call to a known process. A load balancer does not guarantee alternating workers. Keep `127.0.0.1` in both URLs: using `localhost` for one changes the cookie host.
+These are independent processes with the same configuration, like two workers for storage scope. `serve` has no `--workers` argument in 1.21.0; separate ports direct each call to a known process. A load balancer does not guarantee alternating workers. Keep `127.0.0.1` in both URLs: using `localhost` for one changes the cookie host.
 
 Create `app/console/commands/docs_try_session_storage_command.py` and run it from a third terminal. It keeps cookies in memory, obtains CSRF from the first process, writes and reads there, then queries the second. It prints neither the cookie nor CSRF token.
 

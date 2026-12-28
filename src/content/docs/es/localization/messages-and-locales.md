@@ -194,6 +194,31 @@ Seleccionar `locale=` en una consulta no cambia el idioma activo compartido. Uti
 
 Los mapas poblados no vigilan el filesystem y permanecen cacheados hasta su expulsión o invalidación. `Lang.reload("es")` descarta un idioma; `Lang.reload()` o `Lang.flush()` descartan todos. La siguiente consulta realiza la lectura: recargar no valida anticipadamente el JSON ni cambia el idioma activo. Si despliegas varios workers, invalida o reinicia cada proceso que pueda conservar datos anteriores. La carga es síncrona; precarga los idiomas necesarios al iniciar si quieres evitar I/O en la primera petición. Los mapas se comparten dentro del repositorio: no los mutes.
 
+<a id="public-catalog"></a>
+
+## Compartir grupos seleccionados con el frontend
+
+Usa `Lang.catalog(groups, locale=None, *, refresh=False, max_bytes=None)` en una aplicación con los proveedores activos. Elige únicamente archivos de grupo cuyo **contenido completo** puedas hacer público. Proporciona una tupla de nombres únicos sin rutas ni extensiones. Por ejemplo, con `en` como idioma de respaldo, prepara estas entradas bajo la ruta de idiomas de la aplicación.
+
+| Archivo | Contenido |
+| --- | --- |
+| `en/ui.json` | `{"title": "Hello", "save": "Save"}` |
+| `es/ui.json` | `{"title": "Hola"}` |
+
+```python
+from orionis.support.facades import Lang
+
+catalog = Lang.catalog(("ui",), locale="es", max_bytes=16_384)
+title = catalog["messages"]["ui.title"]
+save = catalog["messages"]["ui.save"]
+```
+
+El diccionario devuelto contiene `locale="es"`, la lista ordenada `locales` de idiomas con grupos seleccionados y un mapa plano nuevo, `messages`. Aquí `title` vale `"Hola"` y `save` vale `"Save"`. El idioma solicitado prevalece sobre el de respaldo clave por clave. Las sobrescrituras del archivo raíz como `es.json` y los demás grupos quedan fuera del catálogo. Pasar `locale` conserva el idioma compartido. Si se omite, el traductor utiliza su idioma activo. Modificar el catálogo recibido no afecta a las llamadas posteriores.
+
+El repositorio mantiene en caché una selección de grupos y un límite de bytes por separado de las traducciones combinadas del servidor. Cambiar cualquiera de los dos reemplaza esa caché de grupos. En desarrollo, `refresh=True` revisa los archivos e invalida los idiomas modificados. `max_bytes` cuenta los bytes UTF-8 de las claves aplanadas y los mensajes **por idioma**, antes de combinarlos. Si se supera el límite, se lanza `TranslationSyntaxException`. El límite mide el contenido traducido, por lo que la página serializada puede ser mayor.
+
+Un `ITranslator` personalizado debe implementar el aislamiento de grupos públicos para admitir `catalog()`. El contrato base lanza `NotImplementedError`. El traductor nativo requiere su repositorio y su cargador compatibles con grupos. Activa las [traducciones de Inertia](/es/inertia/configuration) después de confirmar que el traductor elegido admite esos grupos.
+
 ## Integrar el loader y el repositorio
 
 `TranslationLoader(path: Path)` implementa `ITranslationLoader`. Su `load(locale)` síncrono devuelve un mapa aplanado de traducciones y `availableLocales()` devuelve códigos descubiertos ordenados. Cargar un idioma ausente devuelve un mapa vacío. Un código inválido genera `InvalidLocaleException`; JSON incorrecto genera `TranslationSyntaxException`; un archivo que desaparece durante la carga genera `TranslationFileNotFoundException`. Una fuente resuelta fuera de la raíz de idiomas genera `TranslationException`, incluidos enlaces simbólicos que escapan de ella.

@@ -16,7 +16,7 @@ Work from your **existing Orionis application** root, using its current environm
 
 ## Requirements
 
-This reference was verified with Orionis 1.16.0 and Python 3.14. Use your application's installed dependencies; these helpers require no additional package. Construct values explicitly. Facades need their corresponding service and scope; `DateTime` is a standalone class that also receives the application's clock configuration.
+This reference covers Orionis 1.21.0 and Python 3.14. Use your application's installed dependencies; these helpers require no additional package. Construct values explicitly. Facades need their corresponding service and scope; `DateTime` is a standalone class that also receives the application's clock configuration.
 
 ## Helper and Metadata references
 

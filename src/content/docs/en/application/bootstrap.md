@@ -12,7 +12,7 @@ Edit the existing `bootstrap/app.py`. Its `app` instance and final `app.create()
 
 The distributed project constructs the application, optionally enables compilation, registers lifespan callbacks, defines routes, selects the scheduler and exception handler, declares providers and middleware, and calls `create()`.
 
-The `with...` methods return `Self`. `compile()` returns `None`: call it as a separate statement. A valid snapshot restored by `compile()` makes the `with...` methods reuse the bootstrap and return without applying changes. Without that snapshot, changing these registrations after they are frozen raises `RuntimeError`.
+The `with...` methods return `Self`. Call `compile()` separately because it returns `None`. A valid snapshot restores the bootstrap. Most registrations then reuse the saved values. Orionis [checks page declarations again](/en/application/paths-and-caching#compiled-pages) during `create()`. Changing a frozen registration on a cold start raises `RuntimeError`.
 
 Callbacks registered through `on()` remain in memory and are not serialized. Register them before their event; the code does not require registration before `create()`.
 
@@ -114,6 +114,7 @@ withRouting(
     *,
     websocket: str | list[str] | None = None,
     docs: str | None = None,
+    inertia: str | list[str] | None = None,
 ) -> Self
 ```
 
@@ -125,9 +126,10 @@ withRouting(
 | `ai` | MCP registration files. |
 | `websocket` | WebSocket and Realtime routes; keyword-only. |
 | `docs` | Optional [Swagger UI](/en/openapi) URL. |
+| `inertia` | [Page route files](/en/inertia/configuration), supplied by keyword. |
 | `health` | Health URL, not a file. Without an effective value, `routeHealthCheck` uses `/up`. |
 
-Starting with Orionis 1.18.0, add `inertia=` to this same call to select page route files. See [Inertia routing and configuration](/en/inertia/configuration).
+The `inertia` keyword was introduced in 1.18.0. Since 1.19.0, `serve` can prepare the client before starting HTTP workers. The `docs` and `health` values select endpoint paths rather than files.
 
 Lists preserve order. `None` produces an empty list; tuples are not accepted. Each call replaces **all** contexts: successive partial calls do not accumulate options.
 
@@ -268,6 +270,8 @@ All setters are synchronous, accept optional keyword fields and return `Self`. `
 | `withConfigMcp(**mcp_config: Unpack[options.McpOptions]) -> Self` | `mcp` |
 | `withConfigCache(**cache_config: Unpack[options.CacheOptions]) -> Self` | `cache` |
 | `withConfigHttp(**http_config: Unpack[options.HttpOptions]) -> Self` | `http` |
+| `withConfigInertia(**inertia_config: Unpack[options.InertiaOptions]) -> Self` | [`inertia`](/en/inertia/configuration) |
+| `withConfigOpenAPI(**openapi_config: Unpack[options.OpenAPIOptions]) -> Self` | [`openapi`](/en/openapi/configuration) |
 | `withConfigHttpClient(**http_client_config: Unpack[options.HttpClientOptions]) -> Self` | `http_client` |
 | `withConfigDatabase(**database_config: Unpack[options.DatabaseOptions]) -> Self` | `database` |
 | `withConfigFilesystems(**filesystems_config: Unpack[options.FilesystemsOptions]) -> Self` | `filesystems` |
@@ -276,6 +280,7 @@ All setters are synchronous, accept optional keyword fields and return `Self`. `
 | `withConfigQueue(**queue_config: Unpack[options.QueueOptions]) -> Self` | `queue` |
 | `withConfigSession(**session_config: Unpack[options.SessionOptions]) -> Self` | `session` |
 | `withConfigTesting(**testing_config: Unpack[options.TestingOptions]) -> Self` | `testing` |
+| `withConfigVite(**vite_config: Unpack[options.ViteOptions]) -> Self` | [`vite`](/en/views/vite) |
 
 A repeated setter replaces its pending section dictionary. Configuration files then override matching top-level fields; nested values supplied by a file replace matching pending values. The effective built-in sections are constructed and validated through their native entities during cold `create()`. The setter itself only records options. See [Typed configuration](/en/application/configuration) for discovery, defaults and errors.
 

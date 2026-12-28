@@ -16,7 +16,7 @@ La guía de [Entorno](/es/environment) explica `.env`, sus tipos y la persistenc
 flowchart TD
     A["Campos withConfig pendientes"] --> C["Mezcla de primer nivel por sección"]
     B["Campos de dataclasses frozen descubiertas"] --> C
-    C --> D["Construir y validar 17 entidades nativas"]
+    C --> D["Construir y validar 20 entidades nativas"]
     D --> E["Congelar instantánea del bootstrap"]
     E --> F["Descongelar copia mutable de app.config"]
 ```
@@ -66,7 +66,9 @@ Las dataclasses descubiertas se instancian realmente: si heredan de una entidad 
 
 <a id="las-16-secciones-nativas"></a>
 
-## Las 17 secciones nativas
+<a id="las-17-secciones-nativas"></a>
+
+## Las 20 secciones nativas
 
 Todas son opcionales al construir `Configuration`: cada una tiene una fábrica predeterminada de su entidad. Las opciones particulares, variables, drivers y restricciones se documentan en las guías del componente correspondiente.
 
@@ -80,15 +82,20 @@ Todas son opcionales al construir `Configuration`: cada una tiene una fábrica p
 | `hashing` | `Hashing` | [Hashing y sus drivers](/es/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware y políticas HTTP](/es/http/middleware), [payloads](/es/http/requests) y [WebSocket](/es/realtime/websocket). |
 | `http_client` | `HttpClientConfig` | [Clientes HTTP salientes](/es/http-client/reference). |
+| `inertia` | `InertiaConfig` | [Páginas, recursos y SSR](/es/inertia/configuration). |
 | `logging` | `Logging` | [Canales de logging](/es/logging/writing-logs) y [rotación](/es/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers y contenido de correo](/es/mail/configuration). |
 | `mcp` | `McpConfig` | [Transporte y configuración MCP](/es/mcp/stdio-and-configuration). |
+| `openapi` | `OpenAPIConfig` | [Metadatos de la API y versiones de esquema](/es/openapi/configuration). |
 | `queue` | `Queue` | [Conexiones, workers y persistencia de colas](/es/queues/configuration). |
 | `realtime` | `RealtimeConfig` | [Límites de mensajes e invocaciones](/es/realtime/protocol-and-streaming). |
 | `scheduler` | `Scheduler` | [Programación y persistencia](/es/console/scheduler-configuration). |
 | `session` | `Session` | [Duración, almacenamiento y cookies](/es/sessions/configuration-and-security). |
 | `testing` | `Testing` | [Ejecución y configuración de pruebas](/es/testing/writing-and-running-tests). |
+| `vite` | `ViteConfig` | [Recursos de Jinja y manifiesto de Vite](/es/views/vite). |
 | `view` | `View` | [Motor de vistas y extensiones](/es/views/configuration-and-cache). |
+
+La presencia de una sección no registra rutas. Habilita las páginas con `withRouting(inertia=...)` y la referencia opcional con `withRouting(docs=...)`. Al construir una configuración, el núcleo proporciona las 20 secciones, incluidos los valores predeterminados de los archivos ausentes en el proyecto.
 
 <a id="configuration-container"></a>
 
@@ -119,7 +126,7 @@ Importa `App`, `Cipher` y `Environments` desde `orionis.foundation.config.app`. 
 | `language_path` | `str`, `"resources/lang/"` | Ruta de traducciones no vacía; consulta [Localización](/es/localization). |
 | `cipher` | `str \| Cipher`, `"AES-256-GCM"` | Algoritmo normalizado y utilizado para validar la longitud de la clave; consulta [Cifrado](/es/cryptography/encryption). |
 | `key` | `str \| bytes \| None`, `None` | Se normaliza a bytes. Admite representación `base64:`; exige la longitud exacta del cipher. Si falta, genera y persiste una clave. |
-| `maintenance` | `bool`, `False` | Ajuste de mantenimiento; su estado efectivo también tiene en cuenta el marcador de mantenimiento de la aplicación. |
+| `maintenance` | `bool`, `False` | `APP_MAINTENANCE` define el ajuste inicial. Los marcadores `down` y `up` tienen prioridad. Consulta el [estado efectivo](/es/application/api). |
 
 `Environments` contiene `DEVELOPMENT`, `TESTING` y `PRODUCTION`. El cifrado de la aplicación admite `AES-128-GCM` y `AES-256-GCM`. Elegir un miembro CBC aquí produce `ValueError`. La normalización acepta el miembro, su nombre o su valor textual según las reglas de `normalize_enum()`.
 
@@ -488,14 +495,17 @@ La tabla de secciones enlaza la configuración operativa de cada componente. Los
 | [hashing](/es/cryptography/hashing/password-storage) | `Argon2`, `Bcrypt`, `Hashing`, `Drivers` |
 | [http](/es/http/middleware) | `HTTPBodyLimits`, `Cors`, `HTTPCsrf`, `HTTP`, `HTTPProxies`, `HTTPRateLimit`, `Redis`, `HTTPSecurity`, `HTTPWebSocket` |
 | [http_client](/es/http-client/reference) | `HttpClientConfig`, `HttpClientProfile` |
+| [inertia](/es/inertia/configuration) | `InertiaConfig` |
 | [logging](/es/logging/writing-logs) | `Channels`, `Chunked`, `Daily`, `Hourly`, `Logging`, `Monthly`, `Stack`, `Weekly`, `Level` |
 | [mail](/es/mail/configuration) | `File`, `FromAddress`, `Mail`, `Mailers`, `Smtp`, `MailDriver` |
 | [mcp](/es/mcp/stdio-and-configuration) | `McpConfig` |
+| [openapi](/es/openapi/configuration) | `OpenAPIConfig`, `Info`, `Contact`, `License` |
 | [queue](/es/queues/configuration) | `Connections`, `Database`, `Failed`, `Queue`, `Redis`, `Sync`, `Worker`, `Drivers` |
 | [realtime](/es/realtime/protocol-and-streaming) | `RealtimeConfig` |
 | [scheduler](/es/console/scheduler-configuration) | `Database`, `Memory`, `Redis`, `Scheduler`, `Stores`, `Drivers` |
 | [session](/es/sessions/configuration-and-security) | `Session`, `SessionDriver`, `SameSitePolicy`, `SecretKey` |
 | [testing](/es/testing/writing-and-running-tests) | `Testing`, `VerbosityMode` |
+| [vite](/es/views/vite) | `ViteConfig` |
 | [view](/es/views/configuration-and-cache) | `View` |
 
 Continúa con la [API de aplicación](/es/application/api), [Opciones de bootstrap](/es/application/bootstrap) y [Proveedores de servicios](/es/application/container/providers).

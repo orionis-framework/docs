@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Version requirement.** Native Inertia support requires Orionis 1.18.0 or later.
+**Compatibility.** These page APIs are available from Orionis 1.18.0. This guide uses the [1.21.0 development setup](/en/inertia).
 
 ## Compute only authorized, selected data
 
@@ -71,6 +71,54 @@ class SharedPageData:
 Each `defer` group starts a separate request with its own permission and session checks. `rescue=True` allows a provider connection failure or timeout to appear in `rescuedProps`. Access denials, cancellations and serialization failures still propagate. Avoid blocking work on the event loop.
 
 `once` lets the client remember a value. Use `expires_at` in Unix milliseconds, a new key or `fresh=True` to refresh it. An explicit partial reload can also force evaluation. Prefer stable public data such as supported file formats. Never authorize users from remembered state.
+
+<a id="page-translations"></a>
+
+## Share public translations
+
+The [configuration guide](/en/inertia/configuration) distinguishes project defaults. The core uses `translations=False` and `translation_groups=()`. The Vue, React and Svelte starters enable the catalog and select the `ui` group. To enable it in another project, set `INERTIA_TRANSLATIONS=True` and `INERTIA_TRANSLATION_GROUPS="list:['ui']"`. Enabling translations without explicit groups fails validation.
+
+To test fallback, put `{"nav":{"skip":"Skip to content","home":"Home"}}` in `resources/lang/en/ui.json` and `{"nav":{"skip":"Saltar al contenido"}}` in `resources/lang/es/ui.json`. With `APP_LOCALE=es` and `APP_FALLBACK_LOCALE=en`, `ui.nav.skip` appears in Spanish and `ui.nav.home` in English. The [translator](/en/localization) resolves fallback before sending messages. Keep private text outside public groups.
+
+When enabled, Orionis reserves `page.props.i18n` and its child keys. It contains the active `locale`, the `locales` with public groups and the flat key-to-text map `messages`. HTML, SSR and partial visits use the same catalog, which counts toward `max_page_bytes`. A restricted `Error` page may include it even before authentication. If loading fails, that page omits the catalog and preserves the HTTP status. It also omits application shared props.
+
+If your project includes the [Orionis plugin](/en/inertia/rendering), choose the example for your layout. A manual client can read `page.props.i18n?.messages?.['ui.nav.skip']` from the adapter's page object. Render each translation as text.
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { useTranslations } from '@orionis-framework/vite-plugin/i18n/vue'
+const { __ } = useTranslations()
+</script>
+
+<template>
+  <a href="#content">{{ __('ui.nav.skip', {}, 'Skip to content') }}</a>
+</template>
+```
+
+**React**
+
+```tsx
+import { useTranslations } from '@orionis-framework/vite-plugin/i18n/react'
+
+export default function SkipLink() {
+  const { __ } = useTranslations()
+  return <a href="#content">{__('ui.nav.skip', {}, 'Skip to content')}</a>
+}
+```
+
+**Svelte**
+
+```svelte
+<script lang="ts">
+  import { useTranslations } from '@orionis-framework/vite-plugin/i18n/svelte'
+  const { __ } = useTranslations()
+  const label = $derived(__('ui.nav.skip', {}, 'Skip to content'))
+</script>
+
+<a href="#content">{label}</a>
+```
 
 ## Combine batches of collection data
 

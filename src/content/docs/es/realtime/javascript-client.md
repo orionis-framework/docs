@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-El paquete [`@orionis-framework/realtime-client` en npm](https://www.npmjs.com/package/@orionis-framework/realtime-client) proporciona `RealtimeClient` para conectar con las rutas `Route.hub(...)` de Orionis. Esta guía corresponde al cliente **1.0.2** y a Orionis Framework **1.16.0**. El cliente implementa el protocolo Realtime JSON en un módulo ESM sin dependencias de ejecución, con declaraciones TypeScript y licencia MIT. Consulta su [repositorio oficial](https://github.com/orionis-framework/realtime-client) para el código y los tipos.
+El paquete [`@orionis-framework/realtime-client` en npm](https://www.npmjs.com/package/@orionis-framework/realtime-client) proporciona `RealtimeClient` para conectar con las rutas `Route.hub(...)` de Orionis. Esta guía corresponde al cliente **1.0.2** y a Orionis Framework **1.21.0**. El cliente implementa el protocolo Realtime JSON en un módulo ESM sin dependencias de ejecución, con declaraciones TypeScript y licencia MIT. Consulta su [repositorio oficial](https://github.com/orionis-framework/realtime-client) para el código y los tipos.
 
 Este cliente corresponde a **hubs Realtime**. Para `Route.websocket(...)` y SSE, utiliza las APIs descritas en [WebSocket](/es/realtime/websocket) y [Server-Sent Events](/es/realtime/streaming-and-sse). Una ruta `protocol="msgpack"` requiere otro codec; este paquete procesa únicamente texto JSON.
 

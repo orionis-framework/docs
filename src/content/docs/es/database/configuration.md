@@ -90,9 +90,9 @@ La plantilla construye las seis entidades, incluso cuando sólo utilizas una. `D
 | `tns_name: str \| None` | `DB_TNS` | `None` | Alias TNS utilizado como connect_args.dsn si no existe DSN explícito. El conector debe resolver el alias. |
 | `encoding: str \| OracleEncoding` | `DB_ENCODING` | `'AL32UTF8'` | Campo Oracle de compatibilidad validado contra OracleEncoding; no se pasa al conector actual. |
 | `nencoding: str \| OracleNencoding` | `DB_NENCODING` | `'AL16UTF16'` | Campo Oracle de compatibilidad validado contra OracleNencoding; no se pasa al conector actual. |
+| `thick_mode: bool` | `DB_ORACLE_THICK_MODE` | `False` | Thin usa async nativo; True selecciona Oracle Client y un motor síncrono con worker. Un modo por proceso; reinicia al cambiarlo. |
 
 Sin DSN/TNS exige host no vacío, puerto válido y al menos servicio o SID. Con DSN/TNS omite esa validación de direccionamiento. Los únicos valores de encoding/nencoding actuales figuran en el catálogo de enums.
-| `thick_mode: bool` | `DB_ORACLE_THICK_MODE` | `False` | Thin usa async nativo; True selecciona Oracle Client y un motor síncrono con worker. Un modo por proceso; reinicia al cambiarlo. |
 
 ## SQLServer
 

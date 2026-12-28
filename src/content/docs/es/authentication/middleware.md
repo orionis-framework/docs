@@ -132,6 +132,8 @@ Con sesión autenticada, `GET /account/profile` devuelve el identificador de esa
 
 `GuestMiddleware` permite consultar `/guest-offer` como invitado. Para un usuario autenticado de navegador redirige a `auth.session.home`; para JSON/AJAX produce `403`. Una subclase puede establecer `redirect_to` para utilizar un destino propio.
 
+Las **[páginas compiladas de Inertia](/es/inertia/forms)** usan las redirecciones de navegador tanto para el documento inicial como para las visitas posteriores de Inertia. Con `auth.session.redirect_to="/login"`, un invitado que pide JSON a la ruta de perfil anterior recibe `401`. Si la misma sesión vence en una página protegida de Inertia, la siguiente visita redirige a `/login` incluso por XHR. En una página de Inertia reservada a invitados, el usuario autenticado sigue la redirección de inicio configurada. Este comportamiento se aplica a `AuthenticateMiddleware`, `AuthenticateSessionMiddleware` y `GuestMiddleware` nativos en esas páginas. Los middleware propios conservan su comportamiento.
+
 Los middleware `Authenticate*` aplican `Cache-Control: no-store, private` a las respuestas que devuelven. Su atributo de clase `cache_control` permite cambiar ese encabezado, o usar `None` para omitir su aplicación.
 
 ### Comprobar invitado y usuario de navegador

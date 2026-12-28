@@ -11,6 +11,10 @@ Use the MCP endpoint your application already publishes. The examples retain `De
 
 Send every operation as **POST to the same endpoint**. Listing tools does not create `/mcp/demo/tools` or use GET: send `method: "tools/list"` in the JSON-RPC body.
 
+<a id="mcp-dispatch"></a>
+
+For application integrators, `await Mcp.dispatchHttp(request)` takes an Orionis `Request` for an already matched MCP endpoint and returns a `Response`. It locates the transport by the normalized request path and delegates the protocol checks to it. The route created by `Mcp.web()` already performs this dispatch through the manager. Keep application code in the tool, resource or prompt handler. A custom integration must preserve the route's middleware and trusted request context.
+
 | Operation | MCP method | Parameters besides `_meta` |
 | --- | --- | --- |
 | Discover the server | `server/discover` | None. |
@@ -42,6 +46,28 @@ These revision, method, and name requirements apply to requests with an `id`. No
 Tools whose schema declares `x-mcp-header` require present, non-null arguments to be mirrored in `MCP-Param-<name>`. A header for an absent or null argument is also rejected. The transport checks values before executing the handler. Do not send an MCP session header: every request is processed independently.
 
 `MCP-Name` and mirrored string parameters accept valid ASCII text or the format `=?base64?<Base64 of the UTF-8 bytes>?=` for Unicode values or values that cannot appear literally in a header. Mirror booleans as `true` or `false`. Integers must be in JSON's safe range from `-9007199254740991` to `9007199254740991`. Use one occurrence of each required header. The following examples use ASCII names and URIs.
+
+<a id="mirrored-region"></a>
+
+### Mirror an argument in an HTTP header
+
+For a tool registered as `weather`, use this input schema.
+
+```python
+from orionis.schemas import Schema
+from orionis.schemas.fields import Field
+from orionis.schemas.metadata import ExtraJsonSchema
+
+
+class WeatherInput(Schema):
+    """
+    Require a region mirrored in the HTTP request.
+    """
+
+    region: Field[str, ExtraJsonSchema({"x-mcp-header": "Region"})]
+```
+
+When `params.arguments` is `{"region": "us-west1"}`, send `MCP-Param-Region: us-west1` alongside `MCP-Name: weather` and the usual `tools/call` headers. In an otherwise valid request the matching header allows dispatch. An absent header or a different value produces HTTP `400` with JSON-RPC error `-32020` before the handler runs. This binding is specific to MCP. [Keep it separate from the OpenAPI input](/en/validation/declaring-schemas#schema-consumers).
 
 ### Browser origins
 

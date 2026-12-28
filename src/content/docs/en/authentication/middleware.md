@@ -130,6 +130,8 @@ With an authenticated session, `GET /account/profile` returns that request's ide
 
 `GuestMiddleware` allows guests to visit `/guest-offer`. It redirects signed-in browser users to `auth.session.home`; for JSON/AJAX it produces `403`. A subclass can set `redirect_to` to use another destination.
 
+**Compiled [Inertia pages](/en/inertia/forms)** use browser redirects for both the initial document and subsequent Inertia visits. With `auth.session.redirect_to="/login"`, a guest requesting JSON from the ordinary profile route above gets `401`. If the same session expires on a protected Inertia page, its next visit redirects to `/login`, even over XHR. A signed-in visitor to an Inertia page restricted to guests follows the configured home redirect. This behavior applies to the built-in `AuthenticateMiddleware`, `AuthenticateSessionMiddleware` and `GuestMiddleware` on those pages. Custom middleware keeps its own behavior.
+
 `Authenticate*` middleware applies `Cache-Control: no-store, private` to responses it returns. The `cache_control` class attribute can change that header, or use `None` to omit its application.
 
 ### Check guest and signed-in browser behavior

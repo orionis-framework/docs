@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Start with the `http_client` policy already used by your existing Orionis 1.16.0 application. Keep its destinations, profiles and budgets. A new integration needs an authorized **origin** (scheme, hostname and optional port) and may have a **profile name**. With `catalog` configured, application services can call `await Http.client("catalog").get("/products/42")`. The framework default allowlist is empty.
+Start with the `http_client` policy already used by your existing Orionis 1.21.0 application. Keep its destinations, profiles and budgets. A new integration needs an authorized **origin** (scheme, hostname and optional port) and may have a **profile name**. With `catalog` configured, application services can call `await Http.client("catalog").get("/products/42")`. The framework default allowlist is empty.
 
 ## Create the catalog profile
 
@@ -102,6 +102,8 @@ The following environment keys control the application-wide policy through core 
 | `max_pending` | `HTTP_CLIENT_MAX_PENDING` | `64` | Maximum operations waiting for admission. Zero rejects overflow immediately. |
 
 Both byte limits, `max_connections` and `max_in_flight` must be at least one. For per-call adjustments, use `timeout()`, `connectTimeout()` or `deadline()` on a chain. [Concurrency and deadlines](/en/http-client/runtime)
+
+For a smaller response budget on one request, call [`maxResponseBytes(limit)`](/en/http-client/reference#response-byte-limit) on the builder. The application and profile limits still apply.
 
 ## Configure in bootstrap code
 

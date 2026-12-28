@@ -19,6 +19,12 @@ A controller can use the same `Http.client("catalog")` builder for several opera
 
 A pool belongs to one application, process and event loop. Separate server workers have separate pools and limits. Keep builders tied to the application currently handling the work. The [integration examples](/en/http-client/integrations) show how to inject the manager into application code.
 
+## Preload transport dependencies
+
+In an async service that receives `http: IHttpManager` from `orionis.http.client`, call `await http.preload()` if you want to move the initial transport imports out of the first send. The manager loads dependencies in a worker thread. Connection pools stay lazy and this call sends no requests, so a successful preload tells you nothing about the availability of the destination.
+
+When [Inertia SSR](/en/inertia/rendering) has an `ssr_url`, Orionis already awaits this step as it sets up the renderer. The first actual request still establishes the connection.
+
 <a id="run-a-standalone-command-line-script"></a>
 ### Run an application command
 

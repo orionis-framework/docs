@@ -544,6 +544,8 @@ Unlike the synchronous low-level `SessionGuard.login(request, identity)` method,
 
 `await Auth.logout()` revokes the remembered credential, removes the identifier and fingerprint, invalidates the session and makes the current context a guest. Web middleware applies cookie deletion to the response. Deleting a variable, removing a cookie through JavaScript or redirecting to `/login` does not perform this lifecycle.
 
+Check `request.csrfToken()` in the same request. Signing in rotates the CSRF token. Once `await Auth.logout()` invalidates the session, the method immediately returns `None`, before the browser receives the response. Revoking a personal access token or JWT refresh credential is a separate operation.
+
 The manager's `attempt()`, `login()` and `logout()` always use the session guard, even if `auth.default` is `"token"`. They require an active HTTP request; login additionally requires the web pipeline's session. For API clients, use [personal access tokens](/en/authentication/personal-access-tokens) or optional [JWT](/en/authentication/jwt).
 
 ## Use the built-in routes

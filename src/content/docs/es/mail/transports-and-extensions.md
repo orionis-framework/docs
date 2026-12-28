@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo) y su configuración para Orionis **1.16.0**. Los ejemplos de archivo permiten observar resultados reales sin transmitir correo a un tercero.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo) y su configuración para Orionis **1.21.0**. Los ejemplos de archivo permiten observar resultados reales sin transmitir correo a un tercero.
 
 ## Mailer y driver
 

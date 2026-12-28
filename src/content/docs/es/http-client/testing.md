@@ -53,6 +53,42 @@ class TestCatalog(TestCase):
 
 `Http.response(...)` prepara la respuesta simulada y `async with Http.fake(fixtures)` la activa. `await catalog.post(...)` devuelve un `ClientResponse` que puedes leer como en producción. El bloque intercepta los envíos de un cliente creado antes de entrar y también los de un `IHttpManager` inyectado por la misma aplicación.
 
+<a id="response-byte-test"></a>
+
+## Comprobar el límite de bytes sin descargar archivos
+
+Ejecuta esta prueba en un módulo independiente como `tests/test_response_budget.py`. El perfil `catalog` debe admitir al menos tres bytes. Un cuerpo de tres bytes cabe justo en un límite de tres. La cadena derivada conserva el límite de dos aunque la segunda llamada indique diez, y el cliente original conserva el límite del perfil.
+
+```python
+from orionis.http.client.exceptions import HttpRequestException, HttpSizeLimitException
+from orionis.support.facades import Http
+from orionis.test import TestCase
+
+
+class TestResponseBudget(TestCase):
+    """
+    Check response limits with a local fixture.
+    """
+
+    async def testResponseBudget(self) -> None:
+        """
+        Verify that the response limit only narrows the derived request.
+        """
+        catalog = Http.client("catalog")
+        url = "https://catalog.example.com/products/42/label"
+        restricted = catalog.maxResponseBytes(2)
+        async with Http.fake({("GET", url): Http.response(b"abc")}):
+            with self.assertRaises(HttpSizeLimitException):
+                await restricted.maxResponseBytes(10).get("/products/42/label")
+            original = await catalog.get("/products/42/label")
+            exact = await catalog.maxResponseBytes(3).get("/products/42/label")
+            self.assertEqual(original.body(), b"abc")
+            self.assertEqual(exact.body(), b"abc")
+        for value in (0, -1, True, 1.5):
+            with self.assertRaises(HttpRequestException):
+                catalog.maxResponseBytes(value)
+```
+
 ## Identificar la petición exacta
 
 Usa una tupla `(método, url_absoluta)` como clave. El simulador convierte el método a mayúsculas y busca la **URL final** exacta, incluidos los parámetros codificados y el orden de los que tengan claves repetidas. Una ruta relativa, otro puerto o un parámetro adicional impiden la coincidencia. Las claves no admiten comodines ni funciones. Puedes comprobar las cabeceras y el cuerpo mediante una aserción.

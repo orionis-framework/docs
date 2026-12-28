@@ -962,6 +962,22 @@
       }
     },
     {
+      "id": "view-vite",
+      "kind": "doc",
+      "title": {
+        "es": "Recursos de Vite en Jinja",
+        "en": "Vite assets in Jinja"
+      },
+      "label": {
+        "es": "Vite en Jinja",
+        "en": "Vite in Jinja"
+      },
+      "slug": {
+        "es": "/es/views/vite",
+        "en": "/en/views/vite"
+      }
+    },
+    {
       "id": "view-configuration-and-extensions",
       "kind": "doc",
       "title": {
@@ -2715,6 +2731,22 @@
       "slug": {
         "es": "/es/console",
         "en": "/en/console"
+      }
+    },
+    {
+      "id": "console-command-explorer",
+      "kind": "doc",
+      "title": {
+        "es": "Explorador de comandos Reactor",
+        "en": "Reactor command explorer"
+      },
+      "label": {
+        "es": "Explorador Reactor",
+        "en": "Reactor explorer"
+      },
+      "slug": {
+        "es": "/es/console/reactor",
+        "en": "/en/console/reactor"
       }
     },
     {

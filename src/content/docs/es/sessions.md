@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-Una sesión permite recordar pequeños datos entre las peticiones del mismo navegador. Por ejemplo, una página guarda el tema elegido y otra lo recupera. En Orionis **1.16.0**, los datos se guardan en el servidor; el navegador conserva una cookie con un identificador aleatorio para localizar ese registro.
+Una sesión permite recordar pequeños datos entre las peticiones del mismo navegador. Por ejemplo, una página guarda el tema elegido y otra lo recupera. En Orionis **1.21.0**, los datos se guardan en el servidor; el navegador conserva una cookie con un identificador aleatorio para localizar ese registro.
 
 Guardar `theme="dark"` en sesión no autentica a nadie ni concede permisos. Las sesiones también colaboran con login y protección CSRF, pero esas tareas tienen sus propios controles. Para identidades, contraseñas y logout utiliza [autenticación con sesiones](/es/authentication/session-authentication).
 

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-From your existing application root, see the [application context guide](/en/mail#mail-demo), using Orionis **1.16.0**. A terminal method starts the operation when awaited: building `.to(...)` or `.subject(...)` alone sends nothing.
+From your existing application root, see the [application context guide](/en/mail#mail-demo), using Orionis **1.21.0**. A terminal method starts the operation when awaited: building `.to(...)` or `.subject(...)` alone sends nothing.
 
 ## Facade, manager, and independent chains
 

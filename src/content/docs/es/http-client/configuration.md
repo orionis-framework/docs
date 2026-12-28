@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Parte de la política `http_client` que ya utiliza tu aplicación Orionis 1.16.0 existente. Conserva sus destinos, perfiles y presupuestos. Una integración nueva necesita un **origen** autorizado (esquema, servidor y puerto opcional) y puede tener un **nombre de perfil**. Con `catalog` configurado, los servicios pueden ejecutar `await Http.client("catalog").get("/products/42")`. La lista predeterminada de orígenes está vacía.
+Parte de la política `http_client` que ya utiliza tu aplicación Orionis 1.21.0 existente. Conserva sus destinos, perfiles y presupuestos. Una integración nueva necesita un **origen** autorizado (esquema, servidor y puerto opcional) y puede tener un **nombre de perfil**. Con `catalog` configurado, los servicios pueden ejecutar `await Http.client("catalog").get("/products/42")`. La lista predeterminada de orígenes está vacía.
 
 ## Crear el perfil del catálogo
 
@@ -102,6 +102,8 @@ Estas variables controlan la política global mediante los valores del core o la
 | `max_pending` | `HTTP_CLIENT_MAX_PENDING` | `64` | Operaciones que pueden esperar para entrar. Con cero se rechaza de inmediato todo exceso. |
 
 Los dos límites de bytes, `max_connections` y `max_in_flight` deben ser al menos uno. Para ajustar los plazos de una llamada concreta, utiliza `timeout()`, `connectTimeout()` o `deadline()` en su cadena. [Concurrencia y plazos](/es/http-client/runtime)
+
+Para reducir el límite de respuesta en una petición concreta, llama a [`maxResponseBytes(limit)`](/es/http-client/reference#response-byte-limit) en el builder. Siguen vigentes los límites de aplicación y de perfil.
 
 ## Configurar desde el código de arranque
 

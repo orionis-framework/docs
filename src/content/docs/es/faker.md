@@ -16,11 +16,13 @@ Todas las llamadas de proveedores son **síncronas**. Generan valores de Python;
 
 <a id="preparar-un-proyecto-reproducible"></a>
 
-Una comprobación nativa adicional con Faker **40.54.0**, fijado en el lock del core, ejecutó 682 de los 688 ejemplos del catálogo. Su proveedor `es_AR` no tiene `companyCuit`, `cuil`, `cuit` ni `dni`; su catálogo de 110 locales no incluye `es_VE`, necesario para los ejemplos `cedula` y `rif`. Esas seis entradas son válidas en la instantánea documentada **40.69.0**, pero Orionis 1.16.0 por sí solo no las garantiza. Conserva la política de dependencias actual y elige un proveedor disponible en el backend instalado; esta comparación no determina la versión que los introdujo.
-
 ## Revisar Faker en la aplicación existente
 
-Faker ya es una dependencia de la aplicación actual. Conserva su versión instalada y `uv.lock`; no lo actualices ni fijes otra versión para seguir esta guía. El lock del core de Orionis 1.16.0 usa Faker 40.54.0, mientras que el catálogo de proveedores registra un snapshot 40.69.0 verificado por separado. Los proveedores y firmas introducidos en ese snapshot pueden faltar en tu versión. Inspecciona el entorno con `uv run python -c "from importlib.metadata import version; print(version('faker'))"` y utiliza proveedores compatibles. Una semilla reproduce una secuencia solo con el mismo backend, locale, orden de llamadas y entradas relevantes del reloj.
+Faker se incluye con **Orionis 1.21.0**. El archivo de bloqueo del framework selecciona **Faker 40.83.0**. Comprueba tu proyecto con `uv run python -c "from importlib.metadata import version; print(version('faker'))"`. Conserva el archivo de bloqueo de tu aplicación. Para reproducir una secuencia, mantén la misma versión del backend, locale, orden de llamadas y valores de reloj relevantes.
+
+El catálogo reúne **695 nombres** en 111 locales. Orionis declara 688 métodos de proveedores (707 firmas con sobrecargas) y expone 7 auxiliares del backend de forma dinámica. Los proveedores tipados incluyen identificadores de Argentina y Venezuela y siete formatos de matriculación de vehículos de India. Por ejemplo, elige `en_IN` para [`bharatSeriesLicensePlate`](/es/faker/reference/a-d#faker-bharatserieslicenseplate) y [`registrationNumber`](/es/faker/reference/q-t#faker-registrationnumber). Comprueba la disponibilidad de cada método antes de cambiar de locale.
+
+**Proyectos anteriores.** El archivo de bloqueo de Orionis 1.16.0 seleccionaba Faker 40.54.0. Esa versión carecía de `companyCuit`, `cuil`, `cuit` y `dni` en `es_AR` y no incluía `es_VE` para `cedula` y `rif`. Los seis ejemplos estaban disponibles en el catálogo anterior de 40.69.0.
 
 Genera los datos mediante los comandos nativos siguientes. Construyen valores ficticios y modelos sin guardar dentro de la aplicación actual y no requieren migraciones ni cambiar la base de datos, el locale, la zona horaria o la clave.
 
@@ -706,7 +708,7 @@ class DocsOptionalDemoCommand(BaseCommand):
 ```
 
 
-`prob` representa la probabilidad de **generar el valor**, no de omitirlo. La vista devuelve el resultado nativo o `None`; `prob=1` siempre genera y `prob=0` se rechaza. Faker 40.69.0 cuantiza mediante `int(prob * 100)`: una probabilidad positiva menor del 1 % puede producir siempre `None`. No la utilices como una probabilidad continua de precisión arbitraria. Un conjunto pequeño tampoco tiene garantizada una proporción exacta.
+`prob` representa la probabilidad de **generar el valor**, no de omitirlo. La vista devuelve el resultado nativo o `None`; `prob=1` siempre genera y `prob=0` se rechaza. Faker 40.83.0 cuantiza mediante `int(prob * 100)`: una probabilidad positiva menor del 1 % puede producir siempre `None`. No la utilices como una probabilidad continua de precisión arbitraria. Un conjunto pequeño tampoco tiene garantizada una proporción exacta.
 
 Las columnas que reciban valores opcionales deben admitir `None` o transformarlo explícitamente. `prob` pertenece a esta vista; los demás argumentos mantienen los nombres del proveedor. Si el proveedor se ejecuta y falla, su excepción se propaga. La selección opcional también consume estado aleatorio y afecta las llamadas posteriores.
 

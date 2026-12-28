@@ -7,7 +7,7 @@ lastUpdated: false
 
 Los valores de `.env` son texto, pero `Env.get()` y `env()` pueden devolver valores Python. Resuelve los ajustes de la aplicación en `config/` y consúmelos mediante `app.config()` durante el runtime, como en el [ejemplo de reportes](/es/environment#reports-example). Es una política de configuración de la aplicación: la API de entorno también permite lecturas y cambios operativos durante el runtime. Cambiar un valor del proceso no reconstruye la configuración ni reconfigura servicios que ya capturaron sus ajustes.
 
-Consume los ajustes existentes desde un [servicio o controlador](/es/environment#environment-service). Esta página explica cómo añadir campos tipados nuevos cuando la funcionalidad lo requiera; reutiliza una sección equivalente actual en lugar de duplicarla. Los archivos completos siguientes añaden una sección opcional de configuración, un comando de diagnóstico y pruebas; no requieren otra aplicación ni dependencias nuevas. Los ejemplos se verificaron con Orionis 1.16.0.
+Consume los ajustes existentes desde un [servicio o controlador](/es/environment#environment-service). Esta página explica cómo añadir campos tipados nuevos cuando la funcionalidad lo requiera; reutiliza una sección equivalente actual en lugar de duplicarla. Los archivos completos siguientes añaden una sección opcional de configuración, un comando de diagnóstico y pruebas; no requieren otra aplicación ni dependencias nuevas. Los ejemplos corresponden a Orionis 1.21.0.
 
 ## Un ejemplo completo
 
@@ -341,8 +341,8 @@ Los literales se evalúan de forma segura; no se ejecutan expresiones ni llamada
 Las firmas de lectura son:
 
 ```text
-env(key: str, default: object | None = None) -> object
-Env.get(key: str, default: object | None = None) -> object
+env(key: str, default: object | None = None) -> Any
+Env.get(key: str, default: object | None = None) -> Any
 ```
 
 Con estas entradas:

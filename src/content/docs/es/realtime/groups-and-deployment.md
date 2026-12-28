@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los grupos seleccionan conexiones de un hub, como participantes de un chat, espectadores de un tablero o clientes que siguen una operación. En Orionis **1.16.0**, el manager nativo conserva las membresías en el worker actual. Autentica la conexión y autoriza el acceso a los recursos antes de incorporar miembros o publicar.
+Los grupos seleccionan conexiones de un hub, como participantes de un chat, espectadores de un tablero o clientes que siguen una operación. En Orionis **1.21.0**, el manager nativo conserva las membresías en el worker actual. Autentica la conexión y autoriza el acceso a los recursos antes de incorporar miembros o publicar.
 
 El [chat con salas](/es/realtime/chat) muestra un caso completo. Aquí se detallan las alternativas de selección y las condiciones de ejecución.
 
@@ -268,7 +268,13 @@ Con sólo dos pestañas listas en la misma sala, ambos contadores son `2`. Compr
 
 Los contadores describen escrituras al transporte. La escritura completada por el servidor y la finalización del handler JavaScript del cliente son eventos distintos. Utiliza `invoke()` sobre un solo cliente cuando la operación necesite un resultado correlacionado de ese handler. Con una selección vacía, ambos contadores son cero. Enviar a un ID explícito no disponible cuenta como un fallo. La codificación para los destinatarios seleccionados ocurre antes de comenzar las entregas. Un error de codificación se propaga al llamador; un error al escribir en el transporte incrementa `failed`.
 
-La selección toma un snapshot de identificadores y comprueba de nuevo su disponibilidad antes de enviar. Cada destinatario pertenece al namespace de una **clase de hub**. Registrar la misma clase en dos URLs comparte sus conexiones y grupos; los prefijos de URL no crean namespaces distintos.
+Cada difusión se dirige a los registros que estaban listos al inicio. El gestor vuelve a comprobar el registro original antes de escribir. Si se desconecta un socket y otro toma su ID, ese intento cuenta como `failed`. El reemplazo no recibe el mensaje anterior. Un ID seleccionado explícitamente que se conecta o queda listo durante la entrega también cuenta como fallo. Una difusión posterior puede alcanzar esas conexiones nuevas.
+
+Cada destinatario pertenece al espacio de nombres de una **clase de hub**. Registrar la misma clase en dos URL comparte sus conexiones y grupos.
+
+### Entregar directamente un mensaje del protocolo
+
+El uso habitual en un hub es `self.clients.clients(connection_ids).send(...)`, que elimina identificadores duplicados. Si una integración ya tiene un mensaje compatible con los códecs de las conexiones, importa `Realtime` desde `orionis.support.facades` y llama a `await Realtime.broadcast(NotificationHub, ("a", "a"), envelope)`. Este método de bajo nivel intenta **cada aparición** en la tupla. Para una conexión `"a"` lista en `NotificationHub`, dos escrituras correctas producen `sent=2`. Un ID no disponible repetido dos veces produce `failed=2`. Para una tupla vacía ambos contadores son cero.
 
 ## Configuración de límites
 
@@ -338,7 +344,7 @@ El registro está pensado para el event loop de la aplicación; no es un contene
 
 ### Cierre de Node.js nativo en Windows
 
-La comprobación completa utilizó ASGI con Orionis 1.16.0, cliente 1.0.2, Node 22.22.1, Granian 2.8.9 y Winloop 0.8.4 en Windows; se completaron llamadas, cancelación de streams, callbacks del cliente y cierre del proceso. Si administras una instancia local y eliges deliberadamente esa interfaz, `--interface asgi` es una opción de su arranque existente `uv run orionis serve`. No es un requisito para crear otro servidor junto a la aplicación activa.
+**Comprobación histórica.** La prueba ASGI se ejecutó con Orionis 1.16.0, cliente 1.0.2, Node 22.22.1, Granian 2.8.9 y Winloop 0.8.4 en Windows. Se completaron llamadas, cancelación de streams, callbacks del cliente y cierre del proceso. Si administras una instancia local y eliges deliberadamente esa interfaz, `--interface asgi` es una opción de su arranque existente `uv run orionis serve`. No es un requisito para crear otro servidor junto a la aplicación activa.
 
 En las mismas condiciones, RSGI completó los mensajes y la promesa `dispose()` de cada cliente, pero un proceso Node que ejercitaba varias conexiones, streams cancelados y callbacks del cliente mantuvo sockets abiertos. El supervisor externo de validación tuvo que terminarlo. Un caso separado de echo y dispose sí finalizó normalmente. Por tanto, ni una invocación completada ni `state === "disposed"` demuestran que todos los handles de sockets nativos se hayan liberado en esa combinación.
 

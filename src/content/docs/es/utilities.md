@@ -13,7 +13,7 @@ Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y
 
 ## Requisitos
 
-La referencia se verificó con Orionis 1.16.0 y Python 3.14. Utiliza las dependencias ya instaladas en tu aplicación: estos helpers no requieren añadir otro paquete. Los valores se construyen explícitamente. Las fachadas necesitan el servicio y ámbito correspondientes; `DateTime` es una clase autónoma que también recibe la configuración del reloj de la aplicación.
+La referencia cubre Orionis 1.21.0 y Python 3.14. Utiliza las dependencias ya instaladas en tu aplicación: estos helpers no requieren añadir otro paquete. Los valores se construyen explícitamente. Las fachadas necesitan el servicio y ámbito correspondientes; `DateTime` es una clase autónoma que también recibe la configuración del reloj de la aplicación.
 
 ## Referencias de Helpers y Metadata
 

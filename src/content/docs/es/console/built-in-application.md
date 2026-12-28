@@ -213,8 +213,10 @@ Inicia el servidor de desarrollo Granian de la aplicación. Las opciones explíc
 | Argumento u opción | Tipo | Valor al omitir | Propósito |
 | --- | --- | --- | --- |
 | `--interface` / `-i` | str | `rsgi` | Elegir `rsgi` o `asgi`. |
-| `--host` | str | `app.host`; después `127.0.0.1` fuera de producción o `0.0.0.0` en producción | Dirección de escucha. |
-| `--port` / `-p` | int | `app.port`; después `8000` si no hay valor | Puerto TCP. |
+| `--host` | str | `APP_HOST`, luego `app.host` y por último `127.0.0.1` fuera de producción o `0.0.0.0` en producción | Dirección de escucha. |
+| `--port` / `-p` | int | `APP_PORT`, luego `app.port` y por último `8000` | Puerto TCP. |
+| `--hot` | Bandera | `False` | Iniciar Vite junto con la aplicación para actualizar módulos en caliente (HMR). |
+| `--vite-port` | int | `VITE_PORT` o un puerto libre desde `5173` con `--hot` | Elegir un puerto libre entre 1 y 65535 para Vite. |
 | `--log` | Bandera | `False` | Activar logs de Granian a nivel `info`. |
 | `--no-reload` | Bandera | `False` | Desactivar recarga automática de workers. |
 | `--export` | Bandera | `False` | Imprimir la invocación resuelta sin iniciar el servidor. |
@@ -232,6 +234,31 @@ uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 El segundo comando permite revisar la invocación; el tercero mantiene el servidor activo. `--export` genera sintaxis para PowerShell en Windows o para un shell POSIX en otros sistemas. En Windows, un depurador adjunto permite servir dentro del proceso cuando la recarga está desactivada; el modo habitual usa un worker separado. El launcher espera su cierre antes de terminar el ciclo de consola. Detén el servidor con Ctrl+C.
 
 Para escuchar en todas las interfaces, elige `--host 0.0.0.0` y accede mediante la IP o dominio del servidor. La dirección de escucha y [CORS HTTP](/es/http/middleware#cors-http) son configuraciones independientes. `serve` está orientado al desarrollo; revisa [despliegue](/es/deployment) para operar en producción.
+
+### Inicia Vite y Orionis juntos
+
+Usa un proyecto de confianza con [Inertia](/es/inertia/rendering) o [Jinja](/es/views/vite), `APP_ENV=development` y `APP_DEBUG=True`. Si Vite está activo para ese proyecto, detenlo primero. Para reutilizar los mismos puertos en cada inicio, guarda estos valores opcionales en el `.env` de la aplicación y ejecuta el comando desde la raíz.
+
+```dotenv
+APP_HOST=127.0.0.1
+APP_PORT=8001
+VITE_PORT=5174
+```
+
+```shell
+uv run orionis serve --hot
+```
+
+El panel **Orionis HTTP Server** muestra la URL de la aplicación y la URL real de Vite en **Vite HMR**. Abre la URL de la aplicación. Con `--hot`, editar el frontend o las plantillas de `view.paths` mantiene activo el proceso HTTP. Al guardar un controlador u otro archivo del backend bajo vigilancia, Orionis reinicia el proceso HTTP. Selecciona las rutas con `app.compile(invalidation_paths=...)`. La opción `--no-reload` desactiva estos reinicios y Vite sigue actualizando los módulos en caliente.
+
+Abre `http://127.0.0.1:8001/`. Vite sirve los módulos en el puerto 5174. Cada proyecto puede usar su propia dirección y sus propios puertos con el mismo comando. Reinicia `serve` si los cambias.
+
+- `--host`, `--port` y `--vite-port` sobrescriben cada valor para una ejecución. Por ejemplo, `uv run orionis serve --hot --port=8080 --vite-port=5175` conserva `APP_HOST`.
+- `serve` lee `VITE_PORT` solo con `--hot`. Los puertos deben ser distintos. Si el puerto fijo está ocupado, el inicio falla. Omite `VITE_PORT` y `--vite-port` para buscar un puerto libre a partir de 5173.
+- `--vite-port` requiere `--hot`. El modo de producción y `--export` son incompatibles con `--hot`.
+- Usa la URL que muestra Orionis. El servidor Vite que inicia Orionis admite `localhost` y `127.0.0.1` como alias entre sí en el puerto HTTP elegido. Las demás direcciones de bucle local requieren una coincidencia exacta. Mantén el mismo host durante la sesión porque las cookies dependen del host.
+
+Pulsa Ctrl+C para detener ambos servidores. Ejecuta `uv run orionis serve` para usar los recursos compilados. Si ya administras Vite en otra terminal, conserva ese comando sin `--hot`.
 
 <a id="command-test"></a>
 
@@ -272,5 +299,17 @@ Escribe `up` en el mismo marcador compartido de mantenimiento; no elimina el arc
 ```shell
 uv run orionis up
 ```
+
+<a id="command-vite-paths"></a>
+
+## vite:paths
+
+Muestra en JSON las [rutas de Vite para Jinja](/es/views/vite). El plugin predeterminado de Orionis ejecuta este comando al iniciar Vite o compilar el cliente. La salida contiene rutas locales y debe mantenerse privada.
+
+```shell
+uv run orionis vite:paths --json
+```
+
+Omite `--json` para obtener el resultado con sangría. Ambos formatos contienen `root`, `publicPath`, `publicUrl`, `hotFile`, `buildDirectory` y `manifestFilename`. El comando devuelve `0` tras mostrar estos valores. No inicia Node.js ni compila recursos.
 
 Para el funcionamiento de los servicios relacionados consulta [Cache](/es/cache), [Vistas](/es/views), [Cifrado](/es/cryptography/encryption) y [Testing](/es/testing). La [caché de comandos](/es/console/command-cache) explica cuándo se reconstruye el registro de Reactor.

@@ -15,7 +15,7 @@ Las referencias detalladas de [Workers](/es/utilities/helpers/workers) y [Perfor
 
 Una fachada es un proxy a nivel de clase hacia un objeto resuelto por el contenedor de servicios de Orionis. Las importaciones son diferidas, por lo que importar `orionis.support.facades` no carga ansiosamente todos los subsistemas. Las implementaciones de runtime son deliberadamente pequeñas, mientras los archivos `.pyi` adyacentes exponen la API delegada a verificadores de tipos y editores.
 
-La mayoría de fachadas operan en todo el proceso. `Session` está vinculada a un ámbito, por lo que su resolución sigue el ámbito activo de petición o ejecución. No conserves servicios de petición resueltos entre ámbitos.
+La mayoría de las fachadas operan en todo el proceso. `Session` se resuelve en el ámbito de petición o ejecución activo. Durante una petición de página, la fachada `Inertia` resuelve el mismo servicio `IInertia` que la inyección de dependencias. Usa cada servicio dentro de su ámbito.
 
 ### Valores auxiliares
 
@@ -47,6 +47,7 @@ Importa las fachadas desde `orionis.support.facades`:
 | [`Debug`](/es/utilities/helpers/debug) | Inspección de valores con `dump()` y `dd()`. |
 | `Hash` | Hash de contraseñas y valores. |
 | `Http` | Cliente HTTP saliente; no representa la petición entrante. |
+| [`Inertia`](/es/inertia) | Renderizado de páginas y navegación durante la visita Inertia activa. |
 | `Lang` | Traducción. |
 | `Log` | Registro de eventos de texto con filtros de severidad. |
 | `Mail` | Construcción y entrega de correo. |
@@ -65,6 +66,16 @@ Importa las fachadas desde `orionis.support.facades`:
 Salvo `DateTime`, estas clases obtienen su destino del contenedor. Consulta la documentación del módulo propietario para el contrato delegado completo.
 
 ### Tipos y auxiliares
+
+`ternary(condition, if_true, if_false)` de `orionis.support.helpers` devuelve el objeto seleccionado sin modificarlo. Python evalúa ambos argumentos antes de la llamada. Si solo debe ejecutarse la operación elegida, usa `build_preview() if preview else load_report()`.
+
+```python
+from orionis.support.helpers import ternary
+
+draft = {"status": "draft"}
+published = {"status": "published"}
+assert ternary(True, draft, published) is draft
+```
 
 - `Collection(items=None)`: selección, mapeo, agrupación, agregación, paginación, serialización y protocolos de lista fluidos.
 - `DotDict(mapping)`: acceso por clave y atributo; `export()` restaura diccionarios recursivamente y `copy()` copia profundamente los contenidos mutables.
@@ -209,6 +220,7 @@ Estas utilidades requieren Python 3.14 o posterior. Los nombres públicos usan l
 | `entities/` | Serialización y metadatos de campos de `BaseEntity` para dataclasses. |
 | `facades/` | Proxies diferidos de servicios y contratos públicos `.pyi`. |
 | `formatter/` | Conversión de excepciones a diccionarios. |
+| `helpers/` | Función de selección condicional `ternary`. |
 | `inspirational/` | Proveedor y catálogo de citas. |
 | `patterns/final/` | Metaclase `Final`. |
 | `patterns/singleton/` | Metaclase `Singleton` segura entre hilos. |
@@ -219,7 +231,7 @@ Estas utilidades requieren Python 3.14 o posterior. Los nombres públicos usan l
 
 ## Referencia y próximos pasos
 
-[__init__.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/50890a0bb0f50f7b0096c3416a2d6347d5fe3d03/orionis/support/system/workers.py)
+[__init__.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/facades/__init__.py) · [datetime.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/facades/datetime.py) · [counter.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/performance/counter.py) · [workers.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/system/workers.py)
 
 [Volver al índice del módulo](/es/utilities).
 

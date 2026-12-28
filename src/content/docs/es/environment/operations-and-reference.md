@@ -21,13 +21,15 @@ Importa `Env` y `env` desde `orionis.environment`. Son las exportaciones del paq
 ## Leer: Env.get() y env()
 
 ```text
-Env.get(key: str, default: object | None = None) -> object
-env(key: str, default: object | None = None) -> object
+Env.get(key: str, default: object | None = None) -> Any
+env(key: str, default: object | None = None) -> Any
 ```
 
 Ambos validan la clave exacta, leen su **valor actual en el proceso** y aplican las [reglas de tipado](/es/environment/typed-configuration). `env()` delega en `Env.get()` y acepta esos dos argumentos; no tiene un argumento de conversión. Los nombres públicos para consultar y modificar deben coincidir con `[A-Z][A-Z0-9_]*`: la primera posición es una letra mayúscula, seguida de mayúsculas, dígitos o guiones bajos.
 
 El default se devuelve intacto solo cuando la clave está ausente del proceso. Un valor vacío o nulo presente puede devolver `None`; un prefijo reconocido inválido, como `int:invalid`, produce un error de conversión. El default no valida la anotación de un campo de configuración ni corrige contenido inválido. El comando de operaciones siguiente demuestra ambas formas de lectura.
+
+`Any` refleja los distintos tipos de resultado. En `config/`, pasa el valor directamente al campo. Orionis convierte el valor de entorno y la entidad de configuración valida el campo al construirse.
 
 <a id="env-set"></a>
 ## Escribir: Env.set()

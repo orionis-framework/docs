@@ -16,7 +16,7 @@ The [Environment](/en/environment) guide covers `.env`, typed values and bootstr
 flowchart TD
     A["Pending withConfig fields"] --> C["Top-level section merge"]
     B["Discovered frozen dataclass fields"] --> C
-    C --> D["Construct and validate 17 native entities"]
+    C --> D["Construct and validate 20 native entities"]
     D --> E["Freeze bootstrap snapshot"]
     E --> F["Thaw mutable app.config copy"]
 ```
@@ -66,7 +66,9 @@ Discovered dataclasses are actually instantiated: when they inherit a native ent
 
 <a id="all-16-native-sections"></a>
 
-## All 17 native sections
+<a id="all-17-native-sections"></a>
+
+## All 20 native sections
 
 Every section is optional when constructing `Configuration`: each has a default entity factory. Component-specific options, variables, drivers and restrictions are documented in their respective guides.
 
@@ -80,15 +82,20 @@ Every section is optional when constructing `Configuration`: each has a default 
 | `hashing` | `Hashing` | [Hashing and drivers](/en/cryptography/hashing/password-storage). |
 | `http` | `HTTP` | [Middleware and HTTP policies](/en/http/middleware), [payloads](/en/http/requests) and [WebSocket](/en/realtime/websocket). |
 | `http_client` | `HttpClientConfig` | [Outbound HTTP clients](/en/http-client/reference). |
+| `inertia` | `InertiaConfig` | [Page rendering, assets and SSR](/en/inertia/configuration). |
 | `logging` | `Logging` | [Logging channels](/en/logging/writing-logs) and [rotation](/en/logging/rotation-and-lifecycle). |
 | `mail` | `Mail` | [Mailers and email content](/en/mail/configuration). |
 | `mcp` | `McpConfig` | [MCP transport and configuration](/en/mcp/stdio-and-configuration). |
+| `openapi` | `OpenAPIConfig` | [API metadata and schema versions](/en/openapi/configuration). |
 | `queue` | `Queue` | [Queue connections, workers and persistence](/en/queues/configuration). |
 | `realtime` | `RealtimeConfig` | [Message and invocation limits](/en/realtime/protocol-and-streaming). |
 | `scheduler` | `Scheduler` | [Scheduling and persistence](/en/console/scheduler-configuration). |
 | `session` | `Session` | [Lifetime, storage and cookies](/en/sessions/configuration-and-security). |
 | `testing` | `Testing` | [Test execution and configuration](/en/testing/writing-and-running-tests). |
+| `vite` | `ViteConfig` | [Jinja assets and the Vite manifest](/en/views/vite). |
 | `view` | `View` | [View engine and extensions](/en/views/configuration-and-cache). |
+
+The presence of a section does not register any routes. Enable pages through `withRouting(inertia=...)` and the optional reference through `withRouting(docs=...)`. For a new configuration object the core supplies all 20 sections, including defaults for files absent from the project.
 
 <a id="configuration-container"></a>
 
@@ -119,7 +126,7 @@ Import `App`, `Cipher` and `Environments` from `orionis.foundation.config.app`. 
 | `language_path` | `str`, `"resources/lang/"` | Non-empty translation path; see [Localization](/en/localization). |
 | `cipher` | `str \| Cipher`, `"AES-256-GCM"` | Normalized algorithm used to validate key length; see [Encryption](/en/cryptography/encryption). |
 | `key` | `str \| bytes \| None`, `None` | Normalized to bytes. Accepts `base64:` representation; requires the cipher's exact key length. Generates and persists a key when missing. |
-| `maintenance` | `bool`, `False` | Maintenance setting; effective state also considers the application's maintenance marker. |
+| `maintenance` | `bool`, `False` | `APP_MAINTENANCE` supplies the initial setting. The `down` and `up` markers override it. See [effective state](/en/application/api). |
 
 `Environments` contains `DEVELOPMENT`, `TESTING` and `PRODUCTION`. Application encryption accepts `AES-128-GCM` and `AES-256-GCM`. Choosing a CBC enum member here raises `ValueError`. Normalization accepts a member, its name or its textual value according to `normalize_enum()`.
 
@@ -488,14 +495,17 @@ The section table links to each component's operational configuration. Auxiliary
 | [hashing](/en/cryptography/hashing/password-storage) | `Argon2`, `Bcrypt`, `Hashing`, `Drivers` |
 | [http](/en/http/middleware) | `HTTPBodyLimits`, `Cors`, `HTTPCsrf`, `HTTP`, `HTTPProxies`, `HTTPRateLimit`, `Redis`, `HTTPSecurity`, `HTTPWebSocket` |
 | [http_client](/en/http-client/reference) | `HttpClientConfig`, `HttpClientProfile` |
+| [inertia](/en/inertia/configuration) | `InertiaConfig` |
 | [logging](/en/logging/writing-logs) | `Channels`, `Chunked`, `Daily`, `Hourly`, `Logging`, `Monthly`, `Stack`, `Weekly`, `Level` |
 | [mail](/en/mail/configuration) | `File`, `FromAddress`, `Mail`, `Mailers`, `Smtp`, `MailDriver` |
 | [mcp](/en/mcp/stdio-and-configuration) | `McpConfig` |
+| [openapi](/en/openapi/configuration) | `OpenAPIConfig`, `Info`, `Contact`, `License` |
 | [queue](/en/queues/configuration) | `Connections`, `Database`, `Failed`, `Queue`, `Redis`, `Sync`, `Worker`, `Drivers` |
 | [realtime](/en/realtime/protocol-and-streaming) | `RealtimeConfig` |
 | [scheduler](/en/console/scheduler-configuration) | `Database`, `Memory`, `Redis`, `Scheduler`, `Stores`, `Drivers` |
 | [session](/en/sessions/configuration-and-security) | `Session`, `SessionDriver`, `SameSitePolicy`, `SecretKey` |
 | [testing](/en/testing/writing-and-running-tests) | `Testing`, `VerbosityMode` |
+| [vite](/en/views/vite) | `ViteConfig` |
 | [view](/en/views/configuration-and-cache) | `View` |
 
 Continue with the [Application API](/en/application/api), [Bootstrap options](/en/application/bootstrap) and [Service providers](/en/application/container/providers).

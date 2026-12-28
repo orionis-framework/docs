@@ -265,6 +265,12 @@ Rules run after values have compatible types, including on child schemas in coll
 
 `Title`, `Description` and `Examples` describe generated schema documentation; they do not enforce allowed values. `ExtraJsonSchema` adds properties for schema consumers and `Extra` carries application metadata. They do not make Python rules run in a JSON Schema client. `Message` customizes a **type mismatch**; set `message=` on a particular constraint or rule for its own error. It does not replace missing-field messages or every error on that field.
 
+<a id="schema-consumers"></a>
+
+**Check the target consumer before sharing a type.** A contract compiler checks each `ExtraJsonSchema` addition. A restriction must match the native constraint, including its value and type. For instance, adding `{"const": "only"}` to an unconstrained `str` can fail during compilation because the type accepts other values. Declare restrictions in the type or its native constraints. Arbitrary `$ref` values are rejected.
+
+The [MCP transport](/en/mcp/http-and-clients#mirrored-region) recognizes `x-mcp-header`. The HTTP schema projection used for [OpenAPI](/en/openapi) rejects this extension. Share the underlying value type and keep transport metadata on the MCP input field.
+
 Python 3.14 native deferred annotations, `from __future__ import annotations` and supported explicit annotation mappings are supported. Keep referenced types and metadata available when the declaration resolves them; an import hidden only under `TYPE_CHECKING` may be unavailable at runtime.
 
 The examples use native annotations. With `from __future__ import annotations`, use the canonical `typing.ClassVar` spelling for class-only attributes instead of its `Static` alias: in the current implementation a stringized `Static[int]` can be mistaken for a payload field and fail conversion. This does not prevent ordinary string annotations from compiling constraints and rules.

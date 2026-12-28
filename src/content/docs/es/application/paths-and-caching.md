@@ -265,6 +265,12 @@ flowchart TD
 
 El hash utiliza rutas absolutas ordenadas y deduplicadas, mtime en nanosegundos y tamaño. Cada instancia de caché lo memoiza durante 0.5 segundos; cambios que conserven tamaño y mtime pueden pasar inadvertidos. El bootstrap siempre vigila `core_paths.py`, `core_config.py` y `core_providers.py`, comprueba la versión de caché y exige las secciones y proveedores nativos. Los directorios aportan `*.py`; `.env` debe declararse como archivo y existir cuando se llama a `compile()`. Cambios exclusivos en variables del sistema no alteran esa huella. No se reconstruye la configuración de procesos ya iniciados.
 
+<a id="compiled-pages"></a>
+
+**Rutas de página y estado compilado.** En frío, registra `withRouting(inertia=...)` y las opciones de `withConfigInertia(...)` antes de `create()`. Cuando otro proceso restaura la instantánea, `create()` compara estas declaraciones con las rutas y opciones de página guardadas. Si coinciden, reutiliza la instantánea. Si cambian, reconstruye la configuración efectiva y persiste el nuevo estado. Al retirar la declaración de páginas también elimina las rutas guardadas. Esta comprobación no vigila cambios dentro de un worker en marcha.
+
+Para comprobar la transición, arranca una vez con páginas y otra con la misma configuración. Luego retira solo el argumento `inertia`, reinicia y revisa `uv run orionis route:list`. Las rutas de página anteriores deben desaparecer. Conserva los archivos ordinarios del bootstrap en `invalidation_paths`.
+
 Un artefacto ausente o con estructura decodificada inválida produce un miss; JSON malformado, tags desconocidos o tipos importados no disponibles pueden producir errores de decodificación/importación. Elimina un artefacto inutilizable del directorio compilado real antes de iniciar otro proceso. Usa únicamente archivos confiables del despliegue.
 
 Para limpiar metadatos compilados mediante el comando nativo de limpieza amplia en la instalación afectada, puedes ejecutar:

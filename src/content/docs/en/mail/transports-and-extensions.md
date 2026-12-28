@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-From your existing application root, see the [application context guide](/en/mail#mail-demo) and its Orionis **1.16.0** configuration. File examples expose real results without transmitting mail to a third party.
+From your existing application root, see the [application context guide](/en/mail#mail-demo) and its Orionis **1.21.0** configuration. File examples expose real results without transmitting mail to a third party.
 
 ## Mailer and driver
 

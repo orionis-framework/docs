@@ -59,9 +59,12 @@ Corrections, clearer examples and translation improvements are welcome. Start wi
 | `npm audit --audit-level=low` | Check all installed dependencies for known vulnerabilities. |
 | `npm run build` | Generate the static site in `dist/`, including the sitemap and search index. |
 | `npx tsc --noEmit` | Check TypeScript after the build generates Astro's types. |
+| `uv run --python 3.14 --script scripts/check_docs.py` | Check the guides against Orionis 1.21.0 and verify internal links in `dist/`. |
 | `npm run preview` | Serve the generated site locally for review. |
 
-Astro 7 uses the Unified Markdown processor explicitly to preserve Mermaid diagrams and responsive tables. The SVGO dependency override selects the patched `css-what` parser for SVGO and its selector engine; SVGO's declared range still selects the vulnerable previous major. This override is limited to that dependency chain.
+Astro 7 uses the Unified Markdown processor explicitly to preserve Mermaid diagrams and responsive tables. The SVGO overrides select `css-what` 8 and `css-select` 7 with `domutils` 4.1.2 in the lockfile. Keep these overrides scoped to SVGO and review them when updating Astro.
+
+[The documentation checker](scripts/check_docs.py) uses uv and the release pinned in the script metadata. It compares both locales with the menu, parses Python fences without executing them, checks Orionis imports and compares the native command and configuration tables with the installed package. Use `--guides-only` after the script name while editing. Run the full check after building to catch missing pages, broken fragments and duplicate IDs. When updating the release, update the pin, refresh the examples and verify both translations together.
 
 ## Repository layout
 
@@ -75,7 +78,7 @@ Astro 7 uses the Unified Markdown processor explicitly to preserve Mermaid diagr
 
 ## Deployment
 
-After a push to `master`, the [GitHub Actions workflow](.github/workflows/deploy.yml) installs and audits dependencies, builds the static site, checks TypeScript and publishes `dist/` to **GitHub Pages**. A failed check blocks publication.
+After a push to `master`, the [GitHub Actions workflow](.github/workflows/deploy.yml) installs and audits dependencies, builds the static site, checks TypeScript, validates the generated guides against the pinned Orionis release and publishes `dist/` to **GitHub Pages**. A failed check blocks publication.
 
 Generated output (`dist/`, `.astro/`), installed dependencies (`node_modules/`) and local environment files are excluded from version control through [.gitignore](.gitignore).
 
