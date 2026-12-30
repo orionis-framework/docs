@@ -192,6 +192,15 @@ class ProjectNoticeService:
 
 Do not pass a class needing `recipient: str` or `name: str` expecting the manager to invent those values; prepare an instance as with `PersonalWelcomeMail`. Class construction failures become `MailCompositionException` and retain their original cause. See [manager and injection](/en/mail/manager-and-injection) for service resolution through contracts.
 
+```python
+from app.notifications.project_notice_mail import ProjectNoticeMail
+
+
+async def build_notice(app):
+    notice = await app.build(ProjectNoticeMail)
+    return notice.envelope().subject
+```
+
 ## Complete Mailable contract
 
 `Mailable` is an abstract class with `__slots__ = ()`. Each subclass decides its attributes and may declare its own `__slots__`, as above. It does not impose immutability on application objects.
@@ -201,10 +210,26 @@ Do not pass a class needing `recipient: str` or `name: str` expecting the manage
 
 Required; returns the notification headers and recipients. It must be synchronous and takes no additional arguments. It may leave the sender or recipients to configuration and sending options.
 
+```python
+from orionis.mail import Mailable
+
+
+def check_subject(notice: Mailable):
+    return notice.envelope().subject
+```
+
 <a id="mailable-content"></a>
 ### `content(self) -> Content`
 
 Required; returns the body declaration. It is also synchronous and takes no parameters. Return `Content`, not a string, HTTP response object, or pending view.
+
+```python
+from orionis.mail import Mailable
+
+
+def preview_content(notice: Mailable):
+    return notice.content()
+```
 
 <a id="mailable-attachments"></a>
 ### `attachments(self) -> Sequence[Attachment]`
@@ -261,6 +286,14 @@ class GuideMail(Mailable):
 
 The path is logical within the disk; reading happens when sending. The [Storage attachments guide](/en/mail/attachments) explains saving files through the `Storage` facade, resolving disks, and handling failures. A generator or asynchronous iterator cannot replace the required sequence.
 
+```python
+from orionis.mail import Mailable
+
+
+def attachment_count(notice: Mailable):
+    return len(notice.attachments())
+```
+
 ### Declaration order and errors
 
 The pipeline calls `envelope()`, then `content()`, then `attachments()` directly. It validates each result before continuing. None is invoked through method injection: do not add `Request`, repositories, or other service parameters to their signatures. Inject services into the constructor or prepare data before sending.
@@ -314,6 +347,13 @@ Returns the deduplicated union of `To`, `Cc`, and `Bcc`, in that order. It exclu
 
 An incomplete `Envelope()` is a valid declaration. Before transport, a sender and at least one recipient among `To`, `Cc`, and `Bcc` are required. The composer omits the `Bcc` header from MIME and retains those recipients only in the transport envelope.
 
+```python
+from orionis.mail import Envelope
+
+envelope = Envelope(to="team@example.com", cc="audit@example.com")
+print(envelope.recipients())
+```
+
 <a id="address"></a>
 
 ## Address and recipient declarations
@@ -342,6 +382,13 @@ The `Recipients` alias, defined in `orionis.mail.types`, accepts `str | Address 
 ### `one_address(value: str | Address, name: str | None = None) -> Address`
 
 Normalizes one mailbox. An existing `Address` is returned unchanged when no `name` is added; supplying a second name raises `MailCompositionException`.
+
+```python
+from orionis.mail.entities.address import one_address
+
+owner = one_address("team@example.com", "Team")
+print(owner.asHeader())
+```
 
 <a id="address-addresses"></a>
 ### `addresses(value: Recipients, name: str | None = None) -> tuple[Address, ...]`
@@ -567,3 +614,11 @@ The generator accepts subdirectories with `/` or `\`, creates the required direc
 Normalized components must match `[a-z][a-z0-9_]*`. Absolute paths and empty, `.` or `..` components are rejected. An existing file causes an error and is not replaced.
 
 The template generates a constructor receiving `IApplication`, an `envelope()` that reads `mail.from_address.address` and `mail.from_address.name`, and a `content()` returning `Content(text="Notification message")`. Its initial subject is `"Notification subject"`. It adds no recipients: declare them or supply them when sending. It inherits `attachments()`, whose initial result is `()`.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def notification_path(app: IApplication):
+    return app.path("app_notifications")
+```

@@ -174,6 +174,20 @@ uv run orionis tests
 
 `tests` es el alias de `test` cuando la aplicación no registra su propio comando `tests`; si existe ese comando, usa `uv run orionis test`. El comando devuelve `1` cuando no hay resultados, falla una aserción o hay un error. Los filtros sin coincidencias no representan una validación satisfactoria. Consulta [Resultados y configuración](/es/testing/results-and-reference).
 
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+def inspect_suite(app):
+    engine = TestingEngine(app)
+    engine.setDiscoveryRoot(app.basePath)
+    engine.setStartDir("tests")
+    engine.setFilePattern("test_*.py")
+    suite = engine.discover()
+    print(app.path("tests"), suite.countTestCases())
+    return suite
+```
+
 ## Organizar las pruebas
 
 `tests/unit`, `tests/integration` y `tests/feature` son convenciones de tu proyecto. El motor recorre subdirectorios, incluso sin `__init__.py`, pero los módulos deben poder importarse desde la raíz de descubrimiento, que normalmente es la de la aplicación. Evita módulos o paquetes con nombres que colisionen con imports existentes. El recorrido y los archivos se ordenan; no utilices ese orden como dependencia entre casos.
@@ -183,3 +197,15 @@ El descubrimiento **importa** los módulos antes de ejecutar los casos: el códi
 El comando utiliza los proveedores y configuración actuales: no cambia `APP_ENV`, conexiones o drivers automáticamente, no crea un scope por método ni activa rollback. Configura los recursos de prueba antes del bootstrap y conserva los datos de tu aplicación. Usa temporales o datos cuyo ciclo de vida controle cada prueba.
 
 Continúa con [el ciclo de vida y los decoradores](/es/testing/cases-and-decorators). Las pruebas de [Database y ORM](/es/orm/testing) y [MCP](/es/mcp/testing) tienen sus guías específicas.
+
+Usa este código desde otro comando en la aplicación existente. Si lo llamas desde una prueba incluida en la selección, iniciarías la suite de forma recursiva.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+async def run_unit_suite(app):
+    engine = TestingEngine(app)
+    engine.setStartDir("tests/unit")
+    return await engine.run()
+```

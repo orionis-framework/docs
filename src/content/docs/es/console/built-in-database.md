@@ -98,6 +98,15 @@ Aplica migraciones pendientes y puede ejecutar seeders.
 uv run orionis migrate --database sqlite --seed
 ```
 
+Solo en la conexión de pruebas, con seeders destinados a datos de prueba.
+
+```python
+async def populate_test_database(migrator, seeder):
+    changes = await migrator.migrate()
+    seeded = await seeder.seed()
+    return changes, seeded
+```
+
 <a id="command-migrate-fresh"></a>
 
 ## migrate:fresh
@@ -145,6 +154,17 @@ Invoca `down()` en orden inverso para todo el historial registrado. No aplica mi
 
 ```shell
 uv run orionis migrate:reset --database sqlite
+```
+
+Usa únicamente una migración pendiente en una base de pruebas vacía y desechable. La reversión puede eliminar datos.
+
+```python
+async def test_migration(migration, inspect_schema):
+    await migration.up()
+    try:
+        return await inspect_schema()
+    finally:
+        await migration.down()
 ```
 
 <a id="command-migrate-rollback"></a>

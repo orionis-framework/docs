@@ -54,6 +54,18 @@ uv run orionis tests
 
 `tests` es el alias del comando nativo `test`, siempre que la aplicación no haya registrado su propio comando `tests`. En ese caso utiliza `uv run orionis test` para seleccionar el runner del framework. No necesitas instalar otro runner. `unittest.main()` no arranca la aplicación de Orionis para su inyección.
 
+Usa este código desde otro comando en la aplicación existente. Si lo llamas desde una prueba incluida en la selección, iniciarías la suite de forma recursiva.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+async def run_unit_suite(app):
+    engine = TestingEngine(app)
+    engine.setStartDir("tests/unit")
+    return await engine.run()
+```
+
 ## Trabajar dentro de tu aplicación
 
 Estas guías parten de una aplicación Orionis existente, con su entorno y bootstrap configurados. Ejecuta los comandos desde su raíz. Conserva sus proveedores, variables y dependencias; añade únicamente los servicios y casos que necesites. El CLI arranca y cierra la aplicación por ti.

@@ -136,6 +136,16 @@ Las declaraciones y los métodos que componen una consulta son síncronos; los t
 
 Los builders son mutables: usa `clone()` antes de ramificar una consulta. Un scope no sustituye los permisos de acceso; una relación no crea una clave foránea; habilitar soft deletes exige declarar su columna en modelo **y** base de datos. Estos temas tienen ejemplos específicos en los capítulos siguientes.
 
+Para comparar con una consulta del modelo, lee dos filas directamente de una tabla de productos existente. La colección contiene filas sin convertir en modelos.
+
+```python
+from orionis.support.facades import DB
+
+async def latest_rows():
+    records = await DB.table("products").latest("id").limit(2).get()
+    return records.all()
+```
+
 ## Recorrido de aprendizaje
 
 - [Definir modelos y atributos](/es/orm/models-and-attributes): generador, columnas, casts y serialización.
@@ -204,6 +214,12 @@ class DocumentationDatabaseProvider(ServiceProvider):
 Importa `DocumentationDatabaseProvider` desde ese módulo en `bootstrap/app.py` y añádelo a la llamada existente a `app.withProviders(...)`, conservando los providers y las rutas actuales. Si personalizaste las rutas de la aplicación, utiliza sus directorios equivalentes para los archivos de este recorrido. Los comandos usan el descubrimiento de tu aplicación y se ejecutan con `uv run orionis ...`.
 
 El provider crea solo un directorio de recursos propios bajo `app.path("storage")` y declara conexiones lazy con prefijo vacío y claves foráneas habilitadas. Las bases `docs_orm.sqlite` persisten para que CLI y HTTP vean los mismos datos; no utiliza `:memory:` para ese flujo. No aplica ninguna migración de negocio al arrancar ni reemplaza la configuración existente. El ejemplo siguiente crea únicamente su tabla, mediante una conexión explícita.
+
+```python
+from app.providers.documentation_database_provider import DocumentationDatabaseProvider
+
+app.withProviders(DocumentationDatabaseProvider)
+```
 
 ### Crear la tabla con una migración
 
@@ -418,6 +434,23 @@ El identificador puede variar si ya había filas. El comando reutiliza su títul
 `find(id)` devuelve un modelo o `None`; `get()` devuelve una `Collection` de modelos. El segundo `save()` escribe los atributos dirty y sincroniza el estado original. La transacción abarca todas las operaciones del comando sobre la misma conexión y tarea; si se revierte, los objetos de Python no se restauran solos. Lee otra instancia antes de reutilizarlos.
 
 El bloque `finally` desconecta únicamente `docs_orm`, incluso al fallar. No copies ese cierre dentro de cada petición HTTP: el servidor administra su propio ciclo de vida.
+
+Compara las dos API en la tabla temporal de artículos tras ejecutar el ejemplo.
+
+```python
+from orionis.support.facades import DB
+
+articles = DemoArticle.query().where("published", True)
+article = await articles.clone().orderBy("id").first()
+if article is not None:
+    print(article.only("id", "title"))
+    print(article.exclude("published"))
+rows = await DB.connection("docs_orm").table("orm_demo_articles").get()
+print(len(rows))
+draft = await DemoArticle.create({"title": "Temporary title", "published": False})
+await draft.update({"title": "Revised draft"})
+print(await draft.delete())
+```
 
 ### Consultar desde HTTP
 

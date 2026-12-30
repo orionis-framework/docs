@@ -217,6 +217,21 @@ With `GCS_KEY_FILE`, the SDK creates its client from the service-account file. O
 
 Cloud constructors do not connect or provision resources. Disk resolution can succeed while its first I/O fails due to a missing SDK (`MissingStorageDependencyException`), incomplete configuration, or permissions. Orionis adds no common retry, failover, or multi-file transaction policy; the SDKs retain their own behavior.
 
+Pass a disposable cloud file whose driver supports private access and signed links.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def review_cloud_export(report: IFile):
+    await report.setVisibility("private")
+    return {
+        "visibility": await report.visibility(),
+        "digest": await report.hash("sha256"),
+        "link": await report.temporaryUrl(expires_in=300),
+    }
+```
+
 <a id="custom-drivers"></a>
 
 ## Register a driver from a provider
@@ -276,6 +291,17 @@ Continue with [complete configuration](/en/storage/configuration) and [file and 
 The `memory_disks()` and `scratch_disks()` fragments are alternatives for the `disks` field in `config/filesystems.py`, using the complete [configuration file](/en/storage/configuration#customize-configfilesystemspy). Define one function before `BootstrapFilesystems`, then use `disks: Disks | dict = field(default_factory=memory_disks)` or `field(default_factory=scratch_disks)`; retain the file's `dataclass` and `field` imports and its `default` field. Do not add a disk named `memory` or `scratch`. For `scratch`, save the provider as `app/providers/storage_drivers_provider.py`, import it in `bootstrap/app.py` and add it to the existing `app.withProviders(...)` before startup. Local writes in an application using these overrides become ephemeral.
 
 Cloud examples describe driver contracts; they do not establish live connectivity or permissions. Before deployment, verify write, read, delete, ACL and signing against owned resources and credentials in the target environment.
+
+Merge these options into the existing bootstrap before startup. Preserve the other registrations and the single final call that creates the application.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from app.providers.storage_drivers_provider import StorageDriversProvider
+
+
+def configure(app: IApplication):
+    return app.withProviders(StorageDriversProvider)
+```
 
 ## Verify a remote object through the common API
 

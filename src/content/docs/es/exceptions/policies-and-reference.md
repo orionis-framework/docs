@@ -20,6 +20,24 @@ Llamar a `handleCLI(exception, console)` o `handleHTTP(exception, request)` con 
 
 `BaseExceptionHandler` implementa ambos. Su `handleFailure` retorna un plan que conserva logging y presentación HTTP/CLI predeterminados; su `handleResult` retorna `None`. El helper `toThrowable(exception)` convierte argumentos a texto y conserva el traceback nativo. `isExceptionIgnored(exception)` comprueba la clase exacta en `dont_catch` y rechaza valores que no sean excepciones con `TypeError`.
 
+```python
+from orionis.failure.entities import FailureContext
+
+
+async def test_handler(app):
+    handler = await app.getExceptionHandler()
+    error = ValueError("Invalid report")
+    context = FailureContext(flow="http", expected=True)
+    plan = await handler.handleFailure(error, context)
+    result = await handler.handleResult(1, FailureContext(flow="cli", expected=True))
+    return plan, result
+
+
+def inspect_error(handler, error):
+    details = handler.toThrowable(error)
+    return details.classtype, handler.isExceptionIgnored(error)
+```
+
 ### `FailureHandling`
 
 Se importa desde `orionis.failure.entities`. Es un plan mutable por incidente, separado del contexto y los recibos inmutables.
@@ -33,6 +51,15 @@ Se importa desde `orionis.failure.entities`. Es un plan mutable por incidente, s
 | `reported`, `degraded` | Estado del manejo del plan. Los recibos del runtime exponen el estado de entrega sin retener el plan ni la excepción. |
 
 El handler selecciona callbacks y retorna el plan. Las protecciones de reporte del runtime rodean su finalización; `complete()` no es un mecanismo independiente de reporte de emergencia. La presentación espera a que el propietario de la ejecución disponga del request vivo. No guardes planes en atributos del singleton ni los conserves entre incidentes independientes.
+
+En una prueba de la política, pasa el plan seleccionado por el manejador. En producción el entorno ejecuta estos pasos.
+
+```python
+async def test_presentation(plan, request):
+    await plan.complete()
+    response = await plan.present(flow="http", request=request)
+    return plan.reported, response
+```
 
 ### Contexto, recibo y throwable
 
@@ -56,6 +83,23 @@ Cuando la limpieza cruza una frontera de tareas, el propietario puede pasar el
 `event_id` del recibo original mediante `capture(..., parent_event_id=...)`.
 Así conserva la relación causal del incidente sin modificar la causa ni el
 contexto Python de la excepción secundaria.
+
+Usa la primera función para un fallo recuperado. La segunda corresponde únicamente al responsable de un ámbito HTTP activo que necesita una respuesta.
+
+```python
+from orionis.failure.entities import FailureContext
+from orionis.support.facades import Catch
+
+
+async def observe_retry(error):
+    context = FailureContext(flow="runtime", expected=True)
+    receipt = await Catch.capture(error, context=context)
+    return receipt is not None and receipt.delivered
+
+
+async def render_http_error(error, request):
+    return await Catch.exception(error, request=request)
+```
 
 ## Configuración y valores predeterminados
 
@@ -86,6 +130,11 @@ La negociación ordinaria usa `request.wantsJson()`. Los errores JWT conocidos y
 
 `dont_catch` es un `frozenset` de clases exactas definido en la clase. La coincidencia suprime logging y presentación predeterminados. Las subclases no se ignoran implícitamente. `context.expected=True` suprime logging ERROR predeterminado y conserva presentación. `context.reporting_allowed=False` suprime el uso predeterminado del logger durante el cierre final; los callbacks personalizados de logging deben respetarlo.
 
+```python
+def response_format(request):
+    return "json" if request.wantsJson() else "html"
+```
+
 ## Límites de fallos y ciclo de vida
 
 - La ausencia de scope o `kernel` produce `RuntimeError` en `Catch.exception()`; usa captura para recepción sin scope.
@@ -96,6 +145,17 @@ La negociación ordinaria usa `request.wantsJson()`. Los errores JWT conocidos y
 - Antes de la activación, capturar retorna `None`. `create()` por sí solo no activa el runtime y los fallos anteriores al inicio exitoso quedan fuera de la garantía.
 - El código externo que consume excepciones debe notificarlas explícitamente. Orionis no instala hooks globales de Python para ejecución externa arbitraria.
 - El propietario de la ejecución debe declarar explícitamente un resultado fallido; el runtime no infiere fallo de cualquier valor retornado.
+
+Limita estas llamadas a pruebas de compatibilidad de manejadores heredados. Ambas emiten una advertencia de obsolescencia.
+
+```python
+async def check_legacy_cli(handler, console):
+    await handler.handleCLI(ValueError("Invalid report"), console)
+
+
+async def check_legacy_http(handler, request):
+    return await handler.handleHTTP(ValueError("Invalid report"), request)
+```
 
 ## Rendimiento y concurrencia
 
@@ -115,6 +175,17 @@ El contrato de aplicación tiene dos hooks. Implementa ambos al extender directa
 Las implementaciones directas de `IBaseExceptionHandler` deben implementar ambos métodos abstractos y pueden retornar `None` para recepción sin efectos. El `handleResult` base retorna `None`, por lo que los overrides que deleguen también deben retornar su resultado.
 
 Orionis requiere Python 3.14+ y usa sus servicios HTTP, auth, logging, console y container sin añadir una dependencia externa separada para este módulo.
+
+Conserva un único registro y paso de creación en el arranque existente. Solo un proceso autónomo gestiona su propio inicio y cierre.
+
+```python
+from app.exceptions.handler import ExceptionHandler
+
+
+def configure_handler(app):
+    app.withExceptionHandler(ExceptionHandler)
+    return app.create()
+```
 
 ## Estructura del módulo
 
@@ -146,3 +217,35 @@ La deduplicación está ligada al objeto excepción y al ledger vivo, no a su me
 `FailureContext` conserva hasta 32 entradas de metadatos, con claves string de hasta 128 caracteres y valores string truncados a 1024. Admite `str`, `int`, `float`, `bool` y `None`; descarta objetos vivos. Las claves que contienen `password`, `secret`, `token`, `authorization` o `cookie` se redactan sin distinguir mayúsculas. Ese filtro no detecta secretos incrustados en otros valores: envía únicamente identificadores y datos diagnósticos seguros. Incluye `parent_event_id` para relacionar un incidente causal sin cambiar la cadena Python de excepciones.
 
 El timeout cooperativo predeterminado es de 5 segundos por acción protegida (hook, logging o presentación). No interrumpe código síncrono que bloquea el loop. El runtime no convierte cancelación o señales de proceso en errores HTTP normales.
+
+En un callback síncrono, conserva el futuro devuelto y espéralo en su bucle propietario antes de cerrar.
+
+```python
+import asyncio
+from concurrent.futures import Future
+from orionis.failure.runtime import capture, capture_nowait, capture_result, operation
+
+
+async def read_status(app, read):
+    with operation(app, flow="runtime", operation="read-status"):
+        try:
+            result = await read()
+        except ValueError as error:
+            await capture(error, app=app, expected=True)
+            return None
+        if result == "failed":
+            await capture_result(result, app=app)
+        return result
+
+
+def report_from_callback(app, error):
+    return capture_nowait(error, app=app, expected=True)
+
+
+async def finish_reporting(pending):
+    if pending is None:
+        return None
+    if isinstance(pending, Future):
+        return await asyncio.wrap_future(pending)
+    return await pending
+```

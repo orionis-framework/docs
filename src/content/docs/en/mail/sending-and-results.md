@@ -46,6 +46,15 @@ mailer(name: str) -> PendingMail
 
 A non-string or blank name raises `MailConfigurationException` immediately. A nonblank name is retained exactly, without trimming or case normalization; an undefined entry fails when the terminal is awaited.
 
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_mailer(mail: IMailManager):
+    preview = mail.mailer("file")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
+
 <a id="manager-fromaddress"></a>
 <a id="pending-fromaddress"></a>
 <a id="message-fromaddress"></a>
@@ -61,6 +70,15 @@ Message.fromAddress(address: str | Address, name: str | None = None) -> Self
 
 Invalid mailboxes or ambiguous names raise `MailCompositionException`. The framework needs one final sender before preparing a message.
 
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_fromaddress(mail: IMailManager):
+    preview = mail.mailer("file").fromAddress("team@example.com", "Team")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
+
 <a id="manager-to"></a>
 <a id="pending-to"></a>
 <a id="message-to"></a>
@@ -74,6 +92,15 @@ Message.to(addresses: Recipients, name: str | None = None) -> Self
 
 Appends the required `addresses` instead of replacing previous To recipients. `name=None` follows the single-string rule above. You can call `to` repeatedly or supply one list/tuple. Mailbox validation failures raise `MailCompositionException`.
 
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_to(mail: IMailManager):
+    preview = mail.mailer("file").to("reader@example.com")
+    return await preview.raw("Report ready.")
+```
+
 <a id="manager-cc"></a>
 <a id="pending-cc"></a>
 <a id="message-cc"></a>
@@ -86,6 +113,15 @@ Message.cc(addresses: Recipients, name: str | None = None) -> Self
 ```
 
 Appends Cc recipients using the same accepted inputs and validation as `to`. They appear in the MIME Cc header and belong to the transport recipient union.
+
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_cc(mail: IMailManager):
+    preview = mail.mailer("file").cc("reviewer@example.com")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
 
 <a id="manager-bcc"></a>
 <a id="pending-bcc"></a>
@@ -102,6 +138,15 @@ Appends hidden transport recipients. The composer does not write a Bcc header in
 
 A visible/Bcc collision in the merged envelope raises `MailCompositionException` at sending. Avoid exposing `MailResult.recipients` indiscriminately: it includes hidden recipients.
 
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_bcc(mail: IMailManager):
+    preview = mail.mailer("file").bcc("audit@example.com")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
+
 <a id="manager-replyto"></a>
 <a id="pending-replyto"></a>
 <a id="message-replyto"></a>
@@ -115,6 +160,15 @@ Message.replyTo(addresses: Recipients, name: str | None = None) -> Self
 
 Appends mailboxes to the Reply-To header. These mailboxes do not receive the original message unless also declared in To, Cc, or Bcc. Accepted inputs, `name=None`, and validation are the same as `to`.
 
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_replyto(mail: IMailManager):
+    preview = mail.mailer("file").replyTo("support@example.com")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
+
 <a id="manager-subject"></a>
 <a id="pending-subject"></a>
 <a id="message-subject"></a>
@@ -127,6 +181,15 @@ Message.subject(value: str) -> Self
 ```
 
 `value` is required. The last value wins, including an intentionally empty string. Subject text is literal; it is not a template. Non-string values or control characters, including CR/LF, raise `MailCompositionException`.
+
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_subject(mail: IMailManager):
+    preview = mail.mailer("file").subject("Report ready")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
 
 <a id="manager-attach"></a>
 <a id="pending-attach"></a>
@@ -191,6 +254,16 @@ class MonthlyReportService:
 
 The `local` disk must be configured. Its logical path is not a process-relative filesystem path. For disk selection, filenames, MIME precedence, and streams, see [attachments](/en/mail/attachments).
 
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail import Attachment
+
+
+async def preview_attach(mail: IMailManager):
+    preview = mail.mailer("file").attach(Attachment.fromStorage("reports/42.pdf", disk="local"))
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
+
 ## Terminal methods
 
 These methods are asynchronous and return `MailResult`. Building a chain performs no rendering, attachment reads, or transport I/O. Awaiting a terminal starts that work; each terminal call is a separate send, even when the same chain or Mailable is reused.
@@ -233,6 +306,15 @@ async send(
 | `Content` | Already owned by the content object; extra `data` is rejected, even `None`. | Pass using `callback=...`. |
 
 Invalid types or argument combinations raise `MailCompositionException`. Do not pass `data=None` with a Mailable or Content merely to fill an argument position.
+
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail import Mailable
+
+
+async def send_preview(mail: IMailManager, notice: Mailable):
+    return await mail.mailer("file").to("reader@example.com").send(notice)
+```
 
 #### Send a reusable declaration or its class
 
@@ -307,6 +389,14 @@ class StatusNotificationService:
 Passing an instance uses it as supplied. Passing a class asks `app.build` for a fresh Mailable, allowing constructor injection; construction failures are wrapped as `MailCompositionException` with their cause. A standalone `PendingMail` without a Mailable builder cannot resolve a class.
 
 `envelope()`, `content()`, and `attachments()` are synchronous declarations returning `Envelope`, `Content`, and a `Sequence[Attachment]` respectively. An async declaration is rejected. Prepare business data before creating an instance when its constructor requires values such as an order number. See [composing reusable mail](/en/mail/composing-mail).
+
+```python
+from orionis.mail import Mailable
+
+
+def attachment_names(notice: Mailable):
+    return [item.path for item in notice.attachments()]
+```
 
 #### Send an HTML view
 
@@ -403,6 +493,14 @@ async raw(text: str, callback: MessageCallback | None = None) -> MailResult
 ```
 
 `text` is required; `callback=None` is optional. The text is never interpreted as a template, including strings containing `{{ ... }}`. It follows the same configuration, preparation, callback, and transport pipeline as `send(Content(text=...))`. An invalid body or callback raises `MailCompositionException`.
+
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_text(mail: IMailManager):
+    return await mail.mailer("file").to("reader@example.com").raw("Your report is ready.")
+```
 
 <a id="manager-html"></a>
 <a id="pending-html"></a>
@@ -664,7 +762,7 @@ Recipient collections are copied to tuples. Rejections are copied into a read-on
 | `MailStatus.PARTIAL` / `"partial"` | SMTP accepted some recipients and rejected others. | A retry to everyone can duplicate already accepted mail. |
 | `MailStatus.STORED` / `"stored"` | A complete `.eml` was published by the file transport. | No SMTP acceptance is claimed. |
 
-If SMTP rejects every recipient, the native transport raises `MailTransportException` rather than returning a fourth status. There is no `failed` result status or built-in `success()` helper.
+If SMTP rejects every recipient, the native transport raises `MailTransportException` rather than returning a fourth status. There is no `failed` result status or built-in `success` helper.
 
 Process the returned result in application logic without inventing an outcome:
 
@@ -703,6 +801,22 @@ class DeliverySummaryService:
 Keep recipient details and rejection diagnostics in appropriately scoped application records rather than exposing them in a public response.
 
 These status guarantees describe native transports. `MailResult(...)` copies collections and sanitizes reasons but does not validate consistency between status, accepted/rejected recipients and path; manually constructing it does not prove delivery. A custom transport must supply coherent data reflecting its confirmed outcome. The manager trusts the return contract of `IMailTransport.send()` and adds no such validation.
+
+Model a successful SMTP response in a unit test without contacting a server.
+
+```python
+from orionis.mail import MailResult, MailStatus
+
+result = MailResult(
+    message_id="<preview@example.com>",
+    mailer="smtp",
+    driver="smtp",
+    status=MailStatus.ACCEPTED,
+    recipients=("reader@example.com",),
+    accepted_recipients=("reader@example.com",),
+)
+assert result.accepted_recipients == result.recipients
+```
 
 ## Errors and cancellation
 
@@ -822,6 +936,19 @@ MailManager(app: IApplication, composer: MailComposer) -> None
 
 Retains the application's configuration/container and shared composer, initializes an empty pending chain, and defers transport factories. The composer needs configured view and storage engines even for a send containing literal text and no attachments.
 
+For an isolated integration test, supply the application and services owned by the fixture. In a controller, use the injected service.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from orionis.mail.manager import MailManager
+from orionis.mail.composer import MailComposer
+
+
+def preview_chain(app: IApplication, composer: MailComposer):
+    manager = MailManager(app, composer)
+    return manager.mailer("file").to("reader@example.com")
+```
+
 <a id="pending-construction"></a>
 
 ### PendingMail
@@ -841,6 +968,29 @@ Delivery = Callable[
 
 `delivery` is required and owns the actual preparation/transport pipeline. `options=None` creates empty `MailOptions`. `mailable_builder=None` means a Mailable instance is accepted, but passing its class cannot be resolved. Construction does not perform I/O or validate an entire delivery implementation.
 
+The delivery callback is a test double and never contacts a transport.
+
+```python
+from orionis.mail.pending import PendingMail
+from orionis.mail import MailResult, MailStatus
+
+
+async def test_pending():
+    async def deliver(mailer, envelope, content, attachments):
+        recipients = envelope.recipients()
+        return MailResult(
+            message_id="<fixture@example.com>",
+            mailer=mailer or "test",
+            driver="test",
+            status=MailStatus.ACCEPTED,
+            recipients=recipients,
+            accepted_recipients=recipients,
+        )
+    pending = PendingMail(deliver)
+    result = await pending.to("reader@example.com").raw("Preview")
+    return result.accepted_recipients
+```
+
 <a id="message-construction"></a>
 
 ### Message
@@ -850,6 +1000,13 @@ Message(options: MailOptions | None = None) -> None
 ```
 
 `options=None` starts an empty configurator. PendingMail creates a new one per direct send using the chain's snapshot. Its public methods are the seven mutators documented above; snapshot extraction is internal to the pipeline.
+
+```python
+from orionis.mail import Message
+
+message = Message()
+assert message.to("reader@example.com").subject("Report") is message
+```
 
 <a id="delivery-options"></a>
 
@@ -919,6 +1076,13 @@ class DeliveryOptionsService:
 
 The resulting envelope intentionally has an empty subject and the new recipient. The snapshot's `mailer` and `attachments` are consumed separately by PendingMail; `envelope()` does not send anything.
 
+```python
+from orionis.mail.entities import MailOptions
+
+options = MailOptions(mailer="file", subject="Report")
+assert options.envelope().subject == "Report"
+```
+
 <a id="prepared-mail"></a>
 
 ### PreparedMail
@@ -941,6 +1105,29 @@ All five fields are required and keyword-only. `sender` is the transport mailbox
 Use the [API reference](/en/mail/api-reference) for contracts and helpers and [content and views](/en/mail/content-and-views) to continue with body declarations.
 
 For already composed messages, use [SMTP batches at the transport boundary](/en/mail/transports-and-extensions#smtp-batches). The facade remains a single-message API.
+
+Construct MIME directly only for a transport fixture. Normal mail uses the composer.
+
+```python
+from email.message import EmailMessage
+from email.policy import SMTP
+from orionis.mail.entities import PreparedMail
+
+sample = EmailMessage()
+sample["From"] = "team@example.com"
+sample["To"] = "reader@example.com"
+sample["Message-ID"] = "<preview@example.com>"
+sample["Subject"] = "Report"
+sample.set_content("Ready")
+prepared = PreparedMail(
+    message_id=str(sample["Message-ID"]),
+    sender=str(sample["From"]),
+    recipients=(str(sample["To"]),),
+    mime=sample.as_bytes(policy=SMTP),
+    smtp_utf8=False,
+)
+assert b"Subject: Report" in prepared.mime
+```
 
 <a id="run-every-format-without-an-smtp-account"></a>
 

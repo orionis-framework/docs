@@ -14,6 +14,15 @@ Utiliza dataclasses para resultados con campos conocidos. `BaseEntity` añade se
 
 ## Flujos comunes
 
+```python
+from orionis.support.types import DotDict
+
+preferences = DotDict({"delivery": {"format": "csv"}})
+draft = preferences.copy()
+draft.delivery.format = "json"
+print(preferences.export(), draft.export())
+```
+
 ### Definir una entidad serializable
 
 Añade este módulo completo. El hook valida el nombre; los demás campos siguen requiriendo las reglas que defina tu aplicación. Las anotaciones por sí solas no validan datos.

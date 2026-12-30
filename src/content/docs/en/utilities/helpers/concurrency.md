@@ -13,6 +13,19 @@ Offload a blocking report read from the existing async service or handler that o
 
 Use `orionis.support.concurrency` for blocking **synchronous I/O**. `@threaded` returns an async wrapper that preserves the original signature for reflection and DI; await it. Dependencies are resolved by the application before entering the worker thread and must be safe to use there. Coroutine functions cannot be decorated (`TypeError`). A thread does not make a client thread-safe or guarantee CPU parallelism under the GIL.
 
+```python
+from orionis.support.concurrency import threaded
+
+
+@threaded
+def read_report(path):
+    return path.read_text(encoding="utf-8")
+
+
+async def preview(path):
+    return (await read_report(path))[:100]
+```
+
 ## Own a worker budget
 
 ```text
@@ -28,6 +41,22 @@ Threads start lazily. `max_workers` must be a positive integer and `max_pending`
 Admission does not wait for a slot: a full instance raises `WorkQueueFullError`, a `RuntimeError`. Choose reject/retry behavior explicitly. The callback's result or exception propagates; `run()` is not an async-client adapter. Use one pool across operations intended to compete for a shared capacity. A per-operation pool, as in the optional diagnostic, does not provide a process-wide application budget.
 
 `close()` blocks, rejects new submissions, cancels queued work where possible and joins running work. `await aclose()` moves shutdown off the loop and drains it before propagating cancellation. Closing is terminal; submissions after close raise `RuntimeError`. Close only pools you own, not the private shared pool used by `@threaded`.
+
+```python
+from orionis.support.concurrency import BoundedExecutor
+
+
+async def calculate_total(prices):
+    pool = BoundedExecutor(max_workers=2, max_pending=8, name="totals")
+    try:
+        return await pool.run(sum, prices)
+    finally:
+        await pool.aclose()
+
+
+def finish_in_sync_host(pool: BoundedExecutor):
+    pool.close()
+```
 
 ## Cancellation and resource ownership
 
@@ -55,6 +84,15 @@ Defaults below are **per process**, not shared across server worker processes:
 | SMTP `sendMany()` | 4 | 16 |
 
 SMTP batch calls accept up to 100 prepared messages. Ordinary SMTP `send()` retains its separate executor path. Queued logging uses its own handler listener and `queue_capacity`, not these pools. Multiply process budgets by the deployed worker count. Capacity does not bound memory held by arguments, returned results or SDK buffers. See [hashing](/en/cryptography/hashing/password-storage#hashing-worker-budget), [views](/en/views/configuration-and-cache#view-warmup), [mail](/en/mail/transports-and-extensions#smtp-batches) and [logging](/en/logging/configuration#logging-queue-capacity).
+
+For the SMTP transport, pass prepared messages from the existing mail pipeline. Use only with a configured test destination.
+
+```python
+async def send_prepared(transport, messages):
+    if len(messages) == 1:
+        return (await transport.send(messages[0], mailer="smtp", driver="smtp"),)
+    return await transport.sendMany(messages, mailer="smtp", driver="smtp")
+```
 
 ## Optional: inspect a synthetic case with a command
 

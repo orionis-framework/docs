@@ -259,6 +259,21 @@ TestCase.setMethodPattern(pattern: str) -> None
 
 El loader construye cada caso con el nombre del método seleccionado. `setMethodPattern` es un método de clase que controla qué métodos se envuelven para invocación de aplicación en casos nuevos; la selección del patrón en el motor también lo configura. Conserva los nombres y firmas nativos de los hooks.
 
+Usa la aplicación `app` ya iniciada con el directorio `tests/orm` y el módulo de pruebas creados antes.
+
+```python
+from orionis.test import TestCase
+from orionis.test.core.engine import TestingEngine
+
+TestCase.setMethodPattern("test*")
+case = TestCase(method_name="runTest")
+print(case.countTestCases())  # 1
+engine = TestingEngine(app)
+engine.setStartDir("tests/orm").setMethodPattern("test*")
+suite = engine.discover()
+print(suite.countTestCases())
+```
+
 <a id="migration-test-fixtures"></a>
 
 ## Probar migraciones y seeders reales
@@ -555,6 +570,8 @@ class TestDatabase(BaseCommand):
         engine.setStartDir("tests/database").setFilePattern("test_*reference.py")
         engine.setMethodPattern("test*").setVerbosity(1).setFailFast(fail_fast=True)
         engine.withoutPanel()
+        if engine.discover().countTestCases() == 0:
+            return 1
         results = await engine.run()
         if not results:
             return 1
@@ -563,6 +580,16 @@ class TestDatabase(BaseCommand):
 ```
 
 El constructor del motor toma defaults de config/testing.py; los setters mostrados no realizan toda la validación de tipos/valores del comando CLI. En particular el CLI valida verbosity en 0/1/2. TestResult incluye status, name, class_name, method, module, file_path, execution_time y detalles de error. Las afirmaciones de los tests siguen siendo la fuente del resultado; no basta con que el comando termine sin lanzar una excepción.
+
+Para comprobar el descubrimiento en una prueba que ya tiene una aplicación iniciada, instancia el mismo motor directamente.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+engine = TestingEngine(app)
+suite = engine.setStartDir("tests/database").setFilePattern("test_*reference.py").discover()
+print(suite.countTestCases())
+```
 
 <a id="crear-y-ejecutar-los-tests"></a>
 <a id="database-test-fixture"></a>

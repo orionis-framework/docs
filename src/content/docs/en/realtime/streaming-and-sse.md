@@ -28,6 +28,18 @@ Preserve the other arguments already enabled by your application when editing it
 
 The current HTTP runtime serves the controller after the usual code reload. A browser consumes SSE from that application's origin; no additional server or event loop is needed. Terminal clients later in this page are optional format checks.
 
+Keep the HTTP stream in routes/api.py. Register the two bidirectional alternatives in routes/websocket.py with your own handlers.
+
+```python
+from orionis.support.facades import Route
+
+# routes/api.py
+Route.get("/progress", progress)
+
+# routes/websocket.py
+Route.websocket("/live", live_socket)
+Route.hub("/updates", UpdatesHub)
+```
 
 ## Constructor and action injection
 
@@ -494,6 +506,17 @@ The queue should belong to an individual subscription: sharing one queue distrib
 - `HTTP_MONITOR_DISCONNECTS` adds monitoring during HTTP execution. SSE already observes disconnects during delivery; enabling this setting is not required to close an idle producer.
 - Synchronous iterables run directly on the event loop. Avoid blocking reads or `time.sleep()`; use asynchronous I/O or explicitly delegate the work.
 - Every SSE occupies a `http.body_limits.max_concurrent_requests` slot until completion. The default is `128` per kernel. Excess requests receive `503` and `Retry-After: 1`; size that limit alongside other requests.
+
+Close your own asynchronous source even when the consumer leaves the stream early.
+
+```python
+async def forward(source):
+    try:
+        async for item in source:
+            yield item
+    finally:
+        await source.aclose()
+```
 
 ## Byte streaming: exporting CSV
 

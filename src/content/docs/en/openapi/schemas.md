@@ -75,6 +75,18 @@ The `:int` converter supplies `folder_id` as an integer. To resolve `draft`, the
 
 The return annotation guides contract generation. A direct `dict`, `TypedDict` or `msgspec.Struct` result is described as JSON with status `200`. The `Schema` output check applies to the instance returned directly. For a [custom status with `response.schema()`](/en/openapi/responses#schema-status), declare every success code in `responses`. Orionis derives the JSON model from the return annotation. If you construct a `JSONResponse` with a different status or format, [declare the response](/en/openapi/responses) and check what it serializes.
 
+To perform the input step manually with the same schema, reuse the preview action and return its output with an explicit status.
+
+```python
+from orionis.http import Request, response
+from orionis.schemas.validator import Schema as Validator
+
+async def manual_preview(folder_id: int, request: Request):
+    draft = await Validator.validate(await request.data(), DraftInput)
+    result = await preview_draft(folder_id, draft)
+    return response.schema(result, status_code=200)
+```
+
 ## Required fields, nulls and aliases
 
 OpenAPI describes three independent decisions. `requestBody.required` tells you whether to send a body. The object's `required` list identifies the keys it must contain. Each property's schema determines whether it accepts `null`.
@@ -196,3 +208,15 @@ If you replace `MediaSpec(RenderInput)` with `MediaSpec(DocumentKey)`, the descr
 ## When to describe input manually
 
 A parameter with a default value, a container dependency and a URL variable have other data sources. Only a model parameter the container must resolve as a `Schema` triggers body inference. A manual call to `request.json()` or `request.form()` needs its own declaration. Continue with [parameters and request bodies](/en/openapi/requests).
+
+For manual readers, describe the matching JSON or multipart content type on each route.
+
+```python
+async def json_title(request):
+    payload = await request.json()
+    return payload["title"]
+
+async def form_title(request):
+    fields = await request.form()
+    return fields.get("title")
+```

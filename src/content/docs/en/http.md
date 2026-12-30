@@ -49,6 +49,13 @@ curl -i http://127.0.0.1:8000/api/hello
 
 The result is JSON with status `200` and body `{"message":"Hello, Orionis!"}`. Registering the file through `withRouting(api=...)` selects the API context and its authentication layers, regardless of the physical filename. Each endpoint declares its complete URL.
 
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ## Choose the context and result
 
 | Element | Behavior |
@@ -62,6 +69,13 @@ The result is JSON with status `200` and body `{"message":"Hello, Orionis!"}`. R
 | `Response`, `dict`, or `msgspec.Struct` | Are supported return values. A directly returned `Schema` also undergoes output validation. |
 
 Injectable service types must be available at runtime. Persist uploaded files before using them in work that outlives the request. The scope and kernel capacity are released when the flow finishes, including work attached to the response.
+
+In `routes/api.py`, keep the status check public and select the token guard only for the private action. Both handlers belong to your application.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
 
 ## Recommended path
 

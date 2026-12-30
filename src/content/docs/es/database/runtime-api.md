@@ -156,6 +156,29 @@ Connection(name: str, config: dict[str, Any])
 
 Los métodos siguientes pertenecen a la conexión directa. Ejecuta SQL con bindings de nombre o utiliza objetos de planes reales. Devuelven datos propios del framework; `select()` materializa una lista de diccionarios. El comando anterior demuestra el ciclo de vida. Las operaciones SQL llevan `await`; compilar e inspeccionar no.
 
+En los fragmentos siguientes reutiliza las importaciones, `table`, `plan`, `compiler` y `connection` del comando anterior. Ejecuta un fragmento cada vez después de crear la tabla temporal e insertar la primera nota.
+
+```python
+from orionis.database import Connection
+
+standalone = Connection("scratch", {"driver": "sqlite", "database": ":memory:"})
+try:
+    print(await standalone.select("SELECT 1 AS ready"))
+finally:
+    await standalone.disconnect()
+```
+
+Solo para una prueba aislada que controla el resolver y la fachada. El arranque normal de proveedores ya realiza ambos pasos.
+
+```python
+from orionis.orm.resolver import ConnectionResolver
+from orionis.support.facades import DB
+
+ConnectionResolver.setManager(manager)
+await DB.pin()
+print(DB.getDefaultName())
+```
+
 ### getName()
 
 ```text
@@ -164,6 +187,10 @@ def getName(self) -> str:
 
 Devuelve el nombre registrado como str, sin E/S ni validación de conectividad.
 
+```python
+label = connection.getName()
+print(label)  # runtime_docs
+```
 
 ### supportsUniqueConstraints()
 
@@ -173,6 +200,10 @@ def supportsUniqueConstraints(self) -> bool:
 
 Devuelve False para Redshift y True para los otros cinco drivers. Es una capacidad del backend, no una inspección de restricciones de una tabla.
 
+```python
+can_enforce = connection.supportsUniqueConstraints()
+print(can_enforce)  # True
+```
 
 <a id="connection-tosql"></a>
 
@@ -189,6 +220,11 @@ Disponible en `Connection` y su contrato `IConnection`. Compila un plan SELECT d
 
 Los fallos de compilación o representación literal lanzan `QueryException`; la ausencia de dependencias del dialecto lanza `MissingDatabaseDependencyException`, incluido el dialecto opcional de Redshift. No se comprueba la disponibilidad de la base de datos ni la existencia de la tabla. Compila las cláusulas suministradas tal como están; usa [`toSql()` del builder](/es/database/query-builder#api-tosql) para preparar los scopes de modelos y sus filtros de eliminación lógica. Consulta el [comando nativo de planes](/es/database/query-plans#plan-to-sql).
 
+```python
+sql = connection.toSql(plan, literal_binds=False)
+print(sql)
+```
+
 ### select()
 
 ```text
@@ -197,6 +233,10 @@ async def select(self, query: SelectPlan | str, bindings: Mapping[str, Any] | No
 
 Acepta SelectPlan o SQL str. bindings es un Mapping opcional sólo para SQL; se ignora con planes. Devuelve list[dict[str, Any]], vacía sin filas. Consume resultados antes de liberar la conexión.
 
+```python
+rows = await connection.select(plan)
+print([row["name"] for row in rows])
+```
 
 ### insert()
 
@@ -206,6 +246,11 @@ async def insert(self, plan: InsertPlan) -> InsertResult:
 
 Requiere InsertPlan con una o varias filas y devuelve InsertResult. Una fila puede devolver la primera clave primaria si el driver la proporciona; lotes no devuelven clave. PostgreSQL cuenta RETURNING del lote; SQL Server adapta OUTPUT cuando rowcount es negativo. Plan sin filas produce QueryException.
 
+```python
+draft = InsertPlan(table, [{"name": "Draft"}])
+created = await connection.insert(draft)
+print(created.last_insert_id, created.row_count)
+```
 
 ### tryBatchUpsert()
 
@@ -217,6 +262,12 @@ Intenta una escritura por lote en SQLite o PostgreSQL mediante el [compilador de
 
 La [caché de base de datos](/es/cache/api-reference#backend-multiset) utiliza este método para reemplazar valores por lotes. Para una inserción normal que devuelva el número de filas afectadas, usa `insert()`.
 
+```python
+batch = InsertPlan(table, [{"id": 1, "name": "Guide"}, {"id": 2, "name": "Map"}])
+applied = await connection.tryBatchUpsert(batch)
+print(applied)
+```
+
 ### update()
 
 ```text
@@ -225,6 +276,11 @@ async def update(self, plan: UpdatePlan) -> int:
 
 Requiere UpdatePlan con values no vacío; devuelve int del driver. Sin wheres actualiza toda la tabla. El recuento puede incluir coincidencias sin cambios; no es un guard contra updates masivos.
 
+```python
+change = UpdatePlan(table, {"name": "Guide"}, [WhereClause("id", value=1)])
+changed = await connection.update(change)
+print(changed)
+```
 
 ### delete()
 
@@ -234,6 +290,11 @@ async def delete(self, plan: DeletePlan) -> int:
 
 Requiere DeletePlan y devuelve int del driver. Sin wheres elimina toda la tabla. No dispara eventos ni realiza soft delete de modelos.
 
+```python
+removal = DeletePlan(table, [WhereClause("id", value=1)])
+removed = await connection.delete(removal)
+print(removed)
+```
 
 ### scalar()
 
@@ -243,6 +304,10 @@ async def scalar(self, plan: SelectPlan) -> Any:
 
 Acepta SelectPlan, no SQL crudo. Devuelve primera columna de primera fila o None; no transforma automáticamente en count ni limita el plan.
 
+```python
+count = SelectPlan(table=table, aggregate=AggregateClause(AggregateFunction.COUNT))
+print(await connection.scalar(count))
+```
 
 ### execute()
 
@@ -252,6 +317,13 @@ async def execute(self, sql: str, bindings: Mapping[str, Any] | None=None) -> in
 
 SQL str y bindings Mapping opcional; devuelve rowcount como int (incluido -1). No devuelve identidad de INSERT.
 
+```python
+changed = await connection.execute(
+    "UPDATE runtime_notes SET name = :name WHERE id = :id",
+    {"id": 1, "name": "Guide"},
+)
+print(changed)
+```
 
 ### statement()
 
@@ -261,6 +333,10 @@ async def statement(self, sql: str, bindings: Mapping[str, Any] | None=None) -> 
 
 SQL str y bindings Mapping opcional; descarta resultados y devuelve True después de ejecución y limpieza correctas.
 
+```python
+created = await connection.statement("CREATE TABLE scratch_tags (name TEXT)")
+print(created)
+```
 
 ### createTable()
 
@@ -270,6 +346,10 @@ async def createTable(self, table: TableDefinition, *, if_not_exists: bool=True)
 
 Requiere TableDefinition y acepta if_not_exists=True sólo por palabra clave. Aplica prefijo. Comprueba existencia al crear; si ya existe y checkfirst está activo la conserva. Devuelve True. No convierte una tabla existente a la definición nueva. SQLite usa BEGIN IMMEDIATE sólo en su transacción temporal propia.
 
+```python
+created = await connection.createTable(table, if_not_exists=True)
+print(created)
+```
 
 ### dropTable()
 
@@ -279,6 +359,10 @@ async def dropTable(self, name: str, schema: str | None=None, *, if_exists: bool
 
 Nombre lógico str, schema=None opcional e if_exists=True por palabra clave. Aplica prefijo y genera DROP con protección solicitada; la sintaxis compatible depende del motor. Devuelve True al terminar. No elimina archivos de migración.
 
+```python
+removed = await connection.dropTable("runtime_notes", if_exists=True)
+print(removed)
+```
 
 ### begin()
 
@@ -288,6 +372,13 @@ async def begin(self) -> None:
 
 Sin argumentos. Abre transacción raíz o savepoint en la tarea actual. Devuelve None. Redshift rechaza anidamiento; estado activo heredado por otra tarea produce TransactionException.
 
+```python
+await connection.begin()
+try:
+    print(connection.inTransaction())  # True
+finally:
+    await connection.rollback()
+```
 
 ### commit()
 
@@ -297,6 +388,19 @@ async def commit(self) -> None:
 
 Sin argumentos; confirma el nivel interno y devuelve None. Libera la conexión al terminar el último nivel. Sin transacción activa o ante error de control produce TransactionException; fallo al liberar puede producir QueryException.
 
+```python
+await connection.begin()
+try:
+    await connection.execute(
+        "UPDATE runtime_notes SET name = :name WHERE id = :id",
+        {"id": 1, "name": "Guide"},
+    )
+except BaseException:
+    await connection.rollback()
+    raise
+else:
+    await connection.commit()
+```
 
 ### rollback()
 
@@ -306,6 +410,17 @@ async def rollback(self) -> None:
 
 Sin argumentos; revierte nivel interno y devuelve None. Sin nivel activo produce TransactionException. No revierte commits terminados.
 
+```python
+await connection.begin()
+try:
+    await connection.execute(
+        "UPDATE runtime_notes SET name = :name WHERE id = :id",
+        {"id": 1, "name": "Guide"},
+    )
+finally:
+    await connection.rollback()
+print(await connection.select(plan))
+```
 
 ### transaction()
 
@@ -315,6 +430,14 @@ def transaction(self) -> ITransaction:
 
 Sin argumentos, sin E/S hasta entrar; devuelve ITransaction para async with. El contexto confirma o revierte y no suprime excepciones. Se explica en Transacciones.
 
+```python
+async with connection.transaction():
+    await connection.execute(
+        "UPDATE runtime_notes SET name = :name WHERE id = :id",
+        {"id": 1, "name": "Guide"},
+    )
+    print(await connection.select(plan))
+```
 
 ### inTransaction()
 
@@ -324,6 +447,11 @@ def inTransaction(self) -> bool:
 
 Devuelve bool para la tarea actual: True sólo si es propietaria y quedan niveles activos. No tiene E/S ni es un chequeo de aislamiento del servidor.
 
+```python
+async with connection.transaction():
+    print(connection.inTransaction())  # True
+print(connection.inTransaction())  # False
+```
 
 ### disconnect()
 
@@ -333,6 +461,12 @@ async def disconnect(self) -> None:
 
 Sin argumentos, async. Descarta el engine cacheado y espera dispose(); sin engine es no-op. Un uso posterior puede reconstruirlo. Dispose no sustituye commit/rollback ni cierra de forma segura trabajo concurrente activo.
 
+```python
+try:
+    print(await connection.select(plan))
+finally:
+    await connection.disconnect()
+```
 
 ## InsertResult
 
@@ -341,6 +475,13 @@ InsertResult(last_insert_id: Any, row_count: int)
 ```
 
 Dataclass congelada con slots. `last_insert_id` es la primera clave generada o `None`; `row_count` es el recuento observado. No contiene todas las claves de un lote ni conserva cursor. El ejemplo completo obtiene ambos campos. Una identidad omitida en Redshift no se devuelve; proporciona una clave desde el cliente si tu modelo necesita conocerla inmediatamente.
+
+```python
+from orionis.database.entities.result import InsertResult
+
+expected = InsertResult(last_insert_id=1, row_count=1)
+print(expected.row_count)  # 1
+```
 
 ## SQLCompiler
 
@@ -352,6 +493,11 @@ Los métodos `compile*()` convierten definiciones y planes en objetos SQLAlchemy
 
 Estos ejemplos reciben `table = demo_table()`. Utiliza el mismo compilador para que comparta su caché de metadatos; un constructor nuevo empieza sin tablas cacheadas.
 
+```python
+compiler = SQLCompiler(driver="sqlite")
+print(compiler.compileSelect(plan))
+```
+
 ### compileSelect()
 
 ```text
@@ -360,6 +506,10 @@ def compileSelect(self, plan: SelectPlan) -> Select[Any] | CompoundSelect:
 
 Devuelve Select[Any] o CompoundSelect a partir de SelectPlan, incluidos joins, subconsultas, agrupaciones y uniones. COUNT(*) sobre distinct/grupos/uniones utiliza una consulta derivada. Fuentes, columnas, cláusulas o locks no válidos producen QueryException.
 
+```python
+statement = compiler.compileSelect(plan)
+print(statement)
+```
 
 ### supportsBatchInsert()
 
@@ -369,6 +519,11 @@ def supportsBatchInsert(plan: InsertPlan) -> bool:
 
 Método estático. True sólo para varias filas con las mismas claves, formas compatibles y sin valores ClauseElement. False para una sola fila o formas no aptas. Es una comprobación de forma, no de conectividad ni de límites de parámetros del servidor.
 
+```python
+batch = InsertPlan(table, [{"id": 1, "name": "Guide"}, {"id": 2, "name": "Map"}])
+print(compiler.hasMixedInsertColumns(batch))  # False
+print(compiler.supportsBatchInsert(batch))  # True
+```
 
 ### compileInsert()
 
@@ -378,6 +533,11 @@ def compileInsert(self, plan: InsertPlan, *, parameterized: bool=False) -> Inser
 
 Requiere InsertPlan no vacío. parameterized=False incorpora valores al objeto de sentencia; True deja valores para bindings de ejecución. PostgreSQL parametrizado añade RETURNING 1 para contar filas reales de lotes. No hay ejecución ni identidad hasta ejecutar.
 
+```python
+draft = InsertPlan(table, [{"name": "Draft"}])
+statement = compiler.compileInsert(draft, parameterized=True)
+print(statement)
+```
 
 <a id="compile-batch-upsert"></a>
 
@@ -389,6 +549,12 @@ compileBatchUpsert(plan: InsertPlan) -> Insert
 
 Construye una sentencia `ON CONFLICT` sin ejecutarla. SQLite y PostgreSQL requieren una lista no vacía de filas uniformes, una clave primaria simple declarada y al menos otra columna declarada. Un conflicto actualiza los campos enviados que no forman parte de la clave. Los dialectos incompatibles o las filas con estructura inválida producen `QueryException`.
 
+```python
+batch = InsertPlan(table, [{"id": 1, "name": "Guide"}, {"id": 2, "name": "Map"}])
+statement = compiler.compileBatchUpsert(batch)
+print(statement)
+```
+
 ### compileUpdate()
 
 ```text
@@ -397,6 +563,10 @@ def compileUpdate(self, plan: UpdatePlan) -> Update:
 
 Requiere values no vacío o produce QueryException. Construye UPDATE con condiciones; sin condiciones modifica toda la tabla. Devuelve Update.
 
+```python
+change = UpdatePlan(table, {"name": "Guide"}, [WhereClause("id", value=1)])
+print(compiler.compileUpdate(change))
+```
 
 ### compileDelete()
 
@@ -406,6 +576,10 @@ def compileDelete(self, plan: DeletePlan) -> Delete:
 
 Construye Delete con condiciones; sin condiciones elimina toda la tabla. No hace soft delete ni eventos. Referencias inválidas producen QueryException.
 
+```python
+removal = DeletePlan(table, [WhereClause("id", value=1)])
+print(compiler.compileDelete(removal))
+```
 
 ### compileCreateTable()
 
@@ -415,6 +589,10 @@ def compileCreateTable(self, definition: TableDefinition, *, if_not_exists: bool
 
 Requiere TableDefinition; if_not_exists=True solicita protección de existencia. Devuelve Executable con definición de tipos, PK/unique/FK e índices. Los tipos desconocidos producen QueryException y dependencias opcionales pueden producir MissingDatabaseDependencyException. La compatibilidad final depende del dialecto.
 
+```python
+ddl = compiler.compileCreateTable(table, if_not_exists=True)
+print(ddl)
+```
 
 ### compileDropTable()
 
@@ -424,6 +602,10 @@ def compileDropTable(self, name: str, schema: str | None=None, *, if_exists: boo
 
 Nombre lógico, schema=None e if_exists=True; devuelve Executable para DROP aplicando prefijo. No elimina metadatos persistidos ni registros de migraciones.
 
+```python
+ddl = compiler.compileDropTable("runtime_notes", if_exists=True)
+print(ddl)
+```
 
 ## Funciones de dialecto
 
@@ -437,6 +619,12 @@ def resolve_driver(config: dict[str, Any]) -> str:
 
 Lee driver, recorta espacios y normaliza minúsculas; devuelve str de uno de los seis motores o lanza UnsupportedDriverException. No valida el resto de campos.
 
+Usa las importaciones del ejercicio de adaptadores de esta página. Para los ejemplos de conexión reutiliza su motor `threaded` antes de liberarlo.
+
+```python
+settings = {"driver": "sqlite", "database": ":memory:"}
+print(resolve_driver(settings))  # sqlite
+```
 
 ### missing_dependency_error()
 
@@ -446,6 +634,11 @@ def missing_dependency_error(driver: str, cause: ImportError | NoSuchModuleError
 
 Devuelve una instancia de MissingDatabaseDependencyException (no la lanza) con paquete faltante e instrucción uv. cause es ImportError/NoSuchModuleError; sync selecciona el hint del conector bloqueante.
 
+```python
+cause = ImportError("asyncpg")
+hint = missing_dependency_error("pgsql", cause)
+print("orionis[pgsql]" in str(hint))  # True
+```
 
 ### build_engine_url()
 
@@ -455,6 +648,11 @@ def build_engine_url(config: dict[str, Any], *, sync: bool=False) -> URL:
 
 Devuelve sqlalchemy.URL para config. Usa database en SQLite e ignora url; aplica prioridades DSN/TNS/SID/servicio de Oracle y parámetros de servidor. No abre sockets. Driver inválido produce UnsupportedDriverException. URL puede contener credenciales: no la publiques.
 
+```python
+settings = {"driver": "sqlite", "database": ":memory:"}
+url = build_engine_url(settings)
+print(url.drivername)  # sqlite+aiosqlite
+```
 
 ### engine_options()
 
@@ -464,6 +662,12 @@ def engine_options(config: dict[str, Any], *, sync: bool=False) -> dict[str, Any
 
 Devuelve dict con echo=False, future=True, hide_parameters=True y opciones de backend: pool exclusivo para SQLite en memoria, ajustes PGSQL, DSN Oracle o configuración Redshift. No toma cualquier clave arbitraria del config como opción de pool.
 
+```python
+settings = {"driver": "sqlite", "database": ":memory:"}
+options = engine_options(settings)
+engine = create_async_engine(build_engine_url(settings), **options)
+await engine.dispose()
+```
 
 ### configure_engine()
 
@@ -473,6 +677,16 @@ def configure_engine(engine: AsyncEngine | ThreadedEngine, config: dict[str, Any
 
 Devuelve None; instala hooks de sesión sobre el engine construido. SQLite aplica PRAGMA y BEGIN explícito; MySQL configura charset/collation/modo SQL; las rutas nativas de Oracle y aioodbc protegen apertura frente a cancelación. No construye ni devuelve el engine.
 
+```python
+settings = {"driver": "sqlite", "database": ":memory:"}
+native = create_async_engine(build_engine_url(settings), **engine_options(settings))
+try:
+    configure_engine(native, settings)
+    async with native.begin() as checkout:
+        print(await checkout.scalar(text("SELECT 1")))  # 1
+finally:
+    await native.dispose()
+```
 
 ## Adaptadores para el conector bloqueante
 
@@ -490,6 +704,21 @@ async def begin(self) -> AsyncIterator[ThreadedConnection]:
 async def dispose(self) -> None:
 ```
 
+Usa las importaciones del ejercicio de adaptadores de esta página. Para los ejemplos de conexión reutiliza su motor `threaded` antes de liberarlo.
+
+```python
+sync_engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
+threaded = ThreadedEngine(sync_engine, name="scratch")
+try:
+    checkout = await threaded.connect()
+    await checkout.close()
+    async with threaded.begin() as checkout:
+        result = await checkout.execute(text("SELECT 7"))
+        print(result.scalar())  # 7
+finally:
+    await threaded.dispose()
+```
+
 ### ThreadedConnection
 
 `ThreadedConnection(connection: sqlalchemy.engine.Connection, worker: ThreadedWorker)` conserva una conexión abierta y su worker. `open(cls, engine)` es async de clase, construye ambos y recoge aperturas que terminan después de cancelar. `begin()` abre transacción raíz; `execute(statement, parameters=None)` acepta Executable SQLAlchemy y Mapping o secuencia de mappings, devolviendo resultados ya materializados. `runSync(callback, *args, **kwargs)` invoca el callback con la conexión Core como primer argumento. `invalidate()` descarta el handle del driver; `close()` libera checkout y worker, y es idempotente. `beginNested()` abre un savepoint en motores compatibles; la capa Connection normal rechaza el anidamiento para Redshift.
@@ -504,6 +733,24 @@ async def close(self) -> None:
 async def invalidate(self) -> None:
 ```
 
+```python
+from orionis.database.threaded.connection import ThreadedConnection
+
+checkout = await ThreadedConnection.open(threaded.sync_engine)
+try:
+    transaction = await checkout.begin()
+    nested = await checkout.beginNested()
+    result = await checkout.execute(text("SELECT 7"))
+    print(result.scalar(), await checkout.runSync(lambda raw: raw.dialect.name))
+    await nested.rollback()
+    await transaction.commit()
+except BaseException:
+    await checkout.invalidate()
+    raise
+finally:
+    await checkout.close()
+```
+
 ### ThreadedTransaction
 
 `ThreadedTransaction(transaction: sqlalchemy.engine.Transaction, worker: ThreadedWorker)` retiene transacción y worker. `await commit()` y `await rollback()` completan el control bloqueante en el mismo thread; devuelven `None`. No implementa transacción independiente ni API de savepoints.
@@ -511,6 +758,21 @@ async def invalidate(self) -> None:
 ```text
 async def commit(self) -> None:
 async def rollback(self) -> None:
+```
+
+```python
+checkout = await threaded.connect()
+try:
+    transaction = await checkout.begin()
+    try:
+        await checkout.execute(text("SELECT 1"))
+    except BaseException:
+        await transaction.rollback()
+        raise
+    else:
+        await transaction.commit()
+finally:
+    await checkout.close()
 ```
 
 ### ThreadedResult
@@ -522,6 +784,14 @@ def mappings(self) -> Iterable[Mapping[str, Any]]:
 def scalar(self) -> object:
 ```
 
+```python
+async with threaded.begin() as checkout:
+    result = await checkout.execute(text("SELECT 7 AS score"))
+    print(list(result.mappings()))  # [{"score": 7}]
+    scalar_result = await checkout.execute(text("SELECT 7"))
+    print(scalar_result.scalar())  # 7
+```
+
 ### ThreadedWorker
 
 `ThreadedWorker()` crea un executor perezoso de un thread. `run(operation, *, on_cancel=None)` espera una función sin argumentos y devuelve su valor; copia contexto. El callback opcional de limpieza recibe el resultado tardío en el mismo worker cuando se canceló al llamador. `close()` espera trabajos y shutdown, devuelve `None` y es idempotente; `run()` después de cerrar produce `RuntimeError`.
@@ -531,6 +801,14 @@ async def run[T](self, operation: Callable[[], T], *, on_cancel: Callable[[T], N
 async def close(self) -> None:
 ```
 
+```python
+worker = ThreadedWorker()
+try:
+    value = await worker.run(lambda: sum([3, 4]))
+    print(value)  # 7
+finally:
+    await worker.close()
+```
 
 ## RedshiftDialect
 
@@ -540,19 +818,66 @@ Sus flags propios son `insert_returning=False`, `update_returning=False`, `delet
 
 `has_table(self, connection: sqlalchemy.engine.Connection, table_name: str, schema: str | None = None, **_kw: object) -> bool` consulta `svv_tables` por base actual, esquema explícito/actual y nombre exacto. Enlaza esquema/nombre como valores y usa la caché de reflexión SQLAlchemy. No escapa identificadores por interpolación ni enumera todo el catálogo.
 
+Usa el `ThreadedEngine` de Redshift ya configurado como `redshift_engine`.
+
+```python
+async with redshift_engine.begin() as checkout:
+    present = await checkout.runSync(
+        lambda raw: raw.dialect.has_table(raw, "products", schema="sales"),
+    )
+    print(present)
+```
+
 ## ConnectionManagerProvider
 
 `register(self) -> None` registra `IConnectionManager → ConnectionManager` como singleton. `async boot(self) -> None` resuelve el gestor y llama `ConnectionResolver.setManager(manager)` para que los builders/modelos lleguen al mismo servicio. La configuración por sí sola no pinnea `DB`: el provider ORM registra `IQueryBuilder` y vincula la fachada.
 
 No necesitas invocar estos métodos desde un controlador. El arranque normal los ejecuta. Para herramientas aisladas con builders instala deliberadamente un resolver, evitando reemplazarlo globalmente dentro de peticiones concurrentes.
 
+Es una comprobación del ciclo de vida con una aplicación de prueba aislada `app`. En la aplicación en funcionamiento, el framework realiza estos pasos.
+
+```python
+from orionis.database.provider import ConnectionManagerProvider
+
+provider = ConnectionManagerProvider(app)
+provider.register()
+await provider.boot()
+manager = await app.make(IConnectionManager)
+print(manager.getDefaultName())
+```
+
 ## SchemaProvider
 
 `SchemaProvider` (`orionis.database.schema_provider`) implementa `register(self) -> None`: registra `ISchema → Schema` con duración **transient**. Cada resolución obtiene una instancia nueva porque `Schema` conserva la selección de conexión explícita. Esa duración evita que una selección del esquema se filtre a otros consumidores. El provider no ejecuta migraciones ni crea tablas al registrarse.
 
+Es una comprobación del ciclo de vida con una aplicación de prueba aislada `app`. En la aplicación en funcionamiento, el framework realiza estos pasos.
+
+```python
+from orionis.database.schema_provider import SchemaProvider
+from orionis.database.contracts.schema import ISchema
+
+provider = SchemaProvider(app)
+provider.register()
+schema = await app.make(ISchema)
+print(type(schema).__name__)
+```
+
 ## QueryBuilderProvider
 
 `QueryBuilderProvider` (`orionis.orm.provider`) implementa `register(self) -> None`, que registra `IQueryBuilder → QueryBuilder` como singleton, y `async boot(self) -> None`, que espera `DB.pin()` para vincular el gateway a la fachada. El gateway compartido es seguro respecto a selección porque `connection()` devuelve otro gateway y `table()` un builder nuevo; no compartas por ello un builder mutable entre tareas. El arranque normal ejecuta estos métodos: no los invoques por petición.
+
+Es una comprobación del ciclo de vida con una aplicación de prueba aislada `app`. En la aplicación en funcionamiento, el framework realiza estos pasos.
+
+```python
+from orionis.orm.provider import QueryBuilderProvider
+from orionis.support.facades import DB
+
+provider = QueryBuilderProvider(app)
+provider.register()
+await provider.boot()
+query = DB.table("runtime_notes")
+print(query.toSql())
+```
 
 ## Excepciones
 

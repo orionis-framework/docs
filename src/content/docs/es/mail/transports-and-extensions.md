@@ -100,6 +100,16 @@ El pool dedicado admite **4 lotes activos y 16 pendientes por proceso**; la satu
 
 No hay reintentos automáticos. Cancelar un lote en ejecución espera el trabajo nativo y su limpieza, y puede permitir que termine el lote aceptado. Ni la cancelación ni una excepción demuestran que no hubo entrega. Revisa los resultados conocidos antes de decidir un reintento que podría duplicar correo. El `send()` habitual conserva su resultado individual y su vía de ejecución.
 
+```python
+from orionis.mail.composer import MailComposer
+from orionis.mail import Content, Envelope
+
+
+async def prepare_preview(composer: MailComposer):
+    envelope = Envelope(from_address="team@example.com", to="reader@example.com", subject="Report")
+    return await composer.prepare(envelope, Content(text="Report ready."), ())
+```
+
 <a id="smtp-settings"></a>
 
 ## SmtpSettings: opciones efectivas
@@ -204,7 +214,7 @@ El transporte crea el directorio de destino cuando publica. La ruta relativa se 
 
 ### Publicación y retención
 
-El worker escribe el MIME completo en un temporal privado dentro del directorio, ejecuta `flush()` y `fsync()` y publica un nombre aleatorio mediante hard link. No reemplaza un archivo existente; una colisión o un filesystem sin hard links producen `MailTransportException`. El temporal se elimina en `finally` cuando es posible. No hay garantía de limpieza si el sistema de archivos también rechaza la eliminación.
+El worker escribe el MIME completo en un temporal privado dentro del directorio, ejecuta `flush` y `fsync` y publica un nombre aleatorio mediante hard link. No reemplaza un archivo existente; una colisión o un filesystem sin hard links producen `MailTransportException`. El temporal se elimina en `finally` cuando es posible. No hay garantía de limpieza si el sistema de archivos también rechaza la eliminación.
 
 Solo después de publicar devuelve `MailStatus.STORED` con `file_path`. Ese resultado no implica aceptación SMTP ni entrega. El directorio final se crea con modo `0700` cuando es nuevo; los permisos efectivos dependen del sistema operativo y no se reescriben los de directorios existentes.
 
@@ -228,6 +238,16 @@ async IMailTransport.send(
 El transporte recibe MIME completo, `message_id`, remitente, destinatarios y la indicación `smtp_utf8` de `PreparedMail`. No recibe vistas, controladores ni rutas de Storage. Usa `message.sender` y `message.recipients` para el envelope; reconstruir destinatarios desde los encabezados perdería Bcc.
 
 `extend(driver, factory)` acepta una fábrica síncrona o asíncrona con argumentos `(app, normalized_config)`. Debe devolver una **instancia de `IMailTransport`**, no simplemente un objeto que tenga un método `send`. La factory se invoca por envío después de componer el MIME. Puede resolver servicios del contenedor; si necesita mantener conexiones compartidas, su implementación debe gestionar ese ciclo de vida.
+
+```python
+from orionis.mail.entities.prepared import PreparedMail
+from orionis.mail.transports.file import create_file_transport
+
+
+async def preview_delivery(app, message: PreparedMail):
+    archive = create_file_transport(app, {"path": "storage/mail"})
+    return await archive.send(message, mailer="file", driver="file")
+```
 
 ### Reutilizar file con un driver propio
 
@@ -324,6 +344,21 @@ El provider existente registra el driver una vez por arranque; el comando o serv
 El registro rechaza nombres vacíos, factories no invocables, duplicados y los drivers incorporados `smtp`/`file`; no los sustituye. Registra extensiones una sola vez durante el arranque antes de envíos concurrentes. El manager no añade retry, fallback, colas ni cierre automático a un transporte personalizado: el resultado debe representar una evidencia real de aceptación o almacenamiento.
 
 Consulta [adjuntos desde Storage](/es/mail/attachments) para el trabajo que se completa antes del transporte y la [referencia técnica](/es/mail/api-reference) para sus contratos.
+
+Llama al ayudante de registro desde el proveedor. Para verificar el arranque en una prueba aislada, pasa la instancia del proveedor a la segunda función.
+
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail.transports.file import create_file_transport
+
+
+def register_preview(mail: IMailManager) -> None:
+    mail.extend("preview", create_file_transport)
+
+
+async def test_boot(provider):
+    await provider.boot()
+```
 
 <a id="ejecutar-un-transporte-real-con-un-driver-propio"></a>
 

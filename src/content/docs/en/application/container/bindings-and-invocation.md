@@ -157,6 +157,14 @@ uv run orionis docs:container-explicit
 
 These operations are synchronous and return `True` after successful registration. `abstract` is a required argument: pass `None` to use the service class as its contract.
 
+Adapt the existing declarations in `bootstrap/app.py` before its final creation step. Keep the routes and options already used by the project.
+
+```python
+def register_provider(app, provider_type):
+    app.withProviders(provider_type)
+    return app.create()
+```
+
 <a id="container-instance"></a>
 
 ### `instance()` — publish an existing object
@@ -239,6 +247,18 @@ transient(abstract: type[Any] | None, concrete: type[Any], *,
 
 In `CatalogProvider.register()`, choose `self.app.transient(ICatalog, Catalog)` instead of `singleton`. Each resolution receives another `Catalog`; its constructor dependencies retain their own lifetimes.
 
+```python
+from app.services.container_examples import Catalog, ICatalog
+
+
+def register_catalog(app):
+    app.transient(ICatalog, Catalog)
+
+
+async def independent(app):
+    return await app.make(ICatalog) is not await app.make(ICatalog)
+```
+
 <a id="container-singleton"></a>
 
 ### `singleton()` — reuse inside the container
@@ -251,6 +271,18 @@ singleton(abstract: type[Any] | None, concrete: type[Any], *,
 The first resolution builds and stores the object; subsequent resolutions return the same identity. Explicit constructor values only affect its initial construction. Reuse is local to the container and process, without exchanging objects between workers.
 
 With the provider above, `await app.make(ICatalog)` and `await app.make("docs.container.catalog")` retrieve the same singleton. The additional `Catalog` registration has its own singleton key; using the same concrete class under two contracts does not merge their cached objects.
+
+```python
+from app.services.container_examples import Catalog, ICatalog
+
+
+def register_catalog(app):
+    app.singleton(ICatalog, Catalog)
+
+
+async def shared(app):
+    return await app.make(ICatalog) is await app.make(ICatalog)
+```
 
 <a id="container-scoped"></a>
 
@@ -766,6 +798,15 @@ class ExplicitCommand(BaseCommand):
 
 The explicit object takes precedence over a binding and skips resolution of that parameter, including activation of its deferred provider. Annotations do not automatically convert or validate explicitly supplied values.
 
+```python
+def load(limit: int = 3, /, **options):
+    return limit, options
+
+
+async def inspect_forwarding(app):
+    return await app.invoke(load, limit=9)
+```
+
 ### Types, defaults and forward references
 
 A required parameter such as `limit: int` needs an explicit value or a suitable registration; the container does not invent an integer. Use `limit: int = 20` for an ordinary default.
@@ -779,6 +820,12 @@ Import the necessary classes at runtime. Resolvable module-level forward referen
 In the general container, a missing schema parameter reads `Request.data()` and performs asynchronous validation. It needs the `Request` published by the HTTP flow in the active scope. An explicitly supplied schema skips that read.
 
 MCP, Realtime, and other components can prepare their own arguments before invoking the container. Do not assume an HTTP request exists in a command or worker. See [Schemas and validation](/en/validation), [Controllers](/en/http/controllers), [MCP](/en/mcp), and [Console](/en/console) for their specific rules.
+
+```python
+async def read_label(request):
+    body = await request.data()
+    return body.get("label")
+```
 
 <a id="container-errors"></a>
 
@@ -926,6 +973,14 @@ Binding(*, contract: type | None = None, concrete: type | None = None,
 
 Describes the contract, implementation, optional instance field, lifetime, and alias. It validates that `lifetime` is a `Lifetime` member, otherwise raising `TypeError`. Registration also checks class and object compatibility. Creating a `Binding` directly does not register it in the application; use the public registration methods.
 
+```python
+from orionis.container.entities.binding import Binding
+from app.services.container_examples import Catalog, ICatalog
+
+metadata = Binding(contract=ICatalog, concrete=Catalog, alias="reports.catalog")
+print(metadata.alias, metadata.lifetime)
+```
+
 <a id="container-invocation-plan"></a>
 
 ## Invocation plans
@@ -946,3 +1001,27 @@ The utilities in `orionis.container.entities.invocation` can help when integrati
 Plan caches are limited to 1,024 entries per cached function. Custom descriptors remain lazy. These utilities propagate signature or reflection errors and do not execute the action. Use `build()`, `invoke()`, and `call()` to construct or invoke application services.
 
 Continue with [Providers and facades](/en/application/container/providers) and [Scopes, isolation and concurrency](/en/application/container/scopes-and-concurrency).
+
+```python
+from orionis.container.entities.invocation import (
+    InvocationPlan,
+    callable_plan,
+    constructor_plan,
+    warm_controller_plan,
+)
+
+
+class ReportController:
+    def __init__(self, limit: int = 10):
+        self.limit = limit
+
+    async def show(self, label: str):
+        return label, self.limit
+
+
+warm_controller_plan(ReportController, "show")
+init = constructor_plan(ReportController, ReportController.__init__)
+action = callable_plan(ReportController.show)
+snapshot = InvocationPlan(arguments=action.arguments, is_async=action.is_async)
+print(len(init.arguments), snapshot.is_async, snapshot.has_keyword_only)
+```

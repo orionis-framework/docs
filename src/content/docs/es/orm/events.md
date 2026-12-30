@@ -48,7 +48,7 @@ El método async `saving` del observer normaliza el título antes de validarlo. 
 
 Esta versión no ofrece `saveQuietly()`, `deleteQuietly()` ni `withoutEvents()` local a una petición. Las operaciones masivas omiten listeners de instancia por diseño. `flushEvents()` modifica registros de toda la clase y no debe usarse para silenciarlos temporalmente en peticiones concurrentes. El fixture limpia listeners porque el modelo y la base pertenecen exclusivamente a la demostración.
 
-Crea `app/console/commands/orm_event_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run()`.
+Crea `app/console/commands/orm_event_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run`.
 
 ```python
 """Exercise lifecycle order, observers, vetoes and bulk event boundaries."""
@@ -187,6 +187,16 @@ manual_dispatch=True
 
 ## Registro, observers y despacho
 
+Registra el observador una vez en el proveedor del ejercicio aislado de eventos.
+
+```python
+from orionis.container.providers import ServiceProvider
+
+
+class RecordsProvider(ServiceProvider):
+    async def boot(self) -> None:
+        DemoRecord.observe(RecordObserver([]))
+```
 
 <a id="eventsmixin-registerevent"></a>
 
@@ -198,6 +208,13 @@ def registerEvent(cls, event: str, listener: Callable[..., Any]) -> type
 
 Registra listener al final del evento, devuelve la clase y acepta función sync o async que recibe el modelo. Un evento desconocido produce `OrmException`. Registrar dos veces el mismo callable crea dos registros: no deduplica.
 
+```python
+titles = []
+DemoRecord.registerEvent("saved", lambda record: titles.append(record.title))
+record = await DemoRecord.findOrFail(1)
+await record.update({"title": "Updated guide"})
+print(titles)
+```
 
 <a id="eventsmixin-observe"></a>
 
@@ -209,6 +226,13 @@ def observe(cls, observer: Any) -> type
 
 Registra los métodos nombrados como eventos del objeto observer y devuelve la clase. Si pasas una clase, la instancia sin argumentos: no usa DI para construirla. Para dependencias, crea/resuelve el objeto tú y pasa la instancia. Métodos ausentes se omiten.
 
+```python
+events = []
+DemoRecord.observe(RecordObserver(events))
+record = await DemoRecord.findOrFail(1)
+await record.update({"title": "Updated guide"})
+print(events)
+```
 
 <a id="eventsmixin-flushevents"></a>
 
@@ -220,7 +244,10 @@ def flushEvents(cls, event: str | None=None) -> None
 
 Elimina los listeners de `event` o todos si `None`; retorna `None`. Un nombre ausente no falla. Úsalo al aislar tests; cambia el registro de toda esa clase.
 
-Expresiones de referencia: `DemoRecord.flushEvents("saving")`; `DemoRecord.flushEvents()`.
+```python
+DemoRecord.flushEvents("saving")
+DemoRecord.flushEvents()
+```
 
 <a id="eventsmixin-fireevent"></a>
 
@@ -235,6 +262,12 @@ Despacha secuencialmente listeners en orden de registro, esperando resultados aw
 
 Registra listeners una vez al arrancar, por ejemplo en el `boot()` de un provider. No vuelvas a registrarlos en cada acción HTTP. Las subclases copian listeners al crearse; los cambios posteriores del padre no reconstruyen el registro del hijo. Las identidades de registro evitan duplicación heredada por diamantes, pero dos registros explícitos del mismo callback se ejecutan dos veces.
 
+```python
+record = await DemoRecord.findOrFail(1)
+allowed = await record.fireEvent("saving")
+print(allowed)
+```
+
 ## Persistencia, errores y transacciones
 
 Guardar una instancia existente sin cambios emite `saving → updating → updated → saved` sin UPDATE. Un UPDATE ejecutado sin filas coincidentes devuelve `False` y no emite `updated` ni `saved`; un DELETE fallido tampoco emite `deleted`. Un `restore()` limpio puede tener éxito y emitir `restored` sin SQL si la marca ya es nula, sin comprobar la existencia de la fila. Los atributos en memoria pueden conservar los cambios intentados: comprueba el booleano y vuelve a consultar si necesitas datos actuales.
@@ -244,3 +277,9 @@ Los listeners se ejecutan dentro de la llamada, sin colas automáticas ni fase `
 Para correos, notificaciones u otros efectos externos, decide cuándo publicarlos después del commit y cómo reintentarlos. Las escrituras masivas (`query().update/delete/restore/forceDelete`, `destroy`) y las operaciones pivot no ejecutan eventos por entidad. Los métodos `hasOne/hasMany.create` sí llegan al `create` de modelo. No se implementa aquí una API separada de observers transaccionales.
 
 Prueba por separado éxito, veto, excepción de listener y rollback; consulta [pruebas de ORM](/es/orm/testing).
+
+```python
+record = await DemoRecord.query().findOrFail(1)
+print(await record.delete())
+print(await record.restore())
+```

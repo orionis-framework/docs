@@ -267,6 +267,16 @@ Pass only the data a page needs and avoid naming variables after helpers such as
 
 The context mapping is copied when preparing the view, but its nested objects remain shared. Do not mutate them while rendering or retain request data in a global or singleton service. Use `user["name"]` to explicitly access a key: attribute notation can match an object's methods, such as a dictionary's `items` method.
 
+Pass the presentation schema built for the profile view.
+
+```python
+from orionis.support.facades import View
+
+
+async def show_profile(schema):
+    return await View.make("pages.profile", profile=schema.toDict())
+```
+
 ## Pending rendering and HTTP responses
 
 `View.make()` is synchronous: it prepares a `PendingView` without loading or checking the template yet. Awaiting it creates an `HTMLResponse` with the configured status (default `200`), headers, and background task. It adds `X-Orionis-Render: SSR` only when the initial headers do not already supply that header.
@@ -332,6 +342,19 @@ The fluent methods `withStatusCode(status_code)`, `withHeaders(headers)`, and `w
 `withHeaders()` merges the supplied names with existing headers, replacing matches case-insensitively while retaining unrelated headers. A `background` task is attached to the response for execution after HTTP delivery; awaiting rendering alone does not run it.
 
 Create a pending view per operation. Awaiting the same object twice renders again and replays its mutations; it does not cache a computed response. An action must return the response obtained with `await`, not an unawaited pending view or a bare `str`.
+
+```python
+from orionis.support.facades import View
+from orionis.background import BackgroundTask
+
+
+async def preview_page(task: BackgroundTask):
+    pending = View.make("pages.welcome", name="Ada")
+    pending.withHeaders({"Cache-Control": "private"})
+    pending.addHeader("X-Preview", "1")
+    pending.withBackground(task)
+    return await pending.render()
+```
 
 ### Form errors and flash
 

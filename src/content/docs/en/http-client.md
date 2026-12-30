@@ -60,6 +60,29 @@ merge_patch = {"Content-Type": "application/merge-patch+json"}
 
 If your application chooses the verb at runtime, pass it explicitly, for example `await catalog.send("GET", "/products/42")`. [Use the generic sender](/en/http-client/requests#send)
 
+In a service test, prepare a fixture per HTTP method. All requests stay inside the fake, including deletion.
+
+```python
+from orionis.support.facades import Http
+
+async def check_methods():
+    url = "https://catalog.example.com/products/42"
+    verbs = ("GET", "HEAD", "OPTIONS", "QUERY", "POST", "PUT", "PATCH", "DELETE")
+    fixtures = {(verb, url): Http.response(status=204) for verb in verbs}
+    fixtures["GET", url] = [Http.response(status=204), Http.response(status=204)]
+    async with Http.fake(fixtures) as fake:
+        await Http.get(url)
+        await Http.head(url)
+        await Http.options(url)
+        await Http.query(url, json={"fields": ["stock"]})
+        await Http.post(url, json={"stock": 5})
+        await Http.put(url, json={"stock": 8})
+        await Http.patch(url, json={"stock": 4})
+        await Http.delete(url)
+        await Http.send("GET", url)
+        fake.assertSentCount(9)
+```
+
 ## Choose how to send the data
 
 Use `params=` for values in the URL, such as filters and page numbers. Use `json=` for JSON, `data=` for an HTML-style form, or `content=` for raw bytes. The server determines the format. You can combine URL parameters with one body format in the same call. [Examples of each format, headers and authentication](/en/http-client/request-data)

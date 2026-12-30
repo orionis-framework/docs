@@ -218,6 +218,18 @@ Replace `token` with the link's secret; the example text is a placeholder rather
 
 This alternative returns JSON and uses the same broker; it does not itself send the post-change confirmation email sent by the default controller.
 
+In the reset service, normalize the submitted address and hash the new password only after the broker validates the reset. A later trusted sign-in is a separate action.
+
+```python
+from orionis.support.facades import Auth, Hash
+
+async def reset_fields(user, email: str, new_password: str):
+    return user.getAuthIdentifier(), email.strip().lower(), await Hash.make(new_password)
+
+async def sign_in_verified_user(user):
+    await Auth.login(user)
+```
+
 ### Call the JSON alternative from a guest page
 
 Keep `Route.auth()` for the HTML pages and add the custom controller/routes above. Open `/forgot-password` as a guest and use its developer console on the application's origin. The form supplies the session and CSRF value needed by these WEB POST endpoints:
@@ -364,6 +376,13 @@ resources/views/
 ```
 
 Keep or adapt these templates when using the included controllers. `Route.auth()` registers routes; it does not generate template files. POST forms must include `{% csrf %}`.
+
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py")
+app.create()
+```
 
 ## Password recovery workflow
 

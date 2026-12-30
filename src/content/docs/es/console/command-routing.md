@@ -15,6 +15,14 @@ Abre el `bootstrap/app.py` existente y busca el argumento `console` de su llamad
 
 El loader importa los módulos de rutas de consola al descubrir los metadatos. El código a nivel de módulo debe declarar rutas; el trabajo de negocio pertenece al handler. Una caché compilada válida puede omitir el descubrimiento, así que no dependas de la importación de rutas para efectos de arranque.
 
+Combina estos ajustes con las declaraciones existentes del arranque. Conserva los demás archivos de rutas y el único paso final de creación.
+
+```python
+def configure_console(app):
+    app.withRouting(console="routes/console.py")
+    return app.create()
+```
+
 <a id="fluent-construction"></a>
 
 ## Registrar una clase invocable
@@ -123,6 +131,12 @@ Si el handler no implementa `IBaseCommand`, Reactor entrega los valores analizad
 
 `[StockLevelHandler, "show"]` selecciona un método; `[InventoryHealthHandler]` selecciona `__call__`. Pasar una clase directamente también selecciona `__call__`. Utiliza referencias a clases importables, no instancias, cadenas de importación, lambdas, closures ni funciones libres. Los metadatos guardan el nombre del módulo y de la clase. Aunque la anotación amplia incluye `str`, no admite una cadena con una ruta de importación. Un handler fluido que implemente `IBaseCommand` recibe los valores mediante `setArguments()` y los lee con `getArgument()`, igual que un comando descubierto.
 
+```python
+def test_parsed_values(command):
+    command.setArguments({"warehouse": "north"})
+    return command.getArgument("warehouse")
+```
+
 <a id="fluent-api"></a>
 
 ## API del constructor fluido
@@ -131,11 +145,29 @@ Si el handler no implementa `IBaseCommand`, Reactor entrega los valores analizad
 
 El constructor de bajo nivel es `Command(signature: str, concrete: Callable[..., Any], method: str = "handle")`. A diferencia de `Reactor.command()`, su método predeterminado es `handle`. Valida una referencia callable, un nombre de método string y la existencia de un método callable; una definición inválida lanza `TypeError` o `AttributeError`. El registro del loader exige además un callable con `__name__` y una lista de handler no vacía. Utiliza las formas de clase/método anteriores para reconstruirlo correctamente.
 
+```python
+async def inspect_commands(reactor):
+    if await reactor.hasCommand("list"):
+        catalog = await reactor.info()
+        print(len(catalog))
+        return await reactor.call("list")
+    return 1
+```
+
 <a id="fluent-timestamp"></a>
 
 ### timestamp(*, enabled: bool = True) -> Self
 
 Activa o desactiva mensajes de inicio/finalización del ejecutor. El valor inicial es `True`. Pasa el argumento nombrado `enabled`; un valor no booleano lanza `TypeError`. No modifica cada llamada de salida.
+
+```python
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+builder.timestamp(enabled=False)
+print(builder.get()[1].timestamps)
+```
 
 <a id="fluent-description"></a>
 
@@ -143,11 +175,30 @@ Activa o desactiva mensajes de inicio/finalización del ejecutor. El valor inici
 
 Reemplaza la ayuda, inicialmente `No description provided.`. Un valor no string lanza `TypeError`; este builder no rechaza un string vacío.
 
+```python
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+builder.description("Inspect stock by warehouse")
+print(builder.get()[1].description)
+```
+
 <a id="fluent-arguments"></a>
 
 ### arguments(args: list[Argument]) -> Self
 
 Reemplaza toda la lista, inicialmente vacía. No agrega elementos a la anterior. Un valor que no sea lista, o una lista con elementos que no sean `Argument`, lanza `TypeError`. Consulta las [definiciones de argumentos](/es/console/commands-and-arguments).
+
+```python
+from orionis.console import Argument
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+builder.arguments([Argument(name_or_flags="warehouse")])
+print(builder.get()[1].args)
+```
 
 <a id="fluent-get"></a>
 
@@ -156,3 +207,12 @@ Reemplaza toda la lista, inicialmente vacía. No agrega elementos a la anterior.
 Devuelve la firma y la entidad de metadatos (clase, método, descripción, timestamps y argumentos). No ejecuta el handler ni construye el parser; el loader consume la entidad. Para registrar rutas basta con la cadena anterior.
 
 `timestamp()`, `description()` y `arguments()` modifican y devuelven el mismo builder. Registra y configura todo antes de que `call()`, `hasCommand()` o `info()` carguen metadatos. Un registro posterior no invalida el loader ni la lista de metadatos de Reactor. Para cambios persistidos, sigue el [procedimiento de actualización](/es/console/command-cache#invalidate-command-cache) y reinicia los procesos de larga duración.
+
+```python
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+signature, definition = builder.get()
+print(signature, definition.method)
+```

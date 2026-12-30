@@ -80,6 +80,17 @@ El recorrido es `.env` → `Env.get(...)` → entidad validada → gestor de ses
 
 Después de cambiar configuración reinicia los workers. Si utilizas configuración compilada, aplica también el [flujo de invalidación del arranque](/es/getting-started/architecture-and-lifecycle); un gestor ya creado conserva su almacén y su política de cookie.
 
+Integra estas opciones en el arranque existente. Conserva los demás registros y la única llamada final que crea la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+
+def configure(app: IApplication):
+    return app.withConfigSession(lifetime=120)
+```
+
 ## Todas las opciones de configuración
 
 Los valores siguientes son los predeterminados del core y de la plantilla sin overrides de entorno. La receta local de esta página selecciona `file` explícitamente.
@@ -349,7 +360,7 @@ class SessionLifecycleController:
         return response.json({"invalidated": Session.invalidated})
 ```
 
-Añade las rutas siguientes al `routes/web.py` ya registrado en `bootstrap/app.py`. No las marques `.public()` y no las muevas a `routes/api.py`: necesitan sesión y CSRF automáticos.
+Añade las rutas siguientes al `routes/web.py` ya registrado en `bootstrap/app.py`. No las marques `.public` y no las muevas a `routes/api.py`: necesitan sesión y CSRF automáticos.
 
 ```python
 from app.http.controllers.session_lifecycle_controller import (
@@ -592,9 +603,21 @@ Usa `await Auth.logout()` para [cerrar un acceso autenticado](/es/authentication
 
 El login nativo solicita la rotación y sustituye explícitamente CSRF; por eso un cliente debe obtener el token de nuevo después del login. El ejemplo de este ejercicio solo rota estado de invitado y conserva su CSRF. No construyas un login alternativo guardando `user_id` manualmente.
 
+Llama a esta función desde una acción web autenticada.
+
+```python
+from orionis.session.contracts import ISession
+from orionis.support.facades import Auth
+
+
+async def sign_out(session: ISession):
+    session.forget("draft")
+    await Auth.logout()
+```
+
 ### Respetar el límite de la respuesta y del contexto
 
-- **API y `.public()`:** no tienen sesión WEB automática. Arrancar `Application` no crea un binding `ISession`; inyectarlo o usar la fachada fuera de su scope produce un error. Registra la ruta como WEB cuando necesite cookies de sesión.
+- **API y `.public`:** no tienen sesión WEB automática. Arrancar `Application` no crea un binding `ISession`; inyectarlo o usar la fachada fuera de su scope produce un error. Registra la ruta como WEB cuando necesite cookies de sesión.
 - **Streaming y SSE:** guarda o cambia el estado antes de devolver la respuesta del controlador. El middleware persiste y fija cookies antes de iterar el cuerpo; cambiar la sesión dentro de un generador de streaming llega tarde y no ejecuta un segundo guardado. Tampoco puedes cambiar cabeceras una vez enviadas.
 - **WebSocket:** su cadena de conexión no ejecuta el middleware HTTP de sesiones. No presupongas `ISession`, renovación de cookie ni un guardado por cada mensaje. Sigue el [perfil WebSocket](/es/realtime) y diseña su autenticación explícitamente.
 - **Tareas en segundo plano:** no captures la fachada ni el objeto de una petición para usarlo después. El binding se cierra con la operación; pasa únicamente los datos de aplicación necesarios a un servicio independiente.
@@ -609,6 +632,25 @@ El login nativo solicita la rotación y sustituye explícitamente CSRF; por eso 
 - `HttpOnly` protege la lectura de la cookie desde scripts y no reemplaza la protección CSRF. La cookie de sesión y la cookie opcional `XSRF-TOKEN` tienen propósitos distintos.
 
 Si la sesión no se conserva entre peticiones, revisa el encabezado `Set-Cookie`, el envío posterior de la cookie, su dominio/ruta, `Secure` y el driver seleccionado. Si una petición WEB de escritura falla por CSRF, utiliza el token de la misma sesión. Los errores reales del backend se propagan; no se ocultan emitiendo una cookie que prometa datos que no se pudieron guardar.
+
+Prueba el ciclo del adaptador fuera del middleware automático de sesiones.
+
+```python
+from orionis.session.manager import SessionManager
+from orionis.http import Request, JSONResponse
+
+
+async def test_session(manager: SessionManager, request: Request):
+    session = await manager.start(request)
+    try:
+        session.put("step", 1)
+        response = JSONResponse({"step": 1})
+        await manager.save(response, session)
+        return response
+    except Exception:
+        await manager.abort(session)
+        raise
+```
 
 ### Inspeccionar cambios pendientes del ciclo de vida
 

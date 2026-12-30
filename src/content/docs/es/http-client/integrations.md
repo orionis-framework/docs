@@ -265,3 +265,18 @@ Con la conexión de cola `sync`, el trabajo se ejecuta durante el envío. Con un
 Los controladores, servicios, comandos y trabajos en cola ya se ejecutan bajo el runtime de su aplicación. No importes `bootstrap.app`, no llames a `boot()`/`aclose()` ni crees un bucle de eventos desde esos componentes. Para una comprobación local repetible, utiliza el comando opcional `catalog:check` anterior o las [pruebas nativas con respuestas simuladas](/es/http-client/testing).
 
 Un host realmente independiente que integre Orionis tiene un contrato de ciclo de vida separado, con arranque y cierre final en el bucle propietario. Esa integración no es un requisito de estos ejemplos: consulta el [ciclo de vida de la aplicación](/es/application/lifecycle) y la [gestión de conexiones](/es/http-client/runtime).
+
+Solo un script independiente que administra el ciclo de vida de la aplicación debe iniciarla y cerrarla. Aquí verifica que ambos accesos resuelven el mismo gestor.
+
+```python
+from orionis.http.client import IHttpManager
+from orionis.support.facades import Http
+
+async def check_manager(app):
+    await app.boot()
+    try:
+        manager = await app.make(IHttpManager)
+        assert await Http.resolve() is manager
+    finally:
+        await app.aclose()
+```

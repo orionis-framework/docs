@@ -124,3 +124,11 @@ A code generator returns `1` when it reports a file creation error, including a 
 For calling commands from code and injecting services, see [Reactor and programmatic execution](/en/console/reactor-and-injection).
 
 `tests` is a dispatch alias for the `test` runner, not another native class. An application's own `tests` command takes precedence. The native registry contains 76 signatures; `list` may show more through project extensions.
+
+Test a command whose asynchronous handler has no dependencies. The CLI normally resolves additional dependencies.
+
+```python
+async def check_command(command):
+    result = await command.handle()
+    return result if isinstance(result, int) else 0
+```

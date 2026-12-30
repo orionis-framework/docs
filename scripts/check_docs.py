@@ -21,6 +21,8 @@ from tempfile import TemporaryDirectory
 from textwrap import dedent
 from urllib.parse import unquote, urljoin, urlsplit
 
+import orionis
+from check_examples import FENCES, coverage, public_api
 from orionis.foundation import config as core_config
 from orionis.foundation.core_config import get_core_config_mapping
 
@@ -28,10 +30,6 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ROOT / "src/content/docs"
 SITE = ROOT / "dist"
 ORIGIN = "https://docs.orionis-framework.com"
-FENCES = re.compile(
-    r"^([ \t]*)(`{3,}|~{3,})([^\n]*)\n(.*?)^\1\2[ \t]*$",
-    re.MULTILINE | re.DOTALL,
-)
 
 
 def command_names() -> set[str]:
@@ -154,8 +152,8 @@ def check_editorial(path: Path, text: str, title: str) -> None:
 
 
 def check_guides(
-    locale: str, commands: set[str], keys: set[str]
-) -> dict[str, Counter[str]]:
+    locale: str, commands: set[str], keys: set[str], api: tuple[set[str], set[str]]
+) -> dict[str, tuple[Counter[str], set[str]]]:
     """
     Verify catalog coverage, translated routes and Python examples for one locale.
     """
@@ -183,6 +181,8 @@ def check_guides(
     compare(f"{locale} sections", set(get_core_config_mapping()), sections)
     missing_keys = keys.copy()
     inventory = {}
+    documented = Counter()
+    missing_examples = []
     for name, path in paths.items():
         text = path.read_text("utf-8")
         check_editorial(path, text, titles[f"/{locale}/{name}"])
@@ -194,9 +194,18 @@ def check_guides(
             if language in {"python", "py"}:
                 line = text.count("\n", 0, match.start()) + 2
                 check_imports(match[4], f"{locale}/{name}.md:{line}")
-        inventory[name] = languages
+        names, errors = coverage(text, *api, name)
+        inventory[name] = (languages, names)
+        documented.update(names)
+        for line, heading, missing in errors:
+            missing_examples.append(
+                f"{locale}/{name}.md:{line} ({heading}): {', '.join(missing)}"
+            )
+    if missing_examples:
+        raise ValueError("Missing API examples:\n" + "\n".join(missing_examples))
     print(
-        f"{locale}: {len(paths)} guides, {sum(x['python'] for x in inventory.values())} Python blocks"
+        f"{locale}: {len(paths)} guides, {sum(x['python'] for x, _ in inventory.values())} Python blocks, "
+        f"{documented.total()} API names counted per page with examples"
     )
     if missing_keys:
         raise ValueError(
@@ -304,13 +313,16 @@ def main() -> None:
     print(f"Orionis {version('orionis')}: {len(commands)} native commands")
     keys = configuration_variables()
     print(f"{len(keys)} environment keys in configuration entities")
-    en = check_guides("en", commands, keys)
-    es = check_guides("es", commands, keys)
+    api = public_api(Path(orionis.__file__).parent)
+    en = check_guides("en", commands, keys, api)
+    es = check_guides("es", commands, keys, api)
     compare("Translated pages", set(en), set(es))
-    for name, counts in en.items():
-        if es[name] != counts:
+    for name, (counts, names) in en.items():
+        es_counts, es_names = es[name]
+        compare(f"{name}: API examples", names, es_names)
+        if es_counts != counts:
             raise ValueError(
-                f"{name}: different code blocks, en={counts}, es={es[name]}"
+                f"{name}: different code blocks, en={counts}, es={es_counts}"
             )
     if "--guides-only" not in sys.argv:
         menu = json.loads((ROOT / "config/documentation-menu.json").read_text("utf-8"))

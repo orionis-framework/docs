@@ -42,6 +42,13 @@ Piensa en una biblioteca: presentar el carnet identifica a una persona; poder sa
 
 «Recordarme» amplía el flujo de login de sesión mediante una credencial persistente opcional. Las abilities de un token limitan su alcance; los roles, permisos y policies determinan la autorización de su propietario.
 
+En `routes/api.py`, deja pública la comprobación de estado y selecciona el guard de token solo para la acción privada. Ambos controladores pertenecen a tu aplicación.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ## Consultar la identidad actual
 
 Importa la fachada desde `orionis.support.facades`. `Auth.check()`, `guest()`, `user()`, `identifier()` y `context()` son operaciones síncronas.
@@ -80,6 +87,24 @@ from app.http.controllers.auth_status_controller import AuthStatusController
 from orionis.support.facades import Route
 
 Route.get("/authentication/status", [AuthStatusController, "show"])
+```
+
+En acciones distintas del controlador de sesión, pasa las credenciales validadas y comprueba permisos antes de devolver la cuenta. Usa la última acción solo en un POST protegido con CSRF.
+
+```python
+from orionis.support.facades import Auth
+
+async def sign_in(email: str, password: str):
+    return await Auth.attempt({"email": email, "password": password})
+
+async def can_edit(member):
+    if Auth.user() is None or not await Auth.can("users.update"):
+        return False
+    await Auth.authorizeResource("update", member)
+    return True
+
+async def sign_out():
+    await Auth.logout()
 ```
 
 ### Probar la ruta paso a paso
@@ -203,3 +228,10 @@ uv run orionis seed
 ```
 
 `auth:migrate` prepara siete tablas en la conexión SQL predeterminada y, para un emisor JWT habilitado, añade dos tablas de refresh en su conexión configurada. Respeta los nombres y prefijos configurados y conserva registros existentes, pero no actualiza la estructura de tablas ya creadas. El modelo de identidad, su migración y los seeders de negocio siguen en la aplicación. Preparar tablas no crea usuarios ni concede privilegios. Para proyectos existentes, consulta la [preparación del almacenamiento de autenticación](/es/database/migrations#authentication-storage) y la [guía JWT](/es/authentication/jwt).
+
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```

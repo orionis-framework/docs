@@ -171,6 +171,13 @@ No `updateExistingPivot`, `withPivot`, `associate`, `saveMany` or `createMany` h
 
 Every multistep operation runs inside `DB.transaction(CONNECTION)` in this example. Relations and the transaction must use the same connection and task. `sync`/`toggle` themselves open no transaction, lock or cross-request coordination: use database constraints and a target-engine concurrency strategy when several writers modify the same membership. Do not move transaction work to `asyncio.gather`. A successful method call is not a commit of an enclosing transaction.
 
+For an explicit foreign key, insert only into the fixture.
+
+```python
+inserted = await team.players().insert({"team_id": team.id, "name": "Ada"})
+print(inserted.row_count)  # 1
+```
+
 ## Reference context
 
 The following signatures describe the public protocol; they are reference declarations, not additional files to paste. The executable command above demonstrates the application workflow.
@@ -197,6 +204,10 @@ async def create(self, attributes: dict[str, Any]) -> TRelated
 
 For `hasOne`/`hasMany`, copies attributes, sets the parent foreign key, constructs and saves the related model on the relation's selected connection. The foreign key must be fillable. It returns the model even when a save event vetoes persistence. Save the parent first; additional read filters are not copied into the payload.
 
+```python
+player = await team.players().create({"name": "Ada"})
+print(player.team_id == team.id)  # True
+```
 
 ## Loaded results
 
@@ -211,6 +222,11 @@ def setRelation(self, name: str, value: Any) -> Model
 
 Stores a resolved result under `name` and returns the same model. Does not query or validate `value` type. Replaces any earlier value, including with `None`.
 
+```python
+players = await team.players().get()
+team.setRelation("players", players)
+print(team.relationLoaded("players"))  # True
+```
 
 <a id="relationsmixin-getrelation"></a>
 
@@ -222,6 +238,11 @@ def getRelation(self, name: str, default: Any=None) -> Any
 
 Reads a loaded result without SQL; returns `default=None` when absent. Loaded `None` differs from not loaded: check `relationLoaded`.
 
+```python
+awaited = await team.players().get()
+team.setRelation("players", awaited)
+print([p.name for p in team.getRelation("players")])
+```
 
 <a id="relationsmixin-relationloaded"></a>
 
@@ -236,6 +257,11 @@ Checks presence in the local store even for `None` or an empty collection. Anoth
 
 Loaded relations are not automatically part of `model.toDict()`. Build an explicit response from `getRelation`, as the [eager-loading command](/en/orm/eager-loading) demonstrates.
 
+```python
+if not team.relationLoaded("players"):
+    team.setRelation("players", await team.players().get())
+print(len(team.getRelation("players")))
+```
 
 ## Many-to-many operations
 
@@ -252,6 +278,10 @@ async def getResults(self) -> Collection
 
 Equivalent to `get`: returns a `Collection` of related models. Parents without a key or links produce an empty collection.
 
+```python
+tags = await team.tags().getResults()
+print([tag.name for tag in tags])
+```
 
 <a id="belongstomanyrelation-clone"></a>
 
@@ -263,6 +293,11 @@ def clone(self) -> Self
 
 Returns a copy with an independent plan and pivot-filter list and its own preparation lock. Does not clone the parent or related models.
 
+```python
+base = team.tags()
+featured = base.clone().wherePivot("featured", 1)
+print(len(await base.get()), len(await featured.get()))
+```
 
 <a id="belongstomanyrelation-get"></a>
 
@@ -274,6 +309,10 @@ async def get(self) -> Collection
 
 Resolves the pivot then selects models, returning `Collection`. First pivot resolution is reused by that builder until its pivot filters or links change through it. Use a new relationship to observe external changes.
 
+```python
+tags = await team.tags().get()
+print([tag.toDict() for tag in tags])
+```
 
 <a id="belongstomanyrelation-first"></a>
 
@@ -285,6 +324,11 @@ async def first(self) -> TRelated | None
 
 Resolves pivot and returns the first model or `None`. Specify ordering for a deterministic first result.
 
+```python
+tag = await team.tags().where("name", "Python").first()
+if tag is not None:
+    print(tag.name)
+```
 
 <a id="belongstomanyrelation-update"></a>
 
@@ -296,6 +340,10 @@ async def update(self, values: dict[str, Any]) -> int
 
 Updates **related records**, not pivot attributes; returns an affected count. Honors filters and resolved membership, without per-instance events. Propagates `QueryException`.
 
+```python
+changed = await team.tags().where("name", "Python").update({"name": "Python 3"})
+print(changed)
+```
 
 <a id="belongstomanyrelation-delete"></a>
 
@@ -307,6 +355,10 @@ async def delete(self) -> int
 
 Deletes/soft deletes related records according to their model without automatically unlinking pivot rows. Returns a count. Unlike `detach`; SQL FKs may reject deletion or apply configured actions.
 
+```python
+removed = await team.tags().where("name", "Discarded sample").delete()
+print(removed)
+```
 
 <a id="belongstomanyrelation-forcedelete"></a>
 
@@ -318,6 +370,10 @@ async def forceDelete(self) -> int
 
 Physically deletes related records including soft-deleted ones, constrained by pivot membership. Returns a count without instance events. SQL constraints still apply.
 
+```python
+removed = await team.tags().where("name", "Discarded sample").forceDelete()
+print(removed)
+```
 
 <a id="belongstomanyrelation-exists"></a>
 
@@ -329,6 +385,10 @@ async def exists(self) -> bool
 
 Resolves pivot and returns whether a related row exists. A pivot row alone is insufficient if the related model fails its scopes/soft deletion visibility.
 
+```python
+has_python = await team.tags().where("name", "Python").exists()
+print(has_python)
+```
 
 <a id="belongstomanyrelation-wherepivot"></a>
 
@@ -340,6 +400,10 @@ def wherePivot(self, column: str, *args: Any) -> BelongsToManyRelation[TRelated]
 
 Adds a pivot-column filter: `(column, value)` or `(column, operator, value)`. Returns the same relation and invalidates previous resolution. Affects reads/membership, **not** `attach`, `detach`, `sync` or `toggle`; those mutate by parent and ids.
 
+```python
+featured = await team.tags().wherePivot("featured", 1).get()
+print([tag.name for tag in featured])
+```
 
 <a id="belongstomanyrelation-attach"></a>
 
@@ -351,6 +415,11 @@ async def attach(self, ids: Any, attributes: dict[str, Any] | None=None) -> int
 
 Inserts pivot links and returns the inserted count. Accepts one identity, a model, iterables, or an identity/model-to-extra-attributes mapping. `attributes` supplies common extras for non-mapping input. Extras cannot override the parent or related identity chosen by `attach()`. It does not create models or deduplicate links; enforce pivot uniqueness in the database.
 
+```python
+tag = await Tag.create({"name": "Tutorial"})
+linked = await team.tags().attach(tag, {"featured": 1})
+print(linked)  # 1
+```
 
 <a id="belongstomanyrelation-detach"></a>
 
@@ -362,6 +431,10 @@ async def detach(self, ids: Any=None) -> int
 
 Deletes pivot rows for the parent and supplied ids; `ids=None` removes all its links and an empty list returns `0`. Accepts an identity/model/iterable. Returns a count and preserves related models.
 
+```python
+removed = await team.tags().detach([python.id])
+print(removed)
+```
 
 <a id="belongstomanyrelation-sync"></a>
 
@@ -373,6 +446,10 @@ async def sync(self, ids: Iterable[Any]) -> dict[str, list[Any]]
 
 Leaves exactly the supplied iterable of ids/models: reads existing links, removes extras and inserts missing ones. Returns `{"attached": [...], "detached": [...]}` sorted by text representation. Does not update pivot extras or open a transaction; an empty list unlinks everything.
 
+```python
+changes = await team.tags().sync([python.id, async_tag.id])
+print(changes["attached"], changes["detached"])
+```
 
 <a id="belongstomanyrelation-toggle"></a>
 
@@ -384,6 +461,10 @@ async def toggle(self, ids: Iterable[Any]) -> dict[str, list[Any]]
 
 Toggles supplied ids/models and returns `attached`/`detached`. Lists preserve input order; repeated inputs are not deduplicated. No transaction is opened; avoid duplicates and enforce pivot uniqueness.
 
+```python
+changes = await team.tags().toggle([python.id])
+print(changes["attached"], changes["detached"])
+```
 
 ## Advanced relationship protocol
 
@@ -411,6 +492,13 @@ def addConstraints(self) -> None
 
 Adds the current parent restriction, automatically during ordinary construction. Null keys force empty results; many-to-many captures keys and defers pivot SQL. Do not repeat it on an already constrained relation. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+relation.addConstraints()
+print(await relation.getResults())
+```
 
 <a id="relation-addeagerconstraints"></a>
 
@@ -422,6 +510,15 @@ def addEagerConstraints(self, models: list[Model]) -> None
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+print(len(results))
+```
 
 <a id="relation-getresults"></a>
 
@@ -433,6 +530,10 @@ async def getResults(self) -> Any
 
 Executes the query with natural cardinality: HasOne/BelongsTo return a model or `None`; HasMany returns `Collection`. A null key produces absence without SQL. The base `Relation` implementation raises `NotImplementedError`; use a concrete kind.
 
+```python
+value = await team.players().getResults()
+print(value)
+```
 
 <a id="relation-geteager"></a>
 
@@ -444,6 +545,15 @@ async def getEager(self) -> Collection
 
 Returns a `Collection` for the prepared batch, skipping SQL when no keys exist; otherwise reuses `get`. Does not assign results to parents by itself.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+print(len(results))
+```
 
 <a id="relation-match"></a>
 
@@ -455,6 +565,16 @@ def match(self, models: list[Model], results: Collection, name: str) -> None
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+relation.match(parents, results, "players")
+print(team.getRelation("players"))
+```
 
 <a id="relation-noconstraints"></a>
 
@@ -466,6 +586,13 @@ def noConstraints(cls, callback: Callable[[], Relation[Any]]) -> Relation[Any]
 
 Class method running a synchronous zero-argument callback to build a relationship without its individual parent filter. Restores the setting in `finally` using isolated `ContextVar` state. Advanced eager loader tool: querying it without later restrictions can read all related records.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+relation.addConstraints()
+print(await relation.getResults())
+```
 
 <a id="hasoneormanyrelation---init--"></a>
 
@@ -488,6 +615,13 @@ def addConstraints(self) -> None
 
 Adds the current parent restriction, automatically during ordinary construction. Null keys force empty results; many-to-many captures keys and defers pivot SQL. Do not repeat it on an already constrained relation. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+relation.addConstraints()
+print(await relation.getResults())
+```
 
 <a id="hasoneormanyrelation-addeagerconstraints"></a>
 
@@ -499,6 +633,15 @@ def addEagerConstraints(self, models: list[Model]) -> None
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+print(len(results))
+```
 
 <a id="hasonerelation-getresults"></a>
 
@@ -510,6 +653,10 @@ async def getResults(self) -> TRelated | None
 
 Executes the query with natural cardinality: HasOne/BelongsTo return a model or `None`; HasMany returns `Collection`. A null key produces absence without SQL. The base `Relation` implementation raises `NotImplementedError`; use a concrete kind.
 
+```python
+value = await team.profile().getResults()
+print(value)
+```
 
 <a id="hasonerelation-match"></a>
 
@@ -521,6 +668,16 @@ def match(self, models: list[Model], results: Collection, name: str) -> None
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.profile)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+relation.match(parents, results, "profile")
+print(team.getRelation("profile"))
+```
 
 <a id="hasmanyrelation-getresults"></a>
 
@@ -532,6 +689,10 @@ async def getResults(self) -> Collection
 
 Executes the query with natural cardinality: HasOne/BelongsTo return a model or `None`; HasMany returns `Collection`. A null key produces absence without SQL. The base `Relation` implementation raises `NotImplementedError`; use a concrete kind.
 
+```python
+value = await team.players().getResults()
+print(value)
+```
 
 <a id="hasmanyrelation-match"></a>
 
@@ -543,6 +704,16 @@ def match(self, models: list[Model], results: Collection, name: str) -> None
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.players)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+relation.match(parents, results, "players")
+print(team.getRelation("players"))
+```
 
 <a id="belongstorelation---init--"></a>
 
@@ -565,6 +736,13 @@ def addConstraints(self) -> None
 
 Adds the current parent restriction, automatically during ordinary construction. Null keys force empty results; many-to-many captures keys and defers pivot SQL. Do not repeat it on an already constrained relation. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(player.team)
+relation.addConstraints()
+print(await relation.getResults())
+```
 
 <a id="belongstorelation-addeagerconstraints"></a>
 
@@ -576,6 +754,15 @@ def addEagerConstraints(self, models: list[Model]) -> None
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(player.team)
+parents = [player]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+print(len(results))
+```
 
 <a id="belongstorelation-getresults"></a>
 
@@ -587,6 +774,10 @@ async def getResults(self) -> TRelated | None
 
 Executes the query with natural cardinality: HasOne/BelongsTo return a model or `None`; HasMany returns `Collection`. A null key produces absence without SQL. The base `Relation` implementation raises `NotImplementedError`; use a concrete kind.
 
+```python
+value = await player.team().getResults()
+print(value)
+```
 
 <a id="belongstorelation-match"></a>
 
@@ -598,6 +789,16 @@ def match(self, models: list[Model], results: Collection, name: str) -> None
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(player.team)
+parents = [player]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+relation.match(parents, results, "team")
+print(player.getRelation("team"))
+```
 
 <a id="belongstomanyrelation---init--"></a>
 
@@ -620,6 +821,13 @@ def addConstraints(self) -> None
 
 Adds the current parent restriction, automatically during ordinary construction. Null keys force empty results; many-to-many captures keys and defers pivot SQL. Do not repeat it on an already constrained relation. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.tags)
+relation.addConstraints()
+print(await relation.getResults())
+```
 
 <a id="belongstomanyrelation-addeagerconstraints"></a>
 
@@ -631,6 +839,15 @@ def addEagerConstraints(self, models: list[Model]) -> None
 
 Prepares membership for the whole batch using distinct nonnull keys. Does not issue SQL; records whether keys exist and adds IN (or captures pivot keys). Used by eager loading, not on a relationship already limited to one parent. The base raises `NotImplementedError`.
 
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.tags)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+print(len(results))
+```
 
 <a id="belongstomanyrelation-match"></a>
 
@@ -641,5 +858,16 @@ def match(self, models: list[Model], results: Collection, name: str) -> None
 ```
 
 Groups/assigns results through `setRelation(name, value)` and returns `None`. One-to-one/inverse store a model or `None`; one-to-many/many-to-many store `Collection`. HasOne chooses the first match; BelongsTo uses the owner key; ManyToMany uses its resolved pivot map. The base raises `NotImplementedError`.
+
+```python
+from orionis.orm.relations import Relation
+
+relation = Relation.noConstraints(team.tags)
+parents = [team]
+relation.addEagerConstraints(parents)
+results = await relation.getEager()
+relation.match(parents, results, "tags")
+print(team.getRelation("tags"))
+```
 
 <a id="relation-python-protocol"></a>

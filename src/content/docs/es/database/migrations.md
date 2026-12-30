@@ -573,3 +573,28 @@ Los scopes de conexión de migración y seeder expiran cuando sale su propietari
 Los callbacks de progreso son observadores síncronos: start precede la transacción y success sigue al commit. Si falla el callback de éxito, el cambio puede estar confirmado. Si falla error mientras ya existe un fallo de ejecución, el runner informa el fallo secundario y conserva el error original.
 
 Cuando JWT está habilitado expresamente para emisión, `auth:migrate` también prepara sus tablas configuradas de refresh tokens y familias en `auth.jwt.connection`; con JWT deshabilitado no crea ese almacenamiento. Estas tablas siguen siendo independientes del historial de migraciones de aplicación.
+
+Prueba el contrato de callbacks con la conexión de demostración. El ejecutor emite estos eventos en el flujo normal.
+
+```python
+from orionis.database.migrations.context import (
+    current_migration_connection, migration_connection_scope,
+)
+from orionis.database.migrations.events import MigrationEvents
+from time import monotonic
+
+connection = manager.connection("docs_database")
+events = MigrationEvents(on_start=print, on_success=print, on_error=print)
+started_at = monotonic()
+events.started("inspect_products")
+try:
+    with migration_connection_scope(connection):
+        async with connection.transaction():
+            active = current_migration_connection()
+            print(await active.select("SELECT id FROM demo_products"))
+except Exception:
+    events.failed("inspect_products", monotonic() - started_at)
+    raise
+else:
+    events.succeeded("inspect_products", monotonic() - started_at)
+```

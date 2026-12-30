@@ -39,6 +39,13 @@ Create the effective API route file (default `routes/api.py`) and HTTP controlle
 uv run orionis bootstrap:api
 ```
 
+Preserve all other files in the existing bootstrap registration.
+
+```python
+def register_api_routes(app):
+    return app.withRouting(api="routes/api.py", health="/up")
+```
+
 <a id="command-bootstrap-config"></a>
 
 ## bootstrap:config

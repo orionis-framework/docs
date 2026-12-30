@@ -225,6 +225,13 @@ REPORT_TYPES_FACTOR=float:1e-3
 
 These produce `2.5` and `0.001` through `float(text)`. The decimal separator is `.`; `float:2,5` raises `ValueError`.
 
+```python
+from orionis.environment import Env
+
+value = Env.all().get("REPORT_RATE", 1.5)
+print(float(value))
+```
+
 <a id="env-type-bool"></a>
 ### `bool:`: boolean switches
 
@@ -369,6 +376,12 @@ A line containing only a name without `=` appears as `None` in the `Env.all()` s
 
 The default is neither validation nor a correction for an invalid prefix. Supply the Python value the configuration requires, such as `100`, `False` or `[]`, rather than a prefixed string.
 
+```python
+from orionis.environment import Env, env
+
+print(Env.get("REPORT_LIMIT", 25), env("REPORT_LIMIT", 25))
+```
+
 ## Explicit conversion in configuration
 
 `EnvironmentCaster` interprets or serializes values without accessing dotenv or the process environment. It implements `IEnvironmentCaster` from `orionis.environment.contracts.caster`, whose contract defines `get()` and `to()`. Use it in configuration when a setting needs explicit conversion, or in operational commands and tests that prepare or inspect owned values. Ordinary `Env.get()` reads do not require importing it. The complete command above demonstrates all ten round trips.
@@ -382,11 +395,24 @@ EnvironmentCaster(raw: object) -> None
 
 It accepts any object. For a string it removes leading whitespace, recognizes a supported prefix ignoring case and surrounding whitespace, and retains its payload for `get()`. Without a recognized prefix it keeps the string without the inference performed by `Env.get()`: `EnvironmentCaster("100").get()` returns `"100"`. Non-string values remain unchanged until a conversion is requested.
 
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+limit = EnvironmentCaster("int:25")
+print(limit.get() + 5)  # 30
+```
+
 <a id="caster-options"></a>
 <a id="caster-supported-types"></a>
 ### `OPTIONS` and `supportedTypes()`
 
 `OPTIONS` and `supportedTypes() -> frozenset[str]` expose the same ten type names listed in the table above. `EnvironmentValueType` contains members `STR`, `INT`, `FLOAT`, `BOOL`, `LIST`, `DICT`, `TUPLE`, `SET`, `PATH` and `BASE64`, whose values are those lowercase names. The command’s `verify_caster_round_trips()` checks `OPTIONS`, `supportedTypes()`, the enum and one round trip for each type.
+
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(sorted(EnvironmentCaster.supportedTypes()))
+```
 
 <a id="caster-get"></a>
 ### `get() -> object`
@@ -395,12 +421,24 @@ Interpret the recognized type or return the untyped value. Boolean validation is
 
 `get()` preserves conversion errors as `ValueError` or `TypeError`, depending on the case. Invalid collection syntax is exposed as `ValueError`. A valid literal with the wrong shape raises `TypeError` for `list:` and `ValueError` for `dict:`, `tuple:` and `set:`. Empty string payloads are supported: `EnvironmentCaster("str:").get()` returns `""`.
 
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(EnvironmentCaster("bool:off").get())
+```
+
 <a id="caster-parse-typed"></a>
 ### `parseTyped(value_str: str) -> object`
 
 Directly interprets a string in `type:content` format. It normalizes the prefix and uses a fast conversion for `str`, `int`, `float` and `bool`; other types pass through a converter instance.
 
 `EnvironmentCaster.parseTyped("int:100")` returns `100`; `EnvironmentCaster.parseTyped("dict:{'retries': 3}")` returns `{"retries": 3}`. A string without `:` raises `ValueError`. Pass a supported prefix: an unknown prefix delegates to the caster and remains text rather than gaining inference. Boolean spellings are validated by the same rule as `Env.get()`.
+
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(EnvironmentCaster.parseTyped("int:100"))
+```
 
 <a id="caster-to"></a>
 ### `to(type_hint: str | EnvironmentValueType) -> str`
@@ -424,6 +462,12 @@ For example, `EnvironmentCaster("12").to("int")` produces `"int:12"`, and `Envir
 Construction consumes an existing recognized prefix before serialization. Consequently, `EnvironmentCaster("int:7").to("str")` produces `"str:7"`. To preserve the whole token, use an outer `str:`: `EnvironmentCaster("str:int:7").to("str")` produces `"str:int:7"`.
 
 For Base64, valid encoded input is preserved even when you intended plain text. For example, `"test"` is valid Base64, so `EnvironmentCaster("test").to("base64")` produces `"base64:test"`; decoding it does not return the original word. If literal text must be encoded, encode it explicitly with `base64.b64encode()` as in the test below. Arbitrary binary bytes such as `b"\xff\x00"` are supported without a UTF-8 conversion.
+
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(EnvironmentCaster(100).to("int"))
+```
 
 ## Verify the boundaries in the application
 

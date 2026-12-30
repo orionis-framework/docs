@@ -35,6 +35,14 @@ Disk selection leaves the default intact. The optional command at the end verifi
 
 Explicit selection uses the name as received; use `"s3"`, rather than `"S3"` or `"aws"`. An unconfigured name raises `DiskNotFoundException`. `disk(None)` and `disk("")` use the default. `disk()` and `default()` are synchronous; await the disk or file's I/O operations.
 
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+def configured_disks(storage: IStorageManager):
+    return storage.default().name(), storage.disk("local").name()
+```
+
 <a id="disks"></a>
 
 ## Entities and entries: Disks
@@ -81,6 +89,14 @@ The five declared entries are converted from dictionaries into typed disk config
 | `url` | `PUBLIC_URL`; `"/static"`. | Nonempty `str`. Base used by `file.url()`. |
 
 `Public.url` remains required by its entity when selecting another driver. Configuration validation does not create directories. The local driver creates its root when constructed and required parents when writing. A URL does not register a static route: the application or server must publish the directory.
+
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+async def logo_url(storage: IStorageManager):
+    return await storage.disk("public").file("logo.svg").url()
+```
 
 <a id="s3"></a>
 
@@ -183,6 +199,13 @@ settings = Filesystems(
 
 Native `Filesystems`, `Disks` and disk entities accept additional public attributes. `toDict()` includes them. For example, a custom driver factory can read an application-defined attribute on a declared disk. A private name, Python keyword, invalid identifier or existing method name raises `TypeError`. The project template’s `BootstrapFilesystems` constructor accepts its declared top-level fields. In Python pass a boolean such as `True` for `use_path_style_endpoint`.
 
+```python
+from orionis.foundation.config.filesystems import Filesystems
+
+settings = Filesystems()
+print(settings.toDict()["default"])
+```
+
 ## Validation and resolution
 
 Validation checks the types listed above and rejects required strings that are empty or contain only whitespace. Optional cloud fields accept `None` where indicated; drivers treat their empty strings as absent. Validation does not check URL formats, buckets, credentials, or connectivity.
@@ -195,6 +218,15 @@ Continue with [drivers and dependencies](/en/storage/disks-and-drivers) for back
 
 
 Environment values preserve types: omit unused variables to retain their defaults. `S3_KEY=` becomes `None`, not an empty string, and the entity requires `str`; use `S3_KEY=str:` for an explicit empty value. The same applies to credential/bucket fields declared as `str`. Prefix literal strings resembling numbers, booleans or null values with `str:`. Boolean options can use `S3_USE_PATH_STYLE_ENDPOINT=bool:true`. Fields declared `str | None` allow null values. Do not print complete configuration because it includes credentials.
+
+```python
+from orionis.storage import MemoryStorageDriver
+from orionis.storage.contracts import IStorageManager
+
+
+def configure_scratch(storage: IStorageManager):
+    storage.extend("scratch", lambda config: MemoryStorageDriver())
+```
 
 ## Check validation without starting the application
 

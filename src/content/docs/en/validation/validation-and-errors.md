@@ -274,6 +274,19 @@ The signature is `ValidationException(failures, message=None)`, accepting one en
 
 The suffix is `(and 1 more error)` or `(and N more errors)`: it counts failures, not fields. Two failures on one field still contribute two. Clients should consume each field's list and identify conditions by `rule`.
 
+```python
+from orionis.schemas.exceptions import ValidationException
+from orionis.schemas.validator import Schema as Validator
+
+try:
+    await Validator.validate({}, Order)
+except ValidationException as error:
+    print(error.message)
+    for failure in error.failures:
+        print(failure.field, failure.toDict()["rule"])
+    print(list(error.errors))
+```
+
 ## How failures are collected
 
 1. Explicit `Coerce()` markers prepare declared values without modifying the submitted payload.

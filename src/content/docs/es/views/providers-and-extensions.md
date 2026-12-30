@@ -49,6 +49,14 @@ Los registros por nombre sustituyen filtros, globals o tests que ya existan. Eli
 
 `getJinjaEnvironment()` devuelve el entorno compartido para inspección. Realiza las modificaciones a través de los métodos anteriores y evita cambiarlo durante peticiones concurrentes.
 
+```python
+from orionis.view.contracts.environment import IViewEnvironment
+
+
+def list_filters(environment: IViewEnvironment):
+    return sorted(environment.getJinjaEnvironment().filters)
+```
+
 ## Crear una etiqueta propia
 
 Este ejemplo añade `{% support_link %}`. Guarda la extensión en `app/views/extensions/support_link.py`:
@@ -194,6 +202,18 @@ class ViewHelpersProvider(ServiceProvider):
 
 La clase base proporciona un `register()` vacío cuando el provider no necesita registrar servicios propios. Si necesita bindings adicionales, impleméntalos en `register()` síncrono; resuelve dependencias y configura vistas en `boot()` asíncrono. `boot(self)` no recibe automáticamente servicios como parámetros: resuélvelos mediante `self.app.make(...)`.
 
+Ejecuta los métodos directamente solo en una prueba aislada del proveedor.
+
+```python
+from app.providers.view_helpers_provider import ViewHelpersProvider
+
+
+async def test_registration(app):
+    provider = ViewHelpersProvider(app)
+    provider.register()
+    await provider.boot()
+```
+
 ### Integrarlo en bootstrap/app.py
 
 Es preferible ampliar `boot()` del provider de vistas/helpers existente con estos registros. Si eliges el `ViewHelpersProvider` separado del ejemplo, asegúrate de registrarlo una sola vez mediante el descubrimiento o lista de providers actuales. El fragmento ilustra ese registro antes del startup; no reemplaces el bootstrap ni descartes providers actuales.
@@ -300,3 +320,11 @@ Los globals y filtros se llaman como funciones de plantilla, sin inyección auto
 Para sustituir el motor, implementa `IViewEngine.render(template, context) -> str` como método asíncrono y reemplaza su binding antes de construir la fábrica. Cambiar el registro después de resolver singletons o de fijar la fachada no reconstruye sus referencias. La ampliación habitual de una aplicación consiste en añadir helpers al entorno existente, como en el ejemplo anterior.
 
 La caché y su limpieza se explican en [configuración y caché](/es/views/configuration-and-cache). Al cambiar la sintaxis o semántica de una extensión, publica el cambio junto con el reinicio de los workers y la limpieza de bytecode que corresponda.
+
+```python
+from orionis.view.contracts.engine import IViewEngine
+
+
+async def preview(engine: IViewEngine):
+    return await engine.render("pages.welcome", {"name": "Ada"})
+```

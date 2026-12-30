@@ -214,6 +214,13 @@ La llamada correcta responde `200` con `user_id` y `reports`. Consulta `/api/tok
 
 En una ruta API ordinaria, la resolución de identidad permite continuar a invitados. `.public()` selecciona otro perfil y omite la resolución automática; no lo añadas a estas rutas protegidas. `.authGuard("token")` selecciona PAT incluso si `AUTH_API_GUARD=jwt`. No existe detección automática que pruebe PAT y JWT sobre el mismo Bearer. `AuthenticateTokenMiddleware` es lo que exige un token válido antes de llegar al controlador. Sin autenticación responde `401`; con un token válido pero sin `reports.read`, `authorize()` produce `403`. Consulta [middleware de autenticación](/es/authentication/middleware).
 
+En `routes/api.py`, deja pública la comprobación de estado y selecciona el guard de token solo para la acción privada. Ambos controladores pertenecen a tu aplicación.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ## Capacidades del token y permisos del propietario
 
 Las capacidades **limitan** la autorización existente; no otorgan permisos al propietario. Para que `Auth.can("reports.read")` devuelva verdadero, la identidad necesita ese permiso y la credencial debe permitirlo.
@@ -227,6 +234,18 @@ Las capacidades **limitan** la autorización existente; no otorgan permisos al p
 Un token de lectura sigue sin poder eliminar reportes aunque su propietario tenga `reports.delete`. Tampoco adquiere `reports.read` si el propietario carece de él.
 
 Los roles siguen perteneciendo a la identidad: `hasRole()` puede indicar que tiene uno aunque el token esté restringido. Para exigir acceso con credenciales restringidas, utiliza permisos o [políticas](/es/authentication/policies); el middleware de roles rechaza esas credenciales para evitar saltarse el límite. Las políticas también tienen su propio control de capacidades, explicado en su guía.
+
+Consulta la identidad del guard en la acción de API y reserva el cierre de sesión del navegador para la ruta web.
+
+```python
+from orionis.support.facades import Auth
+
+async def may_read_reports():
+    return await Auth.hasRole("auditor") and await Auth.can("reports.read")
+
+async def sign_out_browser():
+    await Auth.logout()
+```
 
 ## Consultar y revocar los tokens propios
 
@@ -470,6 +489,20 @@ La limpieza física requiere que tu aplicación invoque ese servicio desde su ta
 
 Al desactivar una cuenta o cambiar sus credenciales fuera del flujo de recuperación, decide explícitamente qué tokens revocar. El guard de tokens rechaza al propietario ausente y al propietario cuyo atributo `active` exista y tenga un valor distinto de `True`. Aplica esta condición antes de actualizar `last_used_at`. Si el atributo está ausente, el propietario supera esta comprobación de estado. Desactivar la cuenta conserva la fila del token. La [recuperación de contraseña](/es/authentication/account-recovery) sí revoca los tokens del propietario durante su transacción.
 
+En una prueba aislada del repositorio crea un token para una cuenta de prueba. Mantén el secreto en memoria. Confirma la validez antes de actualizar la fecha del último uso.
+
+```python
+async def issue_reader(tokens, owner):
+    return await tokens.create(owner, "reader", abilities=("reports.read",))
+
+async def check_lookup(tokens, identities, plain_text):
+    record = await tokens.findByPlainText(plain_text)
+    if record is None:
+        return False
+    owner = await identities.retrieveById(record.tokenable_id)
+    return owner is not None and await tokens.touch(record.id)
+```
+
 <a id="token-lookup-performance"></a>
 
 ## Consulta nativa de tokens
@@ -479,6 +512,15 @@ El repositorio nativo de tokens y el provider de identidad basado en modelos pue
 Al extender la búsqueda de tokens, el guard reconoce el hook asíncrono opcional `findWithIdentity(plain_text, identities)`. Devuelve `(access_token, identity)` para una coincidencia, `None` para rechazar esa credencial o `NotImplemented` para usar `findByPlainText()` y después `retrieveById()`. El guard comprueba la identidad devuelta y confirma la validez del token antes de establecer el contexto de la petición.
 
 Los metadatos del token se validan antes de los eventos de identidad. Se mantienen filtros globales, hidratación, eventos `retrieved` y relaciones anticipadas; no se cachean decisiones de autenticación. Providers o repositorios personalizados, conexiones separadas, claves UUID y consultas complejas utilizan consultas separadas para el token y la identidad.
+
+Con el repositorio nativo resuelve juntos el token y su propietario en la misma prueba.
+
+```python
+pair = await tokens.findWithIdentity(plain_text, identities)
+if pair is not None:
+    access_token, identity = pair
+    assert str(identity.getAuthIdentifier()) == str(access_token.tokenable_id)
+```
 
 ## Preparar la identidad y la base de datos
 
@@ -575,3 +617,10 @@ Solo si eliges esta matriz opcional, revisa todos los seeders pendientes y compr
 Integra cada acción y ruta en sus archivos existentes. Si falta el archivo WEB o API, regístralo en la llamada actual a `app.withRouting(...)` antes de `app.create()`, conservando los demás registros. Mantén el login y página privada actuales. Si cambió bootstrap, recarga el servidor mediante el flujo normal; usa su origen actual, sin arrancar otra instancia ni imponer el puerto del ejemplo.
 
 Estas concesiones modifican deliberadamente la cuenta creada en el [tutorial de sesión](/es/authentication/session-authentication#local-account). Confirma que es tu cuenta de ejercicio antes de ejecutar el seeder; si no, cambia la dirección de forma coherente. Esta guía tiene roles propios y rechaza una reserva ya existente, por lo que no amplía el rol de otra guía.
+
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```

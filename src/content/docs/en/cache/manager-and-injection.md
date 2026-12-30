@@ -218,6 +218,41 @@ Reads `app.basePath` and `app.config("cache")`; converts a dictionary into the `
 
 The native `CacheProvider` binds `ICacheManager → CacheManager` as a singleton and pins the facade during its asynchronous `boot()` on deferred resolution. It does not construct all backends at startup. The manager exposes no public method for closing resources, purging its references or registering additional drivers.
 
+```python
+from orionis.foundation.contracts.application import IApplication
+from orionis.cache.contracts import ICacheManager
+
+
+async def inspect_cache(app: IApplication):
+    manager = await app.make(ICacheManager)
+    return app.config("cache.default"), manager.store()
+```
+
+In a test that owns a fresh application, run the provider before any consumer resolves the service. Skip this step during normal startup.
+
+```python
+from orionis.cache.provider import CacheProvider
+
+
+async def install_for_test(app):
+    provider = CacheProvider(app)
+    provider.register()
+    await provider.boot()
+    return provider.provides()
+```
+
+For an isolated integration test, supply the application and services owned by the fixture. In a controller, use the injected service.
+
+```python
+from orionis.cache import CacheManager
+from orionis.foundation.contracts.application import IApplication
+
+
+def test_manager(app: IApplication):
+    manager = CacheManager(app)
+    return manager.store() is manager.store()
+```
+
 <a id="manager-store"></a>
 
 ## store(name: str | None = None) → CacheRepository
@@ -290,11 +325,57 @@ These methods call the default repository. Their parameters, return values and e
 
 Use `await cache.store().replace(...)` for a conditional replacement. For a named store, use `async with cache.store(name).lock(key)`.
 
+```python
+from orionis.cache.contracts import ICacheManager
+
+
+async def track_report(cache: ICacheManager):
+    async with cache.lock("report:42", timeout=5):
+        await cache.add("report:pending", 0, ttl=300)
+        await cache.increment("report:pending")
+        try:
+            await cache.setMany({"report:42:rows": 8, "report:42:total": 80}, ttl=300)
+            metrics = await cache.getMany(["report:42:rows", "report:42:total"])
+            await cache.set("report:42:state", "ready", ttl=300)
+            if await cache.has("report:42:state"):
+                await cache.store().replace("report:42:state", "published", ttl=300)
+            return metrics, await cache.get("report:42:state")
+        finally:
+            await cache.decrement("report:pending")
+            await cache.delete("report:42:state")
+```
+
+```python
+from orionis.cache.contracts import ICacheManager
+
+
+async def report_labels(cache: ICacheManager):
+    title = await cache.remember("report:42:title", 60, lambda: "Invoices")
+    unit = await cache.rememberForever("report:unit", lambda: "USD")
+    count = await cache.rememberOnce("report:42:count", 60, lambda: 8)
+    notice = await cache.pull("report:42:notice")
+    return title, count, unit, notice
+```
+
+Only clear an isolated backend. This example creates its own in-memory store.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```
+
 ## Keeping permanent data coherent
 
 Use keys identifying the resource, its ID and, where necessary, its authorized identity or scope. After confirming a permanent change, delete or replace its entry. The manager does not listen for ORM changes or invalidate keys automatically; `remember()` does not coordinate simultaneous calculations either. Define that policy in the service responsible for the operation and check the [lock guarantees](/en/cache/locks) before relying on them.
 
-The manager has no public `setDefault()`, `extend()`, `close()` or runtime configuration reload. Declare a different default before boot; use `CacheRepository(backend, prefix=...)` for an owned backend integration, or supply your own `ICacheManager` implementation through a provider. A repository wrapper does not create another namespace for `clear()`. Close raw backends you construct when their API supports it; do not close application-owned clients per request.
+The manager has no public `setDefault`, `extend`, `close` or runtime configuration reload. Declare a different default before boot; use `CacheRepository(backend, prefix=...)` for an owned backend integration, or supply your own `ICacheManager` implementation through a provider. A repository wrapper does not create another namespace for `clear()`. Close raw backends you construct when their API supports it; do not close application-owned clients per request.
 
 <a id="execute-identity-and-store-selection"></a>
 

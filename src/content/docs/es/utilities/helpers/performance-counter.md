@@ -31,6 +31,18 @@ restart() -> PerformanceCounter
 
 `start()` registra un inicio síncrono y borra el resultado anterior. `stop()` registra la diferencia desde ese inicio. `restart()` descarta el intervalo anterior e inicia en modo síncrono, incluso sobre una instancia no usada. Todos devuelven la misma instancia. `stop()` sin inicio produce `ValueError`; tras un inicio asíncrono produce `RuntimeError`. Las paradas repetidas recalculan la duración desde el inicio original.
 
+```python
+from orionis.support.performance import PerformanceCounter
+
+timer = PerformanceCounter().start()
+sum(range(100))
+timer.stop()
+print(timer.getMilliseconds())
+timer.restart()
+sum(range(1_000))
+print(timer.stop().getMilliseconds())
+```
+
 <a id="performancecounter-method-astart"></a>
 <a id="performancecounter-method-astop"></a>
 <a id="performancecounter-method-arestart"></a>
@@ -44,6 +56,22 @@ async arestart() -> PerformanceCounter
 ```
 
 Espera estos métodos con `await`. Realizan las mismas operaciones en modo asíncrono y no hacen I/O por sí mismos. `astop()` sobre un contador sin uso o tras un inicio síncrono produce `RuntimeError`. Mantén consistente cada pareja de inicio y parada; un nuevo inicio o reinicio puede cambiar explícitamente de modo.
+
+```python
+from orionis.support.performance import PerformanceCounter
+
+
+async def compare(read_orders):
+    timer = PerformanceCounter()
+    await timer.astart()
+    await read_orders()
+    await timer.astop()
+    first = await timer.agetMilliseconds()
+    await timer.arestart()
+    await read_orders()
+    await timer.astop()
+    return first, await timer.agetMilliseconds()
+```
 
 ## Leer el resultado y convertir unidades
 
@@ -64,6 +92,15 @@ Los lectores no reciben argumentos y devuelven `float`. Requieren un intervalo c
 | `getMilliseconds()` | Segundos × 1.000. |
 | `getMinutes()` | Segundos / 60. |
 
+```python
+from orionis.support.performance import PerformanceCounter
+
+with PerformanceCounter() as timer:
+    total = sum(range(1_000))
+print(total, timer.elapsedTime(), timer.getSeconds())
+print(timer.getMicroseconds(), timer.getMilliseconds(), timer.getMinutes())
+```
+
 ### Lectores asíncronos
 
 <a id="performancecounter-method-aelapsedtime"></a>
@@ -73,6 +110,18 @@ Los lectores no reciben argumentos y devuelven `float`. Requieren un intervalo c
 <a id="performancecounter-method-agetminutes"></a>
 
 Espera `aelapsedTime()`, `agetMicroseconds()`, `agetMilliseconds()`, `agetSeconds()` y `agetMinutes()`. Utilizan las mismas unidades y devuelven los mismos resultados almacenados.
+
+```python
+from orionis.support.performance import PerformanceCounter
+
+
+async def measure(read_orders):
+    async with PerformanceCounter() as timer:
+        orders = await read_orders()
+    print(len(orders), await timer.aelapsedTime(), await timer.agetSeconds())
+    print(await timer.agetMicroseconds(), await timer.agetMilliseconds())
+    return await timer.agetMinutes()
+```
 
 ## Gestores de contexto
 
@@ -86,6 +135,16 @@ Espera `aelapsedTime()`, `agetMicroseconds()`, `agetMilliseconds()`, `agetSecond
 ## Inyección de dependencias
 
 El contenedor actual construye la clase concreta sin registro, por lo que una acción o un servicio existente puede solicitarla explícitamente. El contrato opcional `IPerformanceCounter`, de `orionis.support.performance.contracts.counter`, no tiene binding automático. Para utilizarlo, registra `self.app.transient(IPerformanceCounter, PerformanceCounter)` en el proveedor existente de tu aplicación y conserva ese proveedor en el bootstrap. El lifetime transient evita compartir estado mutable de medición entre consumidores.
+
+```python
+from orionis.support.performance import PerformanceCounter
+
+from orionis.support.performance.contracts.counter import IPerformanceCounter
+
+
+def register_counter(app):
+    app.transient(IPerformanceCounter, PerformanceCounter)
+```
 
 ## Opcional: comprobar un caso sintético con un comando
 

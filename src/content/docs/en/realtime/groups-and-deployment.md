@@ -66,6 +66,15 @@ Event names must be public Python identifiers of at most 128 characters: `announ
 
 Keep the returned `unsubscribe` function and call it when leaving the view. `caller` and `client(id)` also support `await target.invoke("method", *args, timeout=...)` to await a client result. Use `send()` for `.clients([id])` and other multiple-recipient selectors. The [protocol](/en/realtime/protocol-and-streaming) shows both directions, cancellation, and callback failures.
 
+Inside a hub, use trusted recipient IDs and request a result only from one connected client with a registered handler.
+
+```python
+async def notify_team(self, team_ids, leader_id):
+    await self.clients.clients(team_ids).send("message", "Report ready")
+    leader = self.clients.client(leader_id)
+    return await leader.invoke("confirm", "Report ready", timeout=5)
+```
+
 ## Join and leave groups
 
 `await self.groups.join(name)` adds the current connection; repeated joins consume no additional slot. `await self.groups.leave(name)` removes it; repeated leaves are harmless. Names must remain nonempty after stripping whitespace and contain at most 256 characters; Orionis preserves the original name without normalizing it.
@@ -259,6 +268,15 @@ class RoomPresence:
 
 With only two ready tabs in the same room, both counters are `2`. Check application permissions before exposing these details through an endpoint. `get(connection_id, hub=None)` returns a ready connection or `None`; supplying the hub limits its namespace. `snapshot()` includes all owned connections, even provisional ones. The native `ConnectionManager` also exposes `connectionCount` and `groupCount` properties: the first includes provisional and closing connections; the second counts nonempty hub/group entries. Custom implementations of `IConnectionManager` need not provide those two convenience properties.
 
+In a registry test, look up a ready connection by hub. The snapshot also includes provisional entries.
+
+```python
+def check_registry(manager, connection_id):
+    ready = manager.get(connection_id, NotificationHub)
+    assert ready is not None
+    assert ready in manager.snapshot()
+```
+
 ## What a broadcast result means
 
 `send(...)` returns `BroadcastResult` with two counters:
@@ -275,6 +293,16 @@ Each recipient belongs to the namespace of a **hub class**. Registering the same
 ### Deliver a protocol envelope directly
 
 Most hub code uses `self.clients.clients(connection_ids).send(...)`, which removes duplicate identifiers. If an integration already has an envelope accepted by the connection codecs, import `Realtime` from `orionis.support.facades` and call `await Realtime.broadcast(NotificationHub, ("a", "a"), envelope)`. This lower-level method attempts **each occurrence** in the tuple. For a ready connection `"a"` in `NotificationHub`, two successful writes produce `sent=2`. An unavailable ID repeated twice produces `failed=2`. Both counters are zero for an empty tuple.
+
+For a low-level integration test, supply a ready connection ID and a valid event envelope.
+
+```python
+from orionis.support.facades import Realtime
+
+async def notify(connection_id):
+    envelope = {"type": "send", "target": "message", "args": ["Ready"]}
+    return await Realtime.broadcast(NotificationHub, (connection_id,), envelope)
+```
 
 ## Limit configuration
 
@@ -330,6 +358,17 @@ A write failure marks the connection as closing and cancels its owner task. Disc
 
 Application shutdown cancels its WebSocket connections and waits up to five seconds for cooperative cleanup. Use `try/finally` for resources opened by generators or methods; do not swallow `CancelledError` or create tasks that outlive a connection without managing them explicitly.
 
+Log disconnection in the hub. The runtime already removed the connection from its groups.
+
+```python
+import logging
+from orionis.realtime import Hub
+
+class NotificationHub(Hub):
+    async def onDisconnect(self, code: int, reason: str | None = None):
+        logging.info("Closed %s (%s)", self.context.connection_id, code)
+```
+
 ## Workers and deployment
 
 The default `ConnectionManager` tracks the current process's connections and groups. Restarting drops live registrations, memberships, and pending calls. Applications that need durable messages or replay must provide that storage and recovery workflow. `RealtimeClient` can reconnect its transport automatically according to its configured policy. After reconnecting, rejoin authorized groups and restore application subscriptions. Interrupted calls and streams end with an error. Decide which operations you can safely repeat.
@@ -340,6 +379,20 @@ Session affinity can keep a connection on its worker, but does not itself broadc
 
 The registry is designed for the application's event loop; it is not a global container supporting safe mutation from threads. For production, configure HTTPS/`wss:`, proxy upgrade support, and infrastructure deadlines suitable for long connections; Realtime options do not configure that proxy automatically.
 
+Use a dedicated test manager and a JSON connection fixture. Always remove the same instance that you registered.
+
+```python
+from orionis.realtime import HubProtocol
+
+async def check_delivery(manager, connection):
+    manager.register(connection)
+    try:
+        payload = {"type": "send", "target": "message", "args": ["Ready"]}
+        await connection.sendEncoded(HubProtocol("json").encode(payload))
+    finally:
+        manager.unregister(connection)
+```
+
 <a id="node-rsgi-shutdown"></a>
 
 ### Native Node.js shutdown on Windows
@@ -347,3 +400,16 @@ The registry is designed for the application's event loop; it is not a global co
 Test calls, callbacks, stream cancellation and reconnection with your chosen Granian interface (ASGI or RSGI) before deploying.
 
 When checking your own combination, await `client.dispose()` in `finally` and confirm that the Node.js process exits after all work finishes. The client's `disposed` state describes that instance alone.
+
+In a Node.js ES module, dispose of the client even if the handshake fails. Pass the WebSocket URL as the first argument.
+
+```javascript
+import { RealtimeClient } from "@orionis-framework/realtime-client";
+
+const client = new RealtimeClient(process.argv[2]);
+try {
+    await client.connect();
+} finally {
+    await client.dispose();
+}
+```

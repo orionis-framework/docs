@@ -13,11 +13,21 @@ Aplica esta API al modelo que tu aplicación ya declara, desde sus [servicios y 
 
 Completa primero la [preparación de la aplicación y SQLite](/es/orm#orm-demo). Estas demostraciones son independientes de la migración del índice: crean una base temporal en la conexión nombrada `orm_query_demo`, conservan la conexión predeterminada y desconectan antes de eliminar el archivo. Cada invocación del CLI comienza con los mismos cuatro registros. Reserva este nombre de conexión para las demostraciones.
 
+Para comparar con una consulta del modelo, lee dos filas directamente de una tabla de productos existente. La colección contiene filas sin convertir en modelos.
+
+```python
+from orionis.support.facades import DB
+
+async def latest_rows():
+    records = await DB.table("products").latest("id").limit(2).get()
+    return records.all()
+```
+
 ## Consultas directamente desde el modelo
 
 Puedes copiar este comando completo después del helper. Sus filtros, ramas, agregados y actualización final operan en la tabla temporal.
 
-Crea `app/console/commands/orm_query_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run()`.
+Crea `app/console/commands/orm_query_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run`.
 
 ```python
 """Exercise model queries against isolated SQLite records."""
@@ -159,6 +169,18 @@ bulk_changed=1
 
 Usa `IModelQueryBuilder[DemoRecord]` desde `orionis.orm.contracts` en funciones reutilizables, como hace el helper. Los builders de tablas implementan `IRawQueryBuilder` desde `orionis.orm.contracts.raw_builder`; las cláusulas compartidas implementan `IQueryBuilderBase` desde `orionis.orm.contracts.base_builder`. Consulta la [API del modelo](/es/orm/model-api). No todos los métodos tienen atajo de clase: usa `DemoRecord.query().adoptPlan(plan)`. No existe `DemoRecord.factory()`.
 
+Usa los cuatro registros del ejercicio opcional. Cada ejemplo parte de los datos originales.
+
+```python
+record = await DemoRecord.where("tenant_id", 1).orderBy("id").firstOrFail()
+print(record.toDict()["title"])  # Python Guide
+record.score = 3
+print(await record.save())
+print(await record.update({"score": 4}))
+changed = await DemoRecord.query().where("id", record.id).update({"score": 5})
+print(changed)  # 1
+```
+
 ## Lenguaje de consultas compartido
 
 | Tema | Referencia |
@@ -175,6 +197,15 @@ Los valores se enlazan por separado. Valida los identificadores, operadores y di
 
 Califica las columnas en joins. Una proyección parcial solo hidrata los atributos seleccionados: incluye la clave primaria antes de guardar y las claves foráneas/locales necesarias antes de [cargar relaciones](/es/orm/eager-loading). Los casts y accessors actúan sobre atributos cargados; las columnas omitidas no se consultan automáticamente. Usa builders de tablas para informes que no deban persistirse como modelos. Las subconsultas de modelos preparan scopes y visibilidad de borrado sobre un clon y conservan las exclusiones explícitas.
 
+```python
+query = DemoRecord.query().select("id", "title").where("tenant_id", 1)
+matches = await query.whereStartsWith("title", "Python").orderBy("id").limit(5).get()
+print([item.title for item in matches])  # ["Python Guide"]
+guides = await DemoRecord.query().whereEndsWith("title", "Guide").count()
+statuses = await DemoRecord.query().select("status").distinct().get()
+print(guides, len(statuses))  # 2 2
+```
+
 <a id="query-to-sql"></a>
 
 ## Inspeccionar SQL del modelo
@@ -183,11 +214,23 @@ Califica las columnas en joins. Una proyección parcial solo hidrata los atribut
 
 Los scopes y el borrado lógico se preparan sobre un clon. La inspección no incluye cambios posteriores de `first()` o agregados, escrituras, consultas eager ni el par count/lectura de la paginación. Por defecto conserva los placeholders. `literal_binds=True` incrusta valores para diagnóstico, puede revelar secretos y lanzar `QueryException` para literales no soportados; no reemplaza la ejecución parametrizada. Consulta la [inspección SQL](/es/database/query-builder#api-tosql).
 
+```python
+preview = DemoRecord.query().where("active", True)
+print(preview.toSql())
+```
+
 ## Reutilizar una consulta
 
 Cada cláusula modifica su builder. En el comando, `base.clone().where(...)` conserva dos registros activos en `base` y restringe `high` a uno. El clon copia listas del plan, sin clonar recursivamente todos los objetos anidados; trata las cláusulas y planes existentes como compartidos. `toPlan()` expone el plan vivo y `adoptPlan(plan)` guarda ese mismo objeto: `adopted.where(...)` añade un predicado visible desde `query`. Usa `adoptPlan(source.toPlan().clone())` para aislar las listas al adoptar.
 
 Mantén cada builder dentro de una operación/tarea. Los scopes y la visibilidad de borrado se aplican una vez antes de ejecutar; cambiar exclusiones después no retira filtros incorporados. Crea un builder nuevo para otra política, aunque antes hayas inspeccionado su SQL sin modificarlo.
+
+```python
+tenant = DemoRecord.query().where("tenant_id", 1)
+drafts = tenant.clone().where("status", "draft")
+copy = DemoRecord.query().adoptPlan(tenant.toPlan().clone())
+print(await drafts.count(), await copy.count())  # 1 2
+```
 
 ## Resultados, escalares y paginación
 
@@ -207,6 +250,27 @@ Mantén cada builder dentro de una operación/tarea. Los scopes y la visibilidad
 
 La paginación de modelos ejecuta count y lectura concurrentemente fuera de una transacción y secuencialmente dentro, usando su conexión. La paginación de tablas es secuencial. El orden y la concurrencia no garantizan una instantánea atómica: usa la conexión correcta y el [aislamiento transaccional](/es/database/transactions) apropiado. El [comando de páginas y lotes](/es/orm/collections-and-pagination) muestra metadatos exactos, entradas inválidas y orden determinista.
 
+```python
+active = DemoRecord.where("active", True)
+first = await active.clone().orderBy("id").first()
+if first is not None:
+    print(first.title)  # Python Guide
+print(await DemoRecord.find(999))  # None
+print((await DemoRecord.findOrFail(2)).title)  # Orionis Guide
+print((await active.clone().orderBy("id").firstOrFail()).id)  # 1
+print(await active.clone().orderBy("id").value("score"))  # 1
+print((await active.clone().orderBy("id").pluck("score")).all())  # [1, 4]
+print(await active.clone().count(), await active.clone().exists())  # 2 True
+print(await active.clone().doesntExist())  # False
+print(await active.clone().sum("score"))  # 5
+print(await active.clone().min("score"), await active.clone().max("score"))  # 1 4
+print(await active.clone().avg("score"))  # 2.5
+page = await DemoRecord.orderBy("id").paginate(page=2, per_page=2)
+print([record.id for record in page.items])  # [3, 4]
+async for batch in DemoRecord.orderBy("id").chunks(size=2):
+    print([row.id for row in batch])  # [1, 2], [3, 4]
+```
+
 ## Persistencia individual frente a escritura masiva
 
 El `where("id", 1).update(...)` del comando devuelve filas afectadas. Serializa valores según el modelo y puede añadir su timestamp de actualización, pero omite `fillable`/`guarded`, mutators, validadores y eventos de instancia. `await record.update({...})` asigna atributos y ejecuta el ciclo individual; comprueba su booleano ante vetos o filas inexistentes.
@@ -215,12 +279,39 @@ El `where("id", 1).update(...)` del comando devuelve filas afectadas. Serializa 
 
 Usa una transacción explícita en `orm_query_demo` para varias escrituras de este modelo; una transacción en otra conexión predeterminada no las cubre. Ejecuta el trabajo en la tarea propietaria. `lockForUpdate()` y `sharedLock()` requieren un motor y una transacción adecuados; SQLite no demuestra el comportamiento de bloqueos de producción.
 
+Usa únicamente los datos temporales. SQLite omite los bloqueos de fila. En motores compatibles la transacción los mantiene hasta finalizar.
+
+```python
+from orionis.support.facades import DB
+
+async with DB.transaction("orm_query_demo"):
+    row = await DemoRecord.where("id", 1).lockForUpdate().firstOrFail()
+    peer = await DemoRecord.where("id", 2).sharedLock().firstOrFail()
+    inserted = await DemoRecord.query().insert({
+        "title": "Temporary", "status": "draft", "tenant_id": row.tenant_id,
+        "score": peer.score, "active": False,
+    })
+    print(inserted.row_count)  # 1
+    print(await DemoRecord.destroy(row.id))  # 1
+```
+
 ## Carga, errores y siguientes pasos
 
 `withRelations(*names)`/`load(*names)` programan relaciones directas. No son columnas seleccionadas ni se incluyen automáticamente en `toDict()`; accede mediante `getRelation(name)`. Consulta [relaciones](/es/orm/relationships), [eager loading](/es/orm/eager-loading), [scopes](/es/orm/scopes), [eliminación lógica](/es/orm/soft-deletes) y [eventos](/es/orm/events).
 
 Los errores de composición lanzan `InvalidQueryException`; los scopes explícitos inexistentes, `ScopeNotFoundException`; las relaciones ausentes, `RelationNotFoundException`; los fallos SQL se propagan como excepciones de base de datos. Un scope no autoriza accesos y las consultas de tablas lo omiten. [Testing ORM](/es/orm/testing) muestra aserciones aisladas. Para grandes lecturas consume [`chunks()`](/es/orm/collections-and-pagination#query-chunks) con orden determinista y cierra el iterador si sales antes.
 
+Para un modelo con relaciones, usa los equipos guardados en el ejemplo de relaciones.
+
+```python
+from app.services.orm_relationship_demo import Team
+
+teams = await Team.withRelations("players").get()
+for team in teams:
+    print(team.name, [person.name for person in team.getRelation("players")])
+profiles = await Team.query().load("profile").get()
+print([team.relationLoaded("profile") for team in profiles])
+```
 
 ## Comprobación opcional con el fixture DemoRecord
 

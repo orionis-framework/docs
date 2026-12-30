@@ -299,6 +299,16 @@ class StatusMailer:
 
 Los hooks `envelope()`, `content()` y `attachments()` son **síncronos**, sin parámetros adicionales. Se llaman directamente, sin inyección de método; tampoco se espera un resultado awaitable. Si necesitas datos obtenidos con I/O asíncrono, prepáralos en tu servicio y pasa una **instancia** de Mailable con esos datos. Enviar una instancia no vuelve a construirla ni inyecta retroactivamente sus dependencias.
 
+```python
+from orionis.mail import Mailable
+from orionis.foundation.contracts.application import IApplication
+
+
+async def inspect_notice(app: IApplication, notice_type: type[Mailable]):
+    notice = await app.build(notice_type)
+    return notice.envelope().subject, len(notice.attachments())
+```
+
 <a id="manager-construction"></a>
 
 ## Ciclo de vida del manager
@@ -311,11 +321,53 @@ Conserva la aplicación, el composer y un registro de factorías. Hereda de `Pen
 
 El manager lee `app.config("mail")` en cada entrega, selecciona mailer y driver, incorpora el remitente global si falta, compone todo el mensaje y después construye el transporte. Conserva las **factorías**, no una conexión SMTP ni una instancia de transporte reutilizada entre envíos. La factoría puede ser síncrona o asíncrona y debe devolver un `IMailTransport`.
 
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail.transports.file import create_file_transport
+
+
+def install_archive(mail: IMailManager):
+    mail.extend("archive", create_file_transport)
+```
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configured_driver(app: IApplication):
+    return app.config("mail.default")
+```
+
+Para una prueba de integración aislada, pasa la aplicación y los servicios de la prueba. En un controlador usa el servicio inyectado.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from orionis.mail.manager import MailManager
+from orionis.mail.composer import MailComposer
+
+
+def preview_chain(app: IApplication, composer: MailComposer):
+    manager = MailManager(app, composer)
+    return manager.mailer("file").to("reader@example.com")
+```
+
 ## Utilizarlo desde un provider
 
 El provider nativo registra `MailComposer → MailComposer` e `IMailManager → MailManager` como singletons; el composer requiere `IViewEngine` e `IStorageManager`. No necesitas repetir estos bindings.
 
 Si un provider propio necesita configurar un driver, utiliza `mail = await self.app.make(IMailManager)` dentro de su hook asíncrono y llama a `mail.extend(...)` con una factoría real. Los hooks `register()` y `boot()` no reciben automáticamente dependencias como las acciones HTTP. Registra extensiones antes de utilizarlas y consulta el [ejemplo completo de transporte](/es/mail/transports-and-extensions#custom-transports).
+
+En una prueba con una aplicación nueva, ejecuta el proveedor antes de resolver el servicio. Omite este paso en el arranque normal.
+
+```python
+from orionis.mail.provider import MailProvider
+
+
+async def install_for_test(app):
+    provider = MailProvider(app)
+    provider.register()
+    await provider.boot()
+```
 
 <a id="comprobar-la-inyección-desde-un-comando"></a>
 

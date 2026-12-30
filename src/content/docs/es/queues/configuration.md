@@ -24,6 +24,13 @@ La definición incluida usa los mismos valores de entorno y defaults de las enti
 
 La entidad nativa `Queue` convierte los diccionarios anidados de conexiones, workers y trabajos fallidos en entidades validadas. Estas conservan los atributos públicos adicionales válidos en `toDict()`, que también convierte los miembros de `Drivers` a texto. Usa `getFields(include_dynamic=True)` para incluir los atributos adicionales en los metadatos. Los nombres privados, palabras reservadas, identificadores inválidos y nombres ya usados por la clase producen `TypeError`. El constructor de `BootstrapQueue` de la plantilla acepta únicamente sus argumentos declarados de nivel superior. Los extras son metadatos de la aplicación: `failed={"driver": "memory"}` no sustituye el repositorio SQL y `Redis(url=...)` no configura una URL Redis.
 
+```python
+from orionis.foundation.config.queue import Queue
+
+settings = Queue()
+print(settings.getFields(include_dynamic=True))
+```
+
 <a id="config-connections"></a>
 
 ## Conexiones y nombres de colas
@@ -37,6 +44,17 @@ Para conexiones con nombre propio, indica siempre `driver` en su diccionario. Si
 La demostración añade únicamente `queues_demo`, con conexión SQL `queues_demo_db`, tabla `queues_demo_jobs` y canal `queues_demo`. Conserva las entradas existentes, la conexión predeterminada, los valores de worker y el repositorio `failed`. Productores y workers seleccionan esa conexión explícitamente. Un diccionario con este nombre personalizado necesita `driver="database"`; la entidad `Database(...)` ya declara el driver.
 
 Los nombres de conexión y de cola aceptan de 1 a 128 caracteres ASCII: el primero debe ser una letra o un dígito; después se admiten letras, dígitos, `.`, `_` y `-`. Los nombres se conservan tal como se escriben: no se recortan ni se convierten a minúsculas. Las tablas aceptan identificadores SQL ASCII sin esquema: `[A-Za-z_]\w*`, por ejemplo `report_jobs`.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_demo(queue: IQueueManager, job: BaseJob):
+    pending = queue.dispatch(job).onConnection("queues_demo").onQueue("queues_demo")
+    worker = await queue.worker(connection="queues_demo", queues=("queues_demo",))
+    return await pending, worker
+```
 
 ### Aislamiento de conexiones persistentes
 

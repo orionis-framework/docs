@@ -360,7 +360,22 @@ Los ajustes no cambian los valores predeterminados del driver cacheado. Un hash 
 
 `Hash.setRounds(value)` modifica el hasher predeterminado compartido y devuelve el manager. Cambia el coste temporal en Argon2 y el factor de trabajo en bcrypt. El `Argon2Hasher` concreto también expone `setMemory()` y `setThreads()`; los setters concretos devuelven esa instancia. Las combinaciones inválidas se rechazan sin cambiar la política anterior.
 
-Un driver cacheado se comparte: un setter afecta a sus otros consumidores, y las operaciones en curso pueden terminar con su versión anterior de los costes. Establece la política global durante el arranque. Prefiere ajustes por llamada o un driver concreto independiente para trabajo aislado. El manager y la fachada no exponen `setMemory()`, `setThreads()` ni `extend()`; selecciona el driver concreto o implementa y registra el contrato público si necesitas un servicio personalizado.
+Un driver cacheado se comparte: un setter afecta a sus otros consumidores, y las operaciones en curso pueden terminar con su versión anterior de los costes. Establece la política global durante el arranque. Prefiere ajustes por llamada o un driver concreto independiente para trabajo aislado. El manager y la fachada no exponen `setMemory()`, `setThreads()` ni `extend`; selecciona el driver concreto o implementa y registra el contrato público si necesitas un servicio personalizado.
+
+Usa una instancia independiente para esta prueba de configuración.
+
+```python
+from orionis.hashing import Argon2Hasher
+
+
+async def check_costs(password: str):
+    hasher = Argon2Hasher()
+    hasher.setMemory(65536)
+    hasher.setThreads(2)
+    hasher.setRounds(3)
+    digest = await hasher.make(password)
+    return await hasher.check(password, digest)
+```
 
 ## Referencia de operaciones
 
@@ -374,6 +389,15 @@ Un driver cacheado se comparte: un setter afecta a sus otros consumidores, y las
 | `driver(name=None)` | `IHasher`, o el tipo concreto para un nombre literal admitido | Solo manager/fachada; no cambia el predeterminado. |
 | `getDefaultDriver()` | `str` | Solo manager/fachada. |
 | `await Hash.resolve()` / `await app.make(IHashManager)` | `IHashManager` | Resolución explícita en una aplicación iniciada. |
+
+```python
+from orionis.support.facades import Hash
+
+
+async def current_policy():
+    manager = await Hash.resolve()
+    return manager.getDefaultDriver()
+```
 
 ## Errores y comportamiento verificado
 

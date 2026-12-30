@@ -49,6 +49,13 @@ curl -i http://127.0.0.1:8000/api/hello
 
 El resultado es JSON con estado `200` y cuerpo `{"message":"Hello, Orionis!"}`. El prefijo `/api` está escrito en la ruta. Registrar el archivo mediante `withRouting(api=...)` selecciona el contexto API y sus capas de autenticación, independientemente del nombre físico del archivo. Cada endpoint declara su URL completa.
 
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ## Elegir el contexto y el resultado
 
 | Elemento | Comportamiento |
@@ -62,6 +69,13 @@ El resultado es JSON con estado `200` y cuerpo `{"message":"Hello, Orionis!"}`. 
 | `Response`, `dict` o `msgspec.Struct` | Son retornos admitidos. Un `Schema` devuelto directamente también pasa por validación de salida. |
 
 Los servicios inyectados deben tener sus tipos disponibles en ejecución. Persiste los archivos subidos antes de usarlos en trabajo posterior a la petición. El scope y la capacidad del kernel se liberan al finalizar el flujo, incluido el trabajo asociado a la respuesta.
+
+En `routes/api.py`, deja pública la comprobación de estado y selecciona el guard de token solo para la acción privada. Ambos controladores pertenecen a tu aplicación.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
 
 ## Recorrido recomendado
 

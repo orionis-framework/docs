@@ -136,6 +136,15 @@ Request the file URL from storage: `storage.disk(disk or "public").file(path).ur
 
 These examples require files available on the `public` disk and disk configuration that supports public URLs. The helpers do not check existence, upload files, or create public links. `secure_asset` rewrites the URL scheme when a host is known. See [Storage](/en/storage) for publishing and retrieving files through the `Storage` facade.
 
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+async def asset_url(storage: IStorageManager):
+    asset = storage.disk("public").file("images/logo.svg")
+    return await asset.url()
+```
+
 ### vite() and vite.asset()
 
 Use `vite` for files managed by Vite. Pass the source entry to `vite()` to generate HTML tags and use `vite.asset()` for the URL of an emitted asset. Keep `asset()` for public files addressed directly on a disk.
@@ -244,6 +253,16 @@ Retrieves previous input saved with `withInput()`. It does not read flash messag
 <input id="email" name="email" type="email" value="{{ old('email', '') }}">
 ```
 
+In the web action handling the form, redirect to the existing profile route.
+
+```python
+from orionis.http import response
+
+
+def return_to_form():
+    return response.redirect("/profile").withInput({"name": "Ada"})
+```
+
 ### flash(key, default=None)
 
 Reads a temporary message written with `withFlash()`. If there is no session or the key is missing, it returns `default`. It can also read a value written during the same request.
@@ -253,6 +272,16 @@ Reads a temporary message written with `withFlash()`. If there is no session or 
 {% if status is not none %}
   <p role="status">{{ status }}</p>
 {% endif %}
+```
+
+In the web action handling the form, redirect to the existing profile route.
+
+```python
+from orionis.http import response
+
+
+def return_to_form():
+    return response.redirect("/profile").withFlash("status", "Saved")
 ```
 
 ### errors
@@ -283,6 +312,16 @@ A bag of errors saved with `withErrors()`, not a function or dictionary. Its fiv
 ```
 
 Without an available session, the bag behaves as empty: `all()` returns a new `{}`, `get()` returns `[]`, `first()` returns `""`, and boolean methods return `False`. `any()` and `has()` require at least one message; a key containing `[]` does not count as an error. With a session, `all()` returns its current dictionary rather than an independent copy: read it without mutating it from the template.
+
+In the web action handling the form, redirect to the existing profile route.
+
+```python
+from orionis.http import response
+
+
+def return_to_form():
+    return response.redirect("/profile").withErrors({"name": ["Required"]})
+```
 
 ### csrf_token() and csrf_field()
 
@@ -394,10 +433,18 @@ The second result is `report:7`. `decrypt` requires a valid payload and the corr
 
 ### dump(*values)
 
-Produces diagnostic HTML through `VarDumper` and returns `Markup`; no `|safe` is needed. It does not print to the console or stop execution. Use it temporarily with data appropriate to expose on that page. To inspect values from Python in the console or stop the request, see [`Debug.dump()` and `Debug.dd()`](/en/utilities/helpers/debug).
+Produces diagnostic HTML through `VarDumper` and returns `Markup`; no `|safe` is needed. It does not print to the console or stop execution. Use it temporarily with data appropriate to expose on that page. To inspect values from Python in the console or stop the request, see [`Debug.dump()` and `Debug.dd`](/en/utilities/helpers/debug).
 
 ```html
 {{ dump({"report_id": 7, "status": "ready"}, ["api", "web"]) }}
+```
+
+Inspect non-sensitive values in a local controller during development.
+
+```python
+from orionis.support.facades import Debug
+
+Debug.dump({"page": 1, "per_page": 15})
 ```
 
 ### framework_version() and python_version()
@@ -443,6 +490,15 @@ Alternates values even across multiple loops. The object exposes `next()`, `curr
 {% endfor %}
 ```
 
+Both calls display the first class.
+
+```jinja
+{% set rows = cycler("odd", "even") %}
+{{ rows.next() }}
+{% set _ = rows.reset() %}
+{{ rows.next() }}
+```
+
 ### joiner(sep=", ")
 
 Returns an empty string on its first call and the separator afterward. Use it to separate conditional fragments without leading or trailing commas.
@@ -475,6 +531,17 @@ Generates random paragraphs for mockups. This example disables HTML to return pl
 ## Create custom globals
 
 Register values or callables in a provider through `IViewEnvironment.addGlobal()`. Async callables are also awaited automatically. See [Providers and extensions](/en/views/providers-and-extensions) for a complete example registered in the application; keep request-specific state in its services and context.
+
+```python
+from orionis.container.providers import ServiceProvider
+from orionis.view.contracts.environment import IViewEnvironment
+
+
+class BrandGlobalProvider(ServiceProvider):
+    async def boot(self) -> None:
+        environment = await self.app.make(IViewEnvironment)
+        environment.addGlobal("brand", "Orionis")
+```
 
 ---
 

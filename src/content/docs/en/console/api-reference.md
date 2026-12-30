@@ -47,6 +47,28 @@ This is a mutable dataclass. `obj` references the class the container will const
 
 The builder returns this entity through `get()`; `Loader.get()` and `Loader.all()` expose materialized entities. Do not edit their fields to update a persistent registry: the cache stores a different metadata representation.
 
+```python
+from orionis.console.core.loader import Loader
+
+
+async def lookup(loader: Loader):
+    commands = await loader.all()
+    return "list" in commands, await loader.get("list")
+```
+
+```python
+from orionis.console.entities.command import Command
+
+
+class HealthCheck:
+    async def handle(self):
+        return 0
+
+
+entry = Command(obj=HealthCheck, signature="demo:health", description="Check readiness")
+print(entry.signature, entry.method)
+```
+
 <a id="kernel-cli"></a>
 
 ## KernelCLI and IKernelCLI
@@ -72,6 +94,22 @@ await app.handleCommand(["list"])
 
 `Application.handleCommand()` coordinates CLI startup and shutdown. Ordinary terminal usage is `uv run orionis list` from the existing application's root; do not build another Application or manually boot a second kernel. To call a command from an already booted component, `IReactor.call()` is usually sufficient; a second kernel is unnecessary.
 
+Use each entry point separately in an isolated host test.
+
+```python
+from orionis.console.kernel import KernelCLI
+
+
+async def test_kernel(app):
+    kernel = KernelCLI()
+    await kernel.boot(app)
+    return await kernel.handle(["list"])
+
+
+async def run_from_host(app):
+    return await app.handleCommand(["list"])
+```
+
 <a id="reactor-provider"></a>
 
 ## Reactor provider and accessor
@@ -86,6 +124,20 @@ Reactor.getFacadeAccessor() -> str
 
 The [Schedule provider](/en/console/scheduler-execution#scheduler-provider) registers the scheduler service. Import the `Reactor` and `Schedule` facades from `orionis.support.facades`.
 
+Use an isolated provider test before the native registration. Application code already receives the registered service.
+
+```python
+from orionis.console.reactor_provider import ReactorProvider
+from orionis.support.facades import Reactor
+
+
+async def test_provider(app):
+    provider = ReactorProvider(app)
+    provider.register()
+    await provider.boot()
+    return Reactor.getFacadeAccessor()
+```
+
 <a id="core-commands"></a>
 
 ## Native command catalog
@@ -96,6 +148,13 @@ CORE_COMMANDS: tuple
 ```
 
 In `orionis.console.core.commands`, the function returns the framework's registered command classes and `CORE_COMMANDS` retains the result for the loader. These are not command instances executed during catalog import. The [complete catalog](/en/console/built-in-commands) documents every signature, argument and option; finding another class in a source file does not make it a registered CLI command.
+
+```python
+from orionis.console.core.commands import get_core_commands_mapping
+
+commands = get_core_commands_mapping()
+print([command.__name__ for command in commands[:3]])
+```
 
 <a id="stub-construction"></a>
 
@@ -218,6 +277,38 @@ These infrastructure functions coordinate startup and restore their context on e
 
 Feedback is omitted for redirection/pipes, CI, unsuitable terminals and MCP. Protocol contexts do not turn other commands into MCP servers. See [transport commands](/en/console/built-in-workers) and [MCP servers](/en/mcp) for that integration.
 
+Inspect CLI contexts in a standalone integration test. This code does not dispatch commands or run the repair.
+
+```python
+from orionis.console.bootstrap import (
+    bootstrap_recovery,
+    bootstrap_recovery_active,
+    recovering_route,
+)
+from orionis.console.startup import startup_feedback, stop_startup_feedback
+from orionis.console.stdio import protocol_stdio, protocol_stdout
+
+with bootstrap_recovery(["reactor", "bootstrap:api"]):
+    print(bootstrap_recovery_active(), recovering_route("api"))
+
+with startup_feedback(["reactor", "list"]):
+    stop_startup_feedback()
+
+with protocol_stdio(["reactor", "mcp:start", "example"]):
+    has_protocol_writer = protocol_stdout() is not None
+print(has_protocol_writer)
+```
+
+Use this standalone launcher only at the project root when writing a custom CLI entry point. The executable already provided by Orionis calls this function.
+
+```python
+from orionis.console.cli import main
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
 ## Choose an application integration
 
 | Need | Supported entry point |
@@ -229,3 +320,12 @@ Feedback is omitted for redirection/pipes, CI, unsuitable terminals and MCP. Pro
 | Inspect available metadata | `await Reactor.hasCommand(signature)` and `await Reactor.info()`; preserve returned cached objects. |
 
 The `tests` spelling falls back to native `test` during dispatch only when no exact `tests` registration exists. `hasCommand("tests")` checks that exact registry key; the fallback is not a second catalog entry. Use [built-in commands](/en/console/built-in-commands) for the current catalog and [testing](/en/testing) for test execution.
+
+```python
+async def inspect_commands(reactor):
+    if await reactor.hasCommand("list"):
+        catalog = await reactor.info()
+        print(len(catalog))
+        return await reactor.call("list")
+    return 1
+```

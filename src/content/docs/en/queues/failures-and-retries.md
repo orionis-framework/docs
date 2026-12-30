@@ -55,6 +55,15 @@ For an additional deadline, implement `retryUntil() -> float | None` and return 
 
 The complete test [below](#isolated-transitions) uses two attempts and zero backoff to verify retry without waiting or causing external effects.
 
+```python
+from orionis.queues import BaseJob
+
+
+def inspect_deadline(job: BaseJob):
+    deadline = job.retryUntil()
+    return deadline if deadline is not None else "unlimited"
+```
+
 <a id="job-context"></a>
 <a id="job-context-construction"></a>
 
@@ -76,6 +85,23 @@ FailureCallback = Callable[[ReservedJob, Exception], Awaitable[bool]]
 ```
 
 All four arguments are required. The worker supplies the driver, real fenced claim, logical connection, and callback that records terminal failures. Construction sets `finished=False` and `failure=None`; it does not acquire a reservation.
+
+Use a test reservation and an isolated driver. The callback records failures in memory.
+
+```python
+from orionis.queues import JobContext
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def test_failure(driver, reserved: ReservedJob):
+    events = []
+    async def record_failure(job, error):
+        events.append((job.id, str(error)))
+        return True
+    context = JobContext(driver, reserved, "queues_demo", record_failure)
+    await context.fail(ValueError("Invalid report id"))
+    return context.finished, events
+```
 
 ### Read-only properties
 
@@ -115,6 +141,15 @@ In `TransitionJob`, mode `release` releases the first reservation with zero dela
 
 Use a durable connection; `sync` does not support release for later execution.
 
+```python
+from orionis.queues import JobContext
+
+
+async def retry_later(context: JobContext):
+    await context.release(delay=30)
+    return context.finished
+```
+
 <a id="job-context-delete"></a>
 
 ### delete: acknowledge an intentionally completed or skipped job
@@ -130,6 +165,15 @@ Normal `handle` completion already calls this automatically. Use it explicitly w
 Fixture mode `delete` acknowledges the reservation and returns immediately. An existence check in a business service does not replace an atomic distributed lock.
 
 A successful business write still precedes automatic acknowledgement.
+
+```python
+from orionis.queues import JobContext
+
+
+async def skip_duplicate(context: JobContext):
+    await context.delete()
+    return context.finished
+```
 
 <a id="job-context-fail"></a>
 
@@ -148,6 +192,15 @@ Mode `fail` catches a `ValueError`, passes it to `context.fail(error)` and retur
 There is no `failed()` job hook in `IJob`, `BaseJob`, or the worker pipeline. Implement an explicit decision in `handle` with `context.fail` or inspect the failed-job repository; do not rely on a callback from another framework.
 
 After a successful `release`, `delete`, or `fail`, stop executing that handler branch. The framework does not interrupt Python control flow for you. A later exception is observed, but a finished context keeps its completed transition; it does not get an additional automatic retry.
+
+```python
+from orionis.queues import JobContext
+
+
+async def reject_invalid(context: JobContext):
+    await context.fail(ValueError("Invalid export identifier"))
+    return context.finished
+```
 
 <a id="job-handle-exceptions"></a>
 
@@ -477,6 +530,17 @@ Push and forgetting are not one cross-store transaction. If push succeeds and fo
 
 The complete test uses these operations on its own temporary SQL repository; it never iterates or deletes events from the application's shared repository.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def retry_one(queue: IQueueManager, failed_id: str):
+    failures = await queue.failed()
+    if await failures.find(failed_id) is None:
+        return None
+    return await queue.retryFailed(failed_id)
+```
+
 <a id="command-forget"></a>
 
 ## queue:forget: remove one failure record
@@ -510,6 +574,20 @@ DatabaseFailedJobRepository(
 
 Construction defines the schema without creating a table. The first `record`, `all`, `find`, or `forget` ensures the table exists. SQL permissions and connection failures can therefore surface when an inspection command first uses it. Schema creation is lazy and protected per repository; use shared framework connection lifecycle rather than opening one manually per call.
 
+Pass a dedicated test connection that supports unique constraints.
+
+```python
+from orionis.queues.failed.repository import DatabaseFailedJobRepository
+
+
+async def count_test_failures(connection):
+    repository = DatabaseFailedJobRepository(connection, table="demo_failed_jobs")
+    try:
+        return len(await repository.all())
+    finally:
+        await repository.close()
+```
+
 <a id="failed-repository-record"></a>
 
 ### record: persist one reservation's failure
@@ -532,6 +610,16 @@ The complete test uses these operations on its own temporary SQL repository; it 
 
 SQL errors propagate unless the existing deterministic failure event can be retrieved after an insertion conflict. A newly created exception that was never raised has formatted type/message information, not an execution stack it never acquired.
 
+```python
+from orionis.queues.contracts.failed_repository import IFailedJobRepository
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def save_failure(repository: IFailedJobRepository, reserved: ReservedJob, error: Exception):
+    event = await repository.record(reserved, "queues_demo", error)
+    return event.id
+```
+
 <a id="failed-repository-all"></a>
 
 ### all: read every event
@@ -543,6 +631,14 @@ async all() -> tuple[FailedJob, ...]
 No arguments. Returns an immutable tuple ordered by `failed_at` and then `id`. An empty repository returns `()`. There are no built-in pagination or filtering arguments on this method.
 
 The complete test uses these operations on its own temporary SQL repository; it never iterates or deletes events from the application's shared repository.
+
+```python
+from orionis.queues.contracts.failed_repository import IFailedJobRepository
+
+
+async def list_failures(repository: IFailedJobRepository):
+    return [event.id for event in await repository.all()]
+```
 
 <a id="failed-repository-find"></a>
 
@@ -556,6 +652,15 @@ Returns the matching event or `None`. The identifier is the failure ID, not the 
 
 The complete test uses these operations on its own temporary SQL repository; it never iterates or deletes events from the application's shared repository.
 
+```python
+from orionis.queues.contracts.failed_repository import IFailedJobRepository
+
+
+async def find_failure(repository: IFailedJobRepository, failed_id: str):
+    event = await repository.find(failed_id)
+    return event.exception_type if event else None
+```
+
 <a id="failed-repository-forget"></a>
 
 ### forget: delete one event
@@ -567,6 +672,14 @@ async forget(failed_id: str) -> bool
 Returns `True` only when one matching row was removed, otherwise `False`. It does not alter ready/reserved queue storage or perform a retry.
 
 The complete test uses these operations on its own temporary SQL repository; it never iterates or deletes events from the application's shared repository.
+
+```python
+from orionis.queues.contracts.failed_repository import IFailedJobRepository
+
+
+async def forget_resolved(repository: IFailedJobRepository, failed_id: str):
+    return await repository.forget(failed_id)
+```
 
 <a id="failed-repository-close"></a>
 
@@ -583,6 +696,14 @@ Application shutdown normally coordinates this through the manager. The test clo
 The complete test uses these operations on its own temporary SQL repository; it never iterates or deletes events from the application's shared repository.
 
 Both the contract and SQL repository accept `await repo.find(failed_id=failure.id)` and `await repo.forget(failed_id=failure.id)`. Use the failure record ID, either by name or position. The SQL implementation also accepts `failure_id` as an alias. Supplying both names or passing a non-string raises `TypeError`. The `record` method takes a `BaseException` and `JobContext.fail` takes an `Exception`. See the [API reference](/en/queues/api-reference).
+
+```python
+from orionis.queues.contracts.failed_repository import IFailedJobRepository
+
+
+async def close_test_repository(repository: IFailedJobRepository):
+    await repository.close()
+```
 
 <a id="failed-job"></a>
 
@@ -622,3 +743,23 @@ FailedJob(
 Payloads, messages, and tracebacks can contain business data or secrets. The repository does not sanitize them automatically or provide a failure notification hook. Limit access to inspection endpoints and apply your application's retention policy; forgetting an event removes its recovery evidence.
 
 There is no automatic pruning command in this API. The worker offers ordinary exceptions to the exception runtime; `orionis.queues.worker` provides fallback logging when capture returns no receipt. Inspect the configured exception handler and available logs as well as durable records when failure storage itself is unavailable.
+
+This fixture tests display fields only. Use a real serialized payload when testing retries.
+
+```python
+from orionis.queues.entities.failed_job import FailedJob
+
+failure = FailedJob(
+    id="failure-42",
+    job_id="export-42",
+    connection="queues_demo",
+    queue="queues_demo",
+    payload=b"{}",
+    exception_type="ValueError",
+    exception_message="Invalid report id",
+    traceback="",
+    failed_at=1_750_000_000.0,
+    attempts=2,
+)
+assert failure.id != failure.job_id
+```

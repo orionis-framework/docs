@@ -163,6 +163,18 @@ El contenedor construye `ReportListener`, inyecta `ReportAudit` en su constructo
 
 Si prefieres inyección en el constructor del scheduler, recibe allí `listener: ReportListener`, guárdalo y utiliza `.registerListener(self.listener)` dentro de `tasks()`. La aplicación también construye esa clase mediante el contenedor.
 
+Combina estos ajustes con las declaraciones existentes del arranque. Conserva los demás archivos de rutas y el único paso final de creación.
+
+```python
+from app.console.scheduler import Scheduler
+
+
+def register_scheduler(app):
+    app.withRouting(console="routes/console.py")
+    app.withScheduler(Scheduler)
+    return app.create()
+```
+
 ## Referencia de hooks de `BaseTaskListener`
 
 Todos reciben `event: orionis.console.entities.TaskEvent` y retornan `None`. Las implementaciones base son async y no realizan acciones.
@@ -173,11 +185,33 @@ Todos reciben `event: orionis.console.entities.TaskEvent` y retornan `None`. Las
 
 Responde a `ADDED`, cuando el job se incorpora al store. Es distinto de su envío para ejecución.
 
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskAdded(event)
+    return event.signature
+```
+
 <a id="listener-ontaskremoved"></a>
 
 ### `async onTaskRemoved(self, event: TaskEvent) -> None`
 
 Responde a `REMOVED`, por eliminación explícita o porque el trigger ya no tiene otra ejecución. Una tarea de fecha única puede retirarse del store antes de que termine el comando enviado; no uses este evento como confirmación de éxito.
+
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskRemoved(event)
+    return event.signature
+```
 
 <a id="listener-ontaskexecuted"></a>
 
@@ -185,11 +219,33 @@ Responde a `REMOVED`, por eliminación explícita o porque el trigger ya no tien
 
 Responde a `EXECUTED`: el callable programado terminó sin propagar una excepción. Examina `retval`, que para el ejecutor de Orionis contiene el código de salida de Reactor. Un código distinto de cero sigue llegando a este evento si no escapó una excepción.
 
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskExecuted(event)
+    return event.signature
+```
+
 <a id="listener-ontaskerror"></a>
 
 ### `async onTaskError(self, event: TaskEvent) -> None`
 
 Responde a `ERROR`, cuando una excepción escapa del callable programado. Ofrece `exception` y `traceback`; no equivale a todo comando que retorne `1`.
+
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskError(event)
+    return event.signature
+```
 
 <a id="listener-ontaskmissed"></a>
 
@@ -197,17 +253,50 @@ Responde a `ERROR`, cuando una excepción escapa del callable programado. Ofrece
 
 Responde a `MISSED`: se superó la tolerancia `misfire_grace_time` de una ejecución. Es una notificación, no un reintento automático.
 
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskMissed(event)
+    return event.signature
+```
+
 <a id="listener-ontasksubmitted"></a>
 
 ### `async onTaskSubmitted(self, event: TaskEvent) -> None`
 
 Responde a `SUBMITTED`, cuando uno o varios horarios se envían al ejecutor. Todavía no confirma su finalización.
 
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskSubmitted(event)
+    return event.signature
+```
+
 <a id="listener-ontaskmaxinstances"></a>
 
 ### `async onTaskMaxInstances(self, event: TaskEvent) -> None`
 
 Responde a `MAX_INSTANCES`, cuando una ejecución no se puede enviar porque ya está ocupado el máximo de instancias de esa firma. No crea una cola de espera ni un reintento de negocio.
+
+En una prueba del listener, pasa el evento correspondiente del programador.
+
+```python
+from orionis.console.entities import TaskEvent
+
+
+async def replay_event(listener, event: TaskEvent):
+    await listener.onTaskMaxInstances(event)
+    return event.signature
+```
 
 ## Callbacks por evento
 
@@ -355,6 +444,12 @@ class Scheduler(BaseScheduler):
 
 Si gestionas directamente el servicio, registra los callbacks con `schedule.on(SchedulerEvent.STARTED, callback)` antes de `await schedule.boot()`. Esta operación reemplaza el callback previo del mismo evento y devuelve el servicio. Después de iniciar, `on()` produce `RuntimeError`.
 
+```python
+async def replay_pause(listener, paused, resumed):
+    await listener.onPaused(paused)
+    await listener.onResumed(resumed)
+```
+
 <a id="task-event-entity"></a>
 
 ## Datos de eventos de tarea
@@ -414,3 +509,13 @@ Reactor captura las excepciones ordinarias del comando, las envía al [manejador
 Si un listener lanza `Exception`, Orionis lo captura en una operación aislada del scheduler con fase `listener`. El runtime de fallos activo aplica la política común de aplicación; fuera de él, se delega en el servicio Catch inyectado. Esto no reejecuta el comando ni revierte sus efectos. Los listeners async se registran como tareas y se esperan durante el cierre; los callbacks no se persisten ni reproducen tras reiniciar.
 
 `MISSED`, `MAX_INSTANCES`, `ERROR` y un retorno no cero no crean reintentos de negocio. Para trabajo con políticas de reintento persistentes, despacha [jobs de Queues](/es/queues/failures-and-retries) desde el comando y observa ambos componentes por separado.
+
+```python
+async def run_once(schedule):
+    await schedule.boot()
+    try:
+        return schedule.state()
+    finally:
+        schedule.shutdown(wait=0)
+        await schedule.wait()
+```

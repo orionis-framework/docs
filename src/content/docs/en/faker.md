@@ -24,6 +24,12 @@ The catalog covers **695 names** across 111 locales. Orionis declares 688 provid
 
 Use the service and controller below within the existing application. The later commands are optional checks; the model/factory section is a separate optional ORM integration. Neither is required to call `Fake` or serve a generated preview.
 
+```python
+from importlib.metadata import version
+
+print(version("faker"))
+```
+
 <a id="generate-data-without-starting-the-application"></a>
 
 ## Generate data from the current service and controller
@@ -306,7 +312,7 @@ unsaved=True
 reproducible=True
 ```
 
-`make()` constructs models without saving. Their casts, mutators and `fillable` rules still apply. Switching to `create()` would require a migrated table and a booted application; the [factory guide](/en/orm/factories) explains transactions and persistence failures. Subsequent sections import this complete factory.
+`make()` constructs models without saving. Their casts, mutators and `fillable` rules still apply. Switching to `create` would require a migrated table and a booted application; the [factory guide](/en/orm/factories) explains transactions and persistence failures. Subsequent sections import this complete factory.
 
 ## Receive a factory in a controller
 
@@ -656,6 +662,15 @@ class DocsUniqueDemoCommand(BaseCommand):
 `clear()` clears that view's pool without reseeding its RNG. `Factory.clearUnique()` returns the factory and clears its root view. A view produced by `excludeTypes()` initially shares history for nonexcluded types; clearing it starts independent history without automatically emptying the original view. The example verifies that distinction.
 
 Unique-call arguments must form a hashable key: use `elements=(...)` in these examples, rather than a list. The backend converts some `list`/`dict`/`set` results for its checks, but that does not make all arguments or nested structures compatible. Do not assume every provider supports `unique`.
+
+```python
+from database.factories.sample_customer_factory import SampleCustomerFactory
+
+factory = SampleCustomerFactory(locale="es_CO", seed=7)
+print(factory.fake.unique.email())
+factory.clearUnique()
+print(factory.fake.unique.email())
+```
 
 ## Optional values
 

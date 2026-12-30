@@ -172,6 +172,20 @@ These endpoints deliberately expose one synthetic report and accept no arbitrary
 - `async with file.open(...)` manages a handle without promising rollback on failure. Remote drivers can preload an entire object when opening it or spool before uploading; streaming does not imply constant memory on every medium.
 - A public URL does not change provider ACLs by itself. A signed temporary URL is not a temporary file; signing, visibility and supported operations depend on the driver.
 
+Use a private destination directory chosen by the application.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def archive_copy(report: IFile, destination: str):
+    copy = await report.copyTo("staging/42.csv")
+    archived = await copy.moveTo("archive/42.csv")
+    async with archived.open("rb") as stream:
+        header = await stream.read(32)
+    return header, await archived.download(destination)
+```
+
 <a id="first-exercise-in-memory"></a>
 
 ## Optional check: First exercise in memory

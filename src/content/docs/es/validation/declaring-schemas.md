@@ -227,29 +227,97 @@ Los campos requeridos preceden a los que tienen valor predeterminado en estas de
 
 Usa `name: Field[str, MinLength(2)]`; no es `Field(default=...)`. Escribe el valor predeterminado después de la anotación mediante la sintaxis Python habitual.
 
+```python
+class ExampleInput(Schema):
+    name: Field[str, MinLength(2)]
+
+
+record = await Validator.validate({"name": "Ada"}, ExampleInput)
+print(record.name)
+```
+
 #### Choice
 
 `Choice["low", "normal", "high"]` restringe los valores. El default `"normal"` permite, por separado, omitir el campo.
+
+```python
+class ExampleInput(Schema):
+    priority: Choice["low", "normal", "high"] = "normal"
+
+
+record = await Validator.validate({}, ExampleInput)
+print(record.priority)
+```
 
 #### Nullable
 
 `Nullable[str]` y `str | None` expresan los mismos tipos admitidos. Añade `= None` cuando se permita omitirlo.
 
+```python
+class ExampleInput(Schema):
+    nickname: Nullable[str] = None
+
+
+record = await Validator.validate({}, ExampleInput)
+print(record.nickname)
+```
+
 #### AnyOf
 
 `AnyOf[int, str]` conserva cualquiera de los tipos compatibles. La unión debe estar soportada por `msgspec`; combinaciones como `AnyOf[str, bytes]` son ambiguas y no están admitidas.
+
+```python
+class ExampleInput(Schema):
+    identifier: AnyOf[int, str]
+
+
+record = await Validator.validate({"identifier": "SN-8"}, ExampleInput)
+print(record.identifier)
+```
 
 #### Constant
 
 `MAX_NAME: Constant[int] = 80` declara una constante de módulo, no una restricción de valor literal ni una protección de asignación en runtime. Usa `Choice` para restringir los valores de entrada.
 
+```python
+MAX_NAME: Constant[int] = 80
+
+class ExampleInput(Schema):
+    name: Field[str, MaxLength(MAX_NAME)]
+
+
+record = await Validator.validate({"name": "Ada"}, ExampleInput)
+print(record.name)
+```
+
 #### Alias
 
 `Identifier: Alias = AnyOf[int, str]` nombra una anotación reutilizable. No crea otra fase de conversión.
 
+```python
+Identifier: Alias = AnyOf[int, str]
+
+class ExampleInput(Schema):
+    identifier: Identifier
+
+
+record = await Validator.validate({"identifier": 23}, ExampleInput)
+print(record.identifier)
+```
+
 #### Static
 
 `version: Static[int] = 1` es configuración de clase: no aparece en `Aliases.toDict()` ni es un campo aceptado del payload.
+
+```python
+class ExampleInput(Schema):
+    version: Static[int] = 1
+    name: str
+
+
+record = await Validator.validate({"name": "Ada"}, ExampleInput)
+print(record.toDict())
+```
 
 ### Constraints estructurales
 

@@ -35,6 +35,14 @@ Importa `Argument` desde `orionis.console`. Es una dataclass inmutable, con cons
 
 Los campos se validan al construir la entidad. Algunas incompatibilidades solo aparecen al crear el parser o al analizar una invocación. Los valores deben ser compatibles con la [serialización de metadatos](/es/console/command-cache).
 
+```python
+from orionis.console import Argument
+
+
+def declare_limit(builder):
+    return builder.arguments([Argument(name_or_flags="--limit", type_=int, default=10)])
+```
+
 <a id="argument-cardinality"></a>
 
 ## Posicionales, cardinalidad y valores ausentes
@@ -301,6 +309,12 @@ getArgument(key: str, default: Any | None = None) -> Any | None
 
 Busca la clave exacta asignada por el parser, que depende de `dest` o del nombre de la opción. Una clave ausente devuelve `default`; un `None` presente se conserva. Una clave que no sea `str` produce `TypeError`. No uses el texto del flag con sus guiones: para `--row-limit`, la clave habitual es `row_limit`.
 
+```python
+def test_mode(command):
+    command.setArguments({"mode": "summary"})
+    return command.getArgument("mode", "full")
+```
+
 <a id="base-getarguments"></a>
 
 ## Leer todos: getArguments()
@@ -310,6 +324,13 @@ getArguments() -> dict[str, Any]
 ```
 
 Devuelve una copia superficial del diccionario de la instancia. Cambiar sus claves no cambia el original, pero los objetos anidados siguen compartidos. Los valores son los ya convertidos por el parser.
+
+```python
+def inspect_options(command):
+    command.setArguments({"limit": 5, "verbose": True})
+    options = command.getArguments()
+    return options["limit"], options["verbose"]
+```
 
 <a id="base-setarguments"></a>
 
@@ -358,3 +379,8 @@ assert parser.parse_args(["--limit", "25"]).limit == 25
 El parser convierte el texto en el entero `25`; esto no ejecuta un comando.
 
 Las opciones desconocidas, entradas obligatorias ausentes, conversiones fallidas y choices inválidos normalmente lanzan `SystemExit(2)` antes del handler. La ayuda lanza `SystemExit(0)`. También sucede con `await Reactor.call(...)`; captura `SystemExit` explícitamente si el componente debe continuar. El loader construye un parser incluso sin argumentos declarados. Consulta la [ejecución programática](/es/console/reactor-and-injection).
+
+```python
+async def inspect_help(reactor, signature):
+    return await reactor.call(signature, ["--help"])
+```

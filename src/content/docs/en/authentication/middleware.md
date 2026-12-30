@@ -29,6 +29,13 @@ Integrate only the pieces needed into the current files. The table separates app
 
 Keep the WEB and API files already registered by the existing bootstrap’s `app.withRouting(...)`; add a registration only when the needed file is missing. Integrate routes into their current files. As an optional check, `uv run orionis route:list` shows URLs and methods; try them on the server and origin already in use, without starting another instance. A directory name does not add `/api` to URLs.
 
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ## Resolve identity and require authentication
 
 For ordinary WEB routes, the kernel runs `StartSessionMiddleware`, `CSRFTokenMiddleware`, and `ResolveSessionIdentityMiddleware`. Ordinary API routes select `ResolveTokenIdentityMiddleware` or `ResolveJwtIdentityMiddleware` through `.authGuard("token" | "jwt")` or `auth.api_guard` (`AUTH_API_GUARD`, default `token`). The selector is configured when registering the route; it is not a client argument. Resolving identity lets a guest continue: a route does not become private merely by belonging to `routes/web.py` or `routes/api.py`.
@@ -50,6 +57,13 @@ There is no need to repeat resolvers already supplied by the kernel. Use `Authen
 Identity context belongs to the request. Resolving the same guard again reuses its result; an authenticated request cannot replace it with another guard. Define endpoints in the appropriate WEB or API context and choose the matching middleware. A request already assigned to JWT cannot switch guards even as a guest, and another resolved guard cannot switch to JWT. The kernel rejects middleware conflicting with the route's JWT selection during startup.
 
 A route allowing guests keeps the ordinary WEB or API profile. `.public()` has a different meaning: it skips automatic session, CSRF and identity setup while retaining global checks and explicitly attached middleware. Do not use it to bypass CSRF on endpoints accepting cookies. `.public(enabled=False)` keeps the ordinary profile inside a public group.
+
+In `routes/api.py`, keep the status check public and select the token guard only for the private action. Both handlers belong to your application.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
 
 ### Separate three access questions
 
@@ -262,6 +276,15 @@ Sign in as Ada and open `/editor/reports`: expect `200`. Without a session, `Aut
 For tokens with restricted abilities, require a specific capability through permissions or policies: `RequireRoleMiddleware` rejects these credentials even when their owner belongs to the role. Membership must not broaden a restricted credential's scope.
 
 `RequirePolicyMiddleware` evaluates an ability against the resource **class**, suitable for `create` or `viewAny`. For checks on a particular row, load it in the controller and use `await Auth.authorizeResource(...)`. [Policies](/en/authentication/policies) covers registration, both cases, and dependency injection.
+
+After the route middleware, authorize the concrete member before updating it.
+
+```python
+from orionis.support.facades import Auth
+
+await Auth.authorizeResource("update", member)
+await member.update({"name": "Ada"})
+```
 
 ## Diagnose a protected route
 

@@ -59,6 +59,32 @@ Calling this function with ID 42 yields the product dictionary for that example;
 
 A dot in a path separates keys. For a literal key such as `"build.id"`, decode the whole object and read `result.json()["build.id"]`. Omitting the path or passing `None` returns the whole document. Passing `""` looks up an empty key.
 
+Compare a normal response with two failures without calling the provider. A repeated header can have multiple values.
+
+```python
+from orionis.support.facades import Http
+
+async def check_responses():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    replies = [
+        Http.response("ready", headers=tags),
+        Http.response(status=404),
+        Http.response(status=503),
+    ]
+    async with Http.fake({("GET", url): replies}):
+        result = await Http.get(url)
+        assert result.ok() and result.successful()
+        assert result.status() == 200
+        assert result.text() == "ready" and result.body() == b"ready"
+        assert result.headers() and result.header("X-Tag") is not None
+        assert result.headerValues("X-Tag") == ("a", "b")
+        missing = await Http.get(url)
+        assert missing.failed() and missing.clientError()
+        busy = await Http.get(url)
+        assert busy.serverError()
+```
+
 ## Read headers, including repeated fields
 
 `headers()` returns the ordered tuple of all name/value pairs. `header(name, default=None)` returns the first matching value, and `headerValues(name)` returns every matching value in order, or an empty tuple. Both lookups ignore letter case. Use `headerValues("Set-Cookie")` for repeated cookies; converting the pairs to a dictionary would lose duplicates. Received cookies are not stored for later requests.

@@ -85,3 +85,13 @@ El adaptador sigue atendiendo la solicitud mientras espera el callback. Un fallo
 `BackgroundTask` no tiene claves de configuración, proveedor, broker, persistencia ni política de reintentos propios. La ejecución manual corresponde a un punto de entrada de una aplicación iniciada, como `BaseCommand.handle()` async con el logger habitual disponible.
 
 Relacionados: [http](/es/http) · [queues](/es/queues) · [logging](/es/logging)
+
+Un trabajo de cola sin dependencias inyectadas se puede probar aparte de la tarea de respuesta.
+
+```python
+from orionis.queues import BaseJob
+
+
+async def test_handler(job: BaseJob):
+    await job.handle()
+```

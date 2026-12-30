@@ -342,11 +342,32 @@ The first successful `DotEnv` construction, including a facade call, selects one
 
 System-only variables can also be read. See [operations](/en/environment/operations-and-reference) for `${NAME}` interpolation, entries without `=`, `PYTHON_DOTENV_DISABLED`, writes and reloads. Changing directory or later calling `DotEnv(another_path)` does not switch the selected file. Do not attempt to redirect an active application's singleton to test another file.
 
+```python
+from orionis.environment import Env
+
+def reload_in_maintenance():
+    if Env.reload():
+        return Env.get("REPORT_LIMIT", 25)
+    return None
+```
+
 ## Defaults and changes
 
 The second argument to `Env.get()` or `env()` is returned unchanged only when the key is absent. A blank or null entry can return `None`; invalid typed input raises its error. Use `str:` to preserve text resembling a literal, for example `str:false` or `str:007`.
 
 Editing `.env`, calling `Env.set()` or calling `Env.reload()` does not automatically rebuild `app.config()` or services that already captured their options. Changing `app.config()` also does not persist to `.env` or update every existing instance. To deploy new settings, apply invalidation and restart the processes consuming them.
+
+```python
+from orionis.environment import Env
+
+key = "DOCS_REPORT_LIMIT"
+if Env.get(key) is None:
+    try:
+        Env.set(key, 50, "int", only_os=True)
+        print(Env.get(key), key in Env.all())
+    finally:
+        Env.unset(key, only_os=True)
+```
 
 ## Continue with the guide
 

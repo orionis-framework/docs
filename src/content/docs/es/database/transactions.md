@@ -17,6 +17,20 @@ Los métodos del gateway/fachada `beginTransaction(name=None)`, `commit(name=Non
 
 La demostración usa `finally: rollback()` porque su preview nunca debe confirmarse. En un flujo que confirma, prefiere el contexto o captura `BaseException` alrededor del cuerpo, revierte y relanza, dejando commit en `else`. Los errores de limpieza no deben ocultar el fallo de negocio original.
 
+```python
+connection = manager.connection("docs_queries")
+await connection.begin()
+try:
+    print(connection.inTransaction())  # True
+    rows = await connection.select("SELECT id FROM products WHERE id = :id", {"id": 1})
+    print(rows)
+except BaseException:
+    await connection.rollback()
+    raise
+else:
+    await connection.commit()
+```
+
 ## Misma conexión y misma tarea
 
 Un gateway nombrado restringe sus llamadas, no todas las llamadas del bloque. Un `DB.table(...)` ajeno sin nombre sigue usando el predeterminado o la conexión de migración. Utiliza `db` coherentemente o el mismo nombre explícito en cada operación. No hay transacción distribuida entre conexiones nombradas.

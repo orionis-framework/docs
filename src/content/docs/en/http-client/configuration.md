@@ -69,6 +69,19 @@ clients: dict[str, HttpClientProfile | dict[str, object]] = field(
 
 `HttpClientProfile` requires only `base_url`. Pass all fields by keyword. You may also supply `headers`, `connect_timeout`, `read_timeout`, `write_timeout`, `pool_timeout`, `deadline`, `max_request_bytes` and `max_response_bytes`. Omit a timeout or byte limit to inherit the application value. An override may equal or tighten that limit. Connection counts, idle lifetime and admission limits belong to the whole application. Use a short identifier such as `catalog_search` and pass its exact spelling to `client()`.
 
+In a service, read credentials from application configuration and use them only with the trusted provider.
+
+```python
+from orionis.support.facades import Http
+
+async def submit(user, password):
+    provider = Http.baseUrl("https://catalog.example.com")
+    form = provider.withBasicAuth(user, password).asForm()
+    return await form.withHeaders({"X-Source": "web"}).post(
+        "/search", data={"sku": "NB-42"},
+    )
+```
+
 ## Configure profiles in .env
 
 Core defaults and the stock `config/http_client.py` read `allowed_origins` and `clients` from the environment. Keep those environment-backed fields to manage profiles this way. The following minimal reference contains the catalog and search profiles; when using it in an existing application, merge them into its current values rather than overwriting unrelated origins or clients.
@@ -105,6 +118,16 @@ Both byte limits, `max_connections` and `max_in_flight` must be at least one. Fo
 
 For a smaller response budget on one request, call [`maxResponseBytes(limit)`](/en/http-client/reference#response-byte-limit) on the builder. The application and profile limits still apply.
 
+Set short timeouts for one catalog lookup and limit the payload to one MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
+
 ## Configure in bootstrap code
 
 If your project already owns this policy in `bootstrap/app.py`, the same fields can be supplied to its existing application instance **before** `app.create()`. This is an alternative to environment-backed configuration, not an extra setup step for a controller or service. Preserve other entries in the existing policy:
@@ -123,3 +146,9 @@ During a cold configuration load, discovered configuration files take precedence
 If you omit `base_url` or misspell a keyword when constructing an `HttpClientProfile`, Python raises `TypeError`. If the profile uses an unauthorized origin or exceeds a global limit, Orionis raises `HttpConfigurationException` when it validates the configuration. If the error occurs while Orionis loads `config/http_client.py`, it may appear as a `RuntimeError`. Check the original cause in the traceback to see which setting to fix.
 
 If `Http.client("catalog")` raises `HttpConfigurationException`, check that `clients` contains `catalog`. If a request raises `HttpDestinationException`, check the destination for that call. [Send requests](/en/http-client/requests)
+
+Finish bootstrap after setting all options on the existing builder.
+
+```python
+app.create()
+```

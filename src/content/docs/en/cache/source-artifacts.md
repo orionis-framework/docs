@@ -225,6 +225,15 @@ Reads and deserializes the file on every call. Returns its `__data__` dictionary
 
 Only the source fingerprint is memoized; the dictionary is not a live in-memory cache. Changing a result does not update the file: call `save()` to persist it. `get()` verifies that the outer value, metadata, and returned data have dictionary shapes; it does not validate the application-specific contents.
 
+```python
+from orionis.cache import FileBasedCache
+
+
+def known_routes(index: FileBasedCache):
+    cached = index.get()
+    return cached.get("routes", []) if cached is not None else []
+```
+
 <a id="artifact-save"></a>
 ### save(data: dict) -> tuple[int, str]
 
@@ -242,6 +251,15 @@ __data__:
 ```
 
 `generatedAt` records generation time. Each writer stages a separate sibling `.tmp` file, then replaces the destination atomically. Concurrent compilations can still replace one another. On Windows, a `PermissionError` with `winerror` 5, 32 or 33 during replacement allows up to five retries after the first attempt. Other I/O errors propagate immediately. If replacement ultimately fails, the previous artifact remains intact and the writer attempts to remove its temporary file before propagating the error.
+
+```python
+from orionis.cache import FileBasedCache
+
+
+def publish_routes(index: FileBasedCache):
+    version, fingerprint = index.save({"routes": ["orders", "reports"]})
+    return version, fingerprint
+```
 
 <a id="artifact-clear"></a>
 ### clear() -> bool
@@ -313,10 +331,24 @@ Import `Serializer` from `orionis.cache.serializer`. Its methods are static and 
 
 Transforms supported types into JSON data with markers and returns `str`. `indent=None` uses `msgspec.json` for compact output; an explicit `indent` uses `json.dumps` with that indentation. Unsupported objects raise `TypeError`. For portable results, use finite numbers and dictionary `str` keys: keys do not undergo value transformation, and JSON can turn numeric keys into strings.
 
+```python
+from orionis.cache.serializer import Serializer
+
+raw = Serializer.dumps({"routes": ("orders", "reports")}, indent=2)
+print(raw)
+```
+
 <a id="serializer-loads"></a>
 ### loads(raw: str | bytes) -> Any
 
 Decodes JSON through `msgspec.json`, then reconstructs markers recursively. Returns the restored object: a dictionary, collection, or primitive. Invalid JSON propagates `msgspec.DecodeError`; unknown markers raise `ValueError`. Incomplete markers or incompatible values can also raise `KeyError`, `TypeError`, `ValueError`, or converter-specific errors.
+
+```python
+from orionis.cache.serializer import Serializer
+
+raw = Serializer.dumps({"count": 4})
+assert Serializer.loads(raw)["count"] == 4
+```
 
 ### equivalent(left: Any, right: Any) -> bool
 
@@ -455,6 +487,17 @@ Types and enums resolve by module and class name. Use importable classes and enu
 
 Writes compact enriched JSON to a sibling `<name>.<16 hex>.tmp` before replacement. It does not create parent directories or return a boolean. Serialization errors propagate. Replacement retries only the Windows errors described above. On an unrecoverable I/O error the writer attempts temporary-file cleanup and propagates the error.
 
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.cache.serializer import Serializer
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "routes.json"
+    Serializer.dumpToFile({"count": 4}, path)
+    assert path.is_file()
+```
+
 <a id="serializer-loadfromfile"></a>
 ### loadFromFile(file_path: Path) -> Any
 
@@ -514,7 +557,7 @@ Reconstructing types/enums can import named modules. Use the format only for app
 
 `FileBasedCache.get()` and `save()` invoke the same deserializer. A decoded envelope with malformed metadata or a non-dictionary payload is a cache miss; `save()` can replace it. Truncated JSON, unknown tags, or removed modules can still propagate decoding or reconstruction errors. Decide whether damaged artifacts should fail compilation or be cleared and rebuilt, recording the original error first. Do not treat failures in your own compiler as invalid cached data.
 
-Operations close their files on completion; `FileBasedCache` and `Serializer` require no `close()` and expose no file contexts. Reads/writes remain blocking: use `asyncio.to_thread` from asynchronous components when cost matters. Cancelling that await does not stop a worker write already underway; replacement can finish after cancellation. Unique staging avoids concurrent writers mixing in one temporary file, but guarantees neither durability after process interruption nor consistency of computation with other operations.
+Operations close their files on completion; `FileBasedCache` and `Serializer` require no `close` and expose no file contexts. Reads/writes remain blocking: use `asyncio.to_thread` from asynchronous components when cost matters. Cancelling that await does not stop a worker write already underway; replacement can finish after cancellation. Unique staging avoids concurrent writers mixing in one temporary file, but guarantees neither durability after process interruption nor consistency of computation with other operations.
 
 <a id="run-complete-invalidation-without-an-application"></a>
 

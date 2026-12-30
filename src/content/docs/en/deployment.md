@@ -98,6 +98,15 @@ Invalidation checks paths declared in bootstrap. Changing only process variables
 
 Keep uploads, SQLite databases, sessions and required persistent queues outside disposable releases. Docker uses volumes. A local directory is not automatically shared between servers.
 
+```python
+def configure_cache(app):
+    app.compile(
+        path="storage/framework/bootstrap",
+        invalidation_paths=["config", "routes", "app"],
+    )
+    return app.compiledPath
+```
+
 ## Data and auxiliary processes
 
 Back up and review migrations before applying them. Run them once per deployment with the production configuration:

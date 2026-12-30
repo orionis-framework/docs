@@ -181,6 +181,16 @@ El adaptador decide códigos de estado, redirecciones o errores del protocolo. `
 
 Este módulo no tiene un `config/schemas.py` global ni un interruptor de entorno `SCHEMA_*`. Declara la política en los campos y reglas. Las comprobaciones SQL, de red o archivos utilizan los servicios y recursos indicados expresamente en sus ejemplos. Mantén separados validación, autorización, restricciones duraderas de base de datos y persistencia.
 
+Si una acción recibe datos sin procesar, valídalos antes de usar el pedido.
+
+```python
+from orionis.schemas.validator import Schema as Validator
+
+payload = await request.data()
+order = await Validator.validate(payload, OrderInput)
+print(order.toDict().keys())
+```
+
 ## Ejecutar la primera validación
 
 **Comprobación CLI opcional.** El módulo es autocontenido para comparar casos válidos e inválidos; no sustituye ni condiciona el controlador anterior.

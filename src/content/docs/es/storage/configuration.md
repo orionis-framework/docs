@@ -35,6 +35,14 @@ Puedes seleccionar otro disco sin cambiar el predeterminado:
 
 La selección explícita usa el nombre tal como se recibe; utiliza `"s3"`, no `"S3"` ni `"aws"`. Un nombre no configurado produce `DiskNotFoundException`. `disk(None)` y `disk("")` usan el predeterminado. `disk()` y `default()` son síncronos; espera con `await` las operaciones de I/O del disco o archivo.
 
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+def configured_disks(storage: IStorageManager):
+    return storage.default().name(), storage.disk("local").name()
+```
+
 <a id="disks"></a>
 
 ## Entidades y entradas: Disks
@@ -81,6 +89,14 @@ Las cinco entradas declaradas se convierten de diccionarios a configuraciones de
 | `url` | `PUBLIC_URL`; `"/static"`. | `str` no vacía. Base utilizada por `file.url()`. |
 
 `Public.url` sigue siendo obligatorio para su entidad si seleccionas otro driver. Las entidades no crean directorios al validarse. El driver local crea la raíz al construirse y los padres necesarios al escribir. Configurar una URL tampoco registra una ruta estática: la aplicación o servidor debe publicar el directorio.
+
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+async def logo_url(storage: IStorageManager):
+    return await storage.disk("public").file("logo.svg").url()
+```
 
 <a id="s3"></a>
 
@@ -183,6 +199,13 @@ settings = Filesystems(
 
 Las entidades nativas `Filesystems`, `Disks` y las de cada disco aceptan atributos públicos adicionales. `toDict()` los incluye. Por ejemplo, una fábrica de drivers propia puede leer un atributo definido por la aplicación en un disco declarado. Un nombre privado, palabra reservada de Python, identificador inválido o nombre de un método existente produce `TypeError`. El constructor de `BootstrapFilesystems` de la plantilla acepta sus campos declarados en el nivel superior. En Python, pasa un booleano como `True` para `use_path_style_endpoint`.
 
+```python
+from orionis.foundation.config.filesystems import Filesystems
+
+settings = Filesystems()
+print(settings.toDict()["default"])
+```
+
 ## Validación y resolución
 
 La validación comprueba los tipos de las tablas y rechaza cadenas obligatorias vacías o compuestas solo por espacios. Los campos cloud opcionales admiten `None` donde se indica; el driver interpreta sus cadenas vacías como ausencia. No comprueba formato de URL, buckets, credenciales ni conectividad.
@@ -195,6 +218,15 @@ Continúa con [drivers y dependencias](/es/storage/disks-and-drivers) para auten
 
 
 El entorno conserva tipos: omite las variables no utilizadas para aplicar sus defaults. `S3_KEY=` se convierte en `None`, no en una cadena vacía, y la entidad exige `str`; utiliza `S3_KEY=str:` si necesitas un vacío explícito. Lo mismo aplica a campos de credenciales/bucket declarados como `str`. Para cadenas literales que parezcan números, booleanos o nulos utiliza `str:valor`. En opciones booleanas puedes usar `S3_USE_PATH_STYLE_ENDPOINT=bool:true`. Los campos `str | None` admiten un valor nulo. No imprimas la configuración completa porque incluye credenciales.
+
+```python
+from orionis.storage import MemoryStorageDriver
+from orionis.storage.contracts import IStorageManager
+
+
+def configure_scratch(storage: IStorageManager):
+    storage.extend("scratch", lambda config: MemoryStorageDriver())
+```
 
 ## Comprobar validación sin arrancar la aplicación
 

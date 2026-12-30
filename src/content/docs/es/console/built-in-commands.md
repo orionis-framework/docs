@@ -124,3 +124,11 @@ Un generador devuelve `1` cuando informa de un error al crear archivos, incluido
 Para encadenar comandos desde código e inyectar servicios consulta la guía de [Reactor y ejecución programática](/es/console/reactor-and-injection).
 
 `tests` es el alias de ejecución del runner `test`, no una clase nativa adicional. Un comando `tests` propio de la aplicación tiene precedencia. El registro nativo contiene 76 firmas; `list` puede mostrar más por las extensiones del proyecto.
+
+Prueba un comando cuyo método asíncrono no tenga dependencias. La consola resuelve normalmente las dependencias adicionales.
+
+```python
+async def check_command(command):
+    result = await command.handle()
+    return result if isinstance(result, int) else 0
+```

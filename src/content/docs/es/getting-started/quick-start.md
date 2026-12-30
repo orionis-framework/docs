@@ -125,6 +125,14 @@ from app.http.controllers.quote_controller import QuoteController
 Route.get("/api/quotes/{quantity:int}", [QuoteController, "show"]).name("quotes.show")
 ```
 
+Conserva los archivos de rutas en la llamada de arranque existente. El ejemplo supone que el proyecto tiene un archivo de rutas de API.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 ### Comprueba el resultado
 
 Espera a que el servidor se recargue. Abre `http://127.0.0.1:8000/api/quotes/3` en el navegador y ajusta el origen al de tu servidor. Recibirás HTTP `200` con este cuerpo JSON.

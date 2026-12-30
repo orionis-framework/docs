@@ -98,6 +98,15 @@ La invalidación comprueba las rutas declaradas en el bootstrap. Cambiar solo va
 
 Conserva fuera de releases desechables los archivos subidos, bases SQLite, sesiones y colas persistentes que necesites. Docker utiliza volúmenes. Un directorio local no se comparte automáticamente entre servidores.
 
+```python
+def configure_cache(app):
+    app.compile(
+        path="storage/framework/bootstrap",
+        invalidation_paths=["config", "routes", "app"],
+    )
+    return app.compiledPath
+```
+
 ## Datos y procesos auxiliares
 
 Respalda y revisa las migraciones antes de aplicarlas. Ejecútalas una vez por despliegue, con la configuración de producción:

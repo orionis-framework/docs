@@ -97,6 +97,23 @@ class WriteValuesCommand(BaseCommand):
 uv run orionis docs:write-values
 ```
 
+```python
+from orionis.console import Console
+
+async def show_counts(counts):
+    output = Console()
+    for name, value in zip(("open", "closed"), counts):
+        output.writeLine(f"{name}: {value}")
+        await output.sleep(0)
+```
+
+```python
+from orionis.console import Console
+
+print("Preparing report")
+Console().writeLine("Report ready")
+```
+
 <a id="console-success"></a>
 <a id="console-info"></a>
 <a id="console-warning"></a>
@@ -415,6 +432,15 @@ uv run orionis docs:process-exit
 ```
 
 Optional messages use the same booted date service as other timestamped output. For programmatic composition, return an integer so the caller can inspect the result without catching `SystemExit`.
+
+```python
+from orionis.console import Console
+
+def require_rows(rows):
+    if not rows:
+        Console().exitError("No rows found")
+    return len(rows)
+```
 
 <a id="executor"></a>
 <a id="executor-running"></a>

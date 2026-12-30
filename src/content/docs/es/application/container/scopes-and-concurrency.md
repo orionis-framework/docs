@@ -88,6 +88,12 @@ Devuelve el administrador asociado al contexto actual o `None` cuando no existe 
 
 Una tarea hija puede conservar una referencia al administrador de un scope ya cerrado. Comprueba también `scope.isActive` si trabajas con contextos de bajo nivel; `getCurrentScope()` no convierte automáticamente esa referencia heredada en `None`. Resolver un servicio scoped nuevo en ese ámbito cerrado produce `RuntimeError`.
 
+```python
+async def owns_scope(app):
+    async with app.beginScope() as scope:
+        return scope is app.getCurrentScope()
+```
+
 <a id="scope-http"></a>
 
 ## Scope de una solicitud HTTP
@@ -139,6 +145,13 @@ flowchart TD
 Para un `BaseCommand`, los valores CLI se guardan con `setArguments()` y se consultan con `getArgument()`; los parámetros del método sirven para dependencias. Un manejador de ruta de consola que no es `BaseCommand` recibe los valores analizados como argumentos nombrados. Ambas formas utilizan el mismo contenedor.
 
 Si un comando llama a otro mediante Reactor, la ejecución interior recibe un scope distinto y al terminar se restaura el exterior. No hereda las instancias del scope padre. Un `Exception` gestionado por Reactor normalmente produce el código `1`; una salida del parser o una cancelación conserva sus reglas propias. El cierre del administrador no suprime esas excepciones. Consulta [ejecución programática](/es/console/reactor-and-injection).
+
+```python
+async def inspect_command(reactor, command):
+    command.setArguments({"mode": "summary"})
+    print(command.getArgument("mode"))
+    return await reactor.call("list")
+```
 
 <a id="scope-precedence"></a>
 
@@ -214,6 +227,13 @@ class NestedCommand(BaseCommand):
 - `transient()`, `singleton()` y `scoped()` siempre modifican el registro global, aunque los llames desde un scope. `instance()` es el registro que selecciona el ámbito activo como destino.
 
 El contexto es compartido por las instancias de contenedor que se ejecutan en la misma tarea; no representa un almacén distinto por cada objeto `Container`. En una aplicación utiliza la instancia de `IApplication` existente.
+
+```python
+def register_lifetimes(app, formatter, repository, request_state):
+    app.transient(formatter, formatter)
+    app.singleton(repository, repository)
+    app.scoped(request_state, request_state)
+```
 
 <a id="scope-concurrency"></a>
 
@@ -292,6 +312,14 @@ Reemplazar una entrada, vaciar el scope o salir de él cierra las coroutines nat
 Una tarea hija que continúa después del cierre conserva el contexto heredado, pero el administrador está cerrado. No puede publicar nuevas instancias y una resolución en curso que intenta guardarlas termina con `RuntimeError`. Espera las tareas que dependen del scope antes de salir.
 
 El contenedor no impide que un singleton almacene un servicio scoped: esa referencia podría sobrevivir a la solicitud y filtrar estado entre usuarios. Evita esa dependencia de duración incompatible. Los objetos ya entregados no se destruyen por arte de magia al vaciar el scope.
+
+```python
+async def release_owned_resources(stream, client):
+    try:
+        stream.close()
+    finally:
+        await client.aclose()
+```
 
 <a id="scope-manager"></a>
 
@@ -563,6 +591,12 @@ class TestScopeOwnership(TestCase):
 
 Ejecuta `uv run orionis tests --start-dir=tests/container_docs/test_scope_ownership.py --no-panel`. Los `ScopeManager` privados prueban el recurso de bajo nivel de forma aislada; los servicios de aplicación se resuelven mediante la aplicación inyectada. Las tareas hijas y esperas deliberadamente tardías comprueban límites de error y finalizan antes de que la prueba termine.
 
+```python
+async def prepare_once(scope, prepare):
+    async with scope.creationLock("report.index"):
+        return await prepare()
+```
+
 <a id="scoped-context"></a>
 
 ## Contexto de bajo nivel
@@ -580,3 +614,15 @@ reset(token: contextvars.Token) -> None
 El mismo módulo publica las funciones `get_current_scope()`, `set_current_scope(scope)` y `reset_scope(token)` como accesos al mismo `ContextVar`. En código de aplicación, `beginScope()` y `getCurrentScope()` de `IApplication` ofrecen el recorrido habitual y administran el cierre.
 
 Continúa con [Registro e invocación](/es/application/container/bindings-and-invocation) o [Proveedores y fachadas](/es/application/container/providers).
+
+```python
+from orionis.container.context.scope import ScopedContext
+
+
+def inspect_context(scope):
+    token = ScopedContext.setCurrentScope(scope)
+    try:
+        return ScopedContext.getCurrentScope() is scope
+    finally:
+        ScopedContext.reset(token)
+```

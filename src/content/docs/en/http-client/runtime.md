@@ -25,6 +25,15 @@ In an async service that receives `http: IHttpManager` from `orionis.http.client
 
 When [Inertia SSR](/en/inertia/rendering) has an `ssr_url`, Orionis already awaits this step as it sets up the renderer. The first actual request still establishes the connection.
 
+A startup hook can preload the injected manager before the first lookup.
+
+```python
+from orionis.http.client import IHttpManager
+
+async def warm_up(http: IHttpManager):
+    await http.preload()
+```
+
 <a id="run-a-standalone-command-line-script"></a>
 ### Run an application command
 
@@ -135,6 +144,16 @@ The time limits are measured in seconds. Every send makes one attempt. With the 
 
 A full waiting queue raises `HttpCapacityException` immediately. Cancellation initiated by the caller propagates as `asyncio.CancelledError`. Let it propagate after cleanup. On final shutdown Orionis stops admitting work for that pool, wakes waiters and gives active sends a five-second grace period before cancelling unfinished I/O. A task holding an expired runtime owner receives `HttpClosedException` when it tries another send.
 
+Set short timeouts for one catalog lookup and limit the payload to one MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
+
 ## Read the attempt log
 
 Enable INFO for the Python logger `orionis.http.client` to see one record per attempt reaching the response reader. A typical message looks like the following.
@@ -147,11 +166,41 @@ The record contains the profile name, method, outcome (`response`, `error` or `c
 
 ## Check transport compatibility
 
+Verify the outgoing Accept header and two incoming tags without sending a network request.
+
+```python
+from orionis.support.facades import Http
+
+async def check_tags():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    async with Http.fake({("GET", url): Http.response("ready", headers=tags)}) as fake:
+        result = await Http.acceptJson().get(url)
+        assert result.text() == "ready"
+        assert result.headerValues("X-Tag") == ("a", "b")
+        fake.assertSent(
+            lambda req: any(
+                k.lower() == "accept" and v == "application/json" for k, v in req.headers
+            )
+        )
+```
+
 ### The transport for a single attempt
 
 `IHttpTransport`, exported from `orionis.http.client.contracts`, defines the lifetime of one outbound attempt and of the transport itself. Its synchronous `open(request)` accepts a `PreparedRequest` and returns an asynchronous context manager. In `async with transport.open(request) as raw`, `raw` is a `TransportResponse`. Read its integer `status`, ordered `headers` pairs (which can repeat names), and asynchronous iterator of raw bytes `chunks` inside that context. Exiting releases the response. The runtime later awaits `transport.aclose()` on the event loop that owns it.
 
 The native manager creates the HTTPX transport itself. Registering an `IHttpTransport` container binding alone does not replace it. Application tests can supply responses through [`Http.fake()`](/en/http-client/testing).
+
+In a transport contract test, supply a prepared request and a dedicated transport owned by the test. Leave shared transports to the application.
+
+```python
+async def check_transport(transport, request):
+    try:
+        async with transport.open(request) as reply:
+            assert reply is not None
+    finally:
+        await transport.aclose()
+```
 
 ### HTTPX behavior
 

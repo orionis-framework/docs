@@ -342,11 +342,32 @@ La primera construcción correcta de `DotEnv`, incluida una llamada a la fachada
 
 Una variable definida solo por el sistema también se puede leer. Los detalles de interpolación `${NAME}`, entradas sin `=`, `PYTHON_DOTENV_DISABLED`, escritura y recarga están en [operaciones](/es/environment/operations-and-reference). Cambiar de directorio o llamar después a `DotEnv(otra_ruta)` no cambia el archivo ya seleccionado. No intentes redirigir el singleton de una aplicación activa para probar otro archivo.
 
+```python
+from orionis.environment import Env
+
+def reload_in_maintenance():
+    if Env.reload():
+        return Env.get("REPORT_LIMIT", 25)
+    return None
+```
+
 ## Valores predeterminados y cambios
 
 El segundo argumento de `Env.get()` o `env()` se devuelve sin convertir únicamente cuando la clave está ausente. Una entrada vacía o nula puede devolver `None`; un valor tipado inválido lanza su error. Para conservar texto que parece un literal, usa `str:`, por ejemplo `str:false` o `str:007`.
 
 Editar `.env`, utilizar `Env.set()` o llamar a `Env.reload()` no reconstruye automáticamente `app.config()` ni los servicios que ya capturaron sus opciones. Cambiar `app.config()` tampoco persiste en `.env` ni modifica todas las instancias existentes. Para desplegar ajustes nuevos, sigue la invalidación y reinicia los procesos que los consumen.
+
+```python
+from orionis.environment import Env
+
+key = "DOCS_REPORT_LIMIT"
+if Env.get(key) is None:
+    try:
+        Env.set(key, 50, "int", only_os=True)
+        print(Env.get(key), key in Env.all())
+    finally:
+        Env.unset(key, only_os=True)
+```
 
 ## Continúa con la guía
 

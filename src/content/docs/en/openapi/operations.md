@@ -69,6 +69,27 @@ The table shows which operations enter the generation process. They still need t
 - You can explicitly include an application action that returns HTML or JSON in a WEB file. Describe its actual responses, sessions, redirects and errors.
 - Changing `visibility` leaves HTTP access intact. `.public()` affects the route's automatic layers. Avoid adding it just to appear in Swagger UI. A protected operation can be publicly documented and still require authentication and permissions.
 
+In bootstrap/app.py keep the route files and the docs URL in one registration. Preserve other configured files.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py", docs="/docs")
+app.create()
+```
+
+A page in routes/web.py can render an existing template without adding an operation to the API contract.
+
+```python
+Route.view("/catalog", "catalog.index")
+```
+
+In routes/api.py, use a public status action only if it exposes no private data. Declare visibility separately.
+
+```python
+Route.get("/status", status).public().document(
+    summary="Service availability", visibility="public",
+)
+```
+
 ## Complete an operation with `.document()`
 
 Call the method once per route using keyword arguments. It returns the same route so you can keep chaining. A second call raises `ValueError` during registration, even if it sets a different field. Add new fields to the existing call.
@@ -86,6 +107,21 @@ Call the method once per route using keyword arguments. It returns the same rout
 | `security` | [Authentication alternatives](/en/openapi/security) or `()` for an action reviewed for anonymous access. |
 
 Write the text for API consumers. Controller comments do not populate these fields. Keep credentials, personal data and implementation details out of names, descriptions and examples. Define functions, controllers and models in importable modules so Orionis can resolve them again when it restores a cache.
+
+In routes/api.py, add metadata directly to the product action. Include only the operations your controller implements.
+
+```python
+from orionis.support.facades import Route
+
+Route.get("/products/{id:int}", [ProductController, "show"]).document(
+    summary="Find a product", tags=["Products"], operation_id="showProduct",
+)
+Route.post("/products", [ProductController, "store"])
+Route.put("/products/{id:int}", [ProductController, "replace"])
+Route.patch("/products/{id:int}", [ProductController, "update"])
+Route.delete("/products/{id:int}", [ProductController, "destroy"])
+Route.query("/products", [ProductController, "search"])
+```
 
 ## Group routes and phase out an operation
 

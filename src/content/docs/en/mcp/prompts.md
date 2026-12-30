@@ -204,6 +204,16 @@ Alternatively, add `GreetingPrompt` to `DemoServer.prompts` to use the quick sta
 
 `prompts/list` returns descriptors and arguments without executing `handle()`. Listings are ordered, access-filtered and paginated: follow `nextCursor` without creating it yourself or reusing it for another method. `prompts/get` constructs messages for a particular name and arguments. Both use HTTP JSON-RPC POST requests, as shown by [HTTP and clients](/en/mcp/http-and-clients).
 
+Merge this into the corresponding steps of your existing bootstrap, keeping the other settings and a single application creation call.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(ai="routes/ai.py")
+```
+
 ## Injection, hooks and errors
 
 Prompts support constructor and `handle()` services, plus `McpRequest` context and services in `shouldRegister()`, `authorize()` and `complete()`. The [complete injection example](/en/mcp/tools#services-in-the-constructor-and-method) includes `GreetingPrompt` with both mechanisms. Declared client arguments remain separate from dependencies; a dependency does not become a prompt argument.
@@ -214,6 +224,32 @@ Invalid arguments and authorization failures produce protocol errors. Unexpected
 
 Use [the shared permission and role policy](/en/mcp/http-and-clients#mcp-component-authorization) when a prompt contains restricted guidance. The complete `ReviewReportPrompt` checks reviewer membership **and** `reports.read` within the token's scope, for listing and direct retrieval. Prompt message roles such as `user` and `assistant` describe content; they are not application authorization roles. Protect the HTTP endpoint separately if its discovery metadata must also be private.
 
+For an operation open to any signed-in user, put this hook on the primitive and test it with an anonymous request. Check effective permissions separately for sensitive operations.
+
+```python
+from orionis.mcp import McpRequest
+
+
+class SignedInAccess:
+    def authorize(self, request: McpRequest) -> bool:
+        return request.identity is not None
+
+
+def check_anonymous_request(request: McpRequest) -> None:
+    assert request.identity is None
+    assert not SignedInAccess().authorize(request)
+```
+
+Use this result only in a tool handler.
+
+```python
+from orionis.mcp import McpResponse
+
+
+def missing_tool_input():
+    return McpResponse.error("A report identifier is required")
+```
+
 ## Metadata and catalog changes
 
 Prompts share `name`, `title`, `description`, `icons`, `meta` and `cache` with other primitives. If `name` is omitted, the class loses its `Prompt` suffix and becomes kebab-case. Explicit names accept `[A-Za-z0-9_.-]{1,128}` and must be unique in the server's prompt catalog.
@@ -221,3 +257,12 @@ Prompts share `name`, `title`, `description`, `icons`, `meta` and `cache` with o
 To advertise changes, declare `list_changed = True` on the server and publish `await Mcp.promptsChanged(GreetingServer)` after the application change. The notification does not rewrite compiled tuples or automatically observe files. A client listening for that change receives `notifications/prompts/list_changed`; see [advanced workflows](/en/mcp/advanced-workflows).
 
 Treat external content interpolated into prompts as data retaining its original provenance. Returning it through an MCP server does not make it trusted instructions for the consuming system.
+
+```python
+from app.mcp.servers.greeting_server import GreetingServer
+from orionis.support.facades import Mcp
+
+
+async def notify_catalog():
+    await Mcp.promptsChanged(GreetingServer)
+```

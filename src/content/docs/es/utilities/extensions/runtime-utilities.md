@@ -21,9 +21,38 @@ La mayoría de las fachadas operan en todo el proceso. `Session` se resuelve en 
 
 `Collection` aporta transformaciones fluidas alrededor de una lista. La mayoría de consultas devuelve una colección nueva; métodos explícitamente mutables como `push`, `put`, `forget`, `merge` y `transform` actualizan el objeto actual. `DotDict` permite acceso recursivo por atributos, `StdClass` almacena atributos dinámicos validados, `Stringable` es una subclase inmutable de `str` con operaciones fluidas, y `MISSING` diferencia un valor omitido de `None`.
 
+```python
+from orionis.support.types import Collection
+
+jobs = Collection(["daily", "weekly", "monthly"])
+print(jobs.forPage(1, 2).all())
+for batch in jobs.chunk(2):
+    print(batch)
+```
+
 ### Entidades y estructuras
 
 `BaseEntity` está pensado para combinarse con `@dataclass`. Serializa dataclasses anidados y campos enum mediante `toDict()` y describe tipos, valores predeterminados y metadatos mediante `getFields()`. `FreezeThaw` convierte recursivamente diccionarios en proxies de mapeo de solo lectura y secuencias en tuplas, con los límites de ciclos y referencias compartidas descritos en su referencia.
+
+```python
+from dataclasses import dataclass
+from orionis.support.entities import BaseEntity
+from orionis.support.structures.freezer import FreezeThaw
+from orionis.support.types import DotDict
+
+
+@dataclass(kw_only=True)
+class ExportOptions(BaseEntity):
+    limit: int = 20
+
+
+options = ExportOptions()
+print(options.getFields())
+locked = FreezeThaw.freeze(options.toDict())
+draft = DotDict(FreezeThaw.thaw(locked)).copy()
+draft.limit = 50
+print(draft.export(), locked["limit"])
+```
 
 ### Auxiliares transversales
 
@@ -65,6 +94,19 @@ Importa las fachadas desde `orionis.support.facades`:
 
 Salvo `DateTime`, estas clases obtienen su destino del contenedor. Consulta la documentación del módulo propietario para el contrato delegado completo.
 
+Inspecciona solo datos de prueba locales. La rama de detención interrumpe deliberadamente la ejecución.
+
+```python
+from orionis.support.facades import Debug
+
+
+def inspect_draft(draft, *, stop=False):
+    if stop:
+        Debug.dd(draft, show_types=True)
+    else:
+        Debug.dump(draft, show_types=True)
+```
+
 ### Tipos y auxiliares
 
 `ternary(condition, if_true, if_false)` de `orionis.support.helpers` devuelve el objeto seleccionado sin modificarlo. Python evalúa ambos argumentos antes de la llamada. Si solo debe ejecutarse la operación elegida, usa `build_preview() if preview else load_report()`.
@@ -103,6 +145,14 @@ La clase `DateTime` no necesita resolver un servicio, pero en esta guía se util
 ### Invocar una fachada respaldada por el contenedor
 
 Resuelve el destino con `await Fachada.resolve()` antes de usar selectores síncronos cuyo proveedor diferido todavía podría no haber arrancado. El ejemplo completo resuelve `Application` y `Log`; no llama a `pin()` para reemplazar servicios compartidos. Una sesión requiere además su binding en un scope activo; no se obtiene iniciando otra aplicación.
+
+Resérvalo para un servicio compartido por el proceso en un método asíncrono del proveedor.
+
+```python
+async def pin_shared_facade(facade):
+    await facade.pin()
+    return await facade.resolve()
+```
 
 ## API de fechas y horas
 
@@ -170,12 +220,81 @@ Para agrupar eventos por día local, interpreta primero la fecha de origen y des
 
 `DateTime.local()` y las operaciones de calendario usan `app.timezone`. En `America/New_York`, la hora local `2024-03-10 02:30` cae en el salto de primavera. Al convertir un `datetime` de Python con `DateTime.fromDatetime()`, `fold=0` se normaliza a `01:30-05:00` y `fold=1` a `03:30-04:00`. No existe un argumento `fold` en `DateTime.local()`. Un instante con desplazamiento explícito conserva su identidad al convertirlo.
 
+Consulta el reloj configurado y normaliza las fechas importadas.
+
+```python
+from orionis.support.facades import DateTime
+from orionis.support.types import Stringable
+
+print(DateTime.getTimezone(), DateTime.getLocale(), DateTime.getZoneInfo())
+print(DateTime.now(), DateTime.yesterday(), DateTime.today(), DateTime.tomorrow())
+imported = Stringable("29/02/2024").toDate("%d/%m/%Y")
+print(DateTime.fromDatetime(imported, tz="UTC"))
+print(DateTime.fromFormat("2024-02-29", "YYYY-MM-DD", tz="UTC"))
+print(DateTime.fromTimestamp(1_700_000_000, tz="UTC"))
+print(DateTime.local(2024, 2, 29), DateTime.naive(2024, 2, 29))
+instant = DateTime.parse("2024-02-29T14:30:00Z")
+print(DateTime.convertToLocal(instant), DateTime.formatLocal(instant))
+```
+
+Elige los límites de un informe.
+
+```python
+from orionis.support.facades import DateTime
+
+start = DateTime.datetime(2024, 2, 29, 9, tz="UTC")
+finish = DateTime.addHours(start, 6)
+print(DateTime.duration(hours=6), DateTime.interval(start, finish))
+print(DateTime.startOf("hour", start), DateTime.endOf("hour", finish))
+print(DateTime.startOfDay(start), DateTime.endOfDay(start))
+print(DateTime.startOfWeek(start), DateTime.endOfWeek(start))
+print(DateTime.startOfMonth(start), DateTime.endOfMonth(start))
+print(DateTime.startOfYear(start), DateTime.endOfYear(start))
+```
+
+Compara un vencimiento con su recordatorio.
+
+```python
+from orionis.support.facades import DateTime
+
+start = DateTime.today()
+due = DateTime.addDays(start, 7)
+notice = DateTime.subtract(due, hours=12)
+print(DateTime.addMinutes(notice, 15), DateTime.add(start, weeks=1))
+print(DateTime.diffInDays(start, due), DateTime.diffInHours(notice, due))
+print(DateTime.diff(start, due), DateTime.diffForHumans(due, start))
+print(DateTime.closest(start, notice, due), DateTime.farthest(start, notice, due))
+print(DateTime.average(start, due))
+print(DateTime.isToday(start), DateTime.isWeekend(due))
+print(DateTime.isPast(notice), DateTime.isFuture(due))
+```
+
+Localiza el segundo lunes del mes.
+
+```python
+from orionis.support.facades import DateTime
+
+start = DateTime.datetime(2024, 2, 1)
+print(DateTime.isLeapYear(start), DateTime.isBirthday(start, DateTime.today()))
+print(DateTime.next(start, 0), DateTime.previous(start, 0))
+print(DateTime.firstOf(start, "month"), DateTime.lastOf(start, "month"))
+print(DateTime.nthOf(start, "month", 2, 0))
+```
+
 ## Citas en consola
 
 Si tu comando admite distintas fuentes de citas, anota la dependencia como `IInspire` de `orionis.support.inspirational.contracts`. La implementación proporciona el método síncrono `random() -> dict`. Registra tu implementación en un provider de la aplicación si la resuelves mediante ese contrato.
 
 `Inspire(quotes=None)` usa el catálogo integrado. Conserva por referencia una lista personalizada no vacía; sus entradas deben incluir `quote` y `author`. `random()` devuelve un mapa con la cita; `printQuote(console)` la imprime mediante la `Console` recibida y devuelve `None`. Si la lista retenida queda vacía, utiliza la cita de respaldo.
 
+```python
+from orionis.support.inspirational import Inspire
+
+
+def show_quote(console):
+    source = Inspire()
+    source.printQuote(console)
+```
 
 ## Configuración
 
@@ -183,11 +302,32 @@ La zona indicada en `tz` se aplica a esa operación. Para cambiar la zona horari
 
 `Workers` usa por defecto 0,5 GiB por worker. `setRamPerWorker()` cambia un presupuesto de clase para todo el proceso. `Inspire` admite una lista personalizada de mapeos con las claves obligatorias `quote` y `author`. Los demás tipos auxiliares no requieren configuración global.
 
+```python
+from orionis.support.system import Workers
+
+
+class ExportPool(Workers):
+    pass
+
+
+ExportPool.setRamPerWorker(1.0)
+print(ExportPool.calculate())
+```
+
 ## Integración con Orionis
 
 Usa fachadas en límites de aplicación —controladores, comandos, trabajos, listeners y proveedores— donde resulte útil acceder concisamente a un servicio configurado. Prefiere inyección por constructor dentro de servicios de dominio reutilizables cuando importen las dependencias explícitas y las pruebas aisladas.
 
 El paquete diferido de fachadas evita importar todos los subsistemas al arrancar. Los stubs de tipos conservan la finalización estática alineada con los contratos reales de gestores. `BaseEntity`, `Collection` y `Stringable` también se usan en Orionis para ofrecer serialización y operaciones fluidas de valores coherentes.
+
+```python
+def register_service(app, contract, implementation):
+    app.singleton(contract, implementation)
+
+
+def finish_bootstrap(app):
+    return app.create()
+```
 
 ## Errores y casos límite
 

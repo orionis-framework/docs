@@ -24,6 +24,26 @@ If this registration already exists from [Servers and routes](/en/mcp/servers-an
 
 The local handle is independent of `Server.name` and the HTTP address. You can register the same class using `Mcp.web("/mcp/demo", DemoServer)` and `Mcp.local("demo", DemoServer)`. Each registration publishes its own transport; creating one does not automatically create the other.
 
+Merge this into the corresponding steps of your existing bootstrap, keeping the other settings and a single application creation call.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(ai="routes/ai.py")
+    return app.create()
+```
+
+To expose the same demo over HTTP, add the web route once alongside the local registration.
+
+```python
+from app.mcp.servers.demo_server import DemoServer
+from orionis.support.facades import Mcp
+
+Mcp.web("/mcp/demo", DemoServer)
+```
+
 ## Inventory and execution
 
 From the project root, use the CLI installed in the application's environment:

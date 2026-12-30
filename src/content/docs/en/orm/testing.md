@@ -259,6 +259,21 @@ TestCase.setMethodPattern(pattern: str) -> None
 
 The loader constructs each case with its selected method name. `setMethodPattern` is a class method controlling which methods are wrapped for application invocation on new cases; engine method-pattern selection also configures it. Keep native hook names and signatures unchanged.
 
+Use the booted application `app` with the `tests/orm` directory and test module created above.
+
+```python
+from orionis.test import TestCase
+from orionis.test.core.engine import TestingEngine
+
+TestCase.setMethodPattern("test*")
+case = TestCase(method_name="runTest")
+print(case.countTestCases())  # 1
+engine = TestingEngine(app)
+engine.setStartDir("tests/orm").setMethodPattern("test*")
+suite = engine.discover()
+print(suite.countTestCases())
+```
+
 <a id="migration-test-fixtures"></a>
 
 ## Testing real migrations and seeders
@@ -555,6 +570,8 @@ class TestDatabase(BaseCommand):
         engine.setStartDir("tests/database").setFilePattern("test_*reference.py")
         engine.setMethodPattern("test*").setVerbosity(1).setFailFast(fail_fast=True)
         engine.withoutPanel()
+        if engine.discover().countTestCases() == 0:
+            return 1
         results = await engine.run()
         if not results:
             return 1
@@ -563,6 +580,16 @@ class TestDatabase(BaseCommand):
 ```
 
 The engine constructor reads config/testing.py defaults; these setters do not perform all CLI type/value validation. In particular, the CLI validates verbosity as 0/1/2. TestResult includes status, name, class_name, method, module, file_path, execution_time, and failure details. Test assertions remain the source of results; a command finishing without an exception is insufficient.
+
+To preview discovery in a test harness using its booted application, instantiate the same engine directly.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+engine = TestingEngine(app)
+suite = engine.setStartDir("tests/database").setFilePattern("test_*reference.py").discover()
+print(suite.countTestCases())
+```
 
 <a id="complete-database-and-orm-module"></a>
 <a id="database-test-fixture"></a>

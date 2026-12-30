@@ -89,6 +89,21 @@ class WelcomeMessages:
 
 Cuando omites `locale` o pasas `None`, se utiliza el idioma activo del traductor. Para una petición o trabajo con idioma propio, pasa `locale=` en **cada llamada**. El traductor es compartido en el proceso: `Lang.setLocale()` cambia su estado global y no constituye una selección de idioma aislada por petición.
 
+Usa un traductor aislado en un comando. En solicitudes concurrentes pasa el idioma a cada consulta.
+
+```python
+from orionis.localization.contracts.translator import ITranslator
+
+
+def spanish_preview(translator: ITranslator):
+    previous = translator.getLocale()
+    try:
+        translator.setLocale("es")
+        return translator.get("quickstart.greeting", name="Ada")
+    finally:
+        translator.setLocale(previous)
+```
+
 ### Placeholders y capitalización
 
 Con un argumento `name="ada lovelace"`, el mismo mensaje puede usar tres variantes:
@@ -409,3 +424,11 @@ El carácter `|` siempre separa segmentos al usar `choice()`; no existe un mecan
 | `Lang.availableLocales()` | Devuelve una tupla ordenada de idiomas con fuentes descubiertas; no garantiza que cada clave esté traducida. |
 
 La configuración inicial y la organización de los archivos se explican en [Configuración y recursos](/es/localization/messages-and-locales). El uso del mismo servicio mediante `ITranslator` y los helpers `trans`, `__` y `choice` se explica en [Aplicación y vistas](/es/localization/application-and-views).
+
+```python
+from orionis.localization.contracts.translator import ITranslator
+
+
+def available_languages(translator: ITranslator):
+    return translator.getLocale(), translator.availableLocales()
+```

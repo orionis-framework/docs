@@ -136,6 +136,19 @@ HTTP/CLI shutdown callbacks → final runtime owner → logger.aclose()
 
 No additional callback is needed for normal application shutdown. Avoid logging after final cleanup, because that can reopen the logger. See the [application lifecycle](/en/application/lifecycle) for ownership and hook ordering.
 
+```python
+from orionis.logging.contracts.logger import ILogger
+from orionis.foundation.contracts.application import IApplication
+
+
+def reload_logger(app: IApplication, logger: ILogger):
+    logger.reloadConfiguration()
+    channel = app.config("logging.default")
+    if channel:
+        logger.switchChannel(channel)
+    return logger.getActiveChannel(), logger.getLogger().name
+```
+
 <a id="log-concurrency"></a>
 
 ## Workers, concurrency, and write errors
@@ -154,7 +167,7 @@ The handler captures `OSError` during emission and reports it through `handleErr
 
 `getLogger()` returns the underlying `logging.Logger`. You can attach another handler through the standard API; coordinate its lifecycle because `switchChannel()`, `reloadConfiguration()`, and `close()` remove handlers attached to that logger. The service uses a shared native logger name, `__orionis__`, within the process: manually constructing another `Logger` does not provide an isolated destination.
 
-The factory recognizes only the six integrated names; the service has no `extend()` channel registry. This complete native test creates and closes an isolated daily handler without changing the application logger or its files:
+The factory recognizes only the six integrated names; the service has no `extend` channel registry. This complete native test creates and closes an isolated daily handler without changing the application logger or its files:
 
 ```python title="tests/logging_docs/test_logging_handler.py"
 # ruff: noqa: PT009
@@ -275,6 +288,14 @@ class TestLoggingSuffixes(TestCase):
         self.assertEqual(weekly.getSuffix(moment), "2026-week43")
 ```
 
+```python
+from datetime import datetime, time
+from orionis.logging.handlers.daily_suffix_resolver import DailySuffixResolver
+
+resolver = DailySuffixResolver(time(2, 30))
+print(resolver.getNextRotationTime(datetime.now().astimezone()))
+```
+
 <a id="handler-api"></a>
 
 ## `AdvancedRotatingFileHandler` reference
@@ -301,6 +322,21 @@ close() -> None
 `emit()` formats a record, adds `\n`, ensures the correct file, writes, and updates the byte counter. `close()` closes the stream under a lock and delegates to the base class without compression or cleanup. Reopening an existing file restores its initial size; later external writes do not continuously update that counter.
 
 The configuration attributes above are accessible on the handler, as are `stream`, `current_path`, `current_suffix`, and `file_size`. The latter represent active-file state rather than an API for forcing rotation. The handler maintains an internal path cache and exposes no public manual cleanup or `rotate()` method.
+
+```python
+import logging
+from tempfile import TemporaryDirectory
+from orionis.logging.handlers.daily_suffix_resolver import DailySuffixResolver
+from orionis.logging.handlers.advanced_rotating_file_handler import AdvancedRotatingFileHandler
+
+with TemporaryDirectory() as root:
+    handler = AdvancedRotatingFileHandler("events_{suffix}.log", DailySuffixResolver(), app_root=root)
+    try:
+        record = logging.makeLogRecord({"msg": "Export completed", "levelno": logging.INFO})
+        handler.emit(record)
+    finally:
+        handler.close()
+```
 
 <a id="logging-async-close"></a>
 
@@ -370,6 +406,16 @@ class TestLoggingQueue(TestCase):
 This complete test owns a temporary queued handler and checks accepted records after draining; it leaves the shared application logger untouched. The number of rejected records depends on scheduling and is deliberately not fixed. For configured queued logging, application HTTP/CLI shutdown performs this cleanup after lifecycle callbacks, including when a callback fails. The queue does not guarantee durable delivery after abrupt process termination, and cancellation cannot interrupt an in-progress native file write safely.
 
 In queued mode, standard handler emission failures are retained by the listener and exposed as `LoggingDeliveryError`; a successful enqueue does not acknowledge persistence. Handle overload or sink failures through the application's policy without recursively logging the same failure to the affected queue.
+
+Use a logger owned by the test. The application manages the shared logger.
+
+```python
+from orionis.logging.contracts.logger import ILogger
+
+
+async def finish_test(logger: ILogger):
+    await logger.aclose()
+```
 
 ## Run the documented checks
 

@@ -28,6 +28,14 @@ Su firma es `compile(path: str | None = None, invalidation_paths: list[str] | No
 
 El loader solo crea persistencia si `app.compiled` está activo. Sin `compile()`, descubre los comandos en memoria en cada proceso. No existe una variable `COMMAND_CACHE_DRIVER` ni un driver Redis de metadatos CLI en esta implementación.
 
+Combina estos ajustes con las declaraciones existentes del arranque. Conserva los demás archivos de rutas y el único paso final de creación.
+
+```python
+def configure_console(app):
+    app.withRouting(console="routes/console.py")
+    return app.create()
+```
+
 <a id="command-persistence"></a>
 
 ## Qué se guarda y dónde
@@ -126,6 +134,22 @@ class CommandInspector:
 ```
 
 El proveedor de Reactor resuelve la clase concreta `Loader`; no registra por sí mismo un binding `ILoader -> Loader`. Para inyectar ese contrato en tu propio componente, declara el binding en un provider, o recibe `Loader` directamente. La [referencia](/es/console/api-reference) detalla los servicios nativos y sus contratos.
+
+```python
+from orionis.console.core.loader import Loader
+
+
+async def register_and_check(loader: Loader, handler):
+    builder = loader.addFluentCommand("docs:health", [handler])
+    builder.description("Inspect inventory health")
+    return await loader.get("docs:health")
+```
+
+```python
+async def inspect_reactor(reactor):
+    commands = await reactor.info()
+    return len(commands)
+```
 
 ## Comprobar un comando modificado
 

@@ -271,6 +271,17 @@ JavaScript can read `JSON.parse(document.getElementById("page-data").textContent
 
 Register functions through `IViewEnvironment.addFilter()` in a provider's `boot()` method. See [Providers and extensions](/en/views/providers-and-extensions) for the complete registration example; change the environment during startup, before requests are served.
 
+```python
+from orionis.container.providers import ServiceProvider
+from orionis.view.contracts.environment import IViewEnvironment
+
+
+class LabelFilterProvider(ServiceProvider):
+    async def boot(self) -> None:
+        environment = await self.app.make(IViewEnvironment)
+        environment.addFilter("label", lambda text: str(text).strip().title())
+```
+
 ---
 
 [Views](/en/views) · [Globals and context](/en/views/globals) · [Layouts and inheritance](/en/views/template-language)

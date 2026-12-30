@@ -64,6 +64,14 @@ ReflectDependencies(target: Any | None = None) -> None
 
 Guarda `target` para las siguientes operaciones, sin validarlo ni analizarlo todavía. Puede ser una clase, instancia, función o método según la operación elegida. El default `None` permite crear el objeto, pero no constituye un objetivo callable útil.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectDependencies(ReportService)
+print(type(reflected).__name__)
+```
+
 <a id="reflectdependencies-method-constructorsignature"></a>
 ### constructorSignature
 
@@ -76,6 +84,14 @@ Analiza `target.__init__` sin ejecutar el constructor. Para describir la clase c
 
 Propaga `AttributeError` si no se obtiene `__init__`; los fallos de inspección se presentan como `ValueError`. Un callable puede tener un `__init__` genérico que no represente su llamada: para funciones utiliza `callableSignature()`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectDependencies(ReportService)
+print(reflected.constructorSignature())
+```
+
 <a id="reflectdependencies-method-methodsignature"></a>
 ### methodSignature
 
@@ -87,6 +103,13 @@ Obtiene el atributo con `getattr(target, method_name)` y analiza su firma. Un no
 
 La vinculación de descriptores elimina el receptor de instancia/clase independientemente de su nombre, también al inspeccionar un método ordinario mediante su clase. Los métodos estáticos y funciones conservan parámetros explícitos llamados `self` o `cls`. Los mapas de dependencias excluyen `*args` y `**kwargs`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectDependencies(ReportService)
+print(reflected.methodSignature("render"))
+```
 
 <a id="reflectdependencies-method-callablesignature"></a>
 ### callableSignature
@@ -100,6 +123,14 @@ Comprueba `callable(target)` y analiza la firma Python de llamada. Admite funcio
 
 Los destinos no invocables lanzan `TypeError`. Los objetos invocables no hashables se inspeccionan sin la caché LRU compartida. Las firmas no inspeccionables lanzan `ValueError` con la causa original; `min` es uno de esos builtins. `__wrapped__` y `__signature__` siguen el comportamiento de inspección Python.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectDependencies(describe_report)
+print(reflected.callableSignature())
+```
+
 ### Contrato y caché
 
 `IReflectDependencies` declara las tres operaciones anteriores como abstractas. No es instanciable ni está registrado como servicio nativo para escoger automáticamente un objetivo. El uso directo de `ReflectDependencies(objetivo)` hace explícito qué se está analizando.
@@ -108,6 +139,14 @@ Las firmas de Python y sus metadatos usan dos cachés LRU de **1.024 entradas** 
 
 `ReflectDependencies` no tiene `clearCache()` público. Llamar a `clearCache()` en un reflector de callable, clase o instancia invalida las firmas de dependencias y planes de invocación compartidos además de sus metadatos locales. Otros reflectores conservan sus resultados locales hasta limpiarlos. Limpia tras modificar deliberadamente anotaciones, valores predeterminados o firmas; los fallos de inspección no se guardan como éxitos.
 
+```python
+from orionis.introspection import Reflection
+from app.services.introspection_examples import describe_report
+
+wrapper = Reflection.callable(describe_report)
+print(wrapper.getDependencies().getResolved())
+wrapper.clearCache()
+```
 
 ## Entidad Argument
 
@@ -139,6 +178,20 @@ Argument(
 | <a id="argument-field-is-keyword-only"></a>`is_keyword_only` | `False` por defecto; `True` para parámetros que solo admiten nombre. |
 | <a id="argument-field-is-schema"></a>`is_schema` | `False` por defecto; identifica una clase `msgspec.Struct` anotada sin default. |
 | <a id="argument-field-default"></a>`default` | `None` por defecto al construir la entidad. El reflector usa el default real si existe, `inspect.Parameter.empty` para tipos no builtin anotados sin default y `None` para parámetros sin resolver. **`None` por sí solo no indica si el parámetro es opcional.** |
+
+```python
+from orionis.introspection.dependencies.entities.argument import Argument
+
+label = Argument(
+    name="label",
+    resolved=False,
+    module_name="builtins",
+    class_name="str",
+    type=str,
+    full_class_path="builtins.str",
+)
+print(label.name, label.resolved)
+```
 
 <a id="argument-method-post-init"></a>
 ### Validación y mutabilidad
@@ -186,11 +239,33 @@ Signature(
 
 El reflector utiliza las mismas instancias `Argument` en `ordered` y su agrupación correspondiente. Al construir una `Signature` manualmente, el desarrollador proporciona esa coherencia.
 
+```python
+from orionis.introspection.dependencies.entities.signature import Signature
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+source = ReflectDependencies(describe_report).callableSignature()
+label = source.ordered["label"]
+signature = Signature(resolved={}, unresolved={"label": label}, ordered={"label": label})
+print(signature.hasUnresolvedArguments())
+```
+
 <a id="signature-generated-protocols"></a>
 ### Copias y protocolos generados de Signature
 
 Python genera construcción, representación, comparación, protección de campos frozen y `__replace__`. Una `Signature` ordinaria contiene diccionarios, por lo que no es hashable aunque su dataclass genere `__hash__`. `dataclasses.replace()` y `copy.replace()` crean otra entidad validada, pero comparten los mapas que no se sustituyen; no convierten el resultado en un snapshot inmutable.
 
+```python
+import copy
+from dataclasses import replace
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+snapshot = replace(signature, ordered=copy.copy(signature.ordered))
+for name, argument in snapshot.ordered.items():
+    print(name, argument)
+```
 
 <a id="signature-method-post-init"></a>
 ### Validación de construcción
@@ -206,45 +281,138 @@ Comprueba que cada agrupación sea un `dict`; de lo contrario lanza `TypeError`.
 <a id="signature-method-hasparameters"></a>
 **`hasParameters(self) -> bool`** devuelve `bool(ordered)`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.hasParameters())
+```
+
 <a id="signature-method-noargumentsrequired"></a>
 **`noArgumentsRequired(self) -> bool`** devuelve `not bool(ordered)`. Su nombre no significa «todos tienen default»: devuelve `False` aunque cada parámetro conservado sea opcional.
+
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.noArgumentsRequired())
+```
 
 <a id="signature-method-hasunresolvedarguments"></a>
 **`hasUnresolvedArguments(self) -> bool`** devuelve `bool(unresolved)`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.hasUnresolvedArguments())
+```
 
 ### Acceso a parámetros
 
 <a id="signature-method-getresolved"></a>
 **`getResolved(self) -> dict[str, Argument]`** devuelve el diccionario `resolved` original, sin copiarlo.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.getResolved())
+```
+
 <a id="signature-method-getunresolved"></a>
 **`getUnresolved(self) -> dict[str, Argument]`** devuelve `unresolved` por identidad.
+
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.getUnresolved())
+```
 
 <a id="signature-method-getallordered"></a>
 **`getAllOrdered(self) -> dict[str, Argument]`** devuelve `ordered` por identidad, conservando la declaración.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.getAllOrdered())
+```
+
 <a id="signature-method-getpositionalonly"></a>
 **`getPositionalOnly(self) -> dict[str, Argument]`** crea un nuevo mapa con `is_keyword_only=False`. Incluye tanto los parámetros estrictamente posicionales como los posicionales o por nombre; no equivale al kind `POSITIONAL_ONLY` de `inspect`.
+
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.getPositionalOnly())
+```
 
 <a id="signature-method-getkeywordonly"></a>
 **`getKeywordOnly(self) -> dict[str, Argument]`** crea un nuevo mapa con `is_keyword_only=True`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.getKeywordOnly())
+```
 
 ### Copias e iteración
 
 <a id="signature-method-todict"></a>
 **`toDict(self) -> dict[str, Argument]`** copia superficialmente `ordered`. Sobrescribe el método de `BaseEntity`: no serializa recursivamente los `Argument` ni produce JSON.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.toDict())
+```
+
 <a id="signature-method-resolvedtodict"></a>
 **`resolvedToDict(self) -> dict[str, Argument]`** copia superficialmente `resolved`.
+
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.resolvedToDict())
+```
 
 <a id="signature-method-unresolvedtodict"></a>
 **`unresolvedToDict(self) -> dict[str, Argument]`** copia superficialmente `unresolved`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.unresolvedToDict())
+```
+
 <a id="signature-method-arguments"></a>
 **`arguments(self) -> dict_items[str, Argument]`** devuelve la vista viva `ordered.items()`, iterable como pares `(nombre, Argument)` en orden de declaración.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.arguments())
+```
 
 <a id="signature-method-getfields"></a>
 ### getFields heredado
@@ -255,6 +423,13 @@ getFields(self, *, include_dynamic: bool = False) -> list[dict[str, Any]]
 
 Proviene de `BaseEntity`. Describe **los campos de la dataclass `Signature`**, no los parámetros del callable. Cada elemento contiene `name`, `types`, `default` y `metadata`. Para recorrer parámetros utiliza `arguments()`.
 
+```python
+from orionis.introspection import ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+signature = ReflectDependencies(describe_report).callableSignature()
+print(signature.getFields())
+```
 
 ## Uso con inyección de dependencias
 

@@ -24,6 +24,26 @@ Si ya añadiste este registro en [Servidores y rutas](/es/mcp/servers-and-routes
 
 El handle local es independiente de `Server.name` y de la dirección HTTP. Puedes registrar la misma clase con `Mcp.web("/mcp/demo", DemoServer)` y `Mcp.local("demo", DemoServer)`. Cada registro publica su propio transporte; crear uno no crea automáticamente el otro.
 
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(ai="routes/ai.py")
+    return app.create()
+```
+
+Para ofrecer la misma demostración por HTTP, añade la ruta web una sola vez junto al registro local.
+
+```python
+from app.mcp.servers.demo_server import DemoServer
+from orionis.support.facades import Mcp
+
+Mcp.web("/mcp/demo", DemoServer)
+```
+
 ## Inventario y ejecución
 
 Desde la raíz del proyecto, utiliza el CLI instalado en el entorno de la aplicación:

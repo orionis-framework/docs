@@ -204,6 +204,16 @@ También puedes incorporar `GreetingPrompt` a `DemoServer.prompts` para utilizar
 
 `prompts/list` devuelve descriptores con sus argumentos, sin ejecutar `handle()`. Los listados están ordenados, filtrados por acceso y paginados: sigue `nextCursor` sin fabricarlo ni reutilizarlo en otro método. `prompts/get` construye los mensajes para un nombre y argumentos concretos. Ambos se consultan mediante POST JSON-RPC en HTTP, como muestra [HTTP y clientes](/es/mcp/http-and-clients).
 
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(ai="routes/ai.py")
+```
+
 ## Inyección, hooks y errores
 
 Los prompts admiten servicios en el constructor y en `handle()`, y contexto `McpRequest` y servicios en `shouldRegister()`, `authorize()` y `complete()`. El [ejemplo completo de inyección](/es/mcp/tools#servicios-en-el-constructor-y-en-el-método) incluye `GreetingPrompt` con ambos mecanismos. Los argumentos declarados del cliente se mantienen separados de las dependencias; una dependencia no se convierte en argumento del prompt.
@@ -214,6 +224,32 @@ Los argumentos inválidos y los fallos de autorización producen errores de prot
 
 Utiliza [la política compartida de permisos y roles](/es/mcp/http-and-clients#mcp-component-authorization) cuando un prompt contenga instrucciones restringidas. El ejemplo completo `ReviewReportPrompt` comprueba el rol reviewer **y** `reports.read` dentro del scope del token, tanto al listar como al obtener directamente. Los roles de mensaje `user` y `assistant` describen contenido; no son roles de autorización de la aplicación. Protege por separado el endpoint HTTP si también deben ser privados sus metadatos de discovery.
 
+Para una operación abierta a cualquier usuario autenticado, incorpora este método a la primitiva y pruébalo con una solicitud anónima. Comprueba aparte los permisos efectivos de las operaciones sensibles.
+
+```python
+from orionis.mcp import McpRequest
+
+
+class SignedInAccess:
+    def authorize(self, request: McpRequest) -> bool:
+        return request.identity is not None
+
+
+def check_anonymous_request(request: McpRequest) -> None:
+    assert request.identity is None
+    assert not SignedInAccess().authorize(request)
+```
+
+Usa este resultado únicamente en el manejador de una herramienta.
+
+```python
+from orionis.mcp import McpResponse
+
+
+def missing_tool_input():
+    return McpResponse.error("A report identifier is required")
+```
+
 ## Metadata y cambios del catálogo
 
 El prompt comparte `name`, `title`, `description`, `icons`, `meta` y `cache` con las demás primitivas. Si omites `name`, se elimina el sufijo `Prompt` y se deriva kebab-case del nombre de clase. Los nombres explícitos admiten `[A-Za-z0-9_.-]{1,128}` y deben ser únicos dentro del catálogo de prompts del servidor.
@@ -221,3 +257,12 @@ El prompt comparte `name`, `title`, `description`, `icons`, `meta` y `cache` con
 Para anunciar modificaciones, declara `list_changed = True` en el servidor y publica `await Mcp.promptsChanged(GreetingServer)` después del cambio de aplicación. La notificación no reescribe las tuplas compiladas ni observa archivos automáticamente. El cliente recibe `notifications/prompts/list_changed` si ha solicitado esa escucha; consulta [flujos avanzados](/es/mcp/advanced-workflows).
 
 Trata el contenido externo interpolado en un prompt como datos de su procedencia original. Devolverlo desde un servidor MCP no lo convierte en instrucciones de confianza del sistema consumidor.
+
+```python
+from app.mcp.servers.greeting_server import GreetingServer
+from orionis.support.facades import Mcp
+
+
+async def notify_catalog():
+    await Mcp.promptsChanged(GreetingServer)
+```

@@ -279,6 +279,15 @@ Inyectar `WebSocket` en una acción y validar un mensaje son operaciones distint
 
 Los grupos admiten prefijos y grupos internos. Utiliza clases `WebSocketMiddleware` en conexiones y hubs, y `BaseMiddleware` en HTTP/SSE. El compilador rechaza un middleware de protocolo incompatible. Los ejemplos completos de [socket](/es/realtime/websocket) y [rutas HTTP](/es/http/routing) desarrollan esta composición.
 
+Si el protocolo envía metadatos JSON seguidos por un mensaje binario, lee ambos en orden en el socket aceptado.
+
+```python
+async def read_attachment(socket):
+    metadata = await socket.receiveJson()
+    content = await socket.receiveBytes()
+    return metadata["name"], len(content)
+```
+
 ## De los archivos a la ejecución
 
 ```mermaid

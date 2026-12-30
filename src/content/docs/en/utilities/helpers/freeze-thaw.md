@@ -25,6 +25,13 @@ Supported dictionaries become `MappingProxyType`; lists and tuples become tuples
 
 An existing mapping proxy is returned **unchanged**, without inspecting its contents. Sets and arbitrary objects also retain their identity. Therefore this is container freezing, not a universal deep immutability guarantee: a set, custom object or mutable value behind an existing proxy can remain mutable and shared. Assigning to the new proxy or tuple raises Python's `TypeError`.
 
+```python
+from orionis.support.structures.freezer import FreezeThaw
+
+limits = FreezeThaw.freeze({"reports": [10, 25]})
+print(limits["reports"])
+```
+
 <a id="freezethaw-method-thaw"></a>
 
 ## `thaw(obj: object) -> object`
@@ -32,6 +39,15 @@ An existing mapping proxy is returned **unchanged**, without inspecting its cont
 Dictionaries and proxies become new dictionaries; lists and tuples become new lists. Supported descendants are copied and references reconnected. Keys remain unchanged, and unsupported objects retain identity. Empty mappings become `{}`; empty sequences become `[]`. An original tuple does not round-trip to a tuple: thawing makes it a list.
 
 <a id="freezethaw-boundaries"></a>
+
+```python
+from orionis.support.structures.freezer import FreezeThaw
+
+limits = FreezeThaw.freeze({"reports": [10, 25]})
+editable = FreezeThaw.thaw(limits)
+editable["reports"].append(50)
+print(editable, limits)
+```
 
 ## Shared graphs and cycles when freezing
 
@@ -44,6 +60,15 @@ Both conversions preserve repeated supported-container references. `freeze()` al
 The helper defines no custom equality, hashing, constructor, copy or serialization protocol. Results use their native container protocols. A mapping proxy is not directly JSON-serializable or picklable; ordinary `copy.copy()` and `copy.deepcopy()` also reject it. Thaw first, then encode only when all remaining values and keys fit the chosen format. Do not unpickle untrusted input.
 
 Conversion is not serialization: remaining custom objects, sets or cyclic references can still prevent JSON encoding. JSON arrays do not preserve Python object identity.
+
+```python
+import copy
+from orionis.support.structures.freezer import FreezeThaw
+
+snapshot = FreezeThaw.freeze({"limits": [10, 50]})
+editable = FreezeThaw.thaw(snapshot)
+print(copy.copy(editable), copy.deepcopy(editable))
+```
 
 ## Optional: inspect a synthetic case with a command
 

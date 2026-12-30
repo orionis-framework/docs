@@ -85,3 +85,13 @@ The adapter keeps handling the request while it awaits the callback. A failure c
 `BackgroundTask` has no configuration keys, service provider, broker, persistence or retry policy of its own. Manual execution belongs inside an initialized application entry point, such as an async `BaseCommand.handle()` with the normal logger available.
 
 Related: [http](/en/http) · [queues](/en/queues) · [logging](/en/logging)
+
+A queue job with no injected dependencies can be tested separately from a response task.
+
+```python
+from orionis.queues import BaseJob
+
+
+async def test_handler(job: BaseJob):
+    await job.handle()
+```

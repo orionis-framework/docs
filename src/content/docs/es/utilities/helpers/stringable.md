@@ -79,6 +79,15 @@ Utiliza la aplicación inyectada en el handler actual cuando una construcción e
 
 Registrar una instancia explícita es posible cuando el dato está fijado intencionalmente para ese contenedor/alcance; no vincula el tipo con texto entrante arbitrario. Consulta [registros e invocación de servicios](/es/application/container/bindings-and-invocation) para los ciclos de vida. `toDate` usa la configuración independiente de zona de DateTime; el cifrado usa el servicio `IEncrypter` configurado mediante Crypt.
 
+```python
+from orionis.support.types import Stringable
+
+
+async def build_label(app):
+    label = await app.build(Stringable, "Report 2026")
+    return label.value()
+```
+
 ## Valores, construcción y protocolos de Python
 
 <a id="stringable-method-value"></a>
@@ -507,6 +516,11 @@ from orionis.support.types import Stringable
 
 assert Stringable("hi").offsetGet(-1) == "i"
 assert type(Stringable("hi").offsetGet(0)) is str
+```
+
+```python
+needles = ["daily", "report"]
+print(all(needle in "daily report" for needle in needles))
 ```
 
 ## Mayúsculas, nombres y Unicode
@@ -2058,9 +2072,16 @@ assert Stringable('<b>"&"</b>').toHtmlString() == "&lt;b&gt;&quot;&amp;&quot;&lt
 
 **`encrypt() -> str`**
 
-Delega el valor en el servicio configurado `Crypt.encrypt` y devuelve su payload como cadena ordinaria. El `EncrypterProvider.boot()` nativo fija `Crypt`; después del arranque de la aplicación, `Stringable.encrypt()` y `Stringable.decrypt()` son **síncronos**, incluso dentro de un comando async. No añadas `await` a estas llamadas nativas. Se requieren `app.key` y `app.cipher` válidos; texto vacío produce `ValueError` y los fallos de cifrado pueden producir `RuntimeError`.
+Delega el valor en el servicio configurado `Crypt.encrypt` y devuelve su payload como cadena ordinaria. El `EncrypterProvider.boot` nativo fija `Crypt`; después del arranque de la aplicación, `Stringable.encrypt()` y `Stringable.decrypt()` son **síncronos**, incluso dentro de un comando async. No añadas `await` a estas llamadas nativas. Se requieren `app.key` y `app.cipher` válidos; texto vacío produce `ValueError` y los fallos de cifrado pueden producir `RuntimeError`.
 
 Dentro de un servicio existente, llama a `Stringable(label).encrypt()` después de que el arranque normal de la aplicación prepare su encrypter configurado. Conserva la clave y el algoritmo actuales. El diagnóstico de cifrado opcional del final comprueba un ciclo completo sin imprimir ninguno de los valores.
+
+```python
+from orionis.support.types import Stringable
+
+protected = Stringable("draft-24").encrypt()
+print(protected != "draft-24")
+```
 
 <a id="stringable-method-decrypt"></a>
 
@@ -2069,6 +2090,23 @@ Dentro de un servicio existente, llama a `Stringable(label).encrypt()` después 
 Delega el ciphertext en el mismo servicio configurado `Crypt.decrypt` y devuelve el texto original como cadena ordinaria. Con el proveedor nativo preparado, llámalo sincrónicamente, como en `Stringable(ciphertext).decrypt()`. Los payloads inválidos o vacíos producen `ValueError` del servicio; fallos de autenticación o descifrado pueden propagar `RuntimeError`. Construye `Stringable(plaintext)` explícitamente para continuar las transformaciones encadenadas.
 
 Si código propio de la aplicación desfija explícitamente `Crypt`, el despacho de la fachada puede devolver un awaitable. Ese no es el estado preparado por el proveedor nativo. Para una integración que deba ser independiente del pin de la fachada, resuelve `service = await Crypt.resolve()` y utiliza los métodos síncronos del servicio. Consulta [cifrado](/es/cryptography/encryption/encrypting-values) para formatos de payload, claves y algoritmos.
+
+```python
+from orionis.support.types import Stringable
+
+protected = Stringable("draft-24").encrypt()
+print(Stringable(protected).decrypt() == "draft-24")
+```
+
+```python
+from orionis.support.facades import Crypt
+
+
+async def verify_round_trip(label):
+    service = await Crypt.resolve()
+    ciphertext = service.encrypt(label)
+    return service.decrypt(ciphertext) == label
+```
 
 ## Callbacks y cadenas condicionales
 
@@ -2111,7 +2149,7 @@ assert s.tap(lambda value: value.upper()) == "hello"
 
 **`when(condition: bool | Callable[[Stringable], object], callback: Callable[[Stringable], object], default: Callable[[Stringable], object] | None=None) -> Stringable`**
 
-Acepta bool o predicado síncrono `condition(self)`; evalúa una vez el predicado y usa el valor booleano de su resultado. Ejecuta `callback(self)` si cumple o `default(self)` si no cumple y existe. Envuelve resultados que no sean Stringable con `Stringable`, incluido `None`→`"None"`. Sin rama seleccionada devuelve la misma instancia. Tipos inválidos producen `TypeError`; propaga excepciones. No espera predicados ni callbacks.
+Acepta bool o predicado síncrono `condition(self)`; evalúa una vez el predicado y usa el valor booleano de su resultado. Ejecuta `callback(self)` si cumple o la función opcional `default` con el mismo valor si no cumple y existe. Envuelve resultados que no sean Stringable con `Stringable`, incluido `None`→`"None"`. Sin rama seleccionada devuelve la misma instancia. Tipos inválidos producen `TypeError`; propaga excepciones. No espera predicados ni callbacks.
 
 ```python
 # ruff: noqa: FBT003, PLR2004, S101

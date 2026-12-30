@@ -26,6 +26,18 @@ Resuelve primero el manager para obtener un repositorio síncrono: `cache = awai
 
 Adquiere y libera el bloqueo con `async with`. Tanto `ICacheManager` como `ICacheRepository` exponen esta fábrica.
 
+```python
+from orionis.cache.locks.lock import CacheLock
+from orionis.cache.stores.memory import build
+
+
+async def test_lock():
+    backend = build()
+    async with CacheLock(backend, key="test:counter", timeout=5):
+        await backend.set("test:counter", 1)
+        return await backend.get("test:counter")
+```
+
 <a id="lock-context"></a>
 ### Entrar y salir del contexto
 
@@ -99,7 +111,7 @@ Una **espera máxima** limita cuánto espera el consumidor para entrar. Un **lea
 
 | Store | Implementación y alcance | `timeout=None` | `timeout` positivo |
 | --- | --- | --- | --- |
-| `file` | `asyncio.Lock` por event loop, directorio canónico y clave prefijada. | Espera sin plazo; no tiene lease automático. | Límite de espera para `acquire()`; no limita la duración del bloque. |
+| `file` | `asyncio.Lock` por event loop, directorio canónico y clave prefijada. | Espera sin plazo; no tiene lease automático. | Límite de espera para `acquire`; no limita la duración del bloque. |
 | `database` | Fila con clave única, propietario y vencimiento en la tabla configurada. | Espera sin plazo, con lease de 10 segundos. | Se utiliza tanto como plazo de espera como lease tras adquirir. |
 | `memory` | `aiocache.RedLock` sobre la instancia de caché del proceso. | Lease de 10 segundos. | Lease y espera del evento local; vencer esa espera no lanza un error de contención. |
 | `redis` | `aiocache.RedLock` sobre una instancia Redis. | Lease de 10 segundos. | Igual estrategia RedLock; no es exclusión estricta de recursos. |
@@ -131,6 +143,21 @@ El lease se calcula con `time.time()` del proceso que adquiere la fila. Comparti
 `releaseLock(key: str, owner: str) -> None` elimina únicamente una fila que todavía tiene ese propietario. Si el lease venció y otro consumidor la adquirió, la salida del primero no elimina la reserva del segundo. El objeto público no expone el token; no accedas a sus atributos privados para transferir propiedad.
 
 Ambas primitivas son asíncronas. Tras un INSERT con `QueryException`, la adquisición intenta actualizar una fila del mismo propietario o ya expirada. Si no cambia ninguna, comprueba si existe una fila competidora: la contención devuelve `False`, mientras que la ausencia vuelve a propagar el error de inserción. Los errores de actualización, liberación y conexión pueden propagarse. La fila de lock no coordina la transacción de negocio.
+
+Usa un identificador de propietario distinto en cada intento.
+
+```python
+from orionis.cache.stores.database import DatabaseCacheBackend
+
+
+async def refresh_status(backend: DatabaseCacheBackend, owner: str):
+    if not await backend.acquireLock("status", owner, lease=10):
+        return False
+    try:
+        return await backend.set("status", "ready", ttl=60)
+    finally:
+        await backend.releaseLock("status", owner)
+```
 
 <a id="lock-redlock"></a>
 ### Memory, Redis y Memcached: comportamiento RedLock
@@ -288,6 +315,14 @@ No suprimas `CancelledError` para continuar como si hubieras adquirido. Usa un o
 Un error de liberación se propaga cuando el bloque terminó normalmente. Si el bloque ya falló, el sistema de fallos observa el error original y el fallo de limpieza y conserva la excepción original. Un lease no deshace trabajo, un bloqueo no impide escrituras externas sin participación y ningún contexto confirma ni revierte transacciones. Consulta la [referencia de API](/es/cache/api-reference).
 
 Para coordinar fallos de caché, [`rememberOnce(..., lease=...)`](/es/cache/caching-values#repository-rememberonce) añade admisión limitada y limpieza Redis con comprobación del propietario. Su polling Redis no modifica el contrato de `repository.lock()`/RedLock descrito arriba.
+
+```python
+from orionis.cache.contracts import ICacheManager
+
+
+async def cached_count(cache: ICacheManager):
+    return await cache.rememberOnce("reports:count", 60, lambda: 42, wait_timeout=2)
+```
 
 <a id="ejecutar-comprobaciones-de-concurrencia-local"></a>
 
@@ -474,3 +509,17 @@ class CacheLocksDemoCommand(BaseCommand):
 ```
 
 Ejecuta `uv run orionis cache:locks-demo`. Debe terminar con código cero y mostrar las comprobaciones descritas en el código. El comando utiliza el arranque existente. Los directorios temporales contienen exclusivamente recursos de las comprobaciones de bajo nivel, y salen del contexto después de completar las operaciones esperadas; no contienen otro proyecto Orionis.
+
+Vacía solo un backend aislado. Este ejemplo crea su propio almacén en memoria.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```

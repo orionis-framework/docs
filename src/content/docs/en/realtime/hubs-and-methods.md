@@ -86,6 +86,17 @@ The result is:
 
 The [JavaScript and TypeScript client guide](/en/realtime/javascript-client) shows how to wait for `ready` and correlate the response.
 
+Include the WebSocket file once in the current bootstrap/app.py registration. Keep your other route files.
+
+```python
+app.withRouting(
+    web="routes/web.py",
+    api="routes/api.py",
+    websocket="routes/websocket.py",
+)
+app.create()
+```
+
 ### Customize a hub: aliases and defaults
 
 To reproduce the next example, generate another component:
@@ -437,6 +448,23 @@ flowchart TD
 `onDisconnect(code, reason)` runs after removing the connection from the registry and its groups. It has a five-second limit; failures are logged without preventing the attempt to close the socket. Use it to release application resources idempotently, without sending a final event to the disconnected client.
 
 Invocations can run concurrently, each with its own scope and a copy of the connection's authentication context. Do not assume they finish in arrival order.
+
+In an existing hub that requires an authenticated connection, reject anonymous handshakes. Use the connection ID for cleanup because each hook can run on a different instance.
+
+```python
+import logging
+from orionis.realtime import Hub
+
+class UpdatesHub(Hub):
+    async def onConnect(self):
+        if self.context.user is None:
+            await self.context.socket.reject(403)
+            return
+        await self.groups.join("updates")
+
+    async def onDisconnect(self, code: int, reason: str | None = None):
+        logging.info("Closed %s (%s)", self.context.connection_id, code)
+```
 
 ## Responses and business errors
 

@@ -92,6 +92,16 @@ async sleep(seconds: float) -> None
 
 `await self.sleep(seconds)` delegates to `asyncio.sleep(seconds)`, yields to the event loop and returns `None`. `await self.sleep(0)` yields without a positive delay. It adds no validation or policy of its own; argument errors and cancellation follow asyncio behavior. It does not make prompts or printing asynchronous.
 
+```python
+from orionis.console import Console
+
+async def show_progress():
+    output = Console()
+    output.writeLine("Reading rows")
+    await output.sleep(0.1)
+    output.writeLine("Ready")
+```
+
 <a id="progress-bar-construction"></a>
 ## Use ProgressBar outside a command
 

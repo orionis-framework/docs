@@ -165,6 +165,18 @@ uv run orionis schedule:work
 
 `withScheduler()` registra la clase; `command()` declara una tarea; `schedule:work` inicia el proceso que cumple sus horarios. [La guía de tareas](/es/console/task-scheduling#scheduler-registration) detalla el registro de la aplicación.
 
+Combina estos ajustes con las declaraciones existentes del arranque. Conserva los demás archivos de rutas y el único paso final de creación.
+
+```python
+from app.console.scheduler import Scheduler
+
+
+def register_scheduler(app):
+    app.withRouting(console="routes/console.py")
+    app.withScheduler(Scheduler)
+    return app.create()
+```
+
 ### Identidad, validación y restricciones
 
 La agenda identifica las tareas por **firma del comando**. Una segunda llamada a `command()` con la misma firma sustituye su definición pendiente, incluidos argumentos y horario; no crea dos tareas independientes. Si necesitas agendas distintas que compartan lógica, registra comandos con firmas diferentes y delega esa lógica a un servicio común.
@@ -185,6 +197,23 @@ Declara las tareas mientras el servicio esté `STOPPED`, también después de es
 | Comando programado que despacha `Queue.dispatch(...)` | El scheduler decide cuándo enviar el job; el backend y worker de Queues deciden cómo procesarlo. |
 
 Las tareas de este componente son **comandos registrados**. `command()` no acepta una función arbitraria, una clase `BaseJob` ni un fragmento de shell. Los procesos externos que un comando decida invocar pertenecen a la lógica de ese comando.
+
+```python
+from orionis.support.facades import Queue
+
+
+async def enqueue_report(job):
+    return await Queue.dispatch(job)
+```
+
+Dentro de otro comando, ejecuta el informe una vez después de registrarlo. Esto no crea una tarea recurrente.
+
+```python
+from orionis.support.facades import Reactor
+
+async def preview_report():
+    return await Reactor.call("docs:scheduled-report", ["2026-12", "--format=json"])
+```
 
 <a id="scheduler-provider"></a>
 <a id="schedule-facade"></a>
@@ -223,6 +252,19 @@ class SchedulerStateCommand(BaseCommand):
 ```
 
 Un comando CLI ejecutado en otro proceso obtiene **su propio singleton**: `scheduler:state` no administra remotamente un `schedule:work` ya activo en otra terminal. Lo mismo ocurre con una petición web de otro proceso. Un store compartido no convierte las instancias de `Schedule` en un canal de control remoto.
+
+Usa una prueba aislada del proveedor antes del registro nativo.
+
+```python
+from orionis.console.scheduler_provider import ScheduleProvider
+from orionis.support.facades import Schedule
+
+
+def test_registration(app):
+    provider = ScheduleProvider(app)
+    provider.register()
+    return Schedule.getFacadeAccessor()
+```
 
 <a id="schedule-construction"></a>
 
@@ -307,6 +349,17 @@ class InspectSchedulerCommand(BaseCommand):
 ```
 
 Los dos colaboradores reciben el mismo singleton dentro de la aplicación. Este ejemplo inspecciona la instancia del proceso; no declara tareas ni inicia el scheduler.
+
+Utiliza este constructor solo en una prueba de integración aislada. En la aplicación, solicita el servicio existente mediante inyección de dependencias.
+
+```python
+from orionis.console.tasks.schedule import Schedule
+
+
+async def inspect_fresh_schedule(reactor, catch, store):
+    scheduler = Schedule(reactor, catch, store)
+    return await scheduler.info()
+```
 
 ## Cargar la agenda de la aplicación desde código
 
@@ -418,6 +471,18 @@ Valida firmas y tareas, prepara el planificador en el loop actual y zona de la a
 Dentro del comando acotado de abajo, llama a `await schedule.boot()`.
 
 Necesita el loop activo del comando y acceso al backend seleccionado. Las llamadas concurrentes a `boot()` se serializan; una instancia activa o pausada se reutiliza. Si falla el inicio, restaura `STOPPED` y libera los recursos adquiridos. Iniciar mientras hay un apagado pendiente produce `RuntimeError`: termina `await schedule.wait()` antes de iniciar otro ciclo. Errores de configuración, firmas, conexión, serialización o identidades persistidas pueden interrumpir el arranque.
+
+En una prueba aislada del programador, arranca el reloj, consulta el estado y ciérralo siempre.
+
+```python
+async def run_once(schedule):
+    await schedule.boot()
+    try:
+        return schedule.state()
+    finally:
+        schedule.shutdown(wait=0)
+        await schedule.wait()
+```
 
 <a id="schedule-on"></a>
 
@@ -572,6 +637,12 @@ Dentro del comando acotado de abajo, llama a `schedule.shutdown(wait=0)` seguido
 
 Llámalo después de un arranque correcto y una sola vez por ciclo. Tras el retraso se esperan los listeners ya pendientes y se solicita el cierre del planificador. El ejecutor asyncio puede cancelar comandos aún activos: `wait=True` interno no garantiza que sus efectos hayan terminado ni que el comando haya retornado éxito. El cierre espera trabajo del backend y listeners pendientes, establece `STOPPED` y limpia los conjuntos de tareas activas/pausadas. Un `boot()` posterior reconstruye el backend y limpia el estado de cierre. Llamar a `boot()` mientras el cierre continúa produce `RuntimeError`. Varias llamadas a `shutdown()` comparten la tarea de cierre existente.
 
+```python
+async def stop_schedule(schedule):
+    schedule.shutdown(wait=0)
+    await schedule.wait()
+```
+
 <a id="schedule-wait"></a>
 
 ### `async wait() -> None`
@@ -579,6 +650,14 @@ Llámalo después de un arranque correcto y una sola vez por ciclo. Tras el retr
 Espera la finalización del cierre, incluido el trabajo administrado del backend y los listeners. Sin una solicitud de cierre puede esperar indefinidamente. Devuelve `None` al terminar correctamente y vuelve a lanzar un fallo de cierre registrado, incluida la cancelación. No devuelve los resultados individuales de los comandos.
 
 Dentro del comando acotado de abajo, llama a `await schedule.wait()`.
+
+El responsable del ciclo ya ha solicitado el cierre.
+
+```python
+async def finish_shutdown(schedule):
+    await schedule.wait()
+    return schedule.isStopped()
+```
 
 <a id="bounded-command-integration"></a>
 

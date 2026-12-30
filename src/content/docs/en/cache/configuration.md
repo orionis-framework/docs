@@ -28,6 +28,20 @@ With this prefix, `products:featured` reaches the backend as `shop:products:feat
 
 The prefix separates key names but **does not restrict `clear()`**. That operation receives no prefix and clears the selected backend's data. Redis affects the configured database; Memcached affects the instance. Review [scope and isolation](/en/cache/stores-and-drivers#namespace) before sharing a backend.
 
+Only clear an isolated backend. This example creates its own in-memory store.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```
+
 <a id="config-drivers"></a>
 
 ### Store names
@@ -37,6 +51,15 @@ The prefix separates key names but **does not restrict `clear()`**. That operati
 `default` accepts an enum member or a string. Strings are trimmed and normalized: `" REDIS "` becomes `"redis"`. Unknown names raise `ValueError`; types other than strings or `Drivers` raise `TypeError`.
 
 Explicit selection through `manager.store("redis")` does not apply that normalization; use canonical names. `store(None)` and `store("")` select the default. Unknown names raise `CacheStoreException` without switching to `file`.
+
+```python
+from orionis.support.facades import Cache
+
+
+async def report_store():
+    cache = await Cache.resolve()
+    return cache.store("memory")
+```
 
 <a id="config-stores"></a>
 
@@ -193,6 +216,12 @@ settings = Cache(default='memory', prefix='shop', stores={'file': {'driver': 'fi
 The native `Cache`, `Stores` and individual store entities retain extra public attributes in `toDict()`. Declared options still undergo validation: supply actual integers for ports and `db`. An extra name must be a Python identifier and cannot be a keyword, begin with an underscore or shadow a class member such as `toDict`. The `BootstrapCache` subclass in the supplied template generates its own constructor and accepts its declared top-level fields.
 
 See [drivers and stores](/en/cache/stores-and-drivers) to choose a scope and [facades and injection](/en/cache) to use them from your application components.
+
+```python
+from orionis.foundation.config.cache import Cache
+
+print(Cache().toDict()["default"])
+```
 
 ## Environment values and startup
 

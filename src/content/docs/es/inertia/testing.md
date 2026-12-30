@@ -64,6 +64,16 @@ Si el esqueleto devuelve HTTP 200 pero `/login` queda en blanco, revisa la conso
 
 Pulsa Ctrl+C. Verifica que ambos servidores se detengan y el plugin retire su marcador. Inicia `uv run orionis serve` y comprueba que la página vuelve a usar `/build/assets/`.
 
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.compile(invalidation_paths=["app/http/controllers"])
+```
+
 ## Automatiza los casos críticos
 
 En una prueba del servidor utiliza `assert_page` sobre la `Response` emitida por Orionis para `GET /archive`. El helper acepta HTML o JSON, exige la cabecera `Vary`, comprueba el estado, la estructura de la página y el componente, y devuelve los datos decodificados. Usa `root_id` si cambiaste la raíz y `status` para una página de error.

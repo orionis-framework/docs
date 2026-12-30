@@ -52,6 +52,16 @@ El comando respeta el prefijo SQL, conserva registros existentes y prepara tambi
 
 Las relaciones de identidad guardan `model_type` y `model_id`. El identificador debe corresponder a una identidad persistida y admitir un valor `int`, `str` o `UUID`. Por defecto, el tipo es la ruta Python de la clase; puedes fijarlo mediante `AUTHORIZABLE_TYPE` en tu modelo. Conserva ese valor cuando existan asignaciones: cambiarlo modifica la clave con la que se buscan sus relaciones.
 
+En una auditoría de permisos, identifica la clase y la clave del modelo juntas. Verifica la política antes de devolver datos de la cuenta.
+
+```python
+from orionis.support.facades import Auth
+
+async def audit_key(member):
+    await Auth.authorizeResource("view", member)
+    return member.getAuthorizableType(), member.getAuthorizableId()
+```
+
 ## Consultar la autorización de la petición
 
 Integra este controlador en la aplicación existente y úsalo con su sesión actual. Los nombres de permisos y roles son capacidades del ejemplo; utiliza los que defina tu dominio. Consultarlos no los crea ni concede acceso. El seeder opcional del final solo sirve para reproducir la respuesta concreta de la matriz.
@@ -591,6 +601,21 @@ Route.post(
 Puedes aplicar las mismas clases a un grupo mediante `Route.group(middleware=[...], routes=[...])`. Consulta [Middleware de autenticación](/es/authentication/middleware) para el registro y el orden de cada nivel.
 
 El middleware de permisos evalúa también los límites de la credencial. El de roles rechaza credenciales con `abilities` restringidas, aunque el usuario pertenezca al rol: para APIs con tokens limitados, expresa la condición como permisos o policies.
+
+Agrupa acciones existentes en el archivo de rutas web. Emite el token restringido solo en la acción de sesión autorizada.
+
+```python
+from orionis.auth.middleware import AuthenticateSessionMiddleware
+from orionis.support.facades import Auth, Route
+
+async def issue_reader():
+    await Auth.authorize("tokens.manage")
+    return await Auth.createToken("reader", abilities=("users.view",))
+
+Route.group(middleware=AuthenticateSessionMiddleware, routes=[
+    Route.post("/account/reader", issue_reader),
+])
+```
 
 ## Usar permisos desde una vista
 

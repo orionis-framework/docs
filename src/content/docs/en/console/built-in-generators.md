@@ -35,6 +35,14 @@ Create a command with a unique signature and description.
 uv run orionis make:console-command reports/export --signature reports:export --description "Export reports"
 ```
 
+Test a command whose asynchronous handler has no dependencies. The CLI normally resolves additional dependencies.
+
+```python
+async def check_command(command):
+    result = await command.handle()
+    return result if isinstance(result, int) else 0
+```
+
 <a id="command-make-console-listener"></a>
 
 ## make:console-listener
@@ -87,6 +95,22 @@ Prefix the filename with `mYYYYMMDDHHMMSS_` using `DateTime.now()` and derive th
 
 ```shell
 uv run orionis make:database-migration create_products
+```
+
+Use only an unapplied migration on an empty, disposable test database. A rollback can remove data.
+
+```python
+from orionis.support.facades import DateTime
+
+print(DateTime.now().format("YYYYMMDDHHmmss"))
+
+
+async def test_migration(migration, inspect_schema):
+    await migration.up()
+    try:
+        return await inspect_schema()
+    finally:
+        await migration.down()
 ```
 
 <a id="command-make-database-schema"></a>
@@ -205,6 +229,11 @@ Use `http_middleware.stub`, with `BaseMiddleware` and `handle(request, call_next
 uv run orionis make:http-middleware measure_latency
 ```
 
+```python
+async def test_middleware(middleware, request, call_next):
+    return await middleware.handle(request, call_next)
+```
+
 <a id="command-make-http-schema"></a>
 
 ## make:http-schema
@@ -241,6 +270,13 @@ Use `http_schema_rule.stub` and the `Rule` suffix. Implement `async def enforce(
 uv run orionis make:http-schema-rule valid_reference
 ```
 
+Pass a rule with your validation logic already implemented.
+
+```python
+async def check_rule(rule, schema):
+    return await rule.enforce("name", "Orionis", schema)
+```
+
 <a id="command-make-job"></a>
 
 ## make:job
@@ -257,6 +293,12 @@ The Orionis [`job.stub` template](/en/queues/jobs-and-dispatch#generator) genera
 
 ```shell
 uv run orionis make:job generate_report
+```
+
+```python
+def inspect_job(job_type):
+    job = job_type(record_id=42)
+    return job.uniqueId()
 ```
 
 <a id="command-make-mail"></a>

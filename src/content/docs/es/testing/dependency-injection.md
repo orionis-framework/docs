@@ -230,6 +230,15 @@ Este patrón no sustituye dependencias ya guardadas dentro de un singleton const
 
 Salir del scope elimina sus referencias, pero no cierra automáticamente archivos, conexiones ni clientes que almacenes allí. Mantén su limpieza explícita y termina las tareas hijas antes de cerrar el ámbito. Consulta [scopes y concurrencia](/es/application/container/scopes-and-concurrency).
 
+Registra estas clases concretas distintas en el proveedor de pruebas antes de resolverlas.
+
+```python
+def register_test_services(app, formatter, catalog, context):
+    app.transient(formatter, formatter)
+    app.singleton(catalog, catalog)
+    app.scoped(context, context)
+```
+
 ## Resolver dependencias desde los hooks y helpers
 
 `setUp`, `asyncSetUp`, `tearDown`, `asyncTearDown` y sus variantes de clase conservan las firmas de `unittest`: **no reciben parámetros de servicios**. El loader también construye el propio `TestCase`; no agregues dependencias a su constructor.
@@ -354,3 +363,15 @@ Si mantienes caché compilada de bootstrap entre ejecuciones, revisa sus [rutas 
 El runner no crea una petición HTTP ni proporciona automáticamente un payload para los parámetros del caso. Pasa los datos explícitamente al probar reglas o schemas. Para MCP utiliza [el cliente de pruebas](/es/mcp/testing), cuyas peticiones sí tienen el scope definido por esa integración. Resolver un servicio de aplicación puede ejecutar I/O real: verifica la configuración antes de invocarlo.
 
 Continúa con [resultados y configuración](/es/testing/results-and-reference).
+
+Usa este código desde otro comando en la aplicación existente. Si lo llamas desde una prueba incluida en la selección, iniciarías la suite de forma recursiva.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+async def run_unit_suite(app):
+    engine = TestingEngine(app)
+    engine.setStartDir("tests/unit")
+    return await engine.run()
+```

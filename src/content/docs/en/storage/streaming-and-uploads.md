@@ -200,6 +200,16 @@ AsyncStream(
 
 This is the constructor signature for custom adapters. Drivers supply both functions; normally you obtain the object through `file.open()`. Construction does not open a handle. The first operation or `__aenter__()` runs `opener` on a worker thread and retains the handle for subsequent operations. An optional `on_close` is also a synchronous function run on a worker thread.
 
+```python
+from io import BytesIO
+from orionis.storage import AsyncStream
+
+
+async def preview_buffer():
+    async with AsyncStream(lambda: BytesIO(b"orders")) as stream:
+        return await stream.read(3)
+```
+
 <a id="stream-chunks"></a>
 
 ### Iterate a binary handle in buffered chunks
@@ -238,15 +248,40 @@ These read budgets do not limit the size of objects already loaded into memory o
 
 `await stream.read(size)` reads from the current position. `-1` reads through EOF; `b""` means no data remains. Unlike `UploadedFile.read()`, it does not rewind automatically.
 
+```python
+from orionis.storage.contracts import IStorageStream
+
+
+async def read_header(stream: IStorageStream):
+    return await stream.read(size=80)
+```
+
 <a id="stream-write"></a>
 ### write(data: bytes) -> int
 
 `await stream.write(data)` writes bytes and returns the count reported by the underlying handle. It does not encode strings: use `text.encode("utf-8")`. Writing is not equivalent to publishing a remote object; memory and cloud save their buffer on close.
 
+```python
+from orionis.storage.contracts import IStorageStream
+
+
+async def write_header(stream: IStorageStream):
+    return await stream.write(b"id,total\n")
+```
+
 <a id="stream-seek"></a>
 ### seek(offset: int, whence: int = 0) -> int
 
-`await stream.seek(offset, whence)` returns the resulting absolute position. `whence=0` anchors at the beginning, `1` at the current position, and `2` at the end. Offsets must be valid for the binary handle. This contract has no public `tell()`, `truncate()`, or `flush()` methods.
+`await stream.seek(offset, whence)` returns the resulting absolute position. `whence=0` anchors at the beginning, `1` at the current position, and `2` at the end. Offsets must be valid for the binary handle. This contract has no public `tell`, `truncate`, or `flush` methods.
+
+```python
+from orionis.storage.contracts import IStorageStream
+
+
+async def rewind(stream: IStorageStream):
+    await stream.seek(0)
+    return await stream.read(8)
+```
 
 <a id="stream-close"></a>
 ### close() -> None
@@ -254,6 +289,17 @@ These read budgets do not limit the size of objects already loaded into memory o
 `await stream.close()` detaches the handle, runs `on_close`, then closes the handle. Closing an unopened stream or closing it twice in succession does nothing. Reading/writing again can lazily open another handle: do not treat a closed stream as having terminal state, especially with `wb`, which would truncate the local file again.
 
 The handle is closed in `finally`, including when its persistence callback fails. A callback or close failure propagates when no earlier operation failed. During exceptional context exit, cleanup failures are observed through the failure runtime and the original block exception is preserved. This is resource cleanup, not rollback: cloud and memory callbacks may still publish bytes. See [contexts, errors, and cancellation](/en/storage/temporary-files-and-contexts).
+
+```python
+from orionis.storage.contracts import IStorageStream
+
+
+async def read_and_close(stream: IStorageStream):
+    try:
+        return await stream.read(16)
+    finally:
+        await stream.close()
+```
 
 <a id="stream-context"></a>
 ### Asynchronous context
@@ -486,6 +532,15 @@ async def read_small_text_upload(source: HttpUploadedFile) -> str:
 
 `await upload.store(...)` uses `hashName()`. `directory=""` writes to the logical root; `disk=None` selects the default disk. It returns an `IFile`, not a path or boolean. Obtain its path with `stored.path()` and continue with its [API](/en/storage/api-reference). The controller above demonstrates an explicit disk and visibility.
 
+```python
+from orionis.storage.contracts import IUploadedFile
+
+
+async def save_upload(upload: IUploadedFile):
+    stored = await upload.store("inbox", disk="local", visibility="private")
+    return stored.path()
+```
+
 <a id="upload-storeas"></a>
 ### storeAs(directory: str, name: str, disk: str | None = None, visibility: str | None = None) -> IFile
 
@@ -524,6 +579,15 @@ This example assumes that you already validated the content as PDF and authorize
 ### copy(directory: str, name: str | None = None, disk: str | None = None) -> IFile
 
 Persists another copy while retaining the open payload. `name=None` or `name=""` uses `hashName()`. It has no `visibility` argument; use `store()` or `storeAs()` to supply one.
+
+```python
+from orionis.storage.contracts import IUploadedFile
+
+
+async def copy_upload(upload: IUploadedFile):
+    backup = await upload.copy("backups", disk="local")
+    return backup.path()
+```
 
 <a id="upload-move"></a>
 ### move(directory: str, name: str | None = None, disk: str | None = None) -> IFile

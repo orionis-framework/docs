@@ -51,6 +51,14 @@ flowchart TD
 
 Amplía estos contratos en [Controladores HTTP](/es/http/controllers), [Middleware y seguridad](/es/http/middleware) y [Scopes y concurrencia](/es/application/container/scopes-and-concurrency). Los flujos específicos se explican en [WebSockets](/es/realtime/websocket), [Streaming y SSE](/es/realtime/streaming-and-sse) y [MCP](/es/mcp).
 
+```python
+from orionis.support.facades import Route
+
+
+def publish_status(controller):
+    return Route.get("/status", controller).public()
+```
+
 ## Estructura del proyecto
 
 Este árbol abreviado corresponde al **stack SSR**, la variante que incluye el `bootstrap/app.py` explicado en esta sección. Blank es el stack predeterminado del instalador y ofrece una base menor con directorios de extensión, archivos de rutas y un `Scheduler` registrado con la agenda vacía. Tú añades los controladores de negocio y las migraciones. Consulta [Instalación y stacks](/es/getting-started/installation) para elegir tu punto de partida.
@@ -154,6 +162,21 @@ Se llama antes de registrar componentes porque una instantánea válida restaura
 **create().** Registra la propia aplicación como `IApplication`, carga y valida configuración, rutas de directorios y metadatos de componentes, prepara providers, establece zona horaria/locale y conserva las políticas del worker. Guarda la caché de configuración cuando debe reconstruirse. Es idempotente: una aplicación ya creada no repite esa preparación.
 
 Los registros `with…` se realizan antes de `create()`. Que `isCreated` sea verdadero no significa que el kernel HTTP esté listo: `create()` no abre un puerto, no ejecuta callbacks STARTUP/SHUTDOWN ni espera los `boot()` asíncronos. El servidor o el despachador de consola conducen esas fases. Para un worker o una integración sin esos runtimes, utiliza `await app.boot()` y libera su ciclo de vida headless con `await app.aclose()` en `finally`. Boot completa el arranque de los eager providers y adquiere la propiedad de los recursos HTTP salientes y de reporte de fallos. Los hooks HTTP y CLI se ejecutan en sus respectivos runtimes. Consulta [Ciclo de vida y recursos](/es/application/lifecycle).
+
+Adapta el arranque existente. Prueba los métodos aparte con un proveedor aislado cuyo método de inicio sea asíncrono.
+
+```python
+def finish_registration(app, handler, middleware):
+    app.compile(path="storage/framework/bootstrap")
+    app.withExceptionHandler(handler)
+    app.withMiddleware(middleware)
+    return app.create()
+
+
+async def verify_provider(provider):
+    provider.register()
+    await provider.boot()
+```
 
 ### Archivo bootstrap/lifespan.py
 
@@ -280,6 +303,19 @@ flowchart TD
 Implementa el callback correspondiente cuando la aplicación posea un recurso que necesite preparación o cierre. El contenedor invoca callbacks síncronos y asíncronos y resuelve sus dependencias anotadas. Regístralos antes de que ocurra su evento. Una primera petición sin soporte de lifespan del servidor puede preparar el kernel HTTP bajo demanda, dejando sin ejecutar los callbacks de startup. Habilita el ciclo de vida del servidor cuando los callbacks preparen recursos.
 
 **Errores y cierre.** Un callback de startup fallido interrumpe el arranque sin revertir recursos ya abiertos. Shutdown intenta todos los callbacks después de fallos ordinarios y conserva el primer error. En ASGI, un fallo de startup se comunica como `lifespan.startup.failed`; en RSGI se propaga desde la inicialización. Un fallo durante el cierre se comunica como `lifespan.shutdown.failed` en ASGI y se propaga desde el hook RSGI. En CLI, el startup queda fuera del `try/finally` del comando: si falla, no se ejecuta automáticamente shutdown. Tras un startup correcto, el comando sí tiene shutdown en `finally`, aunque falle su ejecución. Un cierre abrupto del proceso tampoco garantiza callbacks; cada recurso debe contemplar su propia limpieza.
+
+```python
+async def inspect_in_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+
+
+def release_owned_file(stream):
+    stream.close()
+```
 
 ### Recuperar bootstrap/lifespan.py
 
@@ -430,11 +466,36 @@ Sus cuatro carpetas separan responsabilidades de persistencia:
 
 Estos schemas describen almacenamiento relacional; los de `app/http/schemas/` validan entradas. Amplía en [Factories y pruebas](/es/orm/factories), [Esquemas de base de datos](/es/database/schema) y [Migraciones y seeders](/es/database/migrations).
 
+Ejecuta este ciclo solo en una base de datos desechable de pruebas con una migración pendiente. En la aplicación el migrador administra el historial.
+
+```python
+from database.factories.user_factory import UserFactory
+
+sample = UserFactory().definition()
+print(sorted(sample))
+
+
+async def verify_migration(migration, assert_schema):
+    await migration.up()
+    try:
+        await assert_schema()
+    finally:
+        await migration.down()
+```
+
 ## Directorio resources
 
 `resources/lang/` incluye `en.json` y `es.json`, diccionarios de traducción seleccionados según el locale y fallback configurados. El sistema también admite archivos agrupados como `es/messages.json`, aunque esa estructura no viene creada en SSR. Consulta [Localización](/es/localization).
 
 `resources/views/` contiene plantillas Jinja: páginas, layouts, parciales y correos. Con los valores iniciales, `response.view("home.index")` busca `resources/views/home/index.html`. El motor realiza renderizado asíncrono y permite herencia de layouts e inclusión de parciales. Consulta [Vistas](/es/views).
+
+```python
+from orionis.http import response
+
+
+async def render_home():
+    return await response.view("home.index")
+```
 
 ## Directorio routes
 
@@ -492,6 +553,13 @@ Al ejecutar `uv run orionis serve`, Orionis configura el montaje de la carpeta p
 Las tres primeras entradas son archivos sin extensión dentro del path elegido por `compile()` en SSR. Los metadatos de providers no implican un directorio `services/` separado. La caché de vistas tiene su propia política, independiente de la instantánea de bootstrap. Consulta [Directorios y caché](/es/application/paths-and-caching).
 
 `storage/logs/` recibe los registros según los canales configurados. Por ejemplo, el canal inicial `stack` usa `storage/logs/stack.log`; otros canales pueden rotar archivos o usar otra ruta. Consulta [Logging](/es/logging).
+
+Aquí `asset` es la función asíncrona de plantillas proporcionada por el entorno activo de vistas.
+
+```python
+async def image_url(asset):
+    return await asset("images/logo.svg")
+```
 
 ## Directorio tests
 

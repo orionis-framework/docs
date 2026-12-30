@@ -72,6 +72,15 @@ Si dos formularios tienen un campo `title`, asigna a cada uno una bolsa diferent
 
 Para rechazos de negocio usa `inertia.withErrors({"title": "Title already exists"}, bag="draft")` antes de devolver `inertia.redirect("/reports")`. Hazlo dentro de la petición que procesa el formulario. Elige la misma bolsa que en el cliente para que cada formulario muestre sus propios errores. Omite `bag` en un formulario sin nombre. El valor predeterminado es `"default"`. La bolsa separa mensajes dentro de la visita y no concede acceso a un recurso.
 
+```python
+from orionis.inertia import Inertia
+
+
+def duplicate_title(inertia: Inertia):
+    inertia.withErrors({"title": "Title already exists"}, bag="draft")
+    return inertia.back(fallback="/reports")
+```
+
 ## Autenticación y CSRF
 
 Para exigir identidad de sesión en ambos extremos, sustituye las dos declaraciones de ruta anteriores por las siguientes. Configura el inicio de sesión y comprueba el acceso de la persona al recurso y a la organización antes de devolver datos.
@@ -99,3 +108,15 @@ Los envíos con archivos usan `multipart/form-data`. Deja que el navegador estab
 Los errores y avisos de retorno se asocian a la sesión y al destino con un parámetro efímero `_orionis_visit`. El parámetro puede aparecer en `Location`. Exclúyelo de los registros del proxy, analítica y trazas. No lo incluyas manualmente en tus enlaces. La carga final debe mostrar la URL limpia. Un lote vencido o consumido puede devolver `410`. Sólo una petición puede reclamarlo. Una desconexión posterior puede perder la notificación. Guarda los resultados durables en tu aplicación.
 
 El límite de transferencia es de 16 KiB y su duración predeterminada es de 120 segundos. Envía mensajes breves sin datos confidenciales. Comprueba en [pruebas y despliegue](/es/inertia/testing) los escenarios de dos pestañas, cambio de versión y sesión revocada.
+
+Valida los archivos y los permisos antes de guardar cualquier carga.
+
+```python
+from orionis.http import Request
+from orionis.http.payload.uploaded_file import UploadedFile
+
+
+async def uploaded_files(request: Request):
+    form = await request.form()
+    return [item for item in form.getAll("files") if isinstance(item, UploadedFile)]
+```

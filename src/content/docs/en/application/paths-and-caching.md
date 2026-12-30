@@ -134,10 +134,21 @@ uv run --no-sync orionis tests --start-dir tests/application_docs/test_applicati
 
 The command prints the configured private-storage path and confirms the checks; both tests pass. It uses the configured map, so an existing bootstrap override is respected. No route registration or application construction is needed. Use [Storage](/en/storage) for business-file operations.
 
+Inside an existing service, pass the injected application and derive a path without creating files.
+
+```python
+from orionis.foundation.directory import Directory
+
+
+def report_directory(app):
+    directory = Directory(app)
+    return directory.storageApp() / "reports"
+```
+
 <a id="directory-methods"></a>
 ## Complete Directory reference
 
-Every method below has signature `name() -> Path`, with no additional arguments. They access the captured map; a missing key in an incomplete map raises `KeyError`. Defaults are resolved relative to `basePath`.
+Every method below has signature `() -> Path`, with no additional arguments. They access the captured map; a missing key in an incomplete map raises `KeyError`. Defaults are resolved relative to `basePath`.
 
 | Method | app.path key | Default path |
 |---|---|---|
@@ -191,6 +202,65 @@ Every method below has signature `name() -> Path`, with no additional arguments.
 `root()` always returns `basePath`. The corresponding `IDirectory` methods express the same contract. `app.path()` exposes the complete frozen registry; `app.path("key")` returns the path, or `None` when absent.
 
 Configure changes through `withConfigPaths()` before creating the application, using the keys in the table. A relative string uses the project root; a relative `Path` uses the working directory. Each key has an independent default: changing `app` does not automatically relocate `app_models`. Known values of other types raise `TypeError` without replacing the previous map; unknown keys are ignored. Each successful call rebuilds the entire registry; see [Bootstrap options](/en/application/bootstrap#bootstrap-paths).
+
+Check which configured directories are missing without creating them.
+
+```python
+from orionis.foundation.directory import Directory
+
+
+def missing_directories(app):
+    paths = Directory(app)
+    candidates = (
+        paths.root(),
+        paths.app(),
+        paths.appConsole(),
+        paths.appConsoleCommands(),
+        paths.appConsoleListeners(),
+        paths.appExceptions(),
+        paths.appHttp(),
+        paths.appHttpControllers(),
+        paths.appHttpMiddleware(),
+        paths.appHttpSchemas(),
+        paths.appHttpSchemasRules(),
+        paths.appModels(),
+        paths.appMcp(),
+        paths.appMcpServers(),
+        paths.appMcpTools(),
+        paths.appMcpResources(),
+        paths.appMcpPrompts(),
+        paths.appRealtime(),
+        paths.appRealtimeSockets(),
+        paths.appRealtimeHubs(),
+        paths.appProviders(),
+        paths.appNotifications(),
+        paths.appServices(),
+        paths.appFacades(),
+        paths.appJobs(),
+        paths.appContracts(),
+        paths.bootstrap(),
+        paths.config(),
+        paths.database(),
+        paths.databaseFactories(),
+        paths.databaseMigrations(),
+        paths.databaseSchemas(),
+        paths.databaseSeeders(),
+        paths.resources(),
+        paths.resourcesCss(),
+        paths.resourcesJs(),
+        paths.resourcesLang(),
+        paths.resourcesViews(),
+        paths.routes(),
+        paths.storage(),
+        paths.storageApp(),
+        paths.storageAppPrivate(),
+        paths.storageAppPublic(),
+        paths.storageFramework(),
+        paths.storageLogs(),
+        paths.tests(),
+    )
+    return [path for path in candidates if not path.is_dir()]
+```
 
 <a id="bootstrap-disk-cache"></a>
 ## What the cache stores
@@ -285,3 +355,13 @@ The command removes compiled artifacts as well as bytecode and project build dir
 `optimize` validates Python sources in memory; it does not warm every cache. To understand initial creation and startup with a valid snapshot, see [Lifecycle](/en/application/lifecycle).
 
 `orionis bootstrap:config [file]` restores missing configuration from release templates. Successful recovery invalidates compiled artifacts; the recovery context skips reading and writing the bootstrap snapshot. The optional file name omits `.py`. See [bootstrap commands](/en/console/built-in-application).
+
+Adapt the existing declarations in `bootstrap/app.py` before its final creation step. Keep the routes and options already used by the project.
+
+```python
+def configure_pages(app, inertia_options):
+    app.withConfigPaths(resources_views="resources/views")
+    app.withRouting(inertia="routes/pages.py")
+    app.withConfigInertia(**inertia_options)
+    return app.create()
+```

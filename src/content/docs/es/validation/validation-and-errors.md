@@ -274,6 +274,19 @@ La firma es `ValidationException(failures, message=None)` y acepta una entidad o
 
 El sufijo es `(and 1 more error)` o `(and N more errors)`: cuenta fallos, no campos. Dos fallos del mismo campo siguen contando como dos. Los clientes deben consumir la lista de cada campo e identificar condiciones por `rule`.
 
+```python
+from orionis.schemas.exceptions import ValidationException
+from orionis.schemas.validator import Schema as Validator
+
+try:
+    await Validator.validate({}, Order)
+except ValidationException as error:
+    print(error.message)
+    for failure in error.failures:
+        print(failure.field, failure.toDict()["rule"])
+    print(list(error.errors))
+```
+
 ## Cómo se recopilan los fallos
 
 1. Los marcadores explícitos `Coerce()` preparan valores declarados sin modificar el payload recibido.

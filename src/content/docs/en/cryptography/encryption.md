@@ -266,6 +266,15 @@ The provider registers one singleton per application. Its asynchronous boot hook
 
 Once resolved, `encrypt(plaintext: str) -> str` and `decrypt(payload: str) -> str` are **synchronous**, including inside `async def`. Do not await these methods. They accept non-empty UTF-8 text, buffer the complete value, and do not encrypt files as a stream.
 
+```python
+from orionis.encrypter.contracts import IEncrypter
+
+
+async def protect_note(app, note: str):
+    encrypter = await app.make(IEncrypter)
+    return encrypter.encrypt(note)
+```
+
 ## Available variants
 
 | Cipher | Required key bytes | Nonce per encryption | Authentication tag |

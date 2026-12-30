@@ -17,6 +17,20 @@ The gateway/facade methods `beginTransaction(name=None)`, `commit(name=None)` an
 
 The demonstration uses a manual `finally: rollback()` because its preview must never commit. In a committing workflow, prefer the context manager, or catch `BaseException` around the body, roll back and re-raise, with commit in `else`. Cleanup failures should not hide the original business failure.
 
+```python
+connection = manager.connection("docs_queries")
+await connection.begin()
+try:
+    print(connection.inTransaction())  # True
+    rows = await connection.select("SELECT id FROM products WHERE id = :id", {"id": 1})
+    print(rows)
+except BaseException:
+    await connection.rollback()
+    raise
+else:
+    await connection.commit()
+```
+
 ## Same connection, same task
 
 A named gateway scopes its own calls, not every call in the block. An unrelated unnamed `DB.table(...)` still uses its default or migration connection. Use `db` consistently or provide the same explicit name on each operation. No distributed transaction spans multiple named connections.

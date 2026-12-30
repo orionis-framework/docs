@@ -1275,7 +1275,7 @@ print(type(value).__name__, value)
 
 **Runner CLI opcional.** Copia este módulo solo si quieres ejecutar sin adaptar cada entrada literal del catálogo; su modelo es metadata de prueba, no un modelo que requiera tu aplicación.
 
-Utiliza la [preparación del proyecto Faker](/es/faker#faker-demo) y guarda este módulo completo como `app/console/commands/docs_faker_reference_command.py` en su raíz. Se ejecuta como comando de la aplicación actual, sin requerir una nueva base de datos, migraciones ni un `ProductFactory` existente. El modelo solo aporta los metadatos requeridos por la factory; estos fragmentos no llaman `make()` ni `create()`.
+Utiliza la [preparación del proyecto Faker](/es/faker#faker-demo) y guarda este módulo completo como `app/console/commands/docs_faker_reference_command.py` en su raíz. Se ejecuta como comando de la aplicación actual, sin requerir una nueva base de datos, migraciones ni un `ProductFactory` existente. El modelo solo aporta los metadatos requeridos por la factory; estos fragmentos no llaman `make` ni `create`.
 
 Cada entrada incluye los imports de datetime adicionales que necesita. Cópialos al grupo de imports del módulo; dentro de `handle()`, sustituye las tres instrucciones de muestra por las instrucciones ejecutables de la entrada, conservando la indentación. La plantilla no importa nombres datetime sin utilizarlos.
 

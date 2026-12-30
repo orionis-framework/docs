@@ -46,6 +46,14 @@ Reads the entire content as bytes; may raise StorageFileNotFoundException.
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").read()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def read_report(driver: IStorageDriver):
+    return (await driver.read("reports/42.csv")).decode("utf-8")
+```
+
 <a id="driver-readstream"></a>
 
 ### readStream
@@ -57,6 +65,17 @@ readStream(path: str, chunk_size: int=65536) -> AsyncIterator[bytes]
 Produces chunks through an async iterator. Do not await the iterator itself. Chunk size is driver-specific; Azure uses SDK chunks.
 
 Application equivalent: `Storage.disk().file("exports/data.bin").readStream(chunk_size=65536)`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def measure_export(driver: IStorageDriver):
+    total = 0
+    async for chunk in driver.readStream("reports/42.csv", chunk_size=8192):
+        total += len(chunk)
+    return total
+```
 
 <a id="driver-write"></a>
 
@@ -70,6 +89,15 @@ Writes bytes or UTF-8 text, replacing content; returns None at driver level, unl
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").write("Report ready")`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def create_report(driver: IStorageDriver):
+    await driver.write("reports/42.csv", "id,total\n42,80\n", visibility="private")
+    return await driver.size("reports/42.csv")
+```
+
 <a id="driver-writestream"></a>
 
 ### writeStream
@@ -81,6 +109,18 @@ async writeStream(path: str, stream: AsyncIterable[bytes], visibility: str | Non
 Consumes AsyncIterable[bytes] and stores content. Memory, staging, and publication depend on the driver.
 
 Application equivalent: `await Storage.disk().file("exports/data.bin").writeStream(chunks)`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def merge_rows(driver: IStorageDriver):
+    async def rows():
+        yield b"id,total\n"
+        yield b"42,80\n"
+    await driver.writeStream("reports/42.csv", rows())
+    return await driver.exists("reports/42.csv")
+```
 
 <a id="driver-delete"></a>
 
@@ -94,6 +134,14 @@ Deletes a file and returns whether it existed. Does not recursively delete direc
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").delete()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def discard_preview(driver: IStorageDriver):
+    return await driver.delete("previews/42.csv")
+```
+
 <a id="driver-exists"></a>
 
 ### exists
@@ -105,6 +153,16 @@ async exists(path: str) -> bool
 Checks a file; the check is not atomic with a subsequent read.
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").exists()`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def find_report(driver: IStorageDriver):
+    if await driver.exists("reports/42.csv"):
+        return await driver.read("reports/42.csv")
+    return None
+```
 
 <a id="driver-copy"></a>
 
@@ -118,6 +176,16 @@ Copies between two paths on the same driver and returns None; the Disk layer ret
 
 Application equivalent: `await Storage.disk().copy("reports/42.txt", "archive/42.txt")`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def save_snapshot(driver: IStorageDriver):
+    target = "snapshots/42.csv"
+    await driver.copy("reports/42.csv", target)
+    return await driver.size(target)
+```
+
 <a id="driver-move"></a>
 
 ### move
@@ -129,6 +197,16 @@ async move(source: str, target: str) -> None
 Moves within the same driver. Cloud implementations may copy and delete without a global transaction.
 
 Application equivalent: `await Storage.disk().move("reports/42.txt", "archive/42.txt")`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def archive_report(driver: IStorageDriver):
+    target = "archive/42.csv"
+    await driver.move("reports/42.csv", target)
+    return await driver.exists(target)
+```
 
 <a id="driver-size"></a>
 
@@ -142,6 +220,14 @@ Returns byte size; a missing file may raise StorageFileNotFoundException.
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").size()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def fits_attachment(driver: IStorageDriver):
+    return await driver.size("reports/42.csv") <= 1_000_000
+```
+
 <a id="driver-mimetype"></a>
 
 ### mimeType
@@ -153,6 +239,14 @@ async mimeType(path: str) -> str | None
 Obtains or guesses MIME according to the driver; may return None. Does not validate that content is safe or matches an extension.
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").mimeType()`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def content_type(driver: IStorageDriver):
+    return await driver.mimeType("reports/42.csv") or "application/octet-stream"
+```
 
 <a id="driver-lastmodified"></a>
 
@@ -166,6 +260,14 @@ All five native drivers return a `datetime` in the timezone from `config/app.py`
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").lastModified()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def modified_at(driver: IStorageDriver):
+    return (await driver.lastModified("reports/42.csv")).isoformat()
+```
+
 <a id="driver-createdirectory"></a>
 
 ### createDirectory
@@ -177,6 +279,24 @@ async createDirectory(path: str) -> None
 Creates a directory and parents; object storage may write a prefix marker.
 
 Application equivalent: `await Storage.disk().directory("reports").create()`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def prepare_exports(driver: IStorageDriver):
+    await driver.createDirectory("exports")
+    return await driver.directoryExists("exports")
+```
+
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def prepare_report_dir(disk: IDisk):
+    folder = await disk.directory("reports").create()
+    return folder.path()
+```
 
 <a id="driver-deletedirectory"></a>
 
@@ -190,6 +310,14 @@ Deletes recursively and returns whether it existed. An empty path denotes the ro
 
 Application equivalent: `await Storage.disk().directory("reports").delete()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def remove_empty_batch(driver: IStorageDriver):
+    return await driver.deleteDirectory("scratch/empty-batch")
+```
+
 <a id="driver-directoryexists"></a>
 
 ### directoryExists
@@ -201,6 +329,16 @@ async directoryExists(path: str) -> bool
 Checks a directory path; cloud storage may infer it from objects under a prefix.
 
 Application equivalent: `await Storage.disk().directory("reports").exists()`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def list_if_ready(driver: IStorageDriver):
+    if await driver.directoryExists("exports"):
+        return await driver.files("exports")
+    return []
+```
 
 <a id="driver-files"></a>
 
@@ -214,6 +352,15 @@ Returns sorted file paths. recursive is keyword-only; results are materialized a
 
 Application equivalent: `await Storage.disk().directory("reports").files()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def csv_paths(driver: IStorageDriver):
+    paths = await driver.files("reports", recursive=True)
+    return [path for path in paths if path.endswith(".csv")]
+```
+
 <a id="driver-directories"></a>
 
 ### directories
@@ -225,6 +372,14 @@ async directories(path: str='', *, recursive: bool=False) -> list[str]
 Returns sorted direct or recursive directories according to recursive.
 
 Application equivalent: `await Storage.disk().directory("reports").directories()`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def first_level(driver: IStorageDriver):
+    return sorted(await driver.directories("reports", recursive=False))
+```
 
 <a id="driver-url"></a>
 
@@ -238,6 +393,14 @@ Builds the file URL without granting access. May raise UnsupportedStorageOperati
 
 Application equivalent: `await Storage.disk("public").file("images/logo.png").url()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def logo_link(driver: IStorageDriver):
+    return await driver.url("public/logo.svg")
+```
+
 <a id="driver-temporaryurl"></a>
 
 ### temporaryUrl
@@ -249,6 +412,16 @@ async temporaryUrl(path: str, expires_in: int) -> str
 Generates a signed URL for expires_in seconds. Local and Memory reject it; cloud SDKs need signing capability.
 
 Application equivalent: `await Storage.disk("s3").file("reports/42.txt").temporaryUrl(300)`.
+
+Use a cloud driver configured to sign download links.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def short_link(driver: IStorageDriver):
+    return await driver.temporaryUrl("reports/42.csv", expires_in=300)
+```
 
 <a id="driver-visibility"></a>
 
@@ -262,6 +435,14 @@ Returns public/private according to the medium; Azure reports container-level ac
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").visibility()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def is_private(driver: IStorageDriver):
+    return await driver.visibility("reports/42.csv") == "private"
+```
+
 <a id="driver-setvisibility"></a>
 
 ### setVisibility
@@ -273,6 +454,15 @@ async setVisibility(path: str, visibility: str) -> None
 Changes visibility where supported; Azure rejects per-file changes. May raise UnsupportedStorageOperationException.
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").setVisibility("private")`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def restrict_report(driver: IStorageDriver):
+    await driver.setVisibility("reports/42.csv", "private")
+    return await driver.visibility("reports/42.csv")
+```
 
 <a id="driver-download"></a>
 
@@ -286,6 +476,17 @@ Copies to a physical server location and returns Path. Does not create an HTTP r
 
 Application equivalent: `await file.download(destination)`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def stage_download(driver: IStorageDriver):
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as folder:
+        local = await driver.download("reports/42.csv", folder)
+        return local.name
+```
+
 <a id="driver-hash"></a>
 
 ### hash
@@ -297,6 +498,15 @@ async hash(path: str, algorithm: str='sha256') -> str
 Computes a hexadecimal hashlib digest. Unknown algorithms and variable-length algorithms such as SHAKE raise `UnsupportedStorageOperationException`. The local driver checks its source first; failure ordering need not be identical across adapters. Use a fixed-output digest such as `sha256` or `sha512`. This differs from `FileInfo.checksum` or `etag`.
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").hash("sha256")`.
+
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def compare_exports(driver: IStorageDriver):
+    original = await driver.hash("reports/42.csv", algorithm="sha256")
+    return original == await driver.hash("archive/42.csv", algorithm="sha256")
+```
 
 <a id="driver-info"></a>
 
@@ -310,6 +520,15 @@ Returns a FileInfo snapshot. Checksums, ETag, timestamps, and URL depend on the 
 
 Application equivalent: `await Storage.disk().file("reports/42.txt").info()`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def describe_report(driver: IStorageDriver):
+    info = await driver.info("reports/42.csv")
+    return {"path": info.path, "bytes": info.size}
+```
+
 <a id="driver-open"></a>
 
 ### open
@@ -322,15 +541,58 @@ Returns a lazy binary IStorageStream; use async with. It is neither a transactio
 
 Application equivalent: `Storage.disk().file("reports/42.txt").open("rb")`.
 
+```python
+from orionis.storage.contracts import IStorageDriver
+
+
+async def sample_report(driver: IStorageDriver):
+    async with driver.open("reports/42.csv", mode="rb") as stream:
+        return await stream.read(40)
+```
+
+```python
+from orionis.storage.contracts import IStorageStream
+
+
+async def measure_stream(stream: IStorageStream):
+    total = 0
+    async for part in stream.chunks(size=8192):
+        total += len(part)
+    return total
+```
+
 ### Filesystem paths
 
 `absolutePath(path: str) -> str` and `relativePath(path: str) -> str` are synchronous concrete methods on `IStorageDriver`. Their default implementation raises `UnsupportedStorageOperationException`; `LocalStorageDriver` implements them. The optional `base_path` enables application-relative filesystem paths; the manager supplies it automatically. [IFile](/en/storage/files-and-directories#file-filesystem-paths).
+
+```python
+from pathlib import Path
+from orionis.storage import LocalStorageDriver
+from orionis.storage.paths import normalize_path, normalize_file_path
+
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as root:
+    base = Path(root)
+    driver = LocalStorageDriver(base / "storage", base_path=base)
+    folder = normalize_path("/reports//2026")
+    key = normalize_file_path(f"{folder}/./42.csv")
+    print(driver.absolutePath(key), driver.relativePath(key))
+```
 
 ### FileInfo construction and clock normalization
 
 `FileInfo` is a frozen, slotted dataclass constructed with keyword arguments. Its required fields are `path`, `size`, `lastModified` and `visibility`; `mimeType`, `createdAt`, `etag`, `checksum` and `url` default to `None`. Construction normalizes supplied modification/creation datetimes into the application timezone, but does not query the file or calculate missing checksums. Normally obtain it from `await file.info()`; the file guide lists every field and driver-specific meaning.
 
 Custom drivers can use `modification_time(value: datetime | None) -> datetime`, from `orionis.storage.entities.file_info`, to normalize SDK modification metadata. `None` falls back to the current application clock, so a fallback timestamp is not evidence of a provider-reported modification instant.
+
+```python
+from datetime import datetime, UTC
+from orionis.storage.entities.file_info import modification_time
+
+stamp = modification_time(datetime(2026, 3, 1, tzinfo=UTC))
+print(stamp.isoformat())
+```
 
 ## Driver constructors
 
@@ -350,11 +612,31 @@ They are not services to inject without configuration. The manager builds them f
 
 Native deferred provider included in core providers. `provides() -> list[type]` returns `[IStorageManager]`; `register() -> None` registers the singleton; `async boot() -> None` runs `await StorageFacade.pin()`. It inherits `ServiceProvider(app)` construction. Do not register it again just to use Storage.
 
+In a test that owns a fresh application, run the provider before any consumer resolves the service. Skip this step during normal startup.
+
+```python
+from orionis.storage.provider import StorageProvider
+
+
+async def install_for_test(app):
+    provider = StorageProvider(app)
+    provider.register()
+    await provider.boot()
+    return provider.provides()
+```
+
 <a id="facade-accessor"></a>
 
 ### Storage.getFacadeAccessor() → type
 
 This classmethod returns `IStorageManager` to the facade mechanism. It does not select a disk or perform I/O; use `Storage.disk()` or injection for application operations.
+
+```python
+from orionis.support.facades import Storage
+from orionis.storage.contracts import IStorageManager
+
+assert Storage.getFacadeAccessor() is IStorageManager
+```
 
 <a id="exceptions"></a>
 
@@ -417,6 +699,15 @@ import_driver_dependency(module: str, package: str, extra: str) -> ModuleType
 
 Lazily imports the module; converts ImportError into MissingStorageDependencyException with installation instructions.
 
+Run this check in an application that uses the S3 driver.
+
+```python
+from orionis.storage.drivers.functions import import_driver_dependency
+
+sdk = import_driver_dependency("boto3", "boto3", "s3")
+print(sdk.__name__)
+```
+
 <a id="helper-assert-binary-mode"></a>
 
 ### assert_binary_mode
@@ -426,6 +717,14 @@ assert_binary_mode(mode: str) -> None
 ```
 
 Accepts rb, wb, ab, rb+, wb+, ab+; other modes raise UnsupportedStorageOperationException.
+
+```python
+from orionis.storage.drivers.functions import assert_binary_mode
+
+mode = "rb"
+assert_binary_mode(mode)
+print(mode)
+```
 
 <a id="helper-resolve-download-target"></a>
 
@@ -437,6 +736,15 @@ resolve_download_target(normalized: str, destination: str | Path) -> Path
 
 If destination is an existing directory, appends the file name; creates parents and returns Path without requiring an absolute path or creating the content file.
 
+```python
+from tempfile import TemporaryDirectory
+from orionis.storage.drivers.functions import resolve_download_target
+
+with TemporaryDirectory() as folder:
+    target = resolve_download_target("reports/42.csv", folder)
+    print(target.name)
+```
+
 <a id="helper-filter-files"></a>
 
 ### filter_files
@@ -446,6 +754,13 @@ filter_files(keys: Iterable[str], base: str, *, recursive: bool) -> list[str]
 ```
 
 Filters keys under base, excludes markers ending in /, and sorts file paths.
+
+```python
+from orionis.storage.drivers.functions import filter_files
+
+keys = ["reports/a.csv", "reports/old/b.csv"]
+print(filter_files(keys, "reports", recursive=False))
+```
 
 <a id="helper-derive-directories"></a>
 
@@ -507,6 +822,21 @@ The asynchronous helpers in `orionis.storage.buffering` support custom drivers:
 | `await spool_stream(stream, *, max_size)` | Consume async byte chunks into a `SpooledTemporaryFile`, rewind and return its binary handle. `max_size` must be a positive integer excluding booleans. The caller owns and must close a successful result; failures close the spool. |
 
 These helpers drain active native operations before propagating cancellation. A cloud write still needs its SDK timeout and application recovery policy.
+
+```python
+from io import BytesIO
+from orionis.storage.buffering import read_chunks, iterate_chunks, spool_stream
+
+
+async def compare_sources():
+    parts = read_chunks(lambda: BytesIO(b"alpha"), 2)
+    spool = await spool_stream(parts, max_size=1024)
+    try:
+        remote = iterate_chunks(lambda: iter([b"al", b"pha"]))
+        return spool.read() == b"".join([part async for part in remote])
+    finally:
+        spool.close()
+```
 
 <a id="verify-the-low-level-contract-in-isolation"></a>
 

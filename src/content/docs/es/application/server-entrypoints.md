@@ -19,6 +19,13 @@ El punto de entrada del proyecto es **`bootstrap.app:app`**:
 
 Revisa el `bootstrap/app.py` de la aplicación existente: conserva su instancia exportada `app`, el `create()` final y las rutas, providers y opciones que ya utiliza. No necesitas un bootstrap alternativo para probar esta guía. Las rutas registradas deben existir. Usa [el controlador completo](/es/application#application-example) para observar la instancia que atiende peticiones.
 
+Adapta las declaraciones de `bootstrap/app.py` antes de su paso final de creación. Conserva las rutas y opciones que ya usa el proyecto.
+
+```python
+def finish_bootstrap(app):
+    return app.create()
+```
+
 <a id="entry-point-property"></a>
 
 ### Consultar `entryPoint`
@@ -143,6 +150,13 @@ El kernel crea el adaptador de transporte RSGI y utiliza `handleRSGI()` para HTT
 
 Los hooks síncronos requieren que el servidor controle el loop en ese momento. No los llames dentro de un método async para arrancar o detener la aplicación. En particular, `await app.boot()` es la API pública para completar providers en un uso sin servidor; no equivale al startup RSGI.
 
+En un adaptador RSGI, pasa los objetos del servidor al kernel HTTP inicializado.
+
+```python
+async def forward_http(kernel, scope, protocol):
+    return await kernel.handleRSGI(scope, protocol)
+```
+
 <a id="kernels"></a>
 
 ## La frontera entre aplicación y kernels
@@ -159,6 +173,23 @@ La aplicación importa las clases desde esos metadatos, las construye con el con
 El arranque HTTP llama a `await kernel.boot()` y publica ambos handlers solo cuando termina. El arranque CLI acepta `boot(application)` y espera su resultado si es awaitable. Cada inicialización comparte un bloqueo propio para que dos primeros despachos concurrentes no publiquen kernels incompletos.
 
 Estas entradas son parte de la integración core; `bootstrap/app.py` no ofrece un método `withKernel()` ni un selector público para sustituirlas. Para personalizar comportamiento de aplicación usa providers, middleware, rutas, callbacks y el handler de excepciones.
+
+Utiliza este flujo solo en un proceso aislado que controle el arranque y el cierre. Los entornos HTTP y de consola ya gestionan esos pasos.
+
+```python
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```
+
+```python
+from orionis.foundation.core_kernels import get_core_kernels_mapping
+
+print(get_core_kernels_mapping().keys())
+```
 
 <a id="disconnects"></a>
 
@@ -193,3 +224,46 @@ Foundation envuelve los callbacks HTTP con dos generadores internos de presentac
 La aplicación usa estos wrappers solo en el ciclo HTTP. Los wrappers muestran su contenido cuando `app.isDebug()` es verdadero y `app.isProduction()` es falso. Si los callbacks o la preparación del kernel fallan, no se llega al paso posterior del generador. La duración se calcula desde `app.startAt`, que se fija al construir la aplicación.
 
 Para completar el recorrido, consulta [Ciclo de vida y recursos de aplicación](/es/application/lifecycle), [Opciones de bootstrap](/es/application/bootstrap) y [Scopes y concurrencia](/es/application/container/scopes-and-concurrency).
+
+```python
+from orionis.foundation.enums import Lifespan, Runtime
+
+
+def register_startup(app):
+    def check_routes():
+        print(app.routingPaths("api"))
+
+    app.on(Lifespan.STARTUP, check_routes, runtime=Runtime.HTTP)
+
+
+def runtime_flags(app):
+    return app.isProduction(), app.isDebug(), app.underMaintenance()
+```
+
+Estas dos vistas independientes solo ejercitan las funciones de presentación en una prueba de integración local. Deja que el servidor gestione su ciclo habitual.
+
+```python
+from orionis.foundation.lifespan.startup import (
+    before_startup_orionis_generator,
+    after_startup_orionis_generator,
+    startup_orionis_generator,
+)
+from orionis.foundation.lifespan.shutdown import (
+    before_shutdown_orionis_generator,
+    after_shutdown_orionis_generator,
+    shutdown_orionis_generator,
+)
+
+
+def preview_panels(app):
+    before_startup_orionis_generator()
+    after_startup_orionis_generator("127.0.0.1", 8000)
+    before_shutdown_orionis_generator()
+    after_shutdown_orionis_generator(app.startAt)
+
+
+def preview_generators(app):
+    for panels in (startup_orionis_generator(app), shutdown_orionis_generator(app)):
+        next(panels)
+        next(panels, None)
+```

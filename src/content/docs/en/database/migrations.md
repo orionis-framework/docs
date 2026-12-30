@@ -570,3 +570,28 @@ MigrationEvents.failed(name: str, elapsed: float) -> None
 Migration and seeder connection scopes expire when their owner exits, including inherited copies in child tasks. Discovery skips package initializers, deduplicates aliases of the same class and propagates filesystem traversal errors. Keep work within the owning operation and await it before scope exit.
 
 When JWT is explicitly enabled for issuance, `auth:migrate` additionally prepares its configured refresh-token and refresh-family tables on `auth.jwt.connection`; disabled JWT does not create that storage. JWT tables and credentials remain distinct from application migration history.
+
+Test the callback contract on the existing demonstration connection. The runner normally emits these events.
+
+```python
+from orionis.database.migrations.context import (
+    current_migration_connection, migration_connection_scope,
+)
+from orionis.database.migrations.events import MigrationEvents
+from time import monotonic
+
+connection = manager.connection("docs_database")
+events = MigrationEvents(on_start=print, on_success=print, on_error=print)
+started_at = monotonic()
+events.started("inspect_products")
+try:
+    with migration_connection_scope(connection):
+        async with connection.transaction():
+            active = current_migration_connection()
+            print(await active.select("SELECT id FROM demo_products"))
+except Exception:
+    events.failed("inspect_products", monotonic() - started_at)
+    raise
+else:
+    events.succeeded("inspect_products", monotonic() - started_at)
+```

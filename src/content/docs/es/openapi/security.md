@@ -25,6 +25,14 @@ La selección ocurre antes de resolver las acciones. El contrato solo arrastra l
 
 El contrato público es más estricto. Por ejemplo, una operación que no deja claro si requiere credenciales puede aparecer en el inventario interno y bloquear la publicación pública. Comprueba ambos perfiles con pruebas separadas en un entorno controlado.
 
+En routes/api.py, usa una acción pública de estado solo si no expone información privada. Declara la visibilidad por separado.
+
+```python
+Route.get("/status", status).public().document(
+    summary="Service availability", visibility="public",
+)
+```
+
 ## Protege una operación visible
 
 Añade este ejemplo a `routes/api.py`. Devuelve el identificador de la ruta y permite comprobar el acceso con un token personal. En una consulta a documentos reales también tendrías que autorizar la lectura del documento solicitado.

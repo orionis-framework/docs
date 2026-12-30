@@ -92,6 +92,16 @@ async sleep(seconds: float) -> None
 
 `await self.sleep(seconds)` delega en `asyncio.sleep(seconds)`, cede el control al ciclo de eventos y devuelve `None`. `await self.sleep(0)` permite una cesión sin una espera positiva. No añade una validación o política propia; errores de argumentos y cancelación siguen el comportamiento de asyncio. No hace asíncronas las preguntas o la impresión.
 
+```python
+from orionis.console import Console
+
+async def show_progress():
+    output = Console()
+    output.writeLine("Reading rows")
+    await output.sleep(0.1)
+    output.writeLine("Ready")
+```
+
 <a id="progress-bar-construction"></a>
 ## Usar ProgressBar fuera de un comando
 

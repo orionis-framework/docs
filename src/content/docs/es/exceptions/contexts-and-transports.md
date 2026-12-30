@@ -19,6 +19,26 @@ Orionis observa fallos después del inicio exitoso del runtime correspondiente y
 
 Los fallos de construcción, configuración y bootstrap anteriores a la activación quedan fuera de la observación automática. Tampoco se cubren automáticamente tareas, threads y procesos externos ni código que consume errores sin notificar a un propietario.
 
+Conserva un único registro y paso de creación en el arranque existente. Solo un proceso autónomo gestiona su propio inicio y cierre.
+
+```python
+from app.exceptions.handler import ExceptionHandler
+
+
+def configure_handler(app):
+    app.withExceptionHandler(ExceptionHandler)
+    return app.create()
+
+
+async def inspect_in_host(app):
+    await app.boot()
+    try:
+        handler = await app.getExceptionHandler()
+        return type(handler).__name__
+    finally:
+        await app.aclose()
+```
+
 ## Una observación y resultados decididos por su propietario
 
 El propietario entrega la excepción original a `capture` o declara un valor fallido con `capture_result`. El coordinador invoca `handleFailure(exception, context)` o `handleResult(value, context)` una vez por incidente. Un `FailureHandling` selecciona efectos diferidos: el coordinador completa el logging, y un propietario HTTP o CLI puede solicitar presentación desde ese mismo plan mediante `Catch.exception()`.
@@ -36,6 +56,27 @@ El propietario entrega la excepción original a `capture` o declara un valor fal
 | Shutdown | La observación sigue activa durante callbacks, tareas y cierre de recursos. Se intentan todos los callbacks de cierre independientes después de fallos ordinarios. El cierre del logger desactiva el logging ordinario y conserva diagnósticos de emergencia acotados. |
 
 Estas integraciones no requieren un catch en cada método. Los errores que se propagan íntegros llegan a su propietario. Una recuperación o resultado fallido que consume el error notifica antes de descartarlo. Un incidente observado debe transferirse explícitamente cuando una tarea o callback lo entrega a otro propietario.
+
+En una prueba de la política, pasa el plan seleccionado por el manejador. En producción el entorno ejecuta estos pasos.
+
+```python
+from orionis.failure.entities import FailureContext
+
+
+async def test_handler(app):
+    handler = await app.getExceptionHandler()
+    error = ValueError("Invalid report")
+    context = FailureContext(flow="http", expected=True)
+    plan = await handler.handleFailure(error, context)
+    result = await handler.handleResult(1, FailureContext(flow="cli", expected=True))
+    return plan, result
+
+
+async def test_presentation(plan, request):
+    await plan.complete()
+    response = await plan.present(flow="http", request=request)
+    return plan.reported, response
+```
 
 ## Observación explícita en headless
 
@@ -102,3 +143,20 @@ Se conservan identidad, traceback, causas y grupos de excepciones originales. Lo
 No invoques directamente los hooks como reporter de emergencia ni ejecutes `complete()` o `present()` dentro del hook. Retorna el plan seleccionado al coordinador. La reentrada, una notificación duplicada o reintentar un efecto parcialmente completado no son estrategias de fallback.
 
 Consulta [personalización del handler](/es/exceptions/handling-exceptions), [políticas y referencia](/es/exceptions/policies-and-reference) y [excepciones HTTP](/es/http/exceptions).
+
+Usa la primera función para un fallo recuperado. La segunda corresponde únicamente al responsable de un ámbito HTTP activo que necesita una respuesta.
+
+```python
+from orionis.failure.entities import FailureContext
+from orionis.support.facades import Catch
+
+
+async def observe_retry(error):
+    context = FailureContext(flow="runtime", expected=True)
+    receipt = await Catch.capture(error, context=context)
+    return receipt is not None and receipt.delivered
+
+
+async def render_http_error(error, request):
+    return await Catch.exception(error, request=request)
+```

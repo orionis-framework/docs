@@ -112,6 +112,16 @@ Las **39 reglas ejecutables** implementan `async def enforce(...)`: el validador
 
 Las reglas de un schema hijo también se aplican cuando el hijo está dentro de listas, valores de diccionarios, tuplas, sets o frozensets compatibles con la conversión, incluidas colecciones anidadas y opcionales. No necesitas validar manualmente cada elemento. Por ejemplo, si `ContactSchema.email` declara `Email()`, un campo `contacts: list[ContactSchema]` comprueba cada correo y conserva rutas de error como `contacts[0].email`. La [guía de errores](/es/validation/validation-and-errors) explica las rutas y la acumulación de fallos, incluso cuando otro elemento no se pudo convertir.
 
+Una prueba unitaria puede llamar directamente al predicado. En un controlador el ejecutor de esquemas aporta el campo y la instancia.
+
+```python
+from orionis.schemas.constraints import Lowercase, Uppercase
+
+sample = "Orionis"
+print(await Lowercase().enforce("slug", sample.lower(), None))  # True
+print(await Uppercase().enforce("code", sample.upper(), None))  # True
+```
+
 ## Restricciones numéricas
 
 | Regla o restricción | Código de fallo | Condición y tipos | Parámetros adicionales | Campo de ejemplo |
@@ -756,6 +766,13 @@ class ReferenceSchema(Schema):
     reference: Field[str, constraints.MaxDigits(6)]
 ```
 
+```python
+from math import isfinite
+
+value = float("nan")
+print(isfinite(value))  # False
+```
+
 ### Integer
 
 El entero con signo pasa y sigue siendo str; el texto decimal falla.
@@ -1368,6 +1385,15 @@ Estas reglas esperan objetos con los atributos `read`, `size` y `filename`; no r
 
 `Image` y `Dimensions` inspeccionan cabeceras, sin decodificar la imagen completa ni depender de Pillow. Sus formatos reconocidos son PNG, JPEG, GIF, BMP y WebP; una extensión de archivo o un MIME correcto no bastan para esta comprobación. `MimeTypes` comprueba exclusivamente el `content_type` declarado: elimina parámetros como `; charset=...`, normaliza mayúsculas y espacios y admite un subtipo comodín como `image/*`. No detecta el MIME a partir del contenido.
 
+```python
+from io import BytesIO
+import asyncio
+
+with BytesIO(b"sample") as upload:
+    data = await asyncio.to_thread(lambda: upload.read())
+    print(data.decode("utf-8"))  # sample
+```
+
 ### Parámetros de `Dimensions`
 
 Todos son opcionales y se pasan por nombre:
@@ -1412,6 +1438,12 @@ class AvatarSchema(Schema):
 ```
 
 `object` conserva el objeto de archivo y deja las comprobaciones a las reglas. `Between(1, 2048)` exige entre 1 y 2048 KiB; no son píxeles ni bytes. Este schema no procesa multipart por sí mismo: recibe los objetos proporcionados por el sistema de [peticiones y archivos](/es/http/requests).
+
+```python
+width, height = 640, 480
+tolerance = 1 / max(width, height)
+print(tolerance)  # 0.0015625
+```
 
 ### Probar los archivos desde una petición
 

@@ -39,6 +39,13 @@ Usa una ruta estática. El arranque rechaza cadenas vacías, parámetros como `/
 
 Si solo quieres activarla en entornos concretos, resuelve el valor de `docs` en el arranque con la configuración de despliegue de tu proyecto. `APP_DEBUG` por sí solo no activa estas URL. Al servir la página en otra ubicación conserva el acceso al contrato en la raíz del mismo origen.
 
+En bootstrap/app.py conserva los archivos de rutas y la URL de documentación en un solo registro. Mantén los demás archivos configurados.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py", docs="/docs")
+app.create()
+```
+
 ## Configura el contrato con variables de entorno
 
 La plantilla `config/app.py` define el título y la versión. `config/openapi.py` administra el formato y los metadatos opcionales. En el `.env` de la aplicación actualiza las claves existentes una sola vez y añade las que necesites. Sustituye el contacto y la licencia por los datos que realmente puedas publicar.

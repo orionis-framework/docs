@@ -28,6 +28,13 @@ Ambos resolutores de identidad permiten invitados. Para exigir una identidad, ut
 
 Los gráficos muestran el flujo habitual de una petición HTTP admitida que continúa hasta una ruta. Los controles compartidos del kernel se ejecutan **antes de resolver la ruta**, tanto en API como en WEB. Después se aplican las capas del contexto y los middleware explícitos, en este orden: **aplicación → grupos → ruta**.
 
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ### Capas automáticas de API
 
 ```mermaid
@@ -120,6 +127,14 @@ Route.get("/products", list_products).name("products.index")
 `GET /products` devuelve `{"products": []}`. La declaración registra el manejador; la función se ejecuta al recibir una petición que coincide.
 
 Los métodos HTTP reciben `path` y `action`. Una acción puede ser una función Python síncrona o asíncrona, una clase con `__call__` o una pareja `[ProductController, "show"]` que referencia un controlador importado. Conserva las funciones y clases en módulos importables. El parser acepta funciones Python distintas de lambdas, clases invocables concretas y listas o tuplas de dos elementos con clase y método. Rechaza instancias invocables, métodos ligados, builtins y manejadores definidos dentro de funciones. Si omites `action`, completa la ruta con `.action(ProductController, "show")` antes de exportar o compilar las rutas. La implementación de controladores se explica en [Controladores](/es/http/controllers).
+
+Registra la acción del controlador y publica un resumen breve en el contrato de la API.
+
+```python
+Route.get("/products/{id}").action(ProductController, "show").document(
+    summary="Find a product",
+)
+```
 
 ### Rutas a métodos de un controlador
 
@@ -229,6 +244,16 @@ Estos son los métodos de registro HTTP disponibles. La operación concreta y su
 
 No añade parámetros a la URL. Una petición `GET /products?category=books` continúa correspondiendo a `Route.get("/products", ...)`. Las declaraciones no incluyen el query string.
 
+En routes/api.py, asigna cada operación a un método existente del controlador.
+
+```python
+Route.post("/products", [ProductController, "store"])
+Route.put("/products/{id}", [ProductController, "replace"])
+Route.patch("/products/{id}", [ProductController, "update"])
+Route.delete("/products/{id}", [ProductController, "destroy"])
+Route.query("/products", [ProductController, "search"])
+```
+
 ### HEAD automático
 
 No se registra una ruta HEAD separada. Cuando existe una ruta GET, una petición HEAD utiliza su misma resolución y ejecuta su manejador y middleware. El adaptador omite el cuerpo al enviarlo, conservando los encabezados que correspondan.
@@ -288,6 +313,13 @@ Una entrada como `/products/abc` no coincide con esa ruta; no produce un error d
 
 No hay convertidores nativos `float` o `path` ni segmentos opcionales. Un tipo desconocido o un nombre de parámetro inválido o repetido produce un error al compilar las rutas.
 
+En una prueba de /products/{id}, compara un valor con el mapa de parámetros completo.
+
+```python
+def check_product(request):
+    assert request.routeParam("id") == request.routeParams()["id"]
+```
+
 ## Grupos y grupos anidados
 
 `Route.group()` permite compartir un prefijo y middleware entre varias rutas. Un grupo dentro de otro añade su prefijo al del padre y hereda sus middleware.
@@ -340,6 +372,15 @@ Estas opciones de `group()` se pasan por nombre:
 Para `routes` utiliza una lista o tupla de resultados de `Route.get(...)`, otros métodos HTTP o `Route.group(...)`. No acepta generadores, sets, strings ni funciones que declaren rutas. No reutilices una misma instancia de ruta en distintas ramas esperando obtener copias: los grupos modifican esa ruta, y repetir un miembro dentro del grupo se rechaza.
 
 `MiddlewareInput` admite una clase o una colección de clases, como una lista o tupla; no recibe instancias ni nombres de texto. También admite sets, que se ordenan por nombre de importación. Utiliza listas o tuplas cuando el orden forme parte de tu intención.
+
+Agrupa dos acciones de lectura existentes bajo el mismo prefijo.
+
+```python
+Route.group(
+    prefix="/catalog",
+    routes=[Route.get("/products", list_products), Route.get("/tags", list_tags)],
+)
+```
 
 ### Herencia de middleware
 
@@ -394,6 +435,15 @@ El guard seleccionado se aplica a rutas HTTP API no públicas. Mantén su middle
 
 `Route.websocket(...)` y `Route.hub(...)` utilizan su propia tabla de despacho y middleware de conexión. Sus firmas y ciclo de vida se explican en [WebSockets](/es/realtime/websocket) y [Realtime](/es/realtime).
 
+En routes/web.py, registra una sola vez las rutas de autenticación integradas y usa una plantilla existente para el inicio. La acción de socket y la clase del hub pertenecen a tu aplicación.
+
+```python
+Route.view("/", "home")
+Route.auth()
+Route.websocket("/status", status_socket)
+Route.hub("/chat", ChatHub)
+```
+
 ## Fallback para rutas ausentes
 
 El método se llama `Route.fallback()`. Registra una respuesta alternativa para un path que no encuentra una ruta:
@@ -438,6 +488,13 @@ La columna `Middleware` muestra los middleware explícitos de aplicación, grupo
 :::
 
 Para inspeccionar las declaraciones desde Python durante la carga del archivo de rutas, llama a `Route.export()` después de registrarlas. El resultado es un diccionario `RouterExport`. Su lista `routes` contiene las declaraciones en orden de registro, incluidos `method`, `path`, `name`, `protocol`, los handlers y las clases de middleware. `fallback` es el par `(controlador, handler)`, inicialmente `(None, None)`. Una ruta incompleta sin acción ni vista produce `ValueError`. Las entradas pueden contener clases y funciones de Python. Selecciona los campos que necesitas antes de serializarlos.
+
+Inspecciona las definiciones registradas después de cargar los archivos de rutas en una prueba.
+
+```python
+definitions = Route.export()
+assert definitions
+```
 
 ## Resolución y conflictos
 

@@ -29,6 +29,13 @@ Content(
 
 `Content` es un dataclass inmutable. No tiene métodos fábrica: se construye directamente con estas cinco propiedades. `None` significa que esa fuente no se ha declarado. Los cuerpos e identificadores deben ser cadenas; no aceptan `bytes`, `Response`, esquemas de respuesta ni objetos de vista pendientes.
 
+```python
+from orionis.mail import Content
+
+body = Content(text="Export ready.", html="<p>Export ready.</p>")
+assert body.text == "Export ready."
+```
+
 <a id="content-text"></a>
 ### `text`: texto literal
 
@@ -318,6 +325,16 @@ class MailPreviewController:
 ```
 
 El flujo HTTP inyecta el motor en la acción. También puedes recibirlo por constructor en un servicio asíncrono. Esta vista previa no envía correo y no valida el sobre, la lectura de adjuntos ni el transporte. Los errores directos del motor conservan sus tipos de vistas; la conversión a `MailCompositionException` ocurre al componer correo. Para preparar el MIME completo sin enviarlo, consulta [`MailComposer.prepare()`](/es/mail/api-reference#composer-prepare).
+
+```python
+from orionis.mail.composer import MailComposer
+from orionis.mail import Content, Envelope
+
+
+async def prepare_preview(composer: MailComposer):
+    envelope = Envelope(from_address="team@example.com", to="reader@example.com", subject="Report")
+    return await composer.prepare(envelope, Content(text="Report ready."), ())
+```
 
 ## Combinaciones y límites
 

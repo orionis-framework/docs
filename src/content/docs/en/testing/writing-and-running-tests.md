@@ -174,6 +174,20 @@ uv run orionis tests
 
 `tests` aliases `test` when the application has no command of its own named `tests`; if one exists, use `uv run orionis test`. The command returns `1` for no results, an assertion failure or an error. Filters matching nothing are not a successful validation. See [Results and configuration](/en/testing/results-and-reference).
 
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+def inspect_suite(app):
+    engine = TestingEngine(app)
+    engine.setDiscoveryRoot(app.basePath)
+    engine.setStartDir("tests")
+    engine.setFilePattern("test_*.py")
+    suite = engine.discover()
+    print(app.path("tests"), suite.countTestCases())
+    return suite
+```
+
 ## Organize tests
 
 `tests/unit`, `tests/integration` and `tests/feature` are project conventions. The engine traverses subdirectories, including those without `__init__.py`, but modules must be importable from the discovery root, normally the application root. Avoid module or package names colliding with existing imports. Traversal and filenames are sorted; do not make cases depend on that order.
@@ -183,3 +197,15 @@ Discovery **imports** modules before executing cases: global code can have side 
 The command uses the current providers and configuration: it does not automatically change `APP_ENV`, connections or drivers, create a method scope or activate rollback. Configure test resources before bootstrap and preserve application data. Use temporary resources or data whose lifecycle each test owns.
 
 Continue with [lifecycle and decorators](/en/testing/cases-and-decorators). [Database and ORM](/en/orm/testing) and [MCP](/en/mcp/testing) tests have dedicated guides.
+
+Use this from a separate command running in the existing application. Calling it from a test in the selected suite would recursively launch that suite.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+async def run_unit_suite(app):
+    engine = TestingEngine(app)
+    engine.setStartDir("tests/unit")
+    return await engine.run()
+```

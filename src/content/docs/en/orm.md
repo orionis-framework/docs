@@ -136,6 +136,16 @@ Declarations and query composition methods are synchronous; terminals accessing 
 
 Builders are mutable: use `clone()` before branching a query. A scope does not replace access permissions; a relationship does not create a foreign key; enabling soft deletes requires declaring the column in both the model **and** the database. The following chapters provide focused examples.
 
+To compare with a model query, read two rows directly from an existing products table. The collection contains raw rows.
+
+```python
+from orionis.support.facades import DB
+
+async def latest_rows():
+    records = await DB.table("products").latest("id").limit(2).get()
+    return records.all()
+```
+
 ## Learning path
 
 - [Models and attributes](/en/orm/models-and-attributes): generator, columns, casts and serialization.
@@ -204,6 +214,12 @@ class DocumentationDatabaseProvider(ServiceProvider):
 Import `DocumentationDatabaseProvider` from that module in `bootstrap/app.py` and add it to the existing `app.withProviders(...)` call, retaining current providers and routes. If application paths are customized, use the corresponding directories for the journey's files. Commands use your application's discovery and run with `uv run orionis ...`.
 
 The provider creates only an owned resource directory under `app.path("storage")` and declares lazy connections with an empty table prefix and foreign keys enabled. The `docs_orm.sqlite` database persists so CLI and HTTP can see the same data; this flow does not use `:memory:`. Startup applies no business migrations and replaces no existing settings. The next example creates only its table through an explicit connection.
+
+```python
+from app.providers.documentation_database_provider import DocumentationDatabaseProvider
+
+app.withProviders(DocumentationDatabaseProvider)
+```
 
 ### Create the table with a migration
 
@@ -418,6 +434,23 @@ The identifier can differ if rows already existed. The command reuses its unique
 `find(id)` returns a model or `None`; `get()` returns a `Collection` of models. The second `save()` writes dirty attributes and synchronizes original state. The transaction covers all command operations on the same connection and task; rollback does not automatically restore Python objects. Retrieve another instance before reusing them.
 
 The `finally` block disconnects only `docs_orm`, including on failure. Do not copy that cleanup into every HTTP request: the server owns its connection lifecycle.
+
+Compare the two APIs on the temporary article table after running the example.
+
+```python
+from orionis.support.facades import DB
+
+articles = DemoArticle.query().where("published", True)
+article = await articles.clone().orderBy("id").first()
+if article is not None:
+    print(article.only("id", "title"))
+    print(article.exclude("published"))
+rows = await DB.connection("docs_orm").table("orm_demo_articles").get()
+print(len(rows))
+draft = await DemoArticle.create({"title": "Temporary title", "published": False})
+await draft.update({"title": "Revised draft"})
+print(await draft.delete())
+```
 
 ### Query from HTTP
 

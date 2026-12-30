@@ -15,6 +15,14 @@ Open your existing `bootstrap/app.py` and find the `console` entry in its `app.w
 
 The loader imports console route modules while discovering metadata. Module-level code should declare routes; business work belongs in the handler. A valid compiled metadata cache can bypass route discovery, so do not rely on route imports for application startup side effects.
 
+Merge these settings into the existing bootstrap declarations. Keep the other route files and the single final creation step.
+
+```python
+def configure_console(app):
+    app.withRouting(console="routes/console.py")
+    return app.create()
+```
+
 <a id="fluent-construction"></a>
 
 ## Register an invokable class
@@ -123,6 +131,12 @@ For a handler that does not implement `IBaseCommand`, Reactor forwards parsed va
 
 `[StockLevelHandler, "show"]` selects a method; `[InventoryHealthHandler]` selects `__call__`. Passing a class directly also selects `__call__`. Use importable class references, not instances, import strings, lambdas, closures or free functions. Metadata stores module and class names. Although the broad annotation includes `str`, a raw import path is not accepted as a handler. A fluent handler implementing `IBaseCommand` instead receives values through `setArguments()` and reads `getArgument()`, just like a discovered command.
 
+```python
+def test_parsed_values(command):
+    command.setArguments({"warehouse": "north"})
+    return command.getArgument("warehouse")
+```
+
 <a id="fluent-api"></a>
 
 ## Fluent builder API
@@ -131,11 +145,29 @@ For a handler that does not implement `IBaseCommand`, Reactor forwards parsed va
 
 The low-level constructor is `Command(signature: str, concrete: Callable[..., Any], method: str = "handle")`. Unlike `Reactor.command()`, its default method is `handle`. It validates a callable reference, a string method name, and an existing callable method; invalid definitions raise `TypeError` or `AttributeError`. Loader registration additionally requires a callable with `__name__` and a nonempty handler list. Use the class/method forms above for reliable reconstruction.
 
+```python
+async def inspect_commands(reactor):
+    if await reactor.hasCommand("list"):
+        catalog = await reactor.info()
+        print(len(catalog))
+        return await reactor.call("list")
+    return 1
+```
+
 <a id="fluent-timestamp"></a>
 
 ### timestamp(*, enabled: bool = True) -> Self
 
 Enable or disable executor running/completion messages. The initial value is `True`. Pass the keyword `enabled`; a non-boolean raises `TypeError`. This does not change individual output calls.
+
+```python
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+builder.timestamp(enabled=False)
+print(builder.get()[1].timestamps)
+```
 
 <a id="fluent-description"></a>
 
@@ -143,11 +175,30 @@ Enable or disable executor running/completion messages. The initial value is `Tr
 
 Replace help text, initially `No description provided.`. Non-string values raise `TypeError`; this builder does not reject an empty string.
 
+```python
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+builder.description("Inspect stock by warehouse")
+print(builder.get()[1].description)
+```
+
 <a id="fluent-arguments"></a>
 
 ### arguments(args: list[Argument]) -> Self
 
 Replace the complete argument list, initially empty. It does not append to the old list. A non-list or a list containing non-`Argument` values raises `TypeError`. See [argument definitions](/en/console/commands-and-arguments).
+
+```python
+from orionis.console import Argument
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+builder.arguments([Argument(name_or_flags="warehouse")])
+print(builder.get()[1].args)
+```
 
 <a id="fluent-get"></a>
 
@@ -156,3 +207,12 @@ Replace the complete argument list, initially empty. It does not append to the o
 Return the signature and metadata entity (class, method, description, timestamps and argument definitions). This neither executes a handler nor builds a parser; the loader consumes the entity. Ordinary route registration only needs the chain above.
 
 `timestamp()`, `description()` and `arguments()` mutate and return the same builder. Register and configure everything before `call()`, `hasCommand()` or `info()` can load metadata. Later registration does not invalidate an existing loader or Reactor's cached metadata list. For persisted changes, use the [cache refresh procedure](/en/console/command-cache#invalidate-command-cache) and restart long-running processes.
+
+```python
+from orionis.console.fluent.command import Command
+from app.console.handlers.stock_level_handler import StockLevelHandler
+
+builder = Command("docs:stock-level", StockLevelHandler, "show")
+signature, definition = builder.get()
+print(signature, definition.method)
+```

@@ -17,6 +17,19 @@ Los cambios DDL y datos iniciales pertenecen al proceso de evolución controlada
 
 `ColumnDefinition`(column_type: `ColumnType`, options: `ColumnOptions` | None = None) inicia name="", sin clave, índice, unicidad, autoincremento, comentario ni default. nullable también comienza en False. Cada modificador devuelve **la misma instancia** de `ColumnDefinition` para encadenar; hasDefault devuelve bool. Las anotaciones no crean una copia.
 
+En PostgreSQL, compara el instante de la aplicación y un identificador generado por el servidor.
+
+```python
+from orionis.support.facades import Schema
+from datetime import datetime, timezone
+
+started = datetime.now(timezone.utc)
+async with Schema.create("sample_keys") as table:
+    table.id()
+    table.uuid("public_id").defaultRaw("gen_random_uuid()")
+print(started.isoformat())
+```
+
 <a id="columndefinition-primary"></a>
 
 ### primary
@@ -371,6 +384,22 @@ Las dos claves foráneas se declaran expresamente con tipos compatibles con las 
 ## Objetos de definición equivalentes
 
 Los wrappers públicos conservan los mismos datos utilizados por `Blueprint`. Sus constructores son síncronos y no ejecutan SQL:
+
+```python
+from orionis.database.schema import (
+    Comment, ForeignKey, Index, PrimaryKey, Timestamps, Unique,
+)
+
+note = Comment("Team memberships")
+parent = ForeignKey("team_id", "teams", "id", name="fk_membership_team")
+lookup = Index("user_id", name="idx_membership_user")
+identity = PrimaryKey("team_id", "user_id")
+invite = Unique("invite_code", name="uq_membership_invite")
+audit = Timestamps(timezone=True)
+
+print(note.text, identity.columns, audit.timezone)
+print(parent.foreign, lookup.constraint, invite.constraint)
+```
 
 <a id="comment-init"></a>
 

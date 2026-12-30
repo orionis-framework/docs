@@ -83,6 +83,16 @@ The introduction demonstrates `from orionis.support.facades import Crypt`. After
 
 The native provider registers and prepares the service. No additional provider, hashing configuration or JWT extra is needed. A plaintext recovered by either entry point is still sensitive: avoid logs, public debugging responses and template output that bypasses access controls.
 
+```python
+from orionis.support.facades import Crypt
+
+
+async def round_trip(note: str):
+    encrypter = await Crypt.resolve()
+    payload = encrypter.encrypt(note)
+    return encrypter.decrypt(payload)
+```
+
 ## Encrypt structured data
 
 This is the same `NoteVault` from the introduction. If you already integrated it, keep that file and continue with the persistence decisions; do not create a second copy.
@@ -386,6 +396,17 @@ A migration must coordinate readers, writers, data and secrets:
 6. Activate the matching destination settings, invalidate affected compiled snapshots and restart all consumers. Retire the old key only after considering old backups and rollback needs.
 
 For legacy CBC data, current `Encrypter` will reject it. Recover trusted records in a controlled offline environment using the previous framework version and original key, independently verify the recovered data where possible, then re-encrypt with GCM. Successful legacy CBC decryption does not prove content integrity.
+
+For a disposable process, store only the cipher name in a demonstration variable. Keep the key in protected storage and do not replace the active application key.
+
+```python
+from orionis.environment.key.key_generator import SecureKeyGenerator
+from orionis.environment import Env
+
+key = SecureKeyGenerator.generate("AES-128-GCM")
+assert key.startswith("base64:")
+Env.set("DEMO_CIPHER", "AES-128-GCM", only_os=True)
+```
 
 ### Diagnose the demonstration
 

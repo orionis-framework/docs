@@ -181,6 +181,27 @@ Injection happens when the container builds or invokes the component. Calling `C
 
 A singleton is shared inside the process that owns the container. Other workers, servers, or Fargate tasks have their own instances. The application's JSON cache stores bootstrap metadata, not container objects.
 
+```python
+class Report:
+    def label(self) -> str:
+        return "daily"
+
+
+def register_reports(app):
+    app.transient(Report, Report)
+
+
+async def compare(app):
+    first = await app.make(Report)
+    second = await app.make(Report)
+    return first is second
+
+
+def register_workspace(app, settings_type, settings, context_type):
+    app.instance(settings_type, settings)
+    app.scoped(context_type, context_type)
+```
+
 ## Resolve and invoke
 
 | Operation | Purpose |
@@ -191,6 +212,18 @@ A singleton is shared inside the process that owns the container. Other workers,
 | `await app.call(object, "method", ...)` | Inject and execute a method on an existing object. |
 
 `build()` constructs the supplied type even if that type has a singleton registration. Use `make()` to retrieve the shared instance.
+
+```python
+class Report:
+    def label(self) -> str:
+        return "daily"
+
+
+async def inspect_report(app):
+    report = await app.build(Report)
+    direct = await app.invoke(report.label)
+    return direct, await app.call(report, "label")
+```
 
 ## Read the guide
 

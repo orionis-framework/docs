@@ -115,7 +115,7 @@ Route.get(
 Route.get("/sessions/storage/csrf", [DisplayPreferencesController, "csrf"])
 ```
 
-Estas rutas son WEB y no llevan `.public()`: necesitan el perfil de sesión y [CSRF](/es/sessions/configuration-and-security/). El `PUT` modifica estado y exige esa prueba; el `GET` lee las preferencias con la misma cookie. `/sessions/storage/csrf` permite iniciar la demostración sin login; mantenlo bajo la política de origen de la aplicación, sin un CORS permisivo para sitios ajenos. `worker_pid` es un diagnóstico local para identificar el proceso, no un identificador de sesión.
+Estas rutas son WEB y no llevan `.public`: necesitan el perfil de sesión y [CSRF](/es/sessions/configuration-and-security/). El `PUT` modifica estado y exige esa prueba; el `GET` lee las preferencias con la misma cookie. `/sessions/storage/csrf` permite iniciar la demostración sin login; mantenlo bajo la política de origen de la aplicación, sin un CORS permisivo para sitios ajenos. `worker_pid` es un diagnóstico local para identificar el proceso, no un identificador de sesión.
 
 File y database serializan el payload como JSON mediante `msgspec`. El adaptador de sesión `cache` delega la serialización en su repositorio; los backends nativos construidos por `CacheManager` utilizan JSON. Con sesiones ordinarias, comprueba el contrato y el serializador del backend personalizado. Las sesiones protegidas también requieren comparación atómica. Para mantener datos portables, guarda cadenas, números, booleanos, `None`, listas y diccionarios con claves de texto. Una fecha puede volver como cadena y una tupla como lista; transforma esos valores explícitamente si necesitas reconstruir sus tipos.
 
@@ -191,6 +191,28 @@ El store guarda cada sesión bajo `session:<identificador>` y aplica también `C
 Al truncar el TTL, una sesión de caché puede dejar de estar disponible hasta un segundo antes de su plazo. Una escritura con menos de un segundo restante elimina su clave; una actualización con ese plazo devuelve `False`. No se envía TTL cero como si significara una sesión permanente.
 
 El alcance depende del repositorio: `cache` con `SESSION_CACHE_STORE=memory` sigue siendo local al proceso; seleccionar `cache` por sí solo no convierte las sesiones en compartidas. Borrar las entradas de ese repositorio, incluidas las sesiones, hará que los clientes afectados comiencen una sesión nueva.
+
+```python
+from orionis.cache.contracts import ICacheManager
+
+
+def session_store(cache: ICacheManager):
+    return cache.store("file")
+```
+
+Usa un backend desechable para esta prueba. No vacíes el almacén de sesiones activo.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def clear_fixture():
+    cache = CacheRepository(build())
+    await cache.set("sample", 1)
+    await cache.clear()
+    return await cache.has("sample")
+```
 
 <a id="sql-session-store"></a>
 
@@ -269,6 +291,22 @@ El contrato `ISessionStore` de `orionis.session.contracts` utiliza métodos así
 Los stores proporcionan `gc()` para recolectar registros expirados; en cache es una operación vacía porque la expiración se delega al repositorio. El manager de sesiones no programa una recolección masiva automática. Si necesitas retirar archivos o filas expirados que ya no reciben lecturas, incorpora mantenimiento explícito del almacenamiento elegido.
 
 Cambiar de driver, directorio, repositorio de caché, prefijo o tabla cambia el lugar donde Orionis busca las sesiones. No hay una migración automática de los registros anteriores. Planifica ese cambio teniendo en cuenta que las cookies existentes pueden dejar de encontrar su sesión.
+
+Pasa un almacén aislado y una sesión creada por la prueba. La limpieza puede afectar a otras sesiones caducadas.
+
+```python
+from orionis.session.contracts import ISessionStore
+
+
+async def exercise_store(store: ISessionStore, session_id: str):
+    record = await store.read(session_id)
+    if record is None:
+        return False
+    updated = await store.update(record)
+    await store.delete(session_id)
+    await store.gc()
+    return updated
+```
 
 ### Comprobar dos procesos con la misma cookie
 

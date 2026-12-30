@@ -237,6 +237,16 @@ These records deliberately repeat values and the table declares no UNIQUE(name).
 
 ## `SeederRunner` API
 
+For an integration test that owns all discovered seeders and its database, construct the runner with the application and the injected manager.
+
+```python
+from orionis.database import SeederRunner
+
+runner = SeederRunner(app, manager)
+completed = await runner.seed(connection="docs_database")
+print(completed)
+```
+
 <a id="seederrunner-init"></a>
 
 ```text
@@ -319,3 +329,24 @@ class InsertDefaultFlags(BaseCommand):
 Seeders have no down method or separate rollback command. When migrate:rollback/reset reverts every applied migration on a connection, seeders history is removed too. A partial reversal preserves it. migrate:fresh rebuilds both histories and then needs seed or migrate --seed to repopulate. Preserve data through carefully designed migrations rather than manual tracking edits.
 
 Filesystem discovery errors propagate instead of producing an empty pending list. When claiming a seeder fails, the runner checks whether another execution recorded it. If that recovery read also fails, the original claim error remains primary and the read failure is reported centrally.
+
+A seeder has no rollback hook. This example places `down` on a dedicated migration for the disposable table.
+
+```python
+from orionis.database import Migration
+from orionis.support.facades import DB, Schema
+
+
+class CreateSeedNotes(Migration):
+    async def up(self) -> None:
+        async with Schema.create("seed_notes") as table:
+            table.id()
+            table.string("body", 100)
+
+    async def down(self) -> None:
+        await Schema.drop("seed_notes")
+
+
+async def count_notes() -> int:
+    return await DB.connection("docs_database").table("seed_notes").count()
+```

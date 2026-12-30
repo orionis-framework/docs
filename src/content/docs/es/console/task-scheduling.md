@@ -170,6 +170,18 @@ app.withScheduler(Scheduler)
 
 `Application.withScheduler(scheduler: type[IBaseScheduler]) -> Self` guarda la clase, no una instancia. Exige una subclase de `IBaseScheduler` y configuración todavía mutable; una nueva declaración sustituye la anterior. Si el bootstrap ya está compilado, la configuración compilada prevalece. Después del arranque, `await app.getScheduler()` construye una instancia mediante el contenedor; antes del arranque produce `RuntimeError`. Este registro **no inicia el proceso del scheduler**.
 
+Combina estos ajustes con las declaraciones existentes del arranque. Conserva los demás archivos de rutas y el único paso final de creación.
+
+```python
+from app.console.scheduler import Scheduler
+
+
+def register_scheduler(app):
+    app.withRouting(console="routes/console.py")
+    app.withScheduler(Scheduler)
+    return app.create()
+```
+
 ## 3. Revisar y ejecutar la agenda
 
 ```shell
@@ -189,6 +201,13 @@ uv run orionis schedule:work
 El informe diario espera hasta las próximas 02:30; es normal que no aparezca una salida inmediata. Para una ejecución breve con listener de resultado y parada automática, utiliza [el comando acotado](/es/console/scheduler-execution#bounded-command-integration). Prueba el comando antes de dejar activo un proceso recurrente.
 
 Al cambiar un registro o configuración del bootstrap compilado, reconstruye el artefacto mediante el procedimiento de tu aplicación. `uv run orionis optimize:clear` borra los metadatos compilados para que el bootstrap normal lea el código nuevo; `uv run orionis optimize` valida y vuelve a compilar. Ninguno inicia la programación.
+
+```python
+async def preview_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule)
+    return await schedule.info()
+```
 
 ## Inyección en la agenda y en cada ejecución
 

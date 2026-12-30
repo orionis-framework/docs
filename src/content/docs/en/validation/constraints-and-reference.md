@@ -110,6 +110,16 @@ All **39 executable rules** implement `async def enforce(...)`: validation alway
 
 A child schema's rules also run when it is held in lists, dictionary values, tuples, sets or frozensets supported by conversion, including nested and optional collections. No manual per-element validation is required. For example, if `ContactSchema.email` declares `Email()`, a `contacts: list[ContactSchema]` field checks every email and retains error paths such as `contacts[0].email`. The [error guide](/en/validation/validation-and-errors) explains paths and failure collection, including when another item could not be converted.
 
+A rule unit test can call the predicate directly. In a controller the schema executor supplies the field and instance.
+
+```python
+from orionis.schemas.constraints import Lowercase, Uppercase
+
+sample = "Orionis"
+print(await Lowercase().enforce("slug", sample.lower(), None))  # True
+print(await Uppercase().enforce("code", sample.upper(), None))  # True
+```
+
 ## Numeric constraints
 
 | Rule or constraint | Failure code | Condition and types | Additional parameters | Example field |
@@ -754,6 +764,13 @@ class ReferenceSchema(Schema):
     reference: Field[str, constraints.MaxDigits(6)]
 ```
 
+```python
+from math import isfinite
+
+value = float("nan")
+print(isfinite(value))  # False
+```
+
 ### Integer
 
 The signed integer passes and remains a str; decimal text fails.
@@ -1366,6 +1383,15 @@ These rules expect objects exposing `read`, `size` and `filename`; they do not a
 
 `Image` and `Dimensions` inspect headers without decoding the entire image or depending on Pillow. Recognized formats are PNG, JPEG, GIF, BMP and WebP; a filename extension or correct MIME type alone does not satisfy their check. `MimeTypes` checks only the declared `content_type`: it strips parameters such as `; charset=...`, normalizes case and surrounding whitespace, and accepts a wildcard subtype such as `image/*`. It does not detect MIME from content.
 
+```python
+from io import BytesIO
+import asyncio
+
+with BytesIO(b"sample") as upload:
+    data = await asyncio.to_thread(lambda: upload.read())
+    print(data.decode("utf-8"))  # sample
+```
+
 ### `Dimensions` parameters
 
 All parameters are optional and keyword-only:
@@ -1410,6 +1436,12 @@ class AvatarSchema(Schema):
 ```
 
 `object` preserves the file object and leaves checks to the rules. `Between(1, 2048)` requires between 1 and 2048 KiB, rather than pixels or bytes. This schema does not itself process multipart data: it receives objects supplied by the [request and upload system](/en/http/requests).
+
+```python
+width, height = 640, 480
+tolerance = 1 / max(width, height)
+print(tolerance)  # 0.0015625
+```
 
 ### Testing files through a request
 

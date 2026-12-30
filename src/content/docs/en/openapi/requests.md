@@ -141,6 +141,20 @@ The injected model reader uses `request.data()`. It accepts `application/json`, 
 
 Forms transmit text fields as strings. Check [explicit coercion](/en/validation/controllers-and-http) for numbers and booleans. If your action calls `await request.formUrlEncoded()` directly, you get the last value for each name. To preserve repeated values, choose the appropriate reader before documenting a list.
 
+Choose one reader per action. Declare an object body for the first action and a URL-encoded form for the second.
+
+```python
+from orionis.http import Request
+
+async def preview(request: Request):
+    fields = await request.data()
+    return {"title": fields.get("title")}
+
+async def search(request: Request):
+    fields = await request.formUrlEncoded()
+    return {"term": fields.get("term", "")}
+```
+
 ## A JSON array and the QUERY method
 
 `QUERY` is a separate HTTP method. A `GET` request with `?tag=law` is still a `GET`. This example in `routes/api.py` counts entries in a JSON array sent with `QUERY`. Because the root is an array, the action reads it with `request.json()` and explicitly checks its structure.

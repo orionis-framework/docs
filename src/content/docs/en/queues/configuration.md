@@ -24,6 +24,13 @@ The stock definition uses the native entities' environment values and defaults. 
 
 The native `Queue` entity converts nested connection, worker and failed-job dictionaries to validated entities. They retain valid public extra attributes in `toDict()`, which also converts `Drivers` members to their string values. Use `getFields(include_dynamic=True)` to include extras in field metadata. Private names, keywords, invalid identifiers and names already used by the class raise `TypeError`. The project template’s `BootstrapQueue` constructor accepts only its declared top-level arguments. Extra fields are application metadata: `failed={"driver": "memory"}` does not replace the SQL repository, and `Redis(url=...)` does not configure a Redis URL.
 
+```python
+from orionis.foundation.config.queue import Queue
+
+settings = Queue()
+print(settings.getFields(include_dynamic=True))
+```
+
 <a id="config-connections"></a>
 
 ## Connections and queue names
@@ -37,6 +44,17 @@ Always specify `driver` in dictionaries for custom connection names. If omitted,
 The demo adds only `queues_demo`, backed by SQL connection `queues_demo_db`, table `queues_demo_jobs` and channel `queues_demo`. Preserve all existing entries, the default connection, worker settings and `failed` repository. Producers and workers select that connection explicitly. A connection dictionary for this custom name needs `driver="database"`; a `Database(...)` entity already declares its driver.
 
 Connection and queue names accept 1–128 ASCII characters: a letter or digit first, followed by letters, digits, `.`, `_`, or `-`. Names are retained as supplied, without trimming or lowercasing. Tables accept unqualified ASCII SQL identifiers matching `[A-Za-z_]\w*`, such as `report_jobs`.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_demo(queue: IQueueManager, job: BaseJob):
+    pending = queue.dispatch(job).onConnection("queues_demo").onQueue("queues_demo")
+    worker = await queue.worker(connection="queues_demo", queues=("queues_demo",))
+    return await pending, worker
+```
 
 ### Isolate persistent connections
 

@@ -167,6 +167,22 @@ Constructing `Connection` validates the identifier without opening sockets. The 
 
 [Configuration options](/en/database/configuration) lists every type and default; [connection management](/en/database/connections) shows controller-based checks and injection.
 
+Inspect the configured driver from a command in the current application.
+
+```python
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+
+class DriverInfoCommand(BaseCommand):
+    signature = "db:driver-info"
+    description = "Print the selected database driver."
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        self.writeLine(manager.configFor()["driver"])
+        return 0
+```
+
 ## Start with one backend
 
 Keep the engine already used by the application. An extra installs Python connectors; it creates no server, database, account, schema or certificate. When a genuinely required connector is absent, add its extra to the existing dependency declaration while retaining the framework’s version constraint, and update the lockfile through the project’s dependency workflow. Do not run an installation pinned to another release to follow this guide. `uv run orionis packages --list` only inspects the catalog; installation through `packages` changes the environment without updating declarations.

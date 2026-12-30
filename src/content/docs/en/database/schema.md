@@ -314,6 +314,12 @@ The code exposes no `Schema.table`, alter, rename, hasTable, or dropIfExists. [A
 
 Repeated column names raise `ValueError` before DDL executes. This includes collisions with generated timestamp columns. An empty `primaryKey()` also raises `ValueError`. A table-creation context rejects overlapping entries and consumes each successful declaration once.
 
+```python
+async with Schema.create("sample_memberships") as table:
+    table.integer("team_id")
+    table.integer("member_id")
+    table.primaryKey("team_id", "member_id")
+```
 
 <a id="tablecreation-init"></a>
 
@@ -325,6 +331,18 @@ TableCreation(schema: Schema, name: str)
 ```
 
 The container constructs `Schema` with `IConnectionManager`. `TableCreation` is the context returned by create: __aenter__ yields `Blueprint` and __aexit__ creates only when no exception occurred, returns False, and propagates failures. To select a connection through the facade, await the service first: schema = await `Schema.connection`("reporting"); then use schema.create or await schema.drop. Selection is synchronous on an `ISchema` instance, but facade dispatch resolves through await.
+
+Use a fresh exercise connection and the injected manager. Closing this context creates a table.
+
+```python
+from orionis.database.schema.schema import Schema
+from orionis.database.schema.table_creation import TableCreation
+
+schema = Schema(manager).connection("docs_database")
+async with TableCreation(schema, "sample_labels") as table:
+    table.id()
+    table.string("name", 80).unique()
+```
 
 ## Run the complete creation exercise
 

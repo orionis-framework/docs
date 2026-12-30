@@ -61,6 +61,15 @@ sequenceDiagram
     W->>Q: Borrar, liberar o gestionar fallo
 ```
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_later(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").delay(30)
+```
+
 ## Worker continuo mediante CLI
 
 Desde la raíz del proyecto, en otro proceso:
@@ -134,6 +143,29 @@ uv run --no-sync orionis queues:drain-demo
 `worker()` crea el runtime y `run()` lo ejecuta. Un componente que ejecute `run()` continuamente debe supervisar su tarea, llamar al método síncrono `worker.stop()` cuando corresponda y esperar la tarea antes del apagado. Las señales del CLI nativo ya coordinan esa parada; consulta [workers](/es/queues/workers#worker-stop). La parada permite completar intentos activos y no revierte efectos.
 
 `Worker.execute(reserved)` requiere un claim real del driver: no reserva ni inicia un bucle. La [prueba aislada de transiciones](/es/queues/failures-and-retries#isolated-transitions) muestra una llamada completa con reserva y limpieza propias.
+
+Usa el mismo controlador que reservó el trabajo.
+
+```python
+from orionis.queues.worker import Worker
+from orionis.queues.contracts.driver import IQueueDriver
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def process_reserved(worker: Worker, driver: IQueueDriver, reserved: ReservedJob, ready: bool):
+    if not ready:
+        return await driver.release(reserved, delay=10)
+    await worker.execute(reserved, raise_errors=True)
+    return True
+```
+
+```python
+from orionis.queues.worker import Worker
+
+
+def request_shutdown(worker: Worker):
+    worker.stop()
+```
 
 ## Relación con tareas de respuesta y programación
 

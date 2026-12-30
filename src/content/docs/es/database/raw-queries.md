@@ -15,6 +15,23 @@ Usa estas operaciones en el [servicio o controlador de tu aplicación](/es/datab
 
 Después del arranque, `await DB.select(sql, bindings, name=...)`, `execute` y `statement` exponen esas tres formas de resultado mediante el gestor de la aplicación. Un gateway restringido puede omitir `name` porque conserva el suyo. Una `Connection` directa utiliza `begin()` en lugar de `beginTransaction()` del gateway para control manual. Consulta [transacciones](/es/database/transactions).
 
+```python
+from orionis.support.facades import DB
+
+connection = manager.connection("docs_queries")
+await connection.begin()
+try:
+    print(await connection.select("SELECT 1 AS ready"))
+finally:
+    await connection.rollback()
+
+await DB.beginTransaction("docs_queries")
+try:
+    print(await DB.select("SELECT 1 AS ready", name="docs_queries"))
+finally:
+    await DB.rollback("docs_queries")
+```
+
 ## Enlazar valores y controlar la estructura SQL
 
 El texto que contiene `DROP TABLE` se conserva como valor literal porque se proporciona por separado en `bindings`. No interpoles datos mediante f-strings, concatenación o formato `%`. Los ejemplos nativos usan placeholders `:name`; no añadas comillas alrededor de ellos. Proporciona `None` para SQL NULL.

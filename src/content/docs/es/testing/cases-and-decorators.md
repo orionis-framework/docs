@@ -108,6 +108,50 @@ Los caminos de error importan al gestionar recursos:
 
 El loop aislado se cierra al terminar el caso y cancela las tareas pendientes. Finaliza explícitamente los recursos y tareas propios mientras ese loop esté disponible; la cancelación final no confirma que un trabajo en segundo plano haya terminado. Los singletons de la aplicación que mantienen conexiones creadas en otro loop pueden requerir un reemplazo de prueba o un recurso creado dentro del loop del caso.
 
+```python
+from asyncio import Queue
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.test import TestCase
+
+
+class TestReportQueue(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.root = Path(cls.enterClassContext(TemporaryDirectory()))
+        cls.pending = []
+        cls.addClassCleanup(cls.pending.clear)
+
+    def setUp(self):
+        super().setUp()
+        self.output = Path(self.enterContext(TemporaryDirectory(dir=self.root)))
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.queue = Queue()
+        await self.queue.put("daily")
+
+    async def test_report(self):
+        label = await self.queue.get()
+        self.queue.task_done()
+        self.assertEqual(label, "daily")
+        self.assertTrue(self.output.is_dir())
+
+    async def asyncTearDown(self):
+        self.queue.shutdown(immediate=True)
+        await super().asyncTearDown()
+
+    def tearDown(self):
+        self.assertTrue(self.output.is_dir())
+        super().tearDown()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.pending.clear()
+        super().tearDownClass()
+```
+
 ### Preparar y limpiar recursos
 
 Este módulo completo utiliza un recurso asíncrono local de prueba y un directorio temporal de salida. No altera archivos de la aplicación ni servicios externos:
@@ -256,6 +300,33 @@ Las firmas de los métodos heredados siguientes omiten `self` y `cls`:
 Para el contexto síncrono de un directorio, `self.directory = Path(self.enterContext(TemporaryDirectory()))` sustituye la creación del directorio y el registro de su limpieza anteriores. Para un context manager asíncrono, espera `self.enterAsyncContext(...)` dentro de un hook o método asíncrono. Esta clase base no tiene un hook `setUpClass` asíncrono.
 
 Las fixtures de módulo pueden utilizar funciones síncronas `setUpModule()` y `tearDownModule()` sin parámetros inyectados. Mantén los recursos vinculados al loop en hooks asíncronos por prueba. Para recursos compartidos de clase o módulo, registra su limpieza de clase o módulo en cuanto termine la adquisición; un cleanup por prueba no libera algo adquirido antes de que se ejecute el primer caso.
+
+El ejecutor cierra los recursos en orden inverso al registro. La función independiente ilustra la limpieza anticipada de un recurso gestionado manualmente.
+
+```python
+from contextlib import AsyncExitStack
+from unittest import TestCase as ManualCase
+from orionis.test import TestCase
+
+
+class TestReportResources(TestCase):
+    async def test_cleanup(self):
+        stack = await self.enterAsyncContext(AsyncExitStack())
+        labels = ["draft"]
+        self.addCleanup(labels.clear)
+        self.addAsyncCleanup(stack.aclose)
+        self.assertEqual(labels, ["draft"])
+
+
+def release_manual_fixture():
+    case = ManualCase()
+    entries = ["pending"]
+    case.addCleanup(entries.clear)
+    completed = case.doCleanups()
+    TestReportResources.addClassCleanup(entries.clear)
+    TestReportResources.doClassCleanups()
+    return completed, entries
+```
 
 ## Decoradores admitidos
 
@@ -494,6 +565,20 @@ Este método de clase establece el glob local al contexto que decide si un méto
 
 Prefiere `--method-pattern "check*"` del comando nativo al seleccionar otro prefijo: así el motor descubre y envuelve los métodos coincidentes. Llamar solo a `TestCase.setMethodPattern()` no configura un `unittest.TestLoader` externo ni vuelve a envolver instancias ya creadas. Los hooks de ciclo de vida y métodos privados nunca se envuelven para inyección.
 
+```python
+from contextvars import copy_context
+from orionis.test import TestCase
+
+
+def create_selected_case(case_type):
+    TestCase.setMethodPattern("check*")
+    return case_type("check_report")
+
+
+def make_case(case_type):
+    return copy_context().run(create_selected_case, case_type)
+```
+
 ### `await mcp(server, config=None, *, app=None) -> McpTestClient`
 
 Crea un cliente MCP en proceso para una clase de servidor o un servidor compilado. Por defecto utiliza la aplicación arrancada por el runner nativo. `config` admite un `McpConfig`; omitirlo utiliza los valores predeterminados del cliente. El parámetro opcional `app=` acepta un contenedor explícito cuyo ciclo de vida sigue siendo responsabilidad de quien llama. En las pruebas de esta aplicación, normalmente se omite para reutilizar la aplicación existente.
@@ -501,3 +586,18 @@ Crea un cliente MCP en proceso para una clase de servidor o un servidor compilad
 Las llamadas del cliente abren sus propios scopes de petición; ese aislamiento pertenece al cliente MCP y no a todos los `TestCase`. Ejecutan el dispatch real del servidor y pueden producir efectos en la aplicación. Consulta la [guía completa de pruebas MCP](/es/mcp/testing) para aserciones de herramientas y limpieza de suscripciones.
 
 Continúa con [escritura y ejecución de pruebas](/es/testing/writing-and-running-tests), [inyección y aislamiento](/es/testing/dependency-injection) y [resultados y configuración](/es/testing/results-and-reference).
+
+Usa el servidor de ejemplo de Slim MCP o adapta la importación y la herramienta a las de tu proyecto.
+
+```python
+from app.mcp.servers.example import ExampleServer
+from orionis.test import TestCase
+
+
+class TestEcho(TestCase):
+    async def test_echo(self):
+        client = await self.mcp(ExampleServer)
+        result = await client.tool("echo", {"message": "daily"})
+        result.assertOk()
+        result.assertTextContains("daily")
+```

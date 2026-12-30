@@ -47,6 +47,17 @@ Este backend tiene las siguientes particularidades:
 
 No se debe crear un worker para una conexión `sync`: `Queue.worker()` rechaza esa combinación con `QueueConfigurationError`.
 
+En una prueba unitaria, pasa un trabajo cuyo manejador no requiera inyección. En producción envíalo mediante el administrador.
+
+```python
+from orionis.queues import BaseJob
+
+
+async def run_unit_test(job: BaseJob):
+    await job.handle()
+    return job.uniqueId()
+```
+
 <a id="driver-database"></a>
 
 ## `database`: persistencia SQL
@@ -62,6 +73,13 @@ La tabla se crea de forma perezosa, en la primera operación que necesita el esq
 Si otro proceso crea la tabla a la vez, el driver comprueba que sus columnas sean consultables. Esta comprobación no migra ni actualiza una tabla antigua incompatible. Si la creación ocurre dentro de una transacción, el driver no considera definitivo el esquema hasta que deje de estar en esa transacción.
 
 La conexión debe imponer restricciones únicas: `DatabaseQueueDriver` rechaza una conexión cuyo `supportsUniqueConstraints()` devuelve `False`, como Redshift. Los planes y los esquemas incluidos tienen pruebas de compilación para SQLite, MySQL, PostgreSQL, Oracle y SQL Server; esto no sustituye la configuración y los requisitos del motor elegido.
+
+Pasa la conexión del ORM elegida para la cola.
+
+```python
+def can_migrate(connection):
+    return connection.supportsUniqueConstraints()
+```
 
 <a id="command-migrate"></a>
 
@@ -83,6 +101,21 @@ Respeta la conexión SQL, el nombre lógico de tabla y el prefijo configurados p
 El usuario SQL necesita permisos para crear las tablas faltantes y el motor debe imponer restricciones únicas. Una ejecución correcta imprime `Queue tables migrated successfully.` y devuelve `0`. Un `DatabaseException` o `QueueError` capturado se muestra como error y devuelve `1`. La API equivalente es [`await Queue.migrate()`](/es/queues/manager-and-injection#manager-migrate).
 
 Este comando prepara el almacenamiento de colas; consulta también los [comandos de tokens, cache, scheduler y sesiones](/es/database/migrations#framework-storage-tables).
+
+Ejecuta este ejemplo con el perfil SQL aislado de la guía de colas.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def run_demo(queue: IQueueManager, job: BaseJob):
+    await queue.migrate()
+    job_id = await queue.dispatch(job).onConnection("queues_demo").onQueue("queues_demo")
+    worker = await queue.worker(connection="queues_demo", queues=("queues_demo",))
+    processed = await worker.run(stop_when_empty=True, max_jobs=1)
+    return job_id, processed
+```
 
 <a id="schema-jobs"></a>
 
@@ -107,6 +140,16 @@ El driver guarda las claves de los [jobs únicos](/es/queues/jobs-and-dispatch#j
 
 El driver guarda el mensaje y su clave en una sola transacción. Un rollback revierte ambas inserciones. Si otro envío ya tiene la clave, el driver devuelve el ID del job activo sin insertar una segunda copia.
 
+```python
+from orionis.orm.schema.types import Double, String
+
+reservation_fields = {
+    "reserved_until": Double().nullable(),
+    "reservation_token": String(32).nullable(),
+}
+print(list(reservation_fields))
+```
+
 ### Reserva, confirmación y transacciones
 
 El driver busca primero en la cola de mayor prioridad indicada al worker. Dentro de una cola ordena candidatos por `available_at`, `created_at` e `id`. Solo considera registros disponibles cuya reserva no exista o haya vencido.
@@ -118,6 +161,22 @@ La búsqueda inicial no bloquea la fila mediante `FOR UPDATE`. La propiedad se o
 Una inserción utiliza la [transacción SQL de la tarea](/es/database/transactions) cuando comparte la misma conexión: un rollback también revierte el job y otros consumidores lo ven después del commit. No hay una opción general `afterCommit`. Redis y otras conexiones quedan fuera de esa unidad de trabajo.
 
 **Reservar dentro de una transacción activa no está permitido**: produce `QueueStorageError`, porque el worker necesita una reserva confirmada antes de ejecutar el job. Cerrar el driver no desconecta la conexión SQL compartida; solo reinicia su comprobación del esquema.
+
+Usa una conexión y un canal exclusivos de prueba. Confirma las reservas solo tras procesarlas con éxito. Vaciar el canal elimina todos los trabajos pendientes.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import JobEnvelope
+
+
+async def check_reservations(queue: IQueueManager, envelope: JobEnvelope):
+    driver = await queue.connection("queues_demo")
+    await driver.push(envelope)
+    reserved = await driver.reserve(("queues_demo",), retry_after=90)
+    if reserved is not None:
+        await driver.release(reserved, delay=0)
+    return await driver.size("queues_demo")
+```
 
 <a id="driver-redis"></a>
 
@@ -176,6 +235,21 @@ Consulta el comando completo de inspección con inyección en [fachada e inyecci
 
 `size(queue)` cuenta todos los jobs persistidos de ese canal: disponibles, retrasados y reservados. `clear(queue)` elimina también las reservas y claves de unicidad correspondientes. Devuelve solo el número de jobs eliminados. No detiene el código de un job que ya está ejecutándose; su confirmación posterior deja de tener una reserva válida. Úsalo cuando quieras descartar deliberadamente el contenido completo de ese canal.
 
+Usa una conexión y un canal exclusivos de prueba. Confirma las reservas solo tras procesarlas con éxito. Vaciar el canal elimina todos los trabajos pendientes.
+
+```python
+from orionis.queues.contracts.driver import IQueueDriver
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def reset_test_driver(driver: IQueueDriver, reserved: ReservedJob):
+    try:
+        await driver.delete(reserved)
+        return await driver.clear("queues_demo")
+    finally:
+        await driver.close()
+```
+
 <a id="schema-failed"></a>
 
 ## Esquema de fallos y API de infraestructura
@@ -198,6 +272,21 @@ Consulta la [referencia de API](/es/queues/api-reference) para las firmas de `IQ
 | `build_failed_jobs_table(table: str) -> TableDefinition` | Definición completa de fallos, con clave e índice. | Llama a `validate_table_name()`. No ejecuta DDL por sí misma. |
 
 Se importan desde `orionis.queues.schema`. Son herramientas de infraestructura; el uso habitual de la fachada no requiere construir tablas ni envelopes manualmente.
+
+```python
+from orionis.queues.schema import (
+    validate_table_name, build_jobs_table, build_unique_jobs_table, build_failed_jobs_table,
+)
+
+table = "demo_jobs"
+validate_table_name(table)
+schemas = (
+    build_jobs_table(table),
+    build_unique_jobs_table("demo_unique_jobs"),
+    build_failed_jobs_table("demo_failed_jobs"),
+)
+print(len(schemas))
+```
 
 <a id="redis-script-cache"></a>
 

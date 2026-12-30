@@ -136,6 +136,19 @@ HTTP/CLI shutdown callbacks → final runtime owner → logger.aclose()
 
 No necesitas otro callback para el apagado habitual. Registrar mensajes después del cierre final puede reabrir el logger. Consulta el [ciclo de vida](/es/application/lifecycle) para sus responsabilidades y orden de hooks.
 
+```python
+from orionis.logging.contracts.logger import ILogger
+from orionis.foundation.contracts.application import IApplication
+
+
+def reload_logger(app: IApplication, logger: ILogger):
+    logger.reloadConfiguration()
+    channel = app.config("logging.default")
+    if channel:
+        logger.switchChannel(channel)
+    return logger.getActiveChannel(), logger.getLogger().name
+```
+
 <a id="log-concurrency"></a>
 
 ## Workers, concurrencia y errores de escritura
@@ -154,7 +167,7 @@ El handler captura `OSError` durante la emisión y lo comunica mediante `handleE
 
 `getLogger()` entrega el `logging.Logger` subyacente. Puedes configurar un handler adicional con la API estándar; coordina su ciclo de vida, porque `switchChannel()`, `reloadConfiguration()` y `close()` retiran los handlers conectados a ese logger. El servicio usa un nombre nativo compartido, `__orionis__`, dentro del proceso: construir otro `Logger` manualmente no proporciona un destino aislado.
 
-La factory reconoce únicamente los seis nombres integrados; no hay un registro `extend()` de canales en el servicio. Esta prueba nativa completa crea y cierra un handler diario aislado sin cambiar el logger compartido ni sus archivos:
+La factory reconoce únicamente los seis nombres integrados; no hay un registro `extend` de canales en el servicio. Esta prueba nativa completa crea y cierra un handler diario aislado sin cambiar el logger compartido ni sus archivos:
 
 ```python title="tests/logging_docs/test_logging_handler.py"
 # ruff: noqa: PT009
@@ -275,6 +288,14 @@ class TestLoggingSuffixes(TestCase):
         self.assertEqual(weekly.getSuffix(moment), "2026-week43")
 ```
 
+```python
+from datetime import datetime, time
+from orionis.logging.handlers.daily_suffix_resolver import DailySuffixResolver
+
+resolver = DailySuffixResolver(time(2, 30))
+print(resolver.getNextRotationTime(datetime.now().astimezone()))
+```
+
 <a id="handler-api"></a>
 
 ## Referencia de `AdvancedRotatingFileHandler`
@@ -301,6 +322,21 @@ close() -> None
 `emit()` formatea, añade `\n`, asegura el archivo correcto, escribe y actualiza el contador. `close()` cierra el stream bajo lock y delega el cierre base, sin comprimir ni limpiar. Al volver a abrir un archivo existente se recupera su tamaño inicial; las escrituras externas posteriores no actualizan continuamente ese contador.
 
 Los atributos de configuración anteriores son accesibles en el handler, al igual que `stream`, `current_path`, `current_suffix` y `file_size`. Estos últimos representan el estado del archivo activo, no una API para forzar rotaciones. El handler mantiene una caché interna de rutas y no expone un método público de limpieza manual o `rotate()`.
+
+```python
+import logging
+from tempfile import TemporaryDirectory
+from orionis.logging.handlers.daily_suffix_resolver import DailySuffixResolver
+from orionis.logging.handlers.advanced_rotating_file_handler import AdvancedRotatingFileHandler
+
+with TemporaryDirectory() as root:
+    handler = AdvancedRotatingFileHandler("events_{suffix}.log", DailySuffixResolver(), app_root=root)
+    try:
+        record = logging.makeLogRecord({"msg": "Export completed", "levelno": logging.INFO})
+        handler.emit(record)
+    finally:
+        handler.close()
+```
 
 <a id="logging-async-close"></a>
 
@@ -370,6 +406,16 @@ class TestLoggingQueue(TestCase):
 Esta prueba completa controla un handler temporal y comprueba los registros aceptados después de drenarlo, sin cambiar el logger de la aplicación. La cantidad rechazada depende de la planificación y no se fija de antemano. En el logging configurado, el apagado HTTP/CLI realiza la limpieza después de los callbacks, incluso si alguno falla. La cola no garantiza entrega durable después de una terminación abrupta; cancelar no puede interrumpir de forma segura una escritura nativa ya iniciada.
 
 En modo con cola, el listener conserva los fallos de emisión de handlers estándar y los expone mediante `LoggingDeliveryError`; encolar correctamente no confirma persistencia. Gestiona la saturación o los errores del destino mediante la política de la aplicación, sin intentar registrar recursivamente el mismo fallo en la cola afectada.
+
+Usa un registrador propio de la prueba. La aplicación administra el registrador compartido.
+
+```python
+from orionis.logging.contracts.logger import ILogger
+
+
+async def finish_test(logger: ILogger):
+    await logger.aclose()
+```
 
 ## Ejecutar las comprobaciones documentadas
 

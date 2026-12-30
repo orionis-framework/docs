@@ -66,6 +66,15 @@ El nombre del evento debe ser un identificador Python público de hasta 128 cara
 
 Conserva la función `unsubscribe` y ejecútala al abandonar la vista. `caller` y `client(id)` también admiten `await target.invoke("method", *args, timeout=...)` para esperar un resultado del cliente. Utiliza `send()` con `.clients([id])` y los demás selectores múltiples. El [protocolo](/es/realtime/protocol-and-streaming) explica ambas direcciones, la cancelación y los errores de callbacks.
 
+Dentro de un hub, usa identificadores de destinatarios autorizados y solicita un resultado solo a un cliente conectado con un manejador registrado.
+
+```python
+async def notify_team(self, team_ids, leader_id):
+    await self.clients.clients(team_ids).send("message", "Report ready")
+    leader = self.clients.client(leader_id)
+    return await leader.invoke("confirm", "Report ready", timeout=5)
+```
+
 ## Incorporarse y salir de grupos
 
 `await self.groups.join(name)` agrega la conexión actual; repetir la incorporación no consume otra plaza. `await self.groups.leave(name)` la retira; repetir la salida es inofensivo. El nombre debe ser una cadena no vacía tras quitar espacios, de hasta 256 caracteres; Orionis conserva el nombre original, sin normalizarlo.
@@ -259,6 +268,15 @@ class RoomPresence:
 
 Con sólo dos pestañas listas en la misma sala, ambos contadores son `2`. Comprueba los permisos de aplicación antes de exponer estos datos mediante un endpoint. `get(connection_id, hub=None)` devuelve una conexión lista o `None`; pasar el hub limita su espacio de nombres. `snapshot()` incluye todas las conexiones registradas, incluso las provisionales. El `ConnectionManager` nativo también expone `connectionCount` y `groupCount`: el primero incluye conexiones provisionales y en cierre; el segundo cuenta entradas hub/grupo no vacías. Las implementaciones propias de `IConnectionManager` no están obligadas a proporcionar estas dos propiedades auxiliares.
 
+En una prueba del registro, busca una conexión lista por hub. La instantánea también incluye entradas provisionales.
+
+```python
+def check_registry(manager, connection_id):
+    ready = manager.get(connection_id, NotificationHub)
+    assert ready is not None
+    assert ready in manager.snapshot()
+```
+
 ## Qué significa el resultado de difusión
 
 `send(...)` devuelve `BroadcastResult` con dos contadores:
@@ -275,6 +293,16 @@ Cada destinatario pertenece al espacio de nombres de una **clase de hub**. Regis
 ### Entregar directamente un mensaje del protocolo
 
 El uso habitual en un hub es `self.clients.clients(connection_ids).send(...)`, que elimina identificadores duplicados. Si una integración ya tiene un mensaje compatible con los códecs de las conexiones, importa `Realtime` desde `orionis.support.facades` y llama a `await Realtime.broadcast(NotificationHub, ("a", "a"), envelope)`. Este método de bajo nivel intenta **cada aparición** en la tupla. Para una conexión `"a"` lista en `NotificationHub`, dos escrituras correctas producen `sent=2`. Un ID no disponible repetido dos veces produce `failed=2`. Para una tupla vacía ambos contadores son cero.
+
+En una prueba de integración de bajo nivel, proporciona el identificador de una conexión lista y un evento válido.
+
+```python
+from orionis.support.facades import Realtime
+
+async def notify(connection_id):
+    envelope = {"type": "send", "target": "message", "args": ["Ready"]}
+    return await Realtime.broadcast(NotificationHub, (connection_id,), envelope)
+```
 
 ## Configuración de límites
 
@@ -330,6 +358,17 @@ Un fallo de escritura marca la conexión como cerrándose y cancela su tarea pro
 
 El cierre de la aplicación cancela sus conexiones WebSocket y espera la limpieza cooperativa durante un plazo de cinco segundos. Usa `try/finally` para recursos abiertos por generadores o métodos; no ocultes `CancelledError` ni crees tareas que sobrevivan a la conexión sin gestionarlas explícitamente.
 
+Registra la desconexión en el hub. El entorno de ejecución ya retiró la conexión de sus grupos.
+
+```python
+import logging
+from orionis.realtime import Hub
+
+class NotificationHub(Hub):
+    async def onDisconnect(self, code: int, reason: str | None = None):
+        logging.info("Closed %s (%s)", self.context.connection_id, code)
+```
+
 ## Workers y despliegue
 
 El `ConnectionManager` predeterminado mantiene las conexiones y los grupos del proceso actual. Reiniciar elimina los registros, las membresías y las llamadas pendientes. Las aplicaciones que necesitan conservar o reproducir mensajes deben gestionar su almacenamiento y recuperación. `RealtimeClient` puede reconectar el transporte automáticamente según su política de reconexión. Tras reconectar, vuelve a incorporar los grupos autorizados y restaura las suscripciones de la aplicación. Las llamadas y los streams interrumpidos terminan con error. Decide qué operaciones puedes repetir de forma segura.
@@ -340,6 +379,20 @@ Una afinidad de sesión puede mantener una conexión en su worker, pero no permi
 
 El registro está pensado para el event loop de la aplicación; no es un contenedor global seguro para mutaciones desde hilos. Para producción configura HTTPS/`wss:`, soporte de upgrade en el proxy y plazos de infraestructura adecuados a conexiones largas; las opciones Realtime no configuran automáticamente ese proxy.
 
+Usa un gestor de pruebas y una conexión JSON de prueba. Retira siempre la misma instancia que registraste.
+
+```python
+from orionis.realtime import HubProtocol
+
+async def check_delivery(manager, connection):
+    manager.register(connection)
+    try:
+        payload = {"type": "send", "target": "message", "args": ["Ready"]}
+        await connection.sendEncoded(HubProtocol("json").encode(payload))
+    finally:
+        manager.unregister(connection)
+```
+
 <a id="node-rsgi-shutdown"></a>
 
 ### Cierre de Node.js nativo en Windows
@@ -347,3 +400,16 @@ El registro está pensado para el event loop de la aplicación; no es un contene
 Prueba las llamadas, los callbacks, la cancelación de streams y la reconexión con la interfaz de Granian que elegiste (ASGI o RSGI) antes de desplegar.
 
 Cuando compruebes tu entorno, ejecuta `await client.dispose()` en `finally` y verifica que el proceso Node.js termine al finalizar todas las tareas. El estado `disposed` describe solo esa instancia del cliente.
+
+En un módulo ES de Node.js, libera el cliente incluso si falla la conexión. Pasa la URL WebSocket como primer argumento.
+
+```javascript
+import { RealtimeClient } from "@orionis-framework/realtime-client";
+
+const client = new RealtimeClient(process.argv[2]);
+try {
+    await client.connect();
+} finally {
+    await client.dispose();
+}
+```

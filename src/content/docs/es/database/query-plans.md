@@ -130,6 +130,18 @@ Para ejecutarlo, sigue [el ejercicio completo del runtime](/es/database/runtime-
 
 `query.toPlan()` expone el plan vivo. `toSql()` del builder prepara un clon, con los scopes del modelo cuando corresponda; compilar directamente el plan no añade esas políticas. `Connection.toSql()` admite planes SELECT. Para otros statements utiliza `SQLCompiler.compile*`, sin confundir compilar con comprobar un servidor.
 
+```python
+from app.models.user import User
+from orionis.support.facades import DB
+
+plan = User.query().select("id").toPlan().clone()
+print(plan.table.name)
+database = DB.connection("docs_queries")
+query = database.table("products").where("active", True)
+connection = manager.connection("docs_queries")
+print(await connection.select(query.toPlan()))
+```
+
 ## Enumeraciones y constantes
 
 <a id="constant-supported_operators"></a>

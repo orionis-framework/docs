@@ -218,6 +218,11 @@ app.withMiddleware(ApplicationDocsMiddleware)
 
 [Middleware](/en/http/middleware) explains how the kernel combines this registration with its native layer and route middleware.
 
+```python
+def middleware_names(app):
+    return [item.__name__ for item in app.getMiddleware()]
+```
+
 <a id="bootstrap-exceptions"></a>
 ## withExceptionHandler(): global handler
 
@@ -239,6 +244,12 @@ app.withExceptionHandler(ExceptionHandler)
 
 `await app.getExceptionHandler()` builds it through DI after application creation. See [Exception handling](/en/exceptions) for customization.
 
+```python
+async def selected_handler(app):
+    handler = await app.getExceptionHandler()
+    return type(handler).__name__
+```
+
 <a id="bootstrap-scheduler"></a>
 ## withScheduler(): schedule class
 
@@ -259,6 +270,18 @@ app.withScheduler(Scheduler)
 ```
 
 `await app.getScheduler()` builds its instance. Registration or application creation does not start a clock: [Schedule and tasks](/en/console/task-scheduling) explains `tasks()`, `Schedule.command()`, and `schedule:work`.
+
+```python
+async def preview_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule)
+    return await schedule.info()
+```
+
+```python
+def schedule_reports(schedule):
+    return schedule.command("list").dailyAt("08:00")
+```
 
 <a id="bootstrap-config-setters"></a>
 ## withConfig...(): section values
@@ -297,6 +320,49 @@ app.withConfigApp(name="Application settings demo", debug=False)
 
 A discovered `config/app.py` can override both fields; edit the source that owns the option. The `hashing`, `realtime`, `scheduler`, and `view` sections have no dedicated setter: use their configuration files. On a valid compiled restore every setter retains the snapshot, including after creation. Without a restored snapshot a setter after creation raises `RuntimeError`. Runtime edits use `app.config(...)` and do not rewrite the compiled artifact.
 
+Adapt the existing declarations in `bootstrap/app.py` before its final creation step. Keep the routes and options already used by the project.
+
+```python
+def apply_sections(app, sections):
+    if "app" in sections:
+        app.withConfigApp(**sections["app"])
+    if "auth" in sections:
+        app.withConfigAuth(**sections["auth"])
+    if "mcp" in sections:
+        app.withConfigMcp(**sections["mcp"])
+    if "cache" in sections:
+        app.withConfigCache(**sections["cache"])
+    if "http" in sections:
+        app.withConfigHttp(**sections["http"])
+    if "inertia" in sections:
+        app.withConfigInertia(**sections["inertia"])
+    if "openapi" in sections:
+        app.withConfigOpenAPI(**sections["openapi"])
+    if "http_client" in sections:
+        app.withConfigHttpClient(**sections["http_client"])
+    if "database" in sections:
+        app.withConfigDatabase(**sections["database"])
+    if "filesystems" in sections:
+        app.withConfigFilesystems(**sections["filesystems"])
+    if "logging" in sections:
+        app.withConfigLogging(**sections["logging"])
+    if "mail" in sections:
+        app.withConfigMail(**sections["mail"])
+    if "queue" in sections:
+        app.withConfigQueue(**sections["queue"])
+    if "session" in sections:
+        app.withConfigSession(**sections["session"])
+    if "testing" in sections:
+        app.withConfigTesting(**sections["testing"])
+    if "vite" in sections:
+        app.withConfigVite(**sections["vite"])
+    return app
+
+
+def configure_application(app):
+    return apply_sections(app, {"app": {"name": "Report center"}})
+```
+
 <a id="bootstrap-paths"></a>
 ## withConfigPaths(): directories
 
@@ -325,3 +391,18 @@ Rebuilds the entire registry: another partial call can reset other paths to thei
 Keep the existing final `app.create()`. It commits configuration and registers eager providers; synchronous provider boot hooks run then, while asynchronous hooks are awaited by the owning runtime. Creation is idempotent. `isCreated` and legacy `isBooted` describe creation; `areProvidersBooted` also requires completion of pending eager hooks. `isHttpReady` additionally requires both HTTP handlers.
 
 Run commands and application-aware tests through the project's native CLI. Let the server or CLI own startup and shutdown. See [Entry points](/en/application/server-entrypoints) and [Application lifecycle](/en/application/lifecycle) for runtime ownership. The server selects ASGI/RSGI; there is no `withKernel()` bootstrap method.
+
+Use this only in an isolated host that owns startup and shutdown. The normal HTTP and CLI runtimes already own these steps.
+
+```python
+def finish_bootstrap(app):
+    return app.create()
+
+
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```

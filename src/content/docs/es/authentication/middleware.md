@@ -29,6 +29,13 @@ Integra únicamente las piezas que necesites en los archivos actuales. La tabla 
 
 Conserva los archivos WEB y API que ya registra `app.withRouting(...)` en tu bootstrap; añade un registro solo si falta el archivo necesario. Integra las rutas en sus archivos actuales. Como comprobación opcional, `uv run orionis route:list` muestra las URLs y métodos; pruébalos en el servidor y origen que ya utilizas, sin iniciar otra instancia. El nombre de un directorio no añade `/api` a las URLs.
 
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ## Resolver identidad y exigir autenticación
 
 En las rutas WEB ordinarias, el kernel ejecuta `StartSessionMiddleware`, `CSRFTokenMiddleware` y `ResolveSessionIdentityMiddleware`. En las rutas API ordinarias selecciona `ResolveTokenIdentityMiddleware` o `ResolveJwtIdentityMiddleware` mediante `.authGuard("token" | "jwt")` o `auth.api_guard` (`AUTH_API_GUARD`, predeterminado `token`). El selector se configura al registrar la ruta; no es un argumento del cliente. Resolver identidad permite continuar a un invitado: una ruta no se vuelve privada por estar en `routes/web.py` o `routes/api.py`.
@@ -50,6 +57,13 @@ No necesitas repetir los resolvers que el kernel ya aporta. Utiliza los middlewa
 El contexto de identidad pertenece a la petición. Repetir la resolución con el mismo guard reutiliza ese resultado; una petición ya autenticada no puede sustituirlo por otro guard. Define cada endpoint en el contexto WEB o API adecuado y elige el middleware correspondiente. Una petición ya asignada a JWT no puede cambiar de guard, aunque sea invitada; tampoco puede cambiar hacia JWT desde otro guard resuelto. El kernel rechaza al arrancar los middlewares incompatibles con la selección JWT de la ruta.
 
 Una ruta que permite invitados conserva el perfil WEB o API ordinario. `.public()` tiene otro significado: omite automáticamente sesión, CSRF y resolución de identidad, aunque mantiene los controles globales y los middlewares explícitos. No lo uses para eludir CSRF en endpoints que acepten cookies. `.public(enabled=False)` conserva el perfil ordinario dentro de un grupo público.
+
+En `routes/api.py`, deja pública la comprobación de estado y selecciona el guard de token solo para la acción privada. Ambos controladores pertenecen a tu aplicación.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
 
 ### Separar tres preguntas de acceso
 
@@ -264,6 +278,15 @@ Inicia sesión como Ada y abre `/editor/reports`: debe devolver `200`. Sin una s
 Para tokens con abilities limitadas, exige una capacidad concreta mediante permisos o policies: `RequireRoleMiddleware` rechaza esas credenciales incluso si el usuario pertenece al rol. Una membresía no debe ampliar el alcance de una credencial limitada.
 
 `RequirePolicyMiddleware` evalúa una habilidad sobre la **clase** de recurso, apropiada para `create` o `viewAny`. Cuando debes comprobar un registro concreto, cárgalo en el controlador y utiliza `await Auth.authorizeResource(...)`. La [guía de policies](/es/authentication/policies) incluye registro, ejemplos de ambos casos e inyección de dependencias.
+
+Después del middleware de ruta autoriza el miembro concreto antes de actualizarlo.
+
+```python
+from orionis.support.facades import Auth
+
+await Auth.authorizeResource("update", member)
+await member.update({"name": "Ada"})
+```
 
 ## Diagnosticar una ruta protegida
 

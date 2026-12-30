@@ -40,6 +40,23 @@ Crea los directorios intermedios. Rechaza rutas absolutas, `..` y nombres de mó
 
 Declara `def register(self) -> None`. Usa `singleton`, `transient`, `scoped` o `instance` según la [duración requerida](/es/application/container/bindings-and-invocation). El cargador llama este método de forma síncrona; un `async def register()` produciría una corrutina sin esperar.
 
+Para probar el método de forma aislada, usa una aplicación de prueba donde el proveedor aún no esté registrado. Durante el uso normal, Orionis lo invoca.
+
+```python
+from app.providers.docs_catalog_provider import DocsCatalogProvider
+
+
+def check_registration(app):
+    provider = DocsCatalogProvider(app)
+    provider.register()
+    return provider
+```
+
+```python
+def register_existing(app, contract, service):
+    app.instance(contract, service)
+```
+
 <a id="provider-boot"></a>
 
 ### `boot()`: inicializar servicios registrados
@@ -47,6 +64,25 @@ Declara `def register(self) -> None`. Usa `singleton`, `transient`, `scoped` o `
 Declara `async def boot(self) -> None` para trabajo que necesita `await`. Los hooks asíncronos inmediatos se ejecutan después de completar el registro inmediato. El inicio de CLI y HTTP los espera antes de ejecutar los handlers. `app.create()` por sí solo establece `isCreated` y su alias de compatibilidad `isBooted` en verdadero; **no** garantiza que estos hooks hayan terminado. `areProvidersBooted` indica que finalizaron los hooks inmediatos, no que se activaron todos los proveedores diferidos ni que HTTP esté listo.
 
 Un host que administra la integración de la aplicación puede esperar `app.boot()` para iniciar proveedores. Los comandos siguientes ya reciben una aplicación preparada. No invoques el inicio de la aplicación recursivamente desde un hook. Un `boot()` síncrono se llama de inmediato durante el recorrido de registro y puede ejecutarse antes de que otros proveedores registren sus servicios; no se espera una corrutina devuelta desde ese hook síncrono.
+
+Para probar el método de forma aislada, usa una aplicación de prueba donde el proveedor aún no esté registrado. Durante el uso normal, Orionis lo invoca.
+
+```python
+from app.providers.docs_catalog_provider import DocsCatalogProvider
+
+
+async def check_boot(provider: DocsCatalogProvider):
+    await provider.boot()
+    return provider.app.config("app.name")
+```
+
+```python
+from app.services.provider_catalog import ProviderCatalog
+
+
+async def build_catalog(app):
+    return await app.build(ProviderCatalog)
+```
 
 ## Ejemplo completo: contrato, implementación y consumidor
 
@@ -271,6 +307,17 @@ Si la aplicación usa otro directorio de proveedores, amplía su registro existe
 
 `withProviders(*providers: type[IServiceProvider]) -> Self` acepta clases, devuelve la aplicación y rechaza instancias o clases incompatibles con `TypeError`. Una clase inmediata se identifica por módulo y nombre; repetirla reposiciona sus metadatos en lugar de crear una entrada duplicada.
 
+Adapta las declaraciones de `bootstrap/app.py` antes de su paso final de creación. Conserva las rutas y opciones que ya usa el proyecto.
+
+```python
+from app.providers.docs_catalog_provider import DocsCatalogProvider
+
+
+def configure_catalog(app):
+    app.withProviders(DocsCatalogProvider)
+    return app.create()
+```
+
 <a id="provider-order"></a>
 
 ## Orden real e inicialización concurrente
@@ -395,6 +442,12 @@ En un proceso CLI nuevo sin otros consumidores de este catálogo, la salida es `
 Devuelve todas las clases y alias que lo activan en `list[type | str]`. Las clases se convierten en identificadores de módulo y clase; las cadenas no cambian. Los tipos de entrada inválidos producen `TypeError`; el método base produce `NotImplementedError`. Una lista vacía o un alias omitido no activa la carga de esa clave. El framework valida tipos, no la coincidencia con `register()`; un alias anunciado que nunca se registra termina en `ValueError`.
 
 `provides()` se ejecuta al construir el registro, aunque el servicio nunca se use. Evita inicialización y consultas de servicios allí. Asigna cada clave diferida a un proveedor: los metadatos posteriores de la misma clave sustituyen la entrada anterior. Un binding ya presente puede satisfacer la resolución antes de activar el proveedor diferido.
+
+```python
+from app.providers.docs_deferred_catalog_provider import DocsDeferredCatalogProvider
+
+print(DocsDeferredCatalogProvider.provides())
+```
 
 ### Qué sucede en la primera resolución
 

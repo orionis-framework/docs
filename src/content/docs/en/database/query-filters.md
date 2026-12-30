@@ -9,6 +9,8 @@ Filters describe a row set. The two-argument form `where("stock", 5)` means equa
 
 Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
+Run each fragment in an asynchronous service method using its injected gateway. For the sample results, use the [four-product catalog](/en/database/db-facade#query-demo-data) inside `async with query_demo_database(manager) as db:`. Start each write example with fresh, disposable data.
+
 ## Group alternatives deliberately
 
 The callback in the example produces `active = true AND (stock > 0 OR price < 20)`. Without grouping, `AND`/`OR` precedence can admit inactive products. Conditions combine in the declared order: `A OR B AND C` becomes `(A OR B) AND C`. The callback must be synchronous; it configures conditions and its return value is ignored. It cannot await another service.
@@ -16,6 +18,14 @@ The callback in the example produces `active = true AND (stock > 0 OR price < 20
 `whereColumn` compares two identifiers, not an identifier and a literal. `whereIn` accepts an iterable or compatible subquery; an empty IN set matches nothing and an empty NOT IN excludes nothing. `whereBetween` uses exactly two inclusive endpoints. NULL needs `whereNull`/`whereNotNull`; SQL's three-valued logic means negation is not always the complement of a positive predicate.
 
 An empty grouped callback is a true condition: `orWhere(lambda group: None)` can widen the result to every row. Do not generate empty OR groups from optional filters; an empty `where({})` adds no conditions.
+
+```python
+from orionis.support.facades import DB
+
+db = DB.connection("docs_queries")
+preview = await db.table("products").orderBy("id").limit(2).get()
+print([row["id"] for row in preview])  # [1, 2]
+```
 
 ## Text, raw SQL and HAVING
 
@@ -25,7 +35,6 @@ An empty grouped callback is a true condition: `orWhere(lambda group: None)` can
 
 Use fresh builders for separate alternatives. Before an update/delete, inspect that the condition actually identifies the intended row set; a `limit()` on a SELECT is not a safety cap for these writes. See [writes](/en/database/query-writes).
 
-The following expressions use `db` inside the demonstrated command, after its fixture has been prepared. They are API reference expressions, not extra application files.
 
 ## Operation reference
 
@@ -48,8 +57,11 @@ Adds AND conditions. Supports equality, explicit operator, equality dictionary a
 
 Supported operators: =, ==, !=, <>, <, <=, >, >=, like, not like, ilike and not ilike. An unsupported operator or wrong arity raises InvalidQueryException. With None, only =/== become IS NULL and !=/<> become IS NOT NULL. Other operators are not converted and may fail compilation.
 
-Expression inside the prepared command: `db.table("products").where("active", True).where("stock", ">", 0)`
-
+```python
+query = db.table("products").where("active", True).where("stock", ">", 0)
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwhere"></a>
 
@@ -70,8 +82,11 @@ Adds OR conditions. Supports equality, explicit operator, equality dictionary an
 
 Supported operators: =, ==, !=, <>, <, <=, >, >=, like, not like, ilike and not ilike. An unsupported operator or wrong arity raises InvalidQueryException. With None, only =/== become IS NULL and !=/<> become IS NOT NULL. Other operators are not converted and may fail compilation.
 
-Expression inside the prepared command: `db.table("products").where("active", True).orWhere("stock", ">", 0)`
-
+```python
+query = db.table("products").where("active", True).orWhere("stock", ">", 0)
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherein"></a>
 
@@ -92,8 +107,11 @@ Filters by membership in an iterable or subquery, combined with AND.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-Expression inside the prepared command: `db.table("products").where("active", True).whereIn("id", [1, 2, 3])`
-
+```python
+query = db.table("products").where("active", True).whereIn("id", [1, 2, 3])
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwherein"></a>
 
@@ -114,8 +132,11 @@ Filters by membership in an iterable or subquery, combined with OR.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-Expression inside the prepared command: `db.table("products").where("active", True).orWhereIn("id", [1, 2, 3])`
-
+```python
+query = db.table("products").where("active", True).orWhereIn("id", [1, 2, 3])
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherenotin"></a>
 
@@ -136,8 +157,11 @@ Filters by exclusion from an iterable or subquery, combined with AND.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-Expression inside the prepared command: `db.table("products").where("active", True).whereNotIn("id", [1, 2, 3])`
-
+```python
+query = db.table("products").where("active", True).whereNotIn("id", [1, 2, 3])
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwherenotin"></a>
 
@@ -158,8 +182,11 @@ Filters by exclusion from an iterable or subquery, combined with OR.
 
 The iterable is materialized when configuring the clause; a Collection is unwrapped. IN([]) matches no rows and NOT IN([]) excludes none, including NULL columns. None is not an empty iterable: it raises TypeError while constructing the clause.
 
-Expression inside the prepared command: `db.table("products").where("active", True).orWhereNotIn("id", [1, 2, 3])`
-
+```python
+query = db.table("products").where("active", True).orWhereNotIn("id", [1, 2, 3])
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherenull"></a>
 
@@ -177,8 +204,11 @@ Adds IS NULL with AND; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-Expression inside the prepared command: `db.table("products").where("active", True).whereNull("description")`
-
+```python
+query = db.table("products").where("active", True).whereNull("description")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwherenull"></a>
 
@@ -196,8 +226,11 @@ Adds IS NULL with OR; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-Expression inside the prepared command: `db.table("products").where("active", True).orWhereNull("description")`
-
+```python
+query = db.table("products").where("active", True).orWhereNull("description")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherenotnull"></a>
 
@@ -215,8 +248,11 @@ Adds IS NOT NULL with AND; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-Expression inside the prepared command: `db.table("products").where("active", True).whereNotNull("description")`
-
+```python
+query = db.table("products").where("active", True).whereNotNull("description")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwherenotnull"></a>
 
@@ -234,8 +270,11 @@ Adds IS NOT NULL with OR; checks SQL absence, not an empty string.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-Expression inside the prepared command: `db.table("products").where("active", True).orWhereNotNull("description")`
-
+```python
+query = db.table("products").where("active", True).orWhereNotNull("description")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherebetween"></a>
 
@@ -256,8 +295,11 @@ Adds BETWEEN with two inclusive bounds.
 
 Any number of bounds other than two raises InvalidQueryException while constructing the clause.
 
-Expression inside the prepared command: `db.table("products").whereBetween("price", [10, 100])`
-
+```python
+query = db.table("products").whereBetween("price", [10, 100])
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherenotbetween"></a>
 
@@ -278,8 +320,11 @@ Adds NOT BETWEEN with two inclusive bounds.
 
 Any number of bounds other than two raises InvalidQueryException while constructing the clause.
 
-Expression inside the prepared command: `db.table("products").whereNotBetween("price", [10, 100])`
-
+```python
+query = db.table("products").whereNotBetween("price", [10, 100])
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherelike"></a>
 
@@ -300,8 +345,11 @@ Adds the LIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-Expression inside the prepared command: `db.table("products").whereLike("name", "%orionis%")`
-
+```python
+query = db.table("products").whereLike("name", "%orionis%")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherenotlike"></a>
 
@@ -322,8 +370,11 @@ Adds the NOT LIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-Expression inside the prepared command: `db.table("products").whereNotLike("name", "%orionis%")`
-
+```python
+query = db.table("products").whereNotLike("name", "%orionis%")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-whereilike"></a>
 
@@ -344,8 +395,11 @@ Adds the ILIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-Expression inside the prepared command: `db.table("products").whereILike("name", "%orionis%")`
-
+```python
+query = db.table("products").whereILike("name", "%orionis%")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherenotilike"></a>
 
@@ -366,8 +420,11 @@ Adds the NOT ILIKE pattern. % and _ retain wildcard meaning.
 
 Case sensitivity depends on operator, dialect and collation. The compiler adapts ILIKE through SQLAlchemy; it does not promise identical collation across engines.
 
-Expression inside the prepared command: `db.table("products").whereNotILike("name", "%orionis%")`
-
+```python
+query = db.table("products").whereNotILike("name", "%orionis%")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherestartswith"></a>
 
@@ -388,8 +445,11 @@ Finds text that starts with the literal value; the compiler uses LIKE with the c
 
 Autoescape is not enabled: % and _ within the value retain wildcard semantics.
 
-Expression inside the prepared command: `db.table("products").whereStartsWith("name", "Orionis")`
-
+```python
+query = db.table("products").whereStartsWith("name", "Orionis")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-whereendswith"></a>
 
@@ -410,8 +470,11 @@ Finds text that ends with the literal value; the compiler uses LIKE with the cor
 
 Autoescape is not enabled: % and _ within the value retain wildcard semantics.
 
-Expression inside the prepared command: `db.table("products").whereEndsWith("name", "kit")`
-
+```python
+query = db.table("products").whereEndsWith("name", "kit")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherecontains"></a>
 
@@ -432,8 +495,11 @@ Finds text that contains the literal value; the compiler uses LIKE with the corr
 
 Autoescape is not enabled: % and _ within the value retain wildcard semantics.
 
-Expression inside the prepared command: `db.table("products").whereContains("name", "pro")`
-
+```python
+query = db.table("products").whereContains("name", "pro")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-whereregexpmatch"></a>
 
@@ -454,8 +520,11 @@ Matches a regular expression using the dialect’s regexp_match operation.
 
 Regex language and availability depend on the engine. Compilable syntax does not guarantee server support.
 
-Expression inside the prepared command: `db.table("products").whereRegexpMatch("name", "^Orionis")`
-
+```python
+query = db.table("products").whereRegexpMatch("name", "^Orionis")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-wherecolumn"></a>
 
@@ -477,8 +546,11 @@ Compares two column references with AND; the second operand is not a bound value
 
 The operator is validated against SUPPORTED_OPERATORS; column names must come from the application.
 
-Expression inside the prepared command: `db.table("products").whereColumn("stock", ">=", "reserved")`
-
+```python
+query = db.table("products").whereColumn("stock", ">=", "reserved")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwherecolumn"></a>
 
@@ -500,8 +572,11 @@ Compares two column references with OR; the second operand is not a bound value.
 
 The operator is validated against SUPPORTED_OPERATORS; column names must come from the application.
 
-Expression inside the prepared command: `db.table("products").orWhereColumn("stock", ">=", "reserved")`
-
+```python
+query = db.table("products").where("active", True).orWhereColumn("stock", ">=", "reserved")
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-whereraw"></a>
 
@@ -522,8 +597,11 @@ Adds a trusted SQL expression with AND, keeping named parameters separate.
 
 The builder copies the bindings dictionary. SQL fragment syntax remains the developer’s responsibility.
 
-Expression inside the prepared command: `db.table("products").whereRaw("price >= :minimum", {"minimum": 10})`
-
+```python
+query = db.table("products").whereRaw("price >= :minimum", {"minimum": 10})
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-orwhereraw"></a>
 
@@ -544,8 +622,11 @@ Adds a trusted SQL expression with OR, keeping named parameters separate.
 
 The builder copies the bindings dictionary. SQL fragment syntax remains the developer’s responsibility.
 
-Expression inside the prepared command: `db.table("products").orWhereRaw("price >= :minimum", {"minimum": 10})`
-
+```python
+query = db.table("products").where("active", True).orWhereRaw("price >= :minimum", {"minimum": 10})
+ids = await query.orderBy("id").pluck("id")
+print(ids.all())
+```
 
 <a id="api-having"></a>
 
@@ -566,8 +647,13 @@ Adds a post-grouping AND filter. Shares where() calling forms.
 
 A callback collects its where conditions into a HAVING group; it does not add a subquery.
 
-Expression inside the prepared command: `db.table("products").select("category_id").groupBy("category_id").having("category_id", ">", 0)`
-
+```python
+query = db.table("products").select("category_id")
+query.selectRaw("COUNT(*)", alias="total").groupBy("category_id")
+query.having("category_id", ">", 0)
+rows = await query.get()
+print([(row["category_id"], row["total"]) for row in rows])
+```
 
 <a id="api-orhaving"></a>
 
@@ -588,8 +674,14 @@ Adds a post-grouping OR filter. Shares where() calling forms.
 
 A callback collects its where conditions into a HAVING group; it does not add a subquery.
 
-Expression inside the prepared command: `db.table("products").select("category_id").groupBy("category_id").orHaving("category_id", ">", 0)`
-
+```python
+query = db.table("products").select("category_id")
+query.selectRaw("COUNT(*)", alias="total").groupBy("category_id")
+query.having("category_id", "=", 1)
+query.orHaving("category_id", ">", 0)
+rows = await query.get()
+print([(row["category_id"], row["total"]) for row in rows])
+```
 
 <a id="api-havingraw"></a>
 
@@ -608,8 +700,13 @@ Adds a HAVING condition with trusted SQL and named bindings; combined with AND.
 
 **Result:** the same mutable builder (`Self`); does not execute SQL.
 
-Expression inside the prepared command: `db.table("products").select("category_id").groupBy("category_id").havingRaw("COUNT(*) > :minimum", {"minimum": 1})`
-
+```python
+query = db.table("products").select("category_id")
+query.selectRaw("COUNT(*)", alias="total").groupBy("category_id")
+query.havingRaw("COUNT(*) > :minimum", {"minimum": 1})
+rows = await query.get()
+print([(row["category_id"], row["total"]) for row in rows])
+```
 
 [DB facade](/en/database/db-facade) · [ORM queries](/en/orm/querying) · [Testing scenario](/en/orm/testing)
 

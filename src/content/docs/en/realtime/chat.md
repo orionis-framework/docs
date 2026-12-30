@@ -112,6 +112,17 @@ Route.view("/chat", "chat").name("chat")
 
 Check that the existing `app.withRouting(...)` call includes `web="routes/web.py"` and `websocket="routes/websocket.py"` before `app.create()`. Keep the other routes. [Routes and lifecycle](/en/realtime/routing-and-lifecycle) explains this configuration.
 
+Include the WebSocket file once in the current bootstrap/app.py registration. Keep your other route files.
+
+```python
+app.withRouting(
+    web="routes/web.py",
+    api="routes/api.py",
+    websocket="routes/websocket.py",
+)
+app.create()
+```
+
 ## 3. Create the browser client
 
 If your frontend does not already provide the client, [install the latest client from npm](/en/realtime/javascript-client#install-from-npm). This HTML page uses native browser modules. Follow [Serve the module from Orionis](/en/realtime/javascript-client#serve-the-module-from-orionis) to expose the installed `orionis-realtime.js` file at `/assets/orionis-realtime.js`.

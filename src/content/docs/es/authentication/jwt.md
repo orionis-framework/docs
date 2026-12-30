@@ -872,6 +872,17 @@ No publiques un endpoint que acepte un usuario arbitrario y llame a estas operac
 
 Un despliegue que **solo verifica accesos** puede conservar `AUTH_JWT_ENABLED=true`, los mismos identificadores de confianza y las claves públicas, y omitir `AUTH_JWT_PRIVATE_KEY` y `AUTH_JWT_ACTIVE_KID`. No firma ni renueva: esas operaciones requieren el emisor con privada. `auth:migrate` no crea las tablas JWT en el verificador; este sigue necesitando su proveedor de identidad y el almacenamiento de autorización que utilice la aplicación.
 
+Usa métodos de servicio distintos para la revocación autorizada de una cuenta y la limpieza programada. El contenedor inyecta el servicio JWT.
+
+```python
+async def revoke_sessions(jwt_service, owner):
+    affected = await jwt_service.revokeAllFor(owner)
+    return owner.getAuthIdentifier(), affected
+
+async def clean_expired(jwt_service):
+    return await jwt_service.purgeExpired(limit=50)
+```
+
 ## Verificación y operación
 
 El perfil exige exactamente `iss`, `aud`, `sub`, `ori_type`, `iat`, `nbf`,
@@ -957,3 +968,21 @@ Los argumentos explícitos del constructor tienen prioridad para sus campos.
 Los campos JWT desconocidos producen un error de configuración. Para desplegar
 un cambio de perfil o claves, invalida la caché de bootstrap y reinicia los
 procesos. Cada códec utiliza las claves que cargó durante su inicialización.
+
+Lee el guard efectivo con `app.config()` después del arranque. Estas tres acciones independientes pertenecen a rutas de sesión y token personal. Mantenlas separadas de la renovación JWT.
+
+```python
+from orionis.support.facades import Auth
+
+guard_name = app.config("auth.api_guard")
+
+async def issue_personal_token():
+    await Auth.authorize("tokens.manage")
+    return await Auth.createToken("audit", abilities=("reports.read",))
+
+async def revoke_personal_token():
+    return await Auth.revokeCurrentToken()
+
+async def end_web_session():
+    await Auth.logout()
+```

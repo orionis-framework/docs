@@ -181,6 +181,27 @@ La inyección se produce cuando el contenedor construye o invoca el componente. 
 
 Un singleton se comparte en el proceso que posee el contenedor. Otros workers, servidores o tareas de Fargate tienen sus propias instancias. La caché JSON de la aplicación contiene metadatos de bootstrap, no los objetos del contenedor.
 
+```python
+class Report:
+    def label(self) -> str:
+        return "daily"
+
+
+def register_reports(app):
+    app.transient(Report, Report)
+
+
+async def compare(app):
+    first = await app.make(Report)
+    second = await app.make(Report)
+    return first is second
+
+
+def register_workspace(app, settings_type, settings, context_type):
+    app.instance(settings_type, settings)
+    app.scoped(context_type, context_type)
+```
+
 ## Resolver e invocar
 
 | Operación | Propósito |
@@ -191,6 +212,18 @@ Un singleton se comparte en el proceso que posee el contenedor. Otros workers, s
 | `await app.call(objeto, "método", ...)` | Inyectar y ejecutar un método de un objeto existente. |
 
 `build()` construye el tipo recibido aunque ese tipo tenga un registro singleton. Para recuperar la instancia compartida, utiliza `make()`.
+
+```python
+class Report:
+    def label(self) -> str:
+        return "daily"
+
+
+async def inspect_report(app):
+    report = await app.build(Report)
+    direct = await app.invoke(report.label)
+    return direct, await app.call(report, "label")
+```
 
 ## Recorrido de la guía
 

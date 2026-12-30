@@ -24,6 +24,12 @@ app.withRouting(api="routes/api.py", health="/up", docs="/docs")
 
 Omitting `docs` or setting it to `None` disables both built-in routes. Setting `docs="/reference"` moves the interface to `/reference` and keeps the contract at `/openapi.json`. Pick an unused static path for the interface. See [configuration and route conflicts](/en/openapi/configuration) if your application already serves either path.
 
+Once all registrations are complete, finalize bootstrap once.
+
+```python
+app.create()
+```
+
 ## 2. Register an operation
 
 Add this block to `routes/api.py` or the API module registered in your project. Use importable module names and define models outside the function. The route includes its full URL. The `api=` argument selects the HTTP context without adding an `/api` prefix.

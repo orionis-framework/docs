@@ -19,7 +19,7 @@ app.withRouting(
 )
 ```
 
-Choose existing project files and avoid duplicate routes. Register form POST actions in the page files as well. Page routes retain web sessions, CSRF and identity. They cannot use `.public()` to bypass these controls. Guests may visit pages that do not require authentication.
+Choose existing project files and avoid duplicate routes. Register form POST actions in the page files as well. Page routes retain web sessions, CSRF and identity. They cannot use `.public` to bypass these controls. Guests may visit pages that do not require authentication.
 
 An `X-Inertia` header on an API route leaves the API contract unchanged. Page routes keep web semantics and stay out of automatic API documentation. Omit `inertia` to disable the capability. Setting options alone does not start a renderer.
 
@@ -69,6 +69,17 @@ INERTIA_EXTERNAL_ORIGINS="list:['https://accounts.example']"
 ```
 
 With Live and shared sessions, a browser can request the favicon while opening the event stream. The Redis test uses `SESSION_TRACK_PREVIOUS_URL=False` and `SESSION_RENEWAL_INTERVAL=60` to prevent both reads from attempting to renew the session and one returning a `409`. The interval is in seconds and must be shorter than the session lifetime. Disable tracking only if your application can do without server-side previous URL tracking. Session changes and revocations retain their concurrency checks.
+
+Merge this into the corresponding steps of your existing bootstrap, keeping the other settings and a single application creation call.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withConfigInertia(entry="resources/js/app.ts", client_path=".", auto_build=True)
+    return app.create()
+```
 
 ## Move the client into a subdirectory
 
@@ -163,3 +174,25 @@ The manifest, hidden files, source maps and SSR output stay outside this service
 After a mutation use `inertia.redirect("/catalog")` to return with a GET. `inertia.back(fallback="/catalog")` prefers a verified local referrer. `inertia.fragment("/catalog#results")` targets a section. Set `preserve_fragment=True` on render to retain the original fragment.
 
 To open a separate document use `inertia.location("https://accounts.example/login")` and set `external_origins=("https://accounts.example",)`. Keep destinations under application control. Never pass user input directly to a redirect.
+
+```python
+from orionis.inertia import Inertia
+
+
+def after_update(inertia: Inertia, invalid: bool, show_results: bool):
+    if invalid:
+        return inertia.back(fallback="/catalog")
+    if show_results:
+        return inertia.fragment("/catalog#results")
+    return inertia.redirect("/catalog")
+```
+
+Configure this exact external origin first.
+
+```python
+from orionis.inertia import Inertia
+
+
+def open_login(inertia: Inertia):
+    return inertia.location("https://accounts.example/login")
+```

@@ -65,6 +65,16 @@ When a service needs a fixed, populated dataset, bind that exact instance before
 
 Use the current handler's injected application when explicit construction needs `app.build()`, or supply ordinary values directly to the service operation. An annotation does not hydrate external input. The optional command at the end illustrates an isolated container check, rather than a required production integration.
 
+```python
+import json
+from orionis.support.types import Collection
+
+
+async def export_rows(app, rows):
+    items = await app.build(Collection, items=rows)
+    return json.dumps(items.serialize())
+```
+
 ## Reading and testing items
 
 <a id="collection-method-all"></a>
@@ -73,11 +83,25 @@ Use the current handler's injected application when explicit construction needs 
 
 Returns the actual backing structure, not a copy. Its annotation allows both lists and dictionaries; dictionary-backed results retain their mapping.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.all())
+```
+
 <a id="collection-method-count"></a>
 
 ### `count() -> int`
 
 Returns its length; this takes no value or predicate argument.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.count())
+```
 
 <a id="collection-method-isempty"></a>
 
@@ -103,6 +127,13 @@ assert Collection().isEmpty()
 ### `first(callback: Callable[[T], object] | None = None) -> T | None`
 
 Returns the first item, or the first for which `callback(item)` is truthy. Stops after the first match. Returns `None` on an empty list or no match.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.first(lambda price: price > 10))
+```
 
 <a id="collection-method-last"></a>
 
@@ -155,6 +186,13 @@ assert Collection({"name": "Ada"}).get("name") == "Ada"
 
 Three forms: `contains(item)` uses ordinary membership; `contains(predicate)` tests `predicate(item)` until a truthy match; `contains(path, value)` compares the extracted value using Python equality. The third form is selected only when `value is not None`: to search for a `None` field, use a predicate. A callable first argument is always treated as a predicate when no non-`None` second value is supplied.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.contains(15))
+```
+
 <a id="collection-method-every"></a>
 
 ### `every(callback: Callable[[T], object]) -> bool`
@@ -187,11 +225,25 @@ assert Collection().every(lambda _item: False)
 
 **New.** Stores every `callback(item)` result, including falsy values.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.map(lambda price: price * 2).all())
+```
+
 <a id="collection-method-filter"></a>
 
 ### `filter(callback: Callable[[T], object]) -> Collection[T]`
 
 **New.** Keeps items with a truthy `callback(item)` result. The callback is required; there is no parameterless truthiness filter.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.filter(lambda price: price >= 15).all())
+```
 
 <a id="collection-method-reject"></a>
 
@@ -199,11 +251,27 @@ assert Collection().every(lambda _item: False)
 
 **Same instance.** Replaces the list with items whose callback result is falsy.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.reject(lambda price: price < 15)
+print(prices.all())
+```
+
 <a id="collection-method-transform"></a>
 
 ### `transform(callback: Callable[[T], T]) -> Collection[T]`
 
 **Same instance.** Replaces the list with all callback results, including `0`, `False`, and `None`.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.transform(lambda price: price + 1)
+print(prices.all())
+```
 
 <a id="collection-method-each"></a>
 
@@ -234,7 +302,7 @@ assert items.all() == [10, 2, 3]
 
 ### `mapInto(cls: type, method: str | None = None, **kwargs: object) -> Collection[Any]`
 
-**New.** Calls `cls(item, **kwargs)` when no method is supplied, or the selected class/static method as `method(item, **kwargs)`. A non-type `cls` raises `TypeError`. A missing method yields one `None` per item. Per-item `TypeError`, `AttributeError`, or `ValueError` becomes `None`; other exceptions propagate.
+**New.** Calls `cls(item, **kwargs)` when no method is supplied, or the selected class/static method as `factory(item, **kwargs)`. A non-type `cls` raises `TypeError`. A missing method yields one `None` per item. Per-item `TypeError`, `AttributeError`, or `ValueError` becomes `None`; other exceptions propagate.
 
 ```python
 # ruff: noqa: S101
@@ -365,6 +433,13 @@ assert Collection([{}]).where("missing", None).count() == 1
 
 **New.** Keeps items whose extracted value equals a member of `values` **or has the same `str()` representation**. Supports unhashable values through an equality fallback.
 
+```python
+from orionis.support.types import Collection
+
+orders = Collection([{"status": "open"}, {"status": "paid"}])
+print(orders.whereIn("status", ["open", "paid"]).all())
+```
+
 <a id="collection-method-wherenotin"></a>
 
 ### `whereNotIn(key: str, values: list[Any] | ICollection) -> Collection[T]`
@@ -392,11 +467,26 @@ assert nested.whereNotIn("v", [[2]]).all() == [{"v": [1]}]
 
 **New.** A positive number takes the first items, a negative number takes the last `abs(number)` items, and zero returns an empty collection. Ordinary slice bounds clamp to the available length.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.take(2).all())
+```
+
 <a id="collection-method-chunk"></a>
 
 ### `chunk(size: int) -> Collection[Self]`
 
 **New.** Returns a collection of collections of up to `size` items. `size <= 0` raises `ValueError`; a non-integer size cannot be used by `range` and raises `TypeError`.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+for page in prices.chunk(2):
+    print(page)
+```
 
 <a id="collection-method-forpage"></a>
 
@@ -426,6 +516,12 @@ assert items.forPage(9, 2).all() == []
 ### `collapse() -> Collection[Any]`
 
 **New.** Extends a list with each nested item, unwrapping nested collections first. Flattens one iterable level: dictionaries contribute keys, strings contribute characters, and noniterable scalars raise `TypeError`.
+
+```python
+from orionis.support.types import Collection
+
+print(Collection([[5, 15], [20]]).collapse().all())
+```
 
 <a id="collection-method-flatten"></a>
 
@@ -458,6 +554,13 @@ assert flat[-1] is nested
 
 **New.** Keeps source items absent from the supplied data, preserving source order and duplicates. Tries a set for membership and falls back to equality-based list membership when values are unhashable. It unwraps a `Collection` without enforcing list input; incompatible/noniterable arguments can raise `TypeError`.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.diff([15]).all())
+```
+
 <a id="collection-method-zip"></a>
 
 ### `zip(items: list[U] | ICollection[U]) -> Collection[list[T | U]]`
@@ -482,9 +585,22 @@ assert Collection([1]).zip(Collection(["a"])).all() == [[1, "a"]]
 
 **New base `Collection`.** Builds `{group_key: [original_items]}` after extracting and sorting grouping keys. Empty input produces `{}`. Keys must be mutually orderable and hashable; unsupported sorting or keys raise `TypeError`. Order within each group remains stable. Accepts a field name/path, not a callback. Missing fields become `None`.
 
+```python
+from orionis.support.types import Collection
+
+orders = Collection([{"status": "open"}, {"status": "paid"}])
+print(orders.groupBy("status").all())
+```
+
 <a id="collection-method-unique"></a>
 
 <a id="collection-unique-performance"></a>
+
+```python
+from orionis.support.types import Collection
+
+print(Collection(["paid", "open", "paid"]).unique().all())
+```
 
 ### `unique(key: str | Callable[[T], object] | None = None) -> Collection[T]`
 
@@ -523,17 +639,41 @@ assert sorted(indexed.unique().all()) == ["a", "b"]
 
 **Same instance.** Appends one value to a list; a list argument is one nested item.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.push(25)
+print(prices.all())
+```
+
 <a id="collection-method-prepend"></a>
 
 ### `prepend(value: T) -> Self`
 
 **Same instance.** Inserts one value at index zero. There is no key parameter.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.prepend(2)
+print(prices.all())
+```
+
 <a id="collection-method-put"></a>
 
 ### `put(key: int | str, value: T) -> Self`
 
 **Same instance.** Delegates to bracket assignment. For a list it replaces an existing index (including negative indices); it cannot append beyond the end. Dictionary backing supports dictionary keys. Invalid index/key types propagate the underlying errors.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.put(0, 6)
+print(prices.all())
+```
 
 <a id="collection-method-merge"></a>
 
@@ -563,17 +703,39 @@ assert indexed.put("b", 2).all() == {"a": 1, "b": 2}
 
 **Same instance.** Sorts keys in descending order, then deletes each key/index. With no keys it changes nothing. Use distinct nonnegative list indices to avoid shifting surprises; negative/duplicate indices follow sequential Python deletion semantics. Mixing unsortable keys raises `TypeError`; missing indices/keys raise `IndexError`/`KeyError`, and earlier deletions can already have happened.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.forget(0)
+print(prices.all())
+```
+
 <a id="collection-method-pop"></a>
 
 ### `pop() -> T | None`
 
 Removes and returns the last list item; an empty collection returns `None`. Takes no index argument.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.pop(), prices.all())
+```
+
 <a id="collection-method-pull"></a>
 
 ### `pull(key: int | str) -> T | None`
 
 Reads and deletes the selected item, returning its value. Missing list indices or dictionary keys return `None`; there is no default argument.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.pull(1), prices.all())
+```
 
 <a id="collection-method-shift"></a>
 
@@ -607,6 +769,14 @@ assert Collection([1]).pull(9) is None
 ### `reverse() -> Self`
 
 **Same instance.** Reverses the backing list.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+prices.reverse()
+print(prices.all())
+```
 
 <a id="collection-method-sort"></a>
 
@@ -687,17 +857,38 @@ After grouping, `first()`, `last()` and `implode()` read keys. Use `get(key)` to
 
 Returns Python's sum, often an `int`; empty input or a summation `TypeError` returns `0`.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.sum())
+```
+
 <a id="collection-method-avg"></a>
 
 ### `avg(key: str | None = None) -> float`
 
 Returns `sum(values) / len(values)`. Empty input or a calculation `TypeError` returns integer `0`.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.avg())
+```
+
 <a id="collection-method-min"></a>
 
 ### `min(key: str | None = None) -> object`
 
 Returns the smallest extracted/raw value; empty input, `TypeError`, or `ValueError` during selection returns `0`.
+
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.min())
+```
 
 <a id="collection-method-max"></a>
 
@@ -735,6 +926,13 @@ for items in (Collection(), Collection(["invalid", 1])):
 
 Calls `callback(accumulator, item)` through `functools.reduce`, starting with `initial`. Empty input returns `initial`. This method does not use Collection's callback validator; invalid callbacks raise native errors when invoked (a non-callable on an empty input can return the initial value). Callback errors propagate.
 
+```python
+from orionis.support.types import Collection
+
+prices = Collection([5, 15, 20])
+print(prices.reduce(lambda total, price: total + price, 0))
+```
+
 <a id="collection-method-implode"></a>
 
 ### `implode(glue: str = ',', key: str | None = None) -> str`
@@ -766,6 +964,13 @@ assert Collection().implode() == ""
 ### `serialize() -> list[Any]`
 
 Creates a list by serializing each item: calls `item.serialize()` when present; otherwise `item.to_dict()` when present; otherwise keeps the original object. This is not a general recursive serializer for nested lists/dictionaries and does not guarantee JSON-compatible output. Dictionary-backed collections serialize their **keys**, because they iterate keys. Serializer attributes are called without a callability check, so invalid attributes or serializer errors propagate.
+
+```python
+from orionis.support.types import Collection
+
+orders = Collection([{"status": "open"}, {"status": "paid"}])
+print(orders.serialize())
+```
 
 <a id="collection-method-tojson"></a>
 
@@ -827,6 +1032,19 @@ assert Collection({"a": 1}).serialize() == ["a"]
 ### `setAppends(appends: list[str]) -> Self`
 
 **Same instance.** Extends `__appends__`; repeated calls accumulate and do not replace/deduplicate entries. During serialization, calls an item's `set_appends(appends)` if present, suppressing only `AttributeError` from that call. When `serialize()` returns a dictionary and the item has callable `getAttribute`, appends each named attribute unless listed in `type(item).__meta__.hidden`. Appended values can replace existing serializer keys. Ordinary dictionaries have neither hook and gain no fields. Malformed appends or other hook errors propagate.
+
+```python
+from orionis.support.types import Collection
+
+class Product:
+    def set_appends(self, appends: list[str]) -> None:
+        self.fields = appends
+
+
+product = Product()
+Collection([product]).setAppends(["label"]).serialize()
+print(product.fields)
+```
 
 <a id="collection-method-addrelation"></a>
 

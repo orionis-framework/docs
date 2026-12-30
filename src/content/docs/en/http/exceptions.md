@@ -23,6 +23,12 @@ Expected failures such as invalid input can still reach `handleFailure` with `co
 
 An error response is not always a `500` and does not always show a traceback. An authorization failure can produce `403`; a missing route, `404`; and an invalid schema, `422` or a redirect depending on its context.
 
+Select your application handler in bootstrap/app.py before creating the application.
+
+```python
+app.withExceptionHandler(ExceptionHandler)
+```
+
 ## When the exception page appears
 
 The native handler preserves the statuses of known exceptions. For **unrecognized exceptions**, it checks `app.debug`:
@@ -45,6 +51,15 @@ APP_DEBUG=bool:true
 Only if you deliberately change that startup setting, apply the application's established reload/restart procedure. For compiled configuration, see the [registration and configuration considerations](/en/exceptions#compiled-configuration-and-running-processes).
 
 The environment name `APP_ENV` does not replace this setting: an environment named production with debug enabled still exposes the diagnostic.
+
+In a handler test, pass the failure context prepared by your fixture and inspect the policy result.
+
+```python
+async def evaluate_failure(handler, context, request):
+    failure = ValueError("Invalid category")
+    decision = await handler.handleFailure(failure, context)
+    return request.wantsJson(), decision
+```
 
 ## Triggering and recognizing an example failure
 
@@ -220,6 +235,15 @@ Error templates escape HTML, and native responses include `Cache-Control: no-cac
 The parser uses `capture_locals=False` and does not automatically include local variables or the request body, cookies, or headers. The page still displays file paths and source code, so it belongs in a controlled diagnostic context.
 
 `DefaultResponses.exception()` is a renderer and does not apply the debug check itself. A direct call from application code can show the diagnostic even when debug is disabled; keep the exposure decision in the handling policy.
+
+Exercise the renderer only in an isolated development test with a synthetic exception. Never expose its diagnostic output through a public action.
+
+```python
+async def check_diagnostic(default_responses):
+    error = RuntimeError("Example failure")
+    result = await default_responses.exception("/demo", "GET", error)
+    assert result.getStatusCode() == 500
+```
 
 ## If response delivery has already started
 

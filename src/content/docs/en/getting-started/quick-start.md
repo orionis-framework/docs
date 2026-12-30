@@ -125,6 +125,14 @@ from app.http.controllers.quote_controller import QuoteController
 Route.get("/api/quotes/{quantity:int}", [QuoteController, "show"]).name("quotes.show")
 ```
 
+Keep the current route files in the existing bootstrap call. This example assumes the project has an API route file.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 ### Check the result
 
 Wait for the server to reload. Open `http://127.0.0.1:8000/api/quotes/3` in the browser, adapting the origin to your server. Expect HTTP `200` and this JSON body.

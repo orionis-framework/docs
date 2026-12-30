@@ -373,6 +373,13 @@ Devuelve la fecha y hora actual con la zona de la aplicación mediante `DateTime
 timestamp = Article.freshTimestamp()
 ```
 
+```python
+from datetime import datetime, timezone
+
+instant = datetime.now(timezone.utc)
+print(instant.isoformat(), Article.freshTimestamp().isoformat())
+```
+
 <a id="model-newuniqueid"></a>
 
 ### `newUniqueId`
@@ -490,6 +497,14 @@ Llama a `json.dumps(toDict(), **kwargs)`, añadiendo `default=str` si no se prop
 
 ```python
 text = article.toJson(ensure_ascii=False, indent=2)
+```
+
+```python
+import json
+
+article = await Article.query().orderBy("id").firstOrFail()
+serialized = json.dumps(article.toDict(), default=str)
+print(json.loads(serialized)["id"])
 ```
 
 <a id="attributesmixin-only"></a>
@@ -946,7 +961,7 @@ finally:
 
 ## Límites de persistencia
 
-No existen aquí métodos de instancia `refresh()`/`fresh()` ni una propiedad pública `exists`. Para comprobar existencia consulta de nuevo o usa el booleano de escritura y la identidad. Una proyección parcial no rellena el resto de la entidad: no intentes guardar valores que asumiste cargados. Actualizar/borrar una instancia usa su PK original directamente, sin reintroducir scopes globales ni control de versión. No hay bloqueo optimista implícito. Tras errores o rollback, descarta o recupera de nuevo el objeto si necesitas reflejar el estado real.
+No existen aquí métodos de instancia `refresh`/`fresh` ni una propiedad pública `exists`. Para comprobar existencia consulta de nuevo o usa el booleano de escritura y la identidad. Una proyección parcial no rellena el resto de la entidad: no intentes guardar valores que asumiste cargados. Actualizar/borrar una instancia usa su PK original directamente, sin reintroducir scopes globales ni control de versión. No hay bloqueo optimista implícito. Tras errores o rollback, descarta o recupera de nuevo el objeto si necesitas reflejar el estado real.
 
 Un `save()` sin cambios ejecuta `saving`, `updating`, `updated`, `saved`, pero no envía UPDATE. Si SQL afecta cero filas, devuelve `False` y no emite eventos posteriores de éxito. Consulta [eventos](/es/orm/events).
 

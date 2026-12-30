@@ -246,6 +246,15 @@ The discovered class signature is stripped and must fully match `(?:[a-z][a-z0-9
 
 The base constructor is synchronous, `__init__(self) -> None`, and initializes argument state. An overridden constructor must call `super().__init__()`. The base `async handle(self) -> None` raises `NotImplementedError`. A subclass may implement a synchronous handler or an asynchronous one and return an integer status. Use `async def` and `await` for asynchronous work.
 
+For an isolated test, pass the inventory command and its presenter explicitly.
+
+```python
+async def test_report(command, presenter):
+    command.setArguments({})
+    print(command.getArguments())
+    return await command.handle(presenter)
+```
+
 <a id="dependency-injection"></a>
 
 ## Constructor and method injection
@@ -257,6 +266,11 @@ These concrete services require no custom provider. A dependency typed as a cont
 **Class commands read CLI data through `getArgument()` or `getArguments()`.** Adding `warehouse: str` to `InventoryReportCommand.handle()` does not inject the warehouse token. Its parameters are for service injection. A regular class registered as a [fluent route](/en/console/command-routing) receives CLI values by parameter name instead. Calling `handle()` directly in Python skips parsing, argument assignment and automatic injection.
 
 When HTTP, jobs or another command need inventory data, inject `InventoryCatalog` and call `rowsFor()` to receive structured rows. [Programmatic Reactor dispatch](/en/console/reactor-and-injection) returns an exit status rather than that business data.
+
+```python
+async def inventory_location(app, reactor):
+    return app.path("app_console_commands"), await reactor.info()
+```
 
 <a id="command-exceptions"></a>
 

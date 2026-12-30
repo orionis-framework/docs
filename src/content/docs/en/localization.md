@@ -92,6 +92,16 @@ On the application's current origin, `GET /hello/es` returns `{"message":"Hola A
 
 `Lang.get()` is **synchronous**: do not await it, even inside an asynchronous action. The first lookup for a locale may read its files; subsequent calls use its in-memory map. A registered empty string is also a valid translation. Fallback resolves missing keys. Catalog loading errors propagate.
 
+Merge these settings into the existing bootstrap. Keep a single application creation step.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure(app: IApplication):
+    return app.withRouting(web="routes/web.py")
+```
+
 ## Three ways to use the same translator
 
 | Entry point | API | When to use it |
@@ -104,6 +114,18 @@ Import the facade with `from orionis.support.facades import Lang`. Import the co
 
 To send a selected set of public translations to a frontend, use [`Lang.catalog(("ui",), locale="es")`](/en/localization/messages-and-locales#public-catalog). The [Inertia integration](/en/inertia/configuration) uses this API for the optional `i18n` page property.
 
+```jinja
+{{ trans("quickstart.greeting", locale="es", name="Ada") }}
+```
+
+```python
+from orionis.support.facades import Lang
+
+
+def public_messages():
+    return Lang.catalog(("ui",), locale="es")
+```
+
 ## Application locale and request locale
 
 The `app` section defines `locale`, `fallback_locale`, and `language_path`, using core defaults and environment variables even when an editable `config/app.py` is absent. The active locale belongs to the translator shared by the application and process. It is not automatically selected from `Accept-Language`, a URL, or a session.
@@ -111,6 +133,21 @@ The `app` section defines `locale`, `fallback_locale`, and `language_path`, usin
 When a request selects a language, validate it against your application's supported languages and pass it as `locale=` to each translation. Use a variable such as `page_language` in views. `setLocale()` changes shared state and can affect other concurrent requests.
 
 The fallback is a configured locale used for missing keys. There is no inferred regional chain: `es-CO` does not imply trying `es`. [Files, locales, and configuration](/en/localization/messages-and-locales) explains actual formats and settings.
+
+Use an isolated translator in a command. For concurrent requests pass the locale to each lookup.
+
+```python
+from orionis.localization.contracts.translator import ITranslator
+
+
+def spanish_preview(translator: ITranslator):
+    previous = translator.getLocale()
+    try:
+        translator.setLocale("es")
+        return translator.get("quickstart.greeting", name="Ada")
+    finally:
+        translator.setLocale(previous)
+```
 
 ## How a message is resolved
 
@@ -135,6 +172,15 @@ flowchart TD
 Translations are text. The translator does not escape HTML, automatically format dates or currencies, or apply ICU/CLDR plural rules. For an HTML view, escaping is the view engine's responsibility.
 
 The default cache retains up to 256 locale maps per repository. Empty maps expire after 30 seconds. Maps containing messages remain until eviction or invalidation. `Lang.reload()` invalidates entries in the current process, and the next access reads them again. Loading is synchronous. Preparing known locales before serving traffic can avoid cold reads during a request. See the files and locales guide for limits, errors and deployments with multiple workers.
+
+```python
+from orionis.localization.contracts.translator import ITranslator
+
+
+def reload_spanish(translator: ITranslator):
+    translator.reload("es")
+    return translator.get("quickstart.greeting", locale="es", name="Ada")
+```
 
 ## Guide roadmap
 

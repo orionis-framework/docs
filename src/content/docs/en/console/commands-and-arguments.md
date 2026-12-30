@@ -35,6 +35,14 @@ Import `Argument` from `orionis.console`. It is an immutable dataclass with keyw
 
 Fields are validated during entity construction. Some incompatibilities appear only when constructing the parser or parsing an invocation. Values must be compatible with [metadata serialization](/en/console/command-cache).
 
+```python
+from orionis.console import Argument
+
+
+def declare_limit(builder):
+    return builder.arguments([Argument(name_or_flags="--limit", type_=int, default=10)])
+```
+
 <a id="argument-cardinality"></a>
 
 ## Positionals, cardinality and missing values
@@ -301,6 +309,12 @@ getArgument(key: str, default: Any | None = None) -> Any | None
 
 Looks up the exact parser key, determined by `dest` or the option name. A missing key returns `default`; a present `None` is preserved. A non-string key raises `TypeError`. Do not use flag text with its hyphens: the usual key for `--row-limit` is `row_limit`.
 
+```python
+def test_mode(command):
+    command.setArguments({"mode": "summary"})
+    return command.getArgument("mode", "full")
+```
+
 <a id="base-getarguments"></a>
 
 ## Read all values: getArguments()
@@ -310,6 +324,13 @@ getArguments() -> dict[str, Any]
 ```
 
 Returns a shallow copy of the instance dictionary. Changing its keys does not change the original, but nested objects remain shared. Values have already been converted by the parser.
+
+```python
+def inspect_options(command):
+    command.setArguments({"limit": 5, "verbose": True})
+    options = command.getArguments()
+    return options["limit"], options["verbose"]
+```
 
 <a id="base-setarguments"></a>
 
@@ -358,3 +379,8 @@ assert parser.parse_args(["--limit", "25"]).limit == 25
 The parser converts the supplied text to the integer `25`; this does not execute a command.
 
 Unknown options, omitted required inputs, failed conversions and invalid choices normally raise `SystemExit(2)` before the handler runs. Help raises `SystemExit(0)`. This also applies to `await Reactor.call(...)`; catch `SystemExit` explicitly if the calling component must continue. The loader builds a parser even for commands with no declared arguments. See [programmatic execution](/en/console/reactor-and-injection).
+
+```python
+async def inspect_help(reactor, signature):
+    return await reactor.call(signature, ["--help"])
+```

@@ -21,6 +21,19 @@ This section extends your existing Orionis application. Work from its root and p
 
 **SSE uses HTTP.** The browser opens a GET request through `EventSource` and receives events. You can send a command to the server through another HTTP request; that does not make the SSE channel bidirectional.
 
+Keep the HTTP stream in routes/api.py. Register the two bidirectional alternatives in routes/websocket.py with your own handlers.
+
+```python
+from orionis.support.facades import Route
+
+# routes/api.py
+Route.get("/progress", progress)
+
+# routes/websocket.py
+Route.websocket("/live", live_socket)
+Route.hub("/updates", UpdatesHub)
+```
+
 ### HTTP streaming and Realtime streams
 
 The word *stream* appears in several contexts:
@@ -59,6 +72,19 @@ Select the flow when registering the route and constructing the client. The offi
 
 The files must be registered in `app.withRouting(...)`. Their names do not add a URL prefix or replace the registration's protocol. The [routing and lifecycle chapter](/en/realtime/routing-and-lifecycle) includes a complete example.
 
+Include the WebSocket file once in the current bootstrap/app.py registration. Keep your other route files. In this example the existing RequestTimer middleware applies only to HTTP.
+
+```python
+app.withMiddleware(RequestTimer)
+
+app.withRouting(
+    web="routes/web.py",
+    api="routes/api.py",
+    websocket="routes/websocket.py",
+)
+app.create()
+```
+
 ## What happens during a connection
 
 For **WebSocket**, the kernel reserves capacity, creates a connection scope, and checks the handshake before running its socket middleware. The handler accepts the connection and stays active while exchanging messages. At the end, the connection, its resources, and the scope are closed.
@@ -68,6 +94,37 @@ For **Realtime**, the same transport enters `HubRuntime`. The runtime registers 
 For **SSE**, an ordinary HTTP request runs through its middleware and WEB or API profile. The controller returns a response whose producer is consumed during delivery. The HTTP scope stays available until delivery and cleanup finish. A disconnection cancels SSE production and closes its resources.
 
 The individual guides expand these lifecycles with diagrams, errors, and examples. The kernel does not apply the same pipeline to all three variants.
+
+In an existing hub that requires an authenticated connection, reject anonymous handshakes. Use the connection ID for cleanup because each hook can run on a different instance.
+
+```python
+import logging
+from orionis.realtime import Hub
+
+class UpdatesHub(Hub):
+    async def onConnect(self):
+        if self.context.user is None:
+            await self.context.socket.reject(403)
+            return
+        await self.groups.join("updates")
+
+    async def onDisconnect(self, code: int, reason: str | None = None):
+        logging.info("Closed %s (%s)", self.context.connection_id, code)
+```
+
+Wait for the handshake before invoking a public hub method in the browser.
+
+```javascript
+import { RealtimeClient } from "@orionis-framework/realtime-client";
+
+const client = new RealtimeClient("/realtime/math");
+try {
+    await client.connect();
+    console.log(await client.invoke("sum", [2, 3]));
+} finally {
+    await client.dispose();
+}
+```
 
 ## Requests, permissions, and state
 

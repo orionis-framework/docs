@@ -52,6 +52,16 @@ The command respects the SQL prefix, preserves existing records, and also prepar
 
 Identity relationships store `model_type` and `model_id`. The identifier must belong to a persisted identity and support an `int`, `str`, or `UUID` value. By default, the type is the Python class path; you may set a stable value with `AUTHORIZABLE_TYPE` on the model. Keep that value once assignments exist: changing it changes the key used to find those relationships.
 
+In a permission audit, identify the model and its key together. Check the policy before returning account details.
+
+```python
+from orionis.support.facades import Auth
+
+async def audit_key(member):
+    await Auth.authorizeResource("view", member)
+    return member.getAuthorizableType(), member.getAuthorizableId()
+```
+
 ## Inspect the current request's authorization
 
 Integrate this controller into the existing application and use its current session. Permission and role names are example capabilities; use those defined by your domain. Querying them neither creates them nor grants access. The optional seeder at the end only reproduces the matrix’s concrete response.
@@ -591,6 +601,21 @@ Route.post(
 Apply the same classes to a group using `Route.group(middleware=[...], routes=[...])`. See [Authentication middleware](/en/authentication/middleware) for registration and ordering across levels.
 
 Permission middleware also evaluates credential limits. Role middleware rejects credentials with restricted `abilities` even when the user belongs to the role: express API conditions as permissions or policies when using limited tokens.
+
+Group existing actions in the web routes file. Issue a restricted token only in the authorized session action.
+
+```python
+from orionis.auth.middleware import AuthenticateSessionMiddleware
+from orionis.support.facades import Auth, Route
+
+async def issue_reader():
+    await Auth.authorize("tokens.manage")
+    return await Auth.createToken("reader", abilities=("users.view",))
+
+Route.group(middleware=AuthenticateSessionMiddleware, routes=[
+    Route.post("/account/reader", issue_reader),
+])
+```
 
 ## Use permissions in a view
 

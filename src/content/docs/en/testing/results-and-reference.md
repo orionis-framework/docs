@@ -123,6 +123,11 @@ class BootstrapTesting(Testing):
 
 Environment values retain priority over these defaults. If the application uses compiled configuration, refresh its snapshot as described in [application caching](/en/application/paths-and-caching) before expecting runtime changes.
 
+```python
+def describe_test_settings(app):
+    return app.config("testing")
+```
+
 ### Validation and precedence
 
 `Testing` normalizes `VerbosityMode` to its integer. Only `0`, `1`, and `2` are allowed; a boolean is not valid verbosity. `fail_fast` and `cache_results` must be actual booleans, rather than `1` or strings. The other three fields must be nonempty strings containing more than whitespace. Invalid types raise `TypeError`; out-of-range verbosity or blank strings raise `ValueError`. This validation does not check that the directory exists.
@@ -318,6 +323,20 @@ It should report `results: 3`, `PASSED: 3`, other statuses at `0` and `shared_en
 
 `setDiscoveryRoot()` accepts a `Path` and directory exclusions relative to that root or absolute. Exclusions prune subtrees during a broader walk; selecting an excluded directory directly still permits running it. This is neither a sandbox nor a new application. Keep the default root for ordinary use. Python's import cache is process-wide: use separate processes for projects with overlapping module names. `TestCase.setMethodPattern()` changes the current context's matcher, not engine file filtering; prefer the CLI or `engine.setMethodPattern()`.
 
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+def inspect_suite(app):
+    engine = TestingEngine(app)
+    engine.setDiscoveryRoot(app.basePath)
+    engine.setStartDir("tests")
+    engine.setFilePattern("test_*.py")
+    suite = engine.discover()
+    print(app.path("tests"), suite.countTestCases())
+    return suite
+```
+
 ## Runner and result processing
 
 Normally use the CLI or `ITestingEngine`. For an integration with an already initialized application, the runner exposes:
@@ -354,3 +373,62 @@ The runner calls `startTestRun()` and guarantees `stopTestRun()` through `finall
 Class fixture errors and skips are recorded even before the first case starts. An outcome outside an active test has `execution_time=0`; it retains available exception diagnostics. Source locations come from the supplied traceback, including when recording happens after the exception handler has finished.
 
 Continue with [cases and decorators](/en/testing/cases-and-decorators), or return to [Tests](/en/testing).
+
+For a synchronous runner integration, forward each original event once. In this example the suite supplies the test instances, subtests and exception tuples.
+
+```python
+from orionis.test.executors.results import TestResultProcessor
+
+
+class CountingResults(TestResultProcessor):
+    def startTest(self, test):
+        super().startTest(test)
+        print(test.id())
+
+    def stopTest(self, test):
+        super().stopTest(test)
+        print(len(self.getTestResults()))
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+
+    def addError(self, test, err):
+        super().addError(test, err)
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+
+    def addExpectedFailure(self, test, err):
+        super().addExpectedFailure(test, err)
+
+    def addUnexpectedSuccess(self, test):
+        super().addUnexpectedSuccess(test)
+
+
+def run_discovered_suite(suite):
+    processor = CountingResults()
+    processor.startTestRun()
+    try:
+        suite.run(processor)
+    finally:
+        processor.stopTestRun()
+    return [record.toDict() for record in processor.getTestResults()]
+```
+
+In a synchronous host, pass a previously discovered suite.
+
+```python
+from orionis.test.executors.runner import TestRunner
+
+
+def run_selected(suite):
+    runner = TestRunner(verbosity=1, with_panel=False)
+    result = runner.run(suite)
+    return result.wasSuccessful()
+```

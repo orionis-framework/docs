@@ -37,6 +37,12 @@ Los fragmentos SQL siguientes proceden de una declaración de prueba independien
 | as_uuid / native_uuid | Objetos UUID y representación nativa donde exista. |
 | none_as_null | Diferencia entre JSON null y SQL NULL para valores None. |
 
+Dentro de la migración, deja que la base de datos asigne la fecha.
+
+```python
+table.dateTime("created_at").defaultRaw("CURRENT_TIMESTAMP")
+```
+
 <a id="column-id"></a>
 
 ## id: Identificador generado

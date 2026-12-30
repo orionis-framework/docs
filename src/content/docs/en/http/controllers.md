@@ -310,8 +310,27 @@ Services follow their registered container lifetimes. Choose a scoped binding fo
 
 A schema-annotated action parameter is resolved from `await request.data()` and validated before the action runs. Path parameters remain separately supplied keyword arguments. Keep schema imports available at runtime and use its declaration class as the annotation. Review [Requests and validation](/en/http/validation) for full examples, opt-in coercion and web/API error behavior.
 
+For manual validation, give the action the request and return the validated public fields. Define ProfileInput in your schema module.
+
+```python
+from orionis.http import Request, response
+from orionis.schemas.validator import Schema as Validator
+
+async def preview(self, request: Request):
+    data = await request.data()
+    profile = await Validator.validate(data, ProfileInput)
+    return response.schema(profile)
+```
+
 ## Organization and considerations
 
 Group controllers by domain under the configured controller path. Use asynchronous actions for I/O and await the underlying APIs. Synchronous actions run on the request's event loop, so use an appropriate worker or service for blocking operations.
 
 The constructor and action execute within the current request scope. Store state needed beyond that scope in a persistent service and persist uploads before scheduling later work. Application and route middleware can return a response before the action runs. See [Middleware](/en/http/middleware), [Exceptions](/en/http/exceptions) and [Responses](/en/http/responses) for the surrounding processing.
+
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```

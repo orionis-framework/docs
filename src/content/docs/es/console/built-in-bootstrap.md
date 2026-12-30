@@ -39,6 +39,13 @@ Crea el archivo de rutas API efectivo (por defecto `routes/api.py`) y los direct
 uv run orionis bootstrap:api
 ```
 
+Conserva los demás archivos en el registro de arranque existente.
+
+```python
+def register_api_routes(app):
+    return app.withRouting(api="routes/api.py", health="/up")
+```
+
 <a id="command-bootstrap-config"></a>
 
 ## bootstrap:config

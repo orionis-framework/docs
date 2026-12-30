@@ -86,6 +86,14 @@ Files do not require a Python module or initialization files: they are loader te
 
 The `__orionis__/default/` prefix is reserved for pages bundled with the framework. A framework loader searches them before application directories. These pages retain HTML escaping even when application views use `autoescape=False`.
 
+```python
+from orionis.support.facades import View
+
+
+async def dashboard():
+    return await View.make("dashboard", title="Reports")
+```
+
 ## Memory cache and disk bytecode
 
 These are separate mechanisms:
@@ -145,6 +153,14 @@ In `engine.render()`, a missing top-level template raises `ViewTemplateNotFoundE
 
 To add filters, globals, tests, or tags, use a [view provider](/en/views/providers-and-extensions). The configuration above controls loading and caching; the provider extends the shared environment before requests are served.
 
+```python
+from orionis.view.contracts.engine import IViewEngine
+
+
+async def preview(engine: IViewEngine):
+    return await engine.render("dashboard", {"title": "Reports"})
+```
+
 <a id="view-warmup"></a>
 
 ## Prepare templates before serving requests
@@ -188,3 +204,14 @@ Keep the optional helper in an application module and select templates that actu
 Jinja's nested `include`, `extends` and import loading still runs synchronously inside its renderer. Include known dependencies explicitly in warmup; loading a parent does not recursively preload every dynamic dependency. Warmup respects existing cache size and bytecode settings and does not pin templates against eviction. Dynamic names or nested auto-reload checks may still perform synchronous loader I/O.
 
 `warmup()` does not use the exception normalization in `render()`: it can propagate `jinja2.TemplateNotFound`, Jinja syntax errors, filesystem failures or `WorkQueueFullError`. When registered as a callback, these errors can prevent the server from completing startup; check template names when deploying.
+
+```python
+from app.views.warmup import prepare_views
+from orionis.foundation.contracts.application import IApplication
+
+
+async def warm_application(app: IApplication):
+    paths = app.config("view.paths")
+    await app.invoke(prepare_views)
+    return paths
+```

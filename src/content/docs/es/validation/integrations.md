@@ -80,6 +80,15 @@ Como comprobación opcional, usa el servidor, origen y credenciales actuales de 
 
 En un controlador usa la misma anotación en una acción y regístrala como `[ControllerClass, "method"]`. El [capítulo HTTP completo](/es/validation/controllers-and-http) incluye cliente de biblioteca estándar, módulos de controlador, comprobación de salidas y formulario con CSRF.
 
+```python
+from app.http.schemas.contact_schema import ContactSchema
+from orionis.schemas.validator import Schema as Validator
+
+payload = await request.data()
+contact = await Validator.validate(payload, ContactSchema)
+print(contact.toDict().keys())
+```
+
 <a id="mcp-input-y-output-de-un-tool"></a>
 
 ## MCP: entrada y salida de herramientas
@@ -161,6 +170,12 @@ Mcp.web("/mcp/validation", ContactServer)
 ```
 
 Conserva `ai="routes/ai.py"` en la llamada existente a `app.withRouting(...)`. La política de registro/autorización MCP es independiente de validar schemas. Protege el despliegue de datos reales; el ejemplo local solo muestra entrada ficticia. Consulta [transportes MCP](/es/mcp/stdio-and-configuration) antes de conectar un cliente externo.
+
+En `bootstrap/app.py` conserva las rutas actuales e incluye el archivo de rutas de IA antes de crear la aplicación.
+
+```python
+app.withRouting(api="routes/api.py", ai="routes/ai.py")
+```
 
 ### Ejecutar una comprobación MCP nativa sin sockets
 

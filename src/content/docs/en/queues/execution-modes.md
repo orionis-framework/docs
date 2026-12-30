@@ -61,6 +61,15 @@ sequenceDiagram
     W->>Q: Delete, release, or handle failure
 ```
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_later(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").delay(30)
+```
+
 ## Continuous CLI worker
 
 From the project root, in another process:
@@ -134,6 +143,29 @@ uv run --no-sync orionis queues:drain-demo
 `worker()` creates the runtime and `run()` executes it. A component running `run()` continuously must supervise its task, call synchronous `worker.stop()` when appropriate, and await the task before shutdown. Native CLI signals already coordinate that stop; see [workers](/en/queues/workers#worker-stop). Stopping lets active attempts complete and does not undo effects.
 
 `Worker.execute(reserved)` requires a real driver claim: it neither reserves nor starts a loop. The [isolated transition test](/en/queues/failures-and-retries#isolated-transitions) shows a complete call with its own reservation and cleanup.
+
+Use the same driver that reserved the job.
+
+```python
+from orionis.queues.worker import Worker
+from orionis.queues.contracts.driver import IQueueDriver
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def process_reserved(worker: Worker, driver: IQueueDriver, reserved: ReservedJob, ready: bool):
+    if not ready:
+        return await driver.release(reserved, delay=10)
+    await worker.execute(reserved, raise_errors=True)
+    return True
+```
+
+```python
+from orionis.queues.worker import Worker
+
+
+def request_shutdown(worker: Worker):
+    worker.stop()
+```
 
 ## Response tasks and scheduling
 

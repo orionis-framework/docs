@@ -57,6 +57,14 @@ Add `ReportingProvider` to the existing `app.withProviders(...)` call before `ap
 
 Alternatively, add `reporting=SQLite(...)` inside the existing `Connections(...)` factory in `config/database.py`. Additional public names survive entity `toDict()`, but the typed `Database.default` field accepts only the six built-in names. Explicitly select custom names or set a registered runtime default deliberately during startup. Runtime `addConnection()` validates the name/mapping, not every backend option; using a typed entity first supplies that validation.
 
+```python
+from app.providers.reporting_provider import ReportingProvider
+
+app.withProviders(ReportingProvider)
+app.create()
+database_config = app.config("database")
+```
+
 ## ConnectionManager
 
 `ConnectionManager(app: IApplication)` consumes `app.config("database")` as a `Database` entity or dictionary. The container registers it as an `IConnectionManager` singleton. These are all its public methods:
@@ -69,6 +77,10 @@ def connection(self, name: str | None = None) -> IConnection:
 
 Resolves `name` or the default and caches `Connection` on first access. No I/O yet. Unknown name: `ConnectionNotFoundException`. Invalid driver: `UnsupportedDriverException` during construction.
 
+```python
+report = manager.connection("reporting")
+print(report.getName())  # reporting
+```
 
 ### addConnection()
 
@@ -78,6 +90,11 @@ def addConnection(self, name: str, config: dict[str, Any]) -> None:
 
 Registers or replaces settings; empty names raise `ValueError` and non-`dict` settings raise `TypeError`. Retains the supplied dictionary. A cached connection keeps its previous copy until disposed.
 
+```python
+if not manager.hasConnection("sample_notes"):
+    manager.addConnection("sample_notes", {"driver": "sqlite", "database": ":memory:"})
+    print(manager.connection("sample_notes").getName())
+```
 
 ### hasConnection()
 
@@ -87,6 +104,11 @@ def hasConnection(self, name: str) -> bool:
 
 Checks registration rather than connectivity. Name lookup is case-sensitive.
 
+```python
+if manager.hasConnection("reporting"):
+    report = manager.connection("reporting")
+    print(report.getName())
+```
 
 ### getDefaultName()
 
@@ -96,6 +118,10 @@ def getDefaultName(self) -> str:
 
 Returns the configured default, preserving an exact registered name and its case. If the configured name is absent, construction tries its lowercase spelling. This does not open a physical connection.
 
+```python
+name = manager.getDefaultName()
+print(name)
+```
 
 ### setDefaultName()
 
@@ -105,6 +131,16 @@ def setDefaultName(self, name: str) -> None:
 
 Selects a registered name or raises `ConnectionNotFoundException`. Changes future unnamed operations, not builders with a captured connection.
 
+Use a single-task test process with the reporting connection registered.
+
+```python
+previous = manager.getDefaultName()
+try:
+    manager.setDefaultName("reporting")
+    print(manager.connection().getName())  # reporting
+finally:
+    manager.setDefaultName(previous)
+```
 
 ### configFor()
 
@@ -114,6 +150,10 @@ def configFor(self, name: str | None = None) -> dict[str, Any]:
 
 Returns the registered dictionary, not a copy. Unknown name: `ConnectionNotFoundException`. Copy with `dict(...)` before customization. It can contain passwords: never expose it to clients.
 
+```python
+settings = dict(manager.configFor("reporting"))
+print(settings["driver"])
+```
 
 ### disconnect()
 
@@ -123,6 +163,10 @@ async def disconnect(self, name: str | None = None) -> None:
 
 A name removes and disposes that cached instance; an uncached name is a no-op. `None` clears the cache and attempts every cached connection, even if an earlier disposal fails. Cancellation takes precedence; otherwise the first failure propagates and secondary failures are reported centrally. Configuration remains registered. Dispose during shutdown or controlled reconfiguration, not after each request.
 
+```python
+if manager.hasConnection("sample_notes"):
+    await manager.disconnect("sample_notes")
+```
 
 ## Constructor and method injection
 

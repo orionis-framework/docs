@@ -25,6 +25,14 @@ __init__(self, concrete: type) -> None
 
 Importa desde `orionis.introspection`; también existe la ruta directa `orionis.introspection.concretes.reflection`. Los métodos de consulta son síncronos, aunque los miembros inspeccionados puedan ser `async`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(type(reflected).__name__)
+```
+
 ## Alcance de la clasificación
 
 El escaneo recorre **solo `Clase.__dict__`**, no la MRO. Los getters de colecciones excluyen miembros heredados; `getBaseClasses()` permite visitar las bases explícitamente. Un campo creado con `self.campo` no es un dato de clase, y una anotación sin valor no aparece entre los atributos.
@@ -34,6 +42,13 @@ La separación distingue datos, `property`, `staticmethod`, `classmethod` y otro
 Los nombres públicos no comienzan con `_`; los protegidos usan `_`; los privados se reconocen por el prefijo de mangling de la clase y se presentan como `__nombre`. Los dunder terminan también en `__` y se consultan aparte. La normalización reproduce el prefijo que Python genera al quitar los `_` iniciales del nombre de la clase.
 
 Usa nombres privados tal como están escritos en el código (`"__sign"`), no `"_ReportService__sign"`. La clasificación compara prefijos, no aplica un control de acceso ni impide usar un miembro privado.
+
+```python
+from orionis.introspection import Reflection
+from app.services.introspection_examples import ReportService
+
+print(Reflection.isConcreteClass(ReportService))
+```
 
 ## Identidad, documentación y fuente
 
@@ -47,6 +62,13 @@ getClass(self) -> type
 
 Devuelve el objeto de clase original (`type`), sin construirlo.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getClass())
+```
 
 <a id="reflectionconcrete-method-getclassname"></a>
 
@@ -58,6 +80,13 @@ getClassName(self) -> str
 
 Devuelve `__name__` como `str`, sin ámbitos contenedores. `clearCache()` lo actualiza después de renombrar.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getClassName())
+```
 
 <a id="reflectionconcrete-method-getmodulename"></a>
 
@@ -69,6 +98,13 @@ getModuleName(self) -> str
 
 Devuelve el nombre del módulo declarado por la clase como `str`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getModuleName())
+```
 
 <a id="reflectionconcrete-method-getmodulewithclassname"></a>
 
@@ -80,6 +116,13 @@ getModuleWithClassName(self) -> str
 
 Devuelve `modulo.NombreClase` como `str`, con el nombre de clase capturado al construir el wrapper y el módulo leído al calcular este resultado. Lo almacena en caché. No agrega los ámbitos de una clase anidada.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getModuleWithClassName())
+```
 
 <a id="reflectionconcrete-method-getdocstring"></a>
 
@@ -91,6 +134,13 @@ getDocstring(self) -> str | None
 
 Devuelve `__doc__` o `None`; no aplica limpieza ni hereda la documentación de otra clase.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getDocstring().strip().splitlines()[0])
+```
 
 <a id="reflectionconcrete-method-getbaseclasses"></a>
 
@@ -102,6 +152,13 @@ getBaseClasses(self) -> list[type]
 
 Devuelve una lista de bases directas (`type`); no recorre la MRO completa.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getBaseClasses())
+```
 
 <a id="reflectionconcrete-method-getsourcecode"></a>
 
@@ -113,6 +170,13 @@ getSourceCode(self, method: str | None = None) -> str | None
 
 Sin `method` (predeterminado `None`), devuelve el código de la clase. Con un nombre de método propio, devuelve su fuente; admite privados. Devuelve `None` si falta el método, si es dunder (queda fuera de `hasMethod()`) o si `inspect.getsource()` lanza `TypeError`/`OSError`. No ejecuta el método.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getSourceCode().splitlines()[0])
+```
 
 <a id="reflectionconcrete-method-getfile"></a>
 
@@ -124,6 +188,13 @@ getFile(self) -> str
 
 Devuelve la ruta del archivo de la clase como `str`. Convierte el `TypeError` de `inspect.getfile()` en `ValueError`; no garantiza que el archivo siga existiendo.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getFile())
+```
 
 <a id="reflectionconcrete-method-getannotations"></a>
 
@@ -135,6 +206,13 @@ getAnnotations(self) -> dict[str, object]
 
 Devuelve un `dict` de anotaciones de la clase, incluso campos anotados sin valor. Quita el prefijo de clase de los nombres privados y no analiza las anotaciones de métodos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getAnnotations())
+```
 
 ## Datos de clase
 
@@ -148,6 +226,13 @@ hasAttribute(self, attribute: str) -> bool
 
 `attribute` es el nombre obligatorio de un dato declarado en la clase. Devuelve `bool`; no incluye métodos, propiedades, miembros heredados ni valores creados únicamente por el constructor.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.hasAttribute("category"))
+```
 
 <a id="reflectionconcrete-method-getattribute"></a>
 
@@ -159,6 +244,13 @@ getAttribute(self, name: str, default: Any = None) -> Any
 
 `name` es obligatorio; `default` vale `None`. Primero busca en datos propios normalizados y utiliza `getattr(Clase, name, default)` como respaldo: puede devolver miembros heredados, métodos o descriptores aunque `hasAttribute()` sea `False`. Si el nombre está en los datos clasificados en caché, devuelve directamente ese valor. Solo evalúa el respaldo cuando falta; un descriptor personalizado alcanzado por esa ruta puede tener efectos o lanzar excepciones.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getAttribute("category"))
+```
 
 <a id="reflectionconcrete-method-getattributes"></a>
 
@@ -170,6 +262,13 @@ getAttributes(self) -> dict
 
 Devuelve un `dict` con datos públicos, protegidos, privados normalizados y dunder no excluidos, en ese orden de combinación. No contiene campos de instancias ni anotaciones sin valor.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getAttributes())
+```
 
 <a id="reflectionconcrete-method-getpublicattributes"></a>
 
@@ -181,6 +280,13 @@ getPublicAttributes(self) -> dict
 
 Devuelve un `dict` de datos cuyos nombres no comienzan con `_`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicAttributes())
+```
 
 <a id="reflectionconcrete-method-getprotectedattributes"></a>
 
@@ -192,6 +298,13 @@ getProtectedAttributes(self) -> dict
 
 Devuelve un `dict` de datos con `_` inicial que no son privados ni dunder.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedAttributes())
+```
 
 <a id="reflectionconcrete-method-getprivateattributes"></a>
 
@@ -203,6 +316,13 @@ getPrivateAttributes(self) -> dict
 
 Devuelve un `dict` de datos privados. Sus claves conservan `__` pero omiten el prefijo de clase que introduce Python.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateAttributes())
+```
 
 <a id="reflectionconcrete-method-getdunderattributes"></a>
 
@@ -214,6 +334,13 @@ getDunderAttributes(self) -> dict
 
 Devuelve un `dict` de datos `__nombre__` personalizados. La implementación excluye metadatos de Python como `__dict__`, `__module__`, `__doc__` y `__annotations__`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getDunderAttributes())
+```
 
 <a id="reflectionconcrete-method-getmagicattributes"></a>
 
@@ -225,6 +352,13 @@ getMagicAttributes(self) -> dict
 
 Alias de `getDunderAttributes()`; devuelve el mismo diccionario almacenado.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getMagicAttributes())
+```
 
 <a id="reflectionconcrete-method-setattribute"></a>
 
@@ -236,6 +370,17 @@ setAttribute(self, name: str, value: object) -> bool
 
 `name` debe ser un identificador Python válido que no sea palabra reservada (`ValueError` en caso contrario). `value` es obligatorio y no puede ser callable (`TypeError`). Modifica la clase original y devuelve `True`; admite `__privados`. No valida anotaciones ni actualiza `__abstractmethods__`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected.setAttribute("draft", True)
+try:
+    print(reflected.getAttribute("draft"))
+finally:
+    reflected.removeAttribute("draft")
+```
 
 <a id="reflectionconcrete-method-removeattribute"></a>
 
@@ -247,6 +392,17 @@ removeAttribute(self, name: str) -> bool
 
 `name` identifica un dato propio, usando su nombre original si es privado. Elimina el atributo real y devuelve `True`. Si no está en la clasificación de datos, lanza `ValueError`; las restricciones del metatipo pueden propagarse.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected.setAttribute("draft", True)
+try:
+    print(reflected.getAttribute("draft"))
+finally:
+    reflected.removeAttribute("draft")
+```
 
 ## Métodos de instancia
 
@@ -260,6 +416,13 @@ getMethods(self) -> list[str]
 
 Devuelve `list[str]`: métodos de instancia, de clase y estáticos, cada categoría ordenada por visibilidad pública, protegida y privada. Excluye propiedades y dunder; no ordena alfabéticamente.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicmethods"></a>
 
@@ -271,6 +434,13 @@ getPublicMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia públicos, incluyendo síncronos y asíncronos. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicsyncmethods"></a>
 
@@ -282,6 +452,13 @@ getPublicSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia públicos que no son funciones de corrutina. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicasyncmethods"></a>
 
@@ -293,6 +470,13 @@ getPublicAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia públicos que cumplen `inspect.iscoroutinefunction()`. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicAsyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedmethods"></a>
 
@@ -304,6 +488,13 @@ getProtectedMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia protegidos, incluyendo síncronos y asíncronos. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedsyncmethods"></a>
 
@@ -315,6 +506,13 @@ getProtectedSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia protegidos que no son funciones de corrutina. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedasyncmethods"></a>
 
@@ -326,6 +524,13 @@ getProtectedAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia protegidos que cumplen `inspect.iscoroutinefunction()`. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedAsyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprivatemethods"></a>
 
@@ -337,6 +542,13 @@ getPrivateMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia privados, incluyendo síncronos y asíncronos. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateMethods())
+```
 
 <a id="reflectionconcrete-method-getprivatesyncmethods"></a>
 
@@ -348,6 +560,13 @@ getPrivateSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia privados que no son funciones de corrutina. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprivateasyncmethods"></a>
 
@@ -359,6 +578,13 @@ getPrivateAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de instancia privados que cumplen `inspect.iscoroutinefunction()`. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateAsyncMethods())
+```
 
 ## Métodos de clase
 
@@ -372,6 +598,13 @@ getPublicClassMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) públicos, incluyendo síncronos y asíncronos. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicClassMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicclasssyncmethods"></a>
 
@@ -383,6 +616,13 @@ getPublicClassSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) públicos que no son funciones de corrutina. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicClassSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicclassasyncmethods"></a>
 
@@ -394,6 +634,13 @@ getPublicClassAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) públicos que cumplen `inspect.iscoroutinefunction()`. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicClassAsyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedclassmethods"></a>
 
@@ -405,6 +652,13 @@ getProtectedClassMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) protegidos, incluyendo síncronos y asíncronos. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedClassMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedclasssyncmethods"></a>
 
@@ -416,6 +670,13 @@ getProtectedClassSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) protegidos que no son funciones de corrutina. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedClassSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedclassasyncmethods"></a>
 
@@ -427,6 +688,13 @@ getProtectedClassAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) protegidos que cumplen `inspect.iscoroutinefunction()`. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedClassAsyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprivateclassmethods"></a>
 
@@ -438,6 +706,13 @@ getPrivateClassMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) privados, incluyendo síncronos y asíncronos. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateClassMethods())
+```
 
 <a id="reflectionconcrete-method-getprivateclasssyncmethods"></a>
 
@@ -449,6 +724,13 @@ getPrivateClassSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) privados que no son funciones de corrutina. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateClassSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprivateclassasyncmethods"></a>
 
@@ -460,6 +742,13 @@ getPrivateClassAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos de clase (`@classmethod`) privados que cumplen `inspect.iscoroutinefunction()`. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateClassAsyncMethods())
+```
 
 ## Métodos estáticos
 
@@ -473,6 +762,13 @@ getPublicStaticMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) públicos, incluyendo síncronos y asíncronos. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicStaticMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicstaticsyncmethods"></a>
 
@@ -484,6 +780,13 @@ getPublicStaticSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) públicos que no son funciones de corrutina. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicStaticSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getpublicstaticasyncmethods"></a>
 
@@ -495,6 +798,13 @@ getPublicStaticAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) públicos que cumplen `inspect.iscoroutinefunction()`. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicStaticAsyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedstaticmethods"></a>
 
@@ -506,6 +816,13 @@ getProtectedStaticMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) protegidos, incluyendo síncronos y asíncronos. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedStaticMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedstaticsyncmethods"></a>
 
@@ -517,6 +834,13 @@ getProtectedStaticSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) protegidos que no son funciones de corrutina. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedStaticSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprotectedstaticasyncmethods"></a>
 
@@ -528,6 +852,13 @@ getProtectedStaticAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) protegidos que cumplen `inspect.iscoroutinefunction()`. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedStaticAsyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprivatestaticmethods"></a>
 
@@ -539,6 +870,13 @@ getPrivateStaticMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) privados, incluyendo síncronos y asíncronos. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateStaticMethods())
+```
 
 <a id="reflectionconcrete-method-getprivatestaticsyncmethods"></a>
 
@@ -550,6 +888,13 @@ getPrivateStaticSyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) privados que no son funciones de corrutina. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateStaticSyncMethods())
+```
 
 <a id="reflectionconcrete-method-getprivatestaticasyncmethods"></a>
 
@@ -561,6 +906,13 @@ getPrivateStaticAsyncMethods(self) -> list[str]
 
 Devuelve `list[str]` de métodos estáticos (`@staticmethod`) privados que cumplen `inspect.iscoroutinefunction()`. Los resultados usan `__nombre`, sin el prefijo de clase. No ejecuta los métodos. No recibe argumentos.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateStaticAsyncMethods())
+```
 
 ## Existencia, cambios y métodos dunder
 
@@ -574,6 +926,13 @@ hasMethod(self, name: str) -> bool
 
 `name` es obligatorio; devuelve `bool` para métodos propios de instancia, clase o estáticos. Usa nombres privados sin mangling. Los dunder se consultan por separado y aquí devuelven `False`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.hasMethod("render"))
+```
 
 <a id="reflectionconcrete-method-setmethod"></a>
 
@@ -588,6 +947,17 @@ setMethod(self, name: str, method: Callable) -> bool
 
 Un descriptor `staticmethod` es callable y puede conservarse al registrarlo. Un descriptor `classmethod` no es callable y `setMethod()` lo rechaza con `TypeError`; no es una API general para instalar cualquier descriptor.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected.setMethod("preview", lambda self: "Draft")
+try:
+    print(reflected.hasMethod("preview"))
+finally:
+    reflected.removeMethod("preview")
+```
 
 <a id="reflectionconcrete-method-removemethod"></a>
 
@@ -599,6 +969,17 @@ removeMethod(self, name: str) -> bool
 
 Elimina de la clase el método propio `name` y devuelve `True`; si no aparece en `hasMethod()`, lanza `ValueError`. Admite privados y descriptores estáticos/de clase. No sirve para borrar dunder ni métodos heredados.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected.setMethod("preview", lambda self: "Draft")
+try:
+    print(reflected.hasMethod("preview"))
+finally:
+    reflected.removeMethod("preview")
+```
 
 <a id="reflectionconcrete-method-getdundermethods"></a>
 
@@ -610,6 +991,13 @@ getDunderMethods(self) -> list[str]
 
 Devuelve `list[str]` de callables propios `__nombre__` que no son properties, staticmethods ni classmethods. Incluye `__init__` si se declaró en la clase.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getDunderMethods())
+```
 
 <a id="reflectionconcrete-method-getmagicmethods"></a>
 
@@ -621,6 +1009,13 @@ getMagicMethods(self) -> list[str]
 
 Alias de `getDunderMethods()`; devuelve la misma lista almacenada.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getMagicMethods())
+```
 
 ## Propiedades sin construir la clase
 
@@ -634,6 +1029,13 @@ getProperties(self) -> list[str]
 
 Devuelve `list[str]` de descriptores `property` propios. Conserva el orden de declaración, normaliza los privados y no ejecuta los getters.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProperties())
+```
 
 <a id="reflectionconcrete-method-getpublicproperties"></a>
 
@@ -645,6 +1047,13 @@ getPublicProperties(self) -> list[str]
 
 Devuelve `list[str]` de propiedades públicas.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPublicProperties())
+```
 
 <a id="reflectionconcrete-method-getprotectedproperties"></a>
 
@@ -656,6 +1065,13 @@ getProtectedProperties(self) -> list[str]
 
 Devuelve `list[str]` de propiedades protegidas.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getProtectedProperties())
+```
 
 <a id="reflectionconcrete-method-getprivateproperties"></a>
 
@@ -667,6 +1083,13 @@ getPrivateProperties(self) -> list[str]
 
 Devuelve `list[str]` de propiedades privadas usando su nombre original.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPrivateProperties())
+```
 
 <a id="reflectionconcrete-method-getproperty"></a>
 
@@ -681,6 +1104,17 @@ getProperty(self, name: str) -> Any
 
 La propiedad compartida `ReportService.caption` lee `title`, creado por `__init__`: consúltala con `ReflectionInstance(service).getProperty("caption")` sobre una instancia existente, como muestra la guía de instancias, en lugar de pasar la clase a su getter.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+class DraftReport(ReportService):
+    title = "Draft"
+
+
+reflected = ReflectionConcrete(DraftReport)
+print(reflected.getProperty("caption"))
+```
 
 <a id="reflectionconcrete-method-getpropertysignature"></a>
 
@@ -692,6 +1126,13 @@ getPropertySignature(self, name: str) -> inspect.Signature
 
 `name` es obligatorio. Devuelve `inspect.Signature` del getter `fget`, incluido `self`, sin ejecutarlo. Admite privados e incluso propiedades heredadas accesibles por `getattr()`. Lanza `ValueError` si falta y `TypeError` si no es `property` o no puede inspeccionarse su getter.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPropertySignature("caption"))
+```
 
 <a id="reflectionconcrete-method-getpropertydocstring"></a>
 
@@ -703,6 +1144,13 @@ getPropertyDocstring(self, name: str) -> str | None
 
 `name` es obligatorio. Devuelve `str | None` con el docstring de `fget`; sin getter devuelve `None`. Admite privados y propiedades heredadas. Lanza `ValueError` si falta y `TypeError` si el atributo no es `property`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getPropertyDocstring("caption"))
+```
 
 ## Firmas e información para dependencias
 
@@ -716,6 +1164,13 @@ getMethodSignature(self, name: str) -> inspect.Signature
 
 `name` es obligatorio. Devuelve `inspect.Signature` sin invocar el método: conserva `self` en métodos de instancia y omite `cls` al obtener un classmethod ligado. Lanza `ValueError` si el nombre no está clasificado, `TypeError` si dejó de ser callable; también pueden propagarse errores de inspección.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getMethodSignature("render"))
+```
 
 <a id="reflectionconcrete-method-getconstructorsignature"></a>
 
@@ -727,6 +1182,13 @@ getConstructorSignature(self) -> inspect.Signature
 
 No recibe argumentos. Devuelve el `inspect.Signature` de `Clase.__init__`, con `self`. No crea el objeto ni clasifica sus dependencias. Conserva anotaciones nativas diferidas desconocidas como valores `ForwardRef` después de un `NameError`; otros fallos de inspección de firma pueden propagarse.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.getConstructorSignature())
+```
 
 <a id="reflectionconcrete-method-constructorsignature"></a>
 
@@ -738,6 +1200,13 @@ constructorSignature(self) -> Signature
 
 Devuelve el `Signature` de Orionis para las dependencias de `__init__`, sin construir la clase. Sus mapas `resolved`, `unresolved` y `ordered` contienen `Argument`. No es `inspect.Signature` ni resuelve instancias de servicios.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.constructorSignature())
+```
 
 <a id="reflectionconcrete-method-methodsignature"></a>
 
@@ -751,6 +1220,14 @@ methodSignature(self, method_name: str) -> Signature
 
 
 Estos dos últimos métodos delegan en [ReflectDependencies](/es/utilities/introspection/dependencies-and-discovery). `resolved` significa que existe información suficiente de tipo o valor predeterminado; no implica que se haya creado o registrado un servicio. El argumento requerido builtin `item_id: int` permanece sin resolver, mientras que `mode="brief"` tiene un valor predeterminado conocido.
+
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+print(reflected.methodSignature("render"))
+```
 
 ## Caché local y operadores de acceso
 
@@ -772,6 +1249,14 @@ __setitem__(self, key: str, value: object) -> None
 
 Guarda `value` bajo la clave obligatoria `key`; devuelve `None`. No modifica la clase.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected["report.count"] = 3
+print(reflected["report.count"])
+```
 
 <a id="reflectionconcrete-method-getitem"></a>
 
@@ -783,6 +1268,14 @@ __getitem__(self, key: str) -> object | None
 
 Devuelve el valor bajo `key` o `None` si no existe; no lanza `KeyError`. Una clave guardada con `None` se distingue usando `in`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected["report.count"] = 3
+print(reflected["report.count"])
+```
 
 <a id="reflectionconcrete-method-contains"></a>
 
@@ -794,6 +1287,14 @@ __contains__(self, key: str) -> bool
 
 Devuelve `bool` indicando si `key` está almacenada, incluso cuando su valor es `None`.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected["report.count"] = 3
+print("report.count" in reflected)
+```
 
 <a id="reflectionconcrete-method-delitem"></a>
 
@@ -805,6 +1306,15 @@ __delitem__(self, key: str) -> None
 
 Elimina `key`, devuelve `None` e ignora claves inexistentes.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected["report.count"] = 3
+del reflected["report.count"]
+print("report.count" in reflected)
+```
 
 <a id="reflectionconcrete-method-clearcache"></a>
 
@@ -816,6 +1326,15 @@ clearCache(self) -> None
 
 Devuelve `None`, limpia todas las entradas locales y actualiza metadatos de identidad. También invalida firmas de dependencias y planes de invocación compartidos. Otros reflectores conservan sus cachés locales. No revierte las mutaciones.
 
+```python
+from orionis.introspection import ReflectionConcrete
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionConcrete(ReportService)
+reflected["report.count"] = 3
+reflected.clearCache()
+print("report.count" in reflected)
+```
 
 ## Integración con inyección de dependencias
 

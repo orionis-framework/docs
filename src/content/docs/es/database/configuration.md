@@ -176,6 +176,15 @@ Las variables `PRIMARY_DB_*` del ejemplo son una personalización de ese archivo
 
 Las entidades son congeladas y aceptan argumentos por nombre. `toDict()` proporciona la configuración que consumen el gestor y los dialectos. No la registres completa en logs: incluye contraseñas. La validación puede producir `TypeError`/`ValueError` durante el arranque; corregir tipos, nombres y enums es distinto de instalar un driver o reparar conectividad.
 
+Aplica los ajustes antes de crear la aplicación en `bootstrap/app.py`.
+
+```python
+from config.database import BootstrapDatabase
+
+settings = BootstrapDatabase().toDict()
+app.withConfigDatabase(default=settings["default"], connections=settings["connections"])
+```
+
 ## Catálogo completo de enumeraciones
 
 Puedes importar estas clases desde `orionis.foundation.config.database`. Las entidades normalizan las opciones admitidas; no aceptan cualquier texto sólo porque el servidor lo reconoce. Cada entrada muestra `MIEMBRO = valor`. `PGSQLCollation` es un catálogo público, pero `PGSQL` no tiene un campo `collation`.

@@ -24,6 +24,12 @@ El catálogo reúne **695 nombres** en 111 locales. Orionis declara 688 métodos
 
 Genera los datos mediante los comandos nativos siguientes. Construyen valores ficticios y modelos sin guardar dentro de la aplicación actual y no requieren migraciones ni cambiar la base de datos, el locale, la zona horaria o la clave.
 
+```python
+from importlib.metadata import version
+
+print(version("faker"))
+```
+
 <a id="primera-generación-sin-arrancar-la-aplicación"></a>
 
 ## Generar datos desde un servicio y controlador actuales
@@ -306,7 +312,7 @@ unsaved=True
 reproducible=True
 ```
 
-`make()` construye modelos sin guardar. Sus casts, mutadores y reglas `fillable` sí se aplican. No cambies a `create()` esperando el mismo ejercicio: necesitarías una tabla migrada y una aplicación iniciada; la [guía de factories](/es/orm/factories) explica transacciones y errores de persistencia. Los ejemplos de las secciones siguientes importan esta factory completa.
+`make()` construye modelos sin guardar. Sus casts, mutadores y reglas `fillable` sí se aplican. No cambies a `create` esperando el mismo ejercicio: necesitarías una tabla migrada y una aplicación iniciada; la [guía de factories](/es/orm/factories) explica transacciones y errores de persistencia. Los ejemplos de las secciones siguientes importan esta factory completa.
 
 ## Recibir una factory en un controlador
 
@@ -656,6 +662,15 @@ class DocsUniqueDemoCommand(BaseCommand):
 `clear()` limpia el pool de esa vista, sin reiniciar el RNG. `Factory.clearUnique()` devuelve la factory y limpia su vista raíz. Una vista creada por `excludeTypes()` comparte inicialmente el historial para los tipos no excluidos; al limpiarla comienza un historial independiente y no vacía automáticamente la vista original. El ejemplo comprueba esa diferencia.
 
 Los argumentos de una llamada única deben poder formar una clave hashable: usa `elements=(...)` en estos ejemplos, no una lista. El backend convierte algunos resultados `list`/`dict`/`set` para sus controles, pero eso no convierte automáticamente todos los argumentos o estructuras anidadas en compatibles. No presupongas que cualquier proveedor admite `unique`.
+
+```python
+from database.factories.sample_customer_factory import SampleCustomerFactory
+
+factory = SampleCustomerFactory(locale="es_CO", seed=7)
+print(factory.fake.unique.email())
+factory.clearUnique()
+print(factory.fake.unique.email())
+```
 
 ## Valores opcionales
 

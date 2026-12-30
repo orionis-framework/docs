@@ -22,6 +22,21 @@ No configuration generation or restart is needed when the integration is already
 
 Authorization compares the normalized scheme, host, and port. The origin list authorizes the whole origin. A profile's path prefix is appended to request paths, so `crm.get("/contacts/42")` targets `https://crm.example.com/api/contacts/42`. The prefix organizes requests to that integration. An unbound call such as `Http.get("https://crm.example.com/api/contacts/42")` uses an absolute URL on an allowed origin.
 
+Only a standalone script that owns the application lifecycle should start and close it. Here it verifies that both access paths resolve the same manager.
+
+```python
+from orionis.http.client import IHttpManager
+from orionis.support.facades import Http
+
+async def check_manager(app):
+    await app.boot()
+    try:
+        manager = await app.make(IHttpManager)
+        assert await Http.resolve() is manager
+    finally:
+        await app.aclose()
+```
+
 ## Send requests through a service
 
 The container can inject `IHttpManager` into an action, command, or service. Keep the injectable type available at runtime. For example, save this service as `app/services/contact_lookup.py`.
@@ -68,6 +83,29 @@ class ContactLookup:
 
 In a booted application, the facade exposes the same operations through `Http.client("crm")`. Bind the destination using a named profile or `Http.baseUrl(...)` before attaching credentials with `withToken()` or `withBasicAuth()`. Ordinary headers use `withHeaders(...)`. Keep credentials out of compiled profile headers when their lifetime belongs to a call.
 
+In a service test, prepare a fixture per HTTP method. All requests stay inside the fake, including deletion.
+
+```python
+from orionis.support.facades import Http
+
+async def check_methods():
+    url = "https://catalog.example.com/products/42"
+    verbs = ("GET", "HEAD", "OPTIONS", "QUERY", "POST", "PUT", "PATCH", "DELETE")
+    fixtures = {(verb, url): Http.response(status=204) for verb in verbs}
+    fixtures["GET", url] = [Http.response(status=204), Http.response(status=204)]
+    async with Http.fake(fixtures) as fake:
+        await Http.get(url)
+        await Http.head(url)
+        await Http.options(url)
+        await Http.query(url, json={"fields": ["stock"]})
+        await Http.post(url, json={"stock": 5})
+        await Http.put(url, json={"stock": 8})
+        await Http.patch(url, json={"stock": 4})
+        await Http.delete(url)
+        await Http.send("GET", url)
+        fake.assertSentCount(9)
+```
+
 ## Compose independent request builders
 
 `PendingRequest` methods such as `acceptJson()`, `withHeaders()`, `withToken()`, `asForm()`, `timeout()`, and `deadline()` are synchronous and return a new builder. Retain that returned builder to use its changes. Deriving an authenticated builder leaves the original builder available for a different operation. A bound builder keeps its selected base URL.
@@ -90,6 +128,19 @@ Select at most one body representation. With `asForm()`, supply `data=`. `query(
 
 Each send performs one attempt. The caller receives redirects as 3xx responses and can inspect `Location` before choosing a subsequent operation. Plan any retries in the integration according to the operation's idempotency and remaining time budget. Each request has independent cookie handling. Read repeated `Set-Cookie` fields with `headerValues(...)` when the integration needs them.
 
+In a service, read credentials from application configuration and use them only with the trusted provider.
+
+```python
+from orionis.support.facades import Http
+
+async def submit(user, password):
+    provider = Http.baseUrl("https://catalog.example.com")
+    form = provider.withBasicAuth(user, password).asForm()
+    return await form.withHeaders({"X-Source": "web"}).post(
+        "/search", data={"sku": "NB-42"},
+    )
+```
+
 ## Read and classify responses
 
 `ClientResponse` contains a fully read, bounded body. Its transport response stream has already been released when the terminal method returns.
@@ -109,6 +160,32 @@ Each send performs one attempt. The caller receives redirects as 3xx responses a
 | `headers()` | Header pairs in wire order, including duplicates. |
 
 A missing JSON path raises `KeyError` when `default` is omitted. Dot paths traverse object keys. Invalid JSON or an unsupported text charset raises `HttpDecodeException`. The outbound `ClientResponse` is distinct from a server `Response`. Return the selected data through `response.json(...)` when presenting an external API result to your application's caller.
+
+Compare a normal response with two failures without calling the provider. A repeated header can have multiple values.
+
+```python
+from orionis.support.facades import Http
+
+async def check_responses():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    replies = [
+        Http.response("ready", headers=tags),
+        Http.response(status=404),
+        Http.response(status=503),
+    ]
+    async with Http.fake({("GET", url): replies}):
+        result = await Http.get(url)
+        assert result.ok() and result.successful()
+        assert result.status() == 200
+        assert result.text() == "ready" and result.body() == b"ready"
+        assert result.headers() and result.header("X-Tag") is not None
+        assert result.headerValues("X-Tag") == ("a", "b")
+        missing = await Http.get(url)
+        assert missing.failed() and missing.clientError()
+        busy = await Http.get(url)
+        assert busy.serverError()
+```
 
 ## Bound time, size, and concurrency
 
@@ -132,6 +209,16 @@ The stock configuration reads the following variables.
 The deadline includes preparation, admission, transport, and complete response reading. `timeout(seconds)` sets each I/O phase within its configured ceiling. `connectTimeout(seconds)` and `deadline(seconds)` reject values above their ceilings. Time budgets must be positive and finite. Byte limits apply to the encoded request and collected response. Profiles can tighten their own budgets.
 
 The existing HTTP or CLI runtime owns connection-pool startup, admitted operations and final cleanup. A controller, service or command using this integration does not call `app.boot()` or `app.aclose()` itself. Independent headless ownership is a separate integration described in [application lifecycle](/en/application/lifecycle), not setup required for this service example.
+
+Set short timeouts for one catalog lookup and limit the payload to one MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
 
 ## Handle client failures
 

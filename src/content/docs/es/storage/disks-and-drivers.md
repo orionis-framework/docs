@@ -217,6 +217,21 @@ Con `GCS_KEY_FILE`, el SDK crea el cliente desde el archivo de cuenta de servici
 
 Los constructores cloud no se conectan ni aprovisionan recursos. Resolver un disco puede funcionar y su primer I/O fallar por falta del SDK (`MissingStorageDependencyException`), configuración incompleta o permisos. Orionis no añade una política común de reintentos, failover ni transacciones entre archivos; los SDK conservan su comportamiento propio.
 
+Pasa un archivo de prueba en la nube cuyo controlador admita acceso privado y enlaces firmados.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def review_cloud_export(report: IFile):
+    await report.setVisibility("private")
+    return {
+        "visibility": await report.visibility(),
+        "digest": await report.hash("sha256"),
+        "link": await report.temporaryUrl(expires_in=300),
+    }
+```
+
 <a id="custom-drivers"></a>
 
 ## Registrar un driver desde un provider
@@ -276,6 +291,17 @@ Continúa con la [configuración completa](/es/storage/configuration) y las [ope
 Los fragmentos `memory_disks()` y `scratch_disks()` son alternativas para el campo `disks` de `config/filesystems.py`, usando el archivo completo de [configuración](/es/storage/configuration#personalizar-configfilesystemspy). Define una de esas funciones antes de `BootstrapFilesystems` y utiliza `disks: Disks | dict = field(default_factory=memory_disks)` o `field(default_factory=scratch_disks)`; conserva las importaciones `dataclass` y `field` y el campo `default` del archivo. No agregues un disco llamado `memory` o `scratch`. Para `scratch`, guarda el provider como `app/providers/storage_drivers_provider.py`, impórtalo en `bootstrap/app.py` y añádelo al `app.withProviders(...)` existente antes del arranque. En una aplicación que use estos overrides, las escrituras locales son efímeras.
 
 Los ejemplos cloud describen el contrato del driver; no acreditan conectividad ni permisos reales. Antes de desplegar, comprueba escritura, lectura, borrado, ACL y firma con recursos propios y las credenciales del entorno objetivo.
+
+Integra estas opciones en el arranque existente. Conserva los demás registros y la única llamada final que crea la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from app.providers.storage_drivers_provider import StorageDriversProvider
+
+
+def configure(app: IApplication):
+    return app.withProviders(StorageDriversProvider)
+```
 
 ## Verificar un objeto remoto con la API común
 

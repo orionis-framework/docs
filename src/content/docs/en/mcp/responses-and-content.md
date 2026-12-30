@@ -28,6 +28,16 @@ The component determines the final shape:
 - A **Resource** produces `result.contents` containing text or blob resources. It cannot directly return image/audio blocks: use a binary resource with its MIME type.
 - A **Prompt** produces `result.messages`; each block retains its response's `user` or `assistant` role.
 
+```python
+from orionis.mcp import McpResponse
+
+
+async def report_export():
+    yield McpResponse.progress(1, total=2, message="Reading rows")
+    yield McpResponse.progress(2, total=2, message="Export complete")
+    yield McpResponse.text("Ready")
+```
+
 ## Text and multiple blocks
 
 This tool returns an explanation and a reference the client can read later:
@@ -308,11 +318,52 @@ A normalized business tool result with `isError=True` is also observed through `
 
 Failed tool argument validation produces `isError=true` with `Invalid tool arguments`. Unexpected exceptions during tool execution are reported to the application's exception handler and presented as `Tool execution failed`. Unexpected resource or prompt exceptions produce JSON-RPC error `-32603`. Invalid protocol parameters, unknown methods and denied access follow their own error paths.
 
+Pass the existing failure context to the handler in an integration test. The runtime already reports actual failures.
+
+```python
+from orionis.failure.contracts.handler import IBaseExceptionHandler
+from orionis.failure.entities.context import FailureContext
+
+
+async def inspect_failure(handler: IBaseExceptionHandler, context: FailureContext):
+    return await handler.handleResult("tool_error", context)
+```
+
 ### Preserve access-denied semantics
 
 Return `False` from a primitive's `authorize()` to produce the native MCP access-denied path: direct invocation returns JSON-RPC `-32602` with HTTP `403`, while listing omits the entry. `Auth.authorize()` exceptions are ordinary application exceptions to the MCP dispatcher and can become a tool error instead. For a policy evaluated after input validation, explicitly raise `McpAuthorizationException` from `orionis.mcp.exceptions` when the boolean decision denies access.
 
 Once SSE has started, its HTTP status cannot become `403`: supported tool failures may produce error frames within the existing `200` stream, while subscription, disconnect or transport failures can close it without a final frame. Prefer the pre-execution authorization hook for the general permission, and check record-specific policy before opening a stream. See [authentication and its error matrix](/en/mcp/http-and-clients#mcp-authentication-results).
+
+For an operation open to any signed-in user, put this hook on the primitive and test it with an anonymous request. Check effective permissions separately for sensitive operations.
+
+```python
+from orionis.mcp import McpRequest
+
+
+class SignedInAccess:
+    def authorize(self, request: McpRequest) -> bool:
+        return request.identity is not None
+
+
+def check_anonymous_request(request: McpRequest) -> None:
+    assert request.identity is None
+    assert not SignedInAccess().authorize(request)
+```
+
+Use the boolean check in your MCP hook. The second function illustrates the exception-based check in a separate authenticated HTTP action.
+
+```python
+from orionis.mcp import McpRequest
+from orionis.support.facades import Auth
+
+async def authorize(self, request: McpRequest) -> bool:
+    return request.identity is not None and await Auth.can("reports.read")
+
+async def report_status():
+    await Auth.authorize("reports.read")
+    return {"available": True}
+```
 
 ## Metadata and content annotations
 

@@ -13,7 +13,7 @@ Apply this API to the model already declared by the application, from its [curre
 
 ## Declaring and composing local scopes
 
-Create `app/console/commands/orm_scope_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run()` is needed.
+Create `app/console/commands/orm_scope_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run` is needed.
 
 ```python
 """Exercise local and global query scopes against SQLite."""
@@ -128,7 +128,10 @@ def addGlobalScope(cls, name: str, scope: Callable[[ModelQueryBuilder[Any]], Non
 
 Registers/replaces a synchronous builder-mutating callback under `name`; returns the class. Affects subsequent execution for every consumer. Does not validate the callback upfront. Register once during bootstrap/provider, not per request.
 
-Reference expressions: `DemoRecord.addGlobalScope("published_only", lambda query: query.where("status", "published"))`.
+```python
+DemoRecord.addGlobalScope("published_only", lambda q: q.where("status", "published"))
+print(await DemoRecord.count())  # 2
+```
 
 <a id="model-removeglobalscope"></a>
 
@@ -140,7 +143,10 @@ def removeGlobalScope(cls, name: str) -> type[Model]
 
 Removes the named registration and returns the class; missing names are ignored. This is a global change, not a query-local exemption. It does not remove conditions already folded into an executed builder.
 
-Reference expressions: `DemoRecord.removeGlobalScope("published_only")`.
+```python
+DemoRecord.removeGlobalScope("published_only")
+print(await DemoRecord.count())  # 4
+```
 
 <a id="modelquerybuilder-withoutglobalscope"></a>
 
@@ -152,6 +158,10 @@ def withoutGlobalScope(self, name: str) -> Self
 
 Marks one name to omit for this builder. Returns the same builder; unknown names are harmless. Configure before executing because already incorporated filters are not removed.
 
+```python
+all_records = DemoRecord.withoutGlobalScope("published_only")
+print(await all_records.count())  # 4
+```
 
 <a id="modelquerybuilder-withoutglobalscopes"></a>
 
@@ -163,7 +173,10 @@ def withoutGlobalScopes(self, *names: str) -> Self
 
 With names omits those registrations; without arguments omits scopes registered at that moment. Returns the same builder. Does not automatically remove the separate soft deletion filter.
 
-Reference expressions: `query = DemoRecord.withoutGlobalScopes("published_only")`; `admin_query = DemoRecord.withoutGlobalScopes()`.
+```python
+visible = DemoRecord.withoutGlobalScopes("published_only")
+print(await visible.count(), await DemoRecord.withoutGlobalScopes().count())
+```
 
 <a id="modelquerybuilder-scope"></a>
 
@@ -175,6 +188,11 @@ def scope(self, name: str, *args: Any, **kwargs: Any) -> Self
 
 Runs the named local scope with positional/keyword arguments; returns the same builder and ignores the scope return value. Missing names raise `ScopeNotFoundException`. Scopes must be synchronous; async methods are not awaited. Use this form for names colliding with builder APIs.
 
+```python
+query = DemoRecord.query().scope("forTenant", 1).published()
+print(len(query.toPlan().wheres))
+print((await query.pluck("title")).all())  # ["Orionis Guide"]
+```
 
 ## Application timing and boundaries
 

@@ -98,6 +98,15 @@ Apply pending migrations and optionally seeders.
 uv run orionis migrate --database sqlite --seed
 ```
 
+Only on the dedicated test connection, with seeders intended for test data.
+
+```python
+async def populate_test_database(migrator, seeder):
+    changes = await migrator.migrate()
+    seeded = await seeder.seed()
+    return changes, seeded
+```
+
 <a id="command-migrate-fresh"></a>
 
 ## migrate:fresh
@@ -145,6 +154,17 @@ Invoke `down()` in reverse order for all recorded migrations. It does not subseq
 
 ```shell
 uv run orionis migrate:reset --database sqlite
+```
+
+Use only an unapplied migration on an empty, disposable test database. A rollback can remove data.
+
+```python
+async def test_migration(migration, inspect_schema):
+    await migration.up()
+    try:
+        return await inspect_schema()
+    finally:
+        await migration.down()
 ```
 
 <a id="command-migrate-rollback"></a>

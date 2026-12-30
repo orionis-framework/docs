@@ -138,6 +138,18 @@ The first four arguments are required. `app` supplies dependency scopes and invo
 
 Construction stores dependencies and initializes counters; it does not open backend connections. Normal application code obtains this configured object through `await manager.worker(...)` rather than assembling a second application.
 
+Pass an isolated driver, a serializer with the test job registered and a failure repository.
+
+```python
+from orionis.queues.worker import Worker, WorkerOptions
+
+
+async def test_worker(app, driver, serializer, failures):
+    settings = WorkerOptions(connection="queues_demo", queues=("queues_demo",))
+    worker = Worker(app, driver, serializer, settings, failed=failures)
+    return await worker.run(stop_when_empty=True, max_jobs=1)
+```
+
 <a id="worker-options"></a>
 
 ### WorkerOptions
@@ -166,6 +178,13 @@ Invalid settings raise `QueueConfigurationError`. Numeric durations accept integ
 
 These constructor defaults are the low-level defaults. `QueueManager.worker` supplies the connection's configured `retry_after` and worker configuration values. Changing `WorkerOptions` does not rewrite the timeout, tries, backoff, or deadline already stored in an envelope.
 
+```python
+from orionis.queues.worker import WorkerOptions
+
+options = WorkerOptions(connection="queues_demo", queues=("queues_demo",), concurrency=1)
+print(options.queues)
+```
+
 <a id="worker-run"></a>
 
 ## run: consume reservations
@@ -186,6 +205,14 @@ Starting `run` while that same worker is running, or passing a nonpositive/nonin
 
 An infrastructure error during reservation ends that consumer. `run` requests a stop and drains the other consumers before propagating the error; this differs from ordinary job exceptions handled by `execute`.
 
+```python
+from orionis.queues.worker import Worker
+
+
+async def process_batch(worker: Worker):
+    return await worker.run(stop_when_empty=True, max_jobs=25)
+```
+
 <a id="worker-stop"></a>
 
 ## stop: request graceful draining
@@ -203,6 +230,14 @@ An owning component retains the runtime until draining completes:
 The complete CLI above owns that runtime lifecycle. For an application integration, retain the `run()` task, request `stop()` after it starts and await completion; do not close services inside the signal handler.
 
 Call `stop()` after `run()` has started, then await that run's task from your application lifecycle. Stopping does not undo business operations already completed.
+
+```python
+from orionis.queues.worker import Worker
+
+
+def request_shutdown(worker: Worker):
+    worker.stop()
+```
 
 ### CLI signals
 
@@ -233,6 +268,21 @@ With `raise_errors=True`, automatic retry is bypassed: the worker attempts termi
 The [transition test](/en/queues/failures-and-retries#isolated-transitions) acquires a claim with the real temporary driver, calls `worker.execute(reserved)` and verifies recovery after cancellation.
 
 The caller must supply a reservation belonging to the selected driver and connection. There is no safe reason to invent a token or invoke `execute` twice concurrently for the same claim.
+
+Use the same driver that reserved the job.
+
+```python
+from orionis.queues.worker import Worker
+from orionis.queues.contracts.driver import IQueueDriver
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def process_reserved(worker: Worker, driver: IQueueDriver, reserved: ReservedJob, ready: bool):
+    if not ready:
+        return await driver.release(reserved, delay=10)
+    await worker.execute(reserved, raise_errors=True)
+    return True
+```
 
 ### Lease validation and scoped execution
 
@@ -309,6 +359,24 @@ All fields are required:
 | `reserved_until` | Absolute epoch seconds at which the reservation expires. |
 
 Treat it as driver-produced operational state. Holding its Python object does not extend ownership; backend deletion or release must still accept the current token and unexpired lease.
+
+Use synthetic data to check lease calculations only. A worker needs a reservation returned by its own driver.
+
+```python
+from orionis.queues.entities.reserved_job import ReservedJob
+from orionis.queues.functions import current_time
+
+now = current_time()
+reserved = ReservedJob(
+    id="export-42",
+    payload=b"{}",
+    queue="queues_demo",
+    attempts=1,
+    token="a" * 32,
+    reserved_until=now + 90,
+)
+assert reserved.reserved_until > now
+```
 
 ## Cancellation and resource ownership
 

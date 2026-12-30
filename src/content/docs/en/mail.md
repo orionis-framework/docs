@@ -191,6 +191,19 @@ For actual sending, configure [SMTP](/en/mail/transports-and-extensions) and sel
 
 Declare attachments with `Attachment.fromStorage(...)` and a path relative to a configured disk. They are read during preparation, rather than declaration, and materialized in memory along with MIME. Your application still owns the source: Mail neither deletes it nor provides inline/CID attachments. The [attachments](/en/mail/attachments) guide covers files, streams and persisted uploads.
 
+First save the PDF on the local disk.
+
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail import Attachment
+
+
+async def preview_report(mail: IMailManager):
+    report = Attachment.fromStorage("reports/42.pdf", disk="local")
+    preview = mail.mailer("file").to("reader@example.com").attach(report)
+    return await preview.html("<p>Report attached.</p>")
+```
+
 <a id="prepare-and-inspect-your-first-message"></a>
 
 <a id="prepare-and-inspect-the-first-message"></a>

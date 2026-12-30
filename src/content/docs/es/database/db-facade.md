@@ -25,6 +25,13 @@ Usa estas operaciones en el [servicio o controlador de tu aplicación](/es/datab
 
 En código de aplicación inyecta `IQueryBuilder` desde `orionis.orm.contracts.query_builder` o utiliza `DB`; no hace falta otro proveedor. Inyecta `IConnectionManager` cuando necesites gestionar el registro o ciclo de vida de las conexiones. Una llamada Python directa no inyecta argumentos automáticamente.
 
+```python
+from orionis.support.facades import DB
+
+gateway = await DB.resolve()
+print(gateway.getDefaultName())
+```
+
 ## Precedencia de conexiones
 
 Los métodos raw `select(sql, bindings=None, name=None)`, `execute(...)` y `statement(...)` aceptan un `name` explícito que prevalece sobre el gateway. `table(name, *, alias=None, connection=None)` utiliza `connection`. Si se omite, el builder captura el nombre del gateway, la conexión de migración activa o el predeterminado del gestor **al construirse**. Cambiar después el predeterminado no redirige ese builder existente.
@@ -32,6 +39,17 @@ Los métodos raw `select(sql, bindings=None, name=None)`, `execute(...)` y `stat
 Entrar en una transacción nombrada no cambia la conexión de otras llamadas `DB` sin nombre. Conserva el mismo gateway para cada consulta participante. `setDefaultName(name)` cambia el predeterminado del gestor para otros consumidores; no lo uses para enrutar tenants por petición. `connection(name)` devuelve un gateway restringido.
 
 `DB.getDefaultName() -> str` devuelve el nombre predeterminado actual. `DB.setDefaultName(name: str) -> None` lo cambia globalmente en el gestor. `DB.connection("missing")` puede construir un gateway antes de comprobar su registro; al resolverlo mediante una operación se lanza `ConnectionNotFoundException`. Construir una consulta puede lanzar `InvalidQueryException`; los fallos SQL pueden convertirse en `QueryException` saneada y los fallos de propiedad/control transaccional utilizan `TransactionException`. No expongas SQL, parámetros ni credenciales en respuestas públicas.
+
+Cambia el valor predeterminado compartido únicamente en una inicialización aislada, antes de atender peticiones.
+
+```python
+original = DB.getDefaultName()
+try:
+    DB.setDefaultName("docs_queries")
+    print(await DB.table("products").count())
+finally:
+    DB.setDefaultName(original)
+```
 
 ## Nombres de tablas y columnas tipadas
 
@@ -79,6 +97,22 @@ Los metadatos se reutilizan en la conexión adquirida hasta que cambios de catá
 Mantén conexión y tarea. Consulta el [ejemplo transaccional completo](/es/database/transactions). No cierres el singleton de la aplicación después de una petición; cierra solo recursos propios.
 
 <!-- Preserve established links to this chapter. -->
+
+```python
+async with DB.transaction("docs_queries"):
+    count = await DB.connection("docs_queries").table("products").count()
+    print(count)
+
+await DB.beginTransaction("docs_queries")
+try:
+    await DB.connection("docs_queries").table("notes").insert({"body": "Draft"})
+except BaseException:
+    await DB.rollback("docs_queries")
+    raise
+else:
+    await DB.commit("docs_queries")
+```
+
 <a id="selección-de-conexión-y-tabla"></a>
 <a id="connection"></a>
 <a id="table"></a>

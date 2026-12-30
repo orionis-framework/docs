@@ -34,6 +34,21 @@ A typical flow has four stages:
 
 `isCreated`, `areProvidersBooted` and `isHttpReady` describe different stages. They do not check a socket or database; see [lifecycle](/en/application/lifecycle#readiness).
 
+Use this only in an isolated host that owns startup and shutdown. The normal HTTP and CLI runtimes already own these steps.
+
+```python
+def finish_bootstrap(app):
+    return app.create()
+
+
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```
+
 ## Recommended reading
 
 | Need | Guide |

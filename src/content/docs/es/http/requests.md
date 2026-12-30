@@ -291,6 +291,17 @@ El parser admite boundary entre comillas, nombres internacionales mediante `file
 
 Utiliza `with form` cuando todas las lecturas y copias terminen dentro del bloque. Si un stream de respuesta o una tarea adjunta necesita un archivo, deja el formulario abierto para que el kernel lo cierre después de ese trabajo. Para una tarea independiente o un job en cola, persiste una copia durante la petición y entrega su identificador de almacenamiento.
 
+En una acción multipart, cuenta los campos de texto repetidos sin contar los archivos con el mismo nombre. El kernel cierra el formulario al terminar la petición.
+
+```python
+async def count_tags(request):
+    form = await request.form()
+    return sum(
+        1 for key, value in form.multiItems()
+        if key == "tag" and isinstance(value, str)
+    )
+```
+
 ### API de UploadedFile
 
 Los métodos de archivo son síncronos. `filename` ya está saneado, pero `content_type` procede del cliente; ninguno demuestra que el contenido sea válido.
@@ -364,6 +375,27 @@ curl -X POST http://127.0.0.1:8000/payloads/attachments/save -F "attachment=@./n
 La escritura termina antes de cerrar el formulario. El nombre de almacenamiento no depende del cliente y el archivo no se publica automáticamente. Para la API de almacenamiento y las reglas de archivos, consulta [storage](/es/storage) y [validación de archivos](/es/validation/constraints-and-reference#archivos-e-imágenes).
 
 Si necesitas transformar el contenido antes de guardarlo, dentro del mismo `with` puedes leerlo con `await Storage.uploaded(upload).read()`, aplicar la transformación y guardar los bytes resultantes con `await Storage.disk("local").put(f"uploads/{storage_name}", transformed_bytes)` en lugar de `storeAs()`. Esta variante lee el archivo completo en memoria. El streaming del parser usa el umbral configurado; un `UploadedFile(...)` creado manualmente tiene un valor predeterminado distinto, de 1 MiB.
+
+En una prueba, crea tu propio archivo y reemplaza su contenido antes de guardarlo. El umbral pequeño permite comprobar cuándo otra escritura necesitaría el disco.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.http.payload.uploaded_file import UploadedFile
+
+upload = UploadedFile("note.txt", "text/plain", memory_threshold=8)
+try:
+    upload.write(b"draft")
+    assert upload.requiresDiskWrite(5)
+    upload.replace(b"sent")
+    assert list(upload.chunks(2)) == [b"se", b"nt"]
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "note.txt"
+        upload.save(path)
+        assert path.read_bytes() == b"sent"
+finally:
+    upload.close()
+```
 
 ## MessagePack: mapas y otros valores
 
@@ -532,6 +564,18 @@ curl -X POST http://127.0.0.1:8000/payloads/binary -H "Content-Type: application
 
 No se crea un `UploadedFile` para este cuerpo. `payload()` también devuelve bytes para `application/octet-stream`, un media type desconocido o una cabecera ausente. En cambio, `data()` rechaza esos tipos.
 
+Guarda un cuerpo binario pequeño en el disco local configurado con un nombre generado en el servidor.
+
+```python
+from uuid import uuid4
+from orionis.support.facades import Storage
+
+async def archive(request):
+    path = f"receipts/{uuid4().hex}.bin"
+    await Storage.disk("local").put(path, await request.raw())
+    return {"path": path}
+```
+
 ## Streaming: procesar bloques sin reunir todo el cuerpo
 
 `stream()` permite consumir cargas que superan el presupuesto del buffer completo, respetando el límite total de la petición. Los límites de cada bloque los determina el transporte: no representan líneas, objetos JSON ni partes multipart.
@@ -656,6 +700,20 @@ curl "http://127.0.0.1:8000/request-info/42?tag=python&tag=api&page=2" -H "X-Cli
 
 Las tres estructuras ofrecen `keys()`, `values()` e `items()`. En `QueryParams` y `Headers`, `keys()` devuelve un conjunto de nombres, `values()` conserva los valores y `len(...)` cuenta pares, incluidos duplicados. En `Cookies` cuenta nombres. Puedes usar `key in estructura`; la iteración directa produce pares `(nombre, valor)`. En query y cookies la búsqueda distingue mayúsculas. El acceso `[key]` a un nombre ausente en estas tres estructuras produce `KeyError`, a diferencia de `FormData`.
 
+En una petición a /search?tag=a&tag=b, comprueba los valores duplicados y examina el número de cabeceras sin registrar credenciales.
+
+```python
+def check_search(request):
+    query = request.queryParams
+    assert query.getList("tag") == ["a", "b"]
+    assert query.items() == query.multiItems()
+    assert "tag" in query.keys()
+    assert "a" in query.values()
+    headers = request.headers
+    assert not headers.hasInvalidFormat()
+    return headers.count("accept"), len(headers.byteItems())
+```
+
 ### Propiedades de Request
 
 | Propiedad | Contenido |
@@ -705,6 +763,16 @@ Los helpers de `Accept` realizan búsquedas de texto, no una negociación de pre
 
 El token CSRF suele estar disponible en el contexto WEB donde se ejecuta su middleware; el helper no crea uno por sí mismo. Consulta las [capas de rutas WEB](/es/http/routing#capas-automáticas-de-web) y los [formularios de vistas](/es/views/rendering-templates) para ese contexto.
 
+Si una prueba crea y administra la petición, libera los archivos procesados después de comprobar los parámetros de ruta.
+
+```python
+def check_route(request):
+    try:
+        assert request.routeParams()["slug"] == "news"
+    finally:
+        request.close()
+```
+
 ## Parsers adicionales para payload()
 
 `MediaTypeRegistry` relaciona media types exactos con funciones síncronas `(bytes) -> object`. El kernel usa `DEFAULT_MEDIA_TYPES` para los Request que construye. Registra parsers al arrancar la aplicación, antes de atender peticiones.
@@ -745,6 +813,12 @@ curl -X POST http://127.0.0.1:8000/payloads/registered -H "Content-Type: applica
 ```
 
 El registro también admite un parser propio, como una función que decodifique CSV. El parser debe ser síncrono: `payload()` lo llama directamente y no espera una corrutina. No cambia los formatos fijos de `data()`. `register(media_type, parser)` añade o reemplaza; `get(media_type)` devuelve el parser o `None`; ambos normalizan a minúsculas. `extend(parsers)` devuelve otro registro sin modificar el original y sólo se aplica si lo pasas al Request construido manualmente; no reconfigura el kernel automáticamente.
+
+Para una prueba con un tipo JSON propio, pasa esta copia como registro de tipos al construir la petición.
+
+```python
+registry = DEFAULT_MEDIA_TYPES.extend({"application/vnd.catalog+json": parse_json})
+```
 
 ### Construcción de Request en adaptadores
 

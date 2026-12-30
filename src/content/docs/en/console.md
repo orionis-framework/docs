@@ -229,6 +229,18 @@ The second command remains active until you stop it; use a supervised process to
 
 Manual Reactor calls do not activate task listeners. APScheduler treats an execution returning `1` as a completed execution carrying that value: `onSuccess` must inspect `event.retval` to distinguish a business failure. See [listeners](/en/console/scheduler-listeners) for exceptions, missed runs and concurrency limits.
 
+Merge these settings into the existing bootstrap declarations. Keep the other route files and the single final creation step.
+
+```python
+from app.console.scheduler import Scheduler
+
+
+def register_scheduler(app):
+    app.withRouting(console="routes/console.py")
+    app.withScheduler(Scheduler)
+    return app.create()
+```
+
 ## Guide map
 
 | Need | Documentation |

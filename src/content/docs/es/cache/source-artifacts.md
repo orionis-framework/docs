@@ -225,6 +225,15 @@ Lee y deserializa el archivo en cada llamada. Devuelve el diccionario de `__data
 
 Solo la huella de fuentes se memoiza; el diccionario no se mantiene como una caché viva en memoria. Modificar el resultado no actualiza el archivo: llama a `save()`. `get()` comprueba que el valor exterior, los metadatos y los datos devueltos sean diccionarios; no valida el contenido específico de la aplicación.
 
+```python
+from orionis.cache import FileBasedCache
+
+
+def known_routes(index: FileBasedCache):
+    cached = index.get()
+    return cached.get("routes", []) if cached is not None else []
+```
+
 <a id="artifact-save"></a>
 ### save(data: dict) -> tuple[int, str]
 
@@ -242,6 +251,15 @@ __data__:
 ```
 
 `generatedAt` registra el momento de generación. Cada escritor prepara su propio archivo `.tmp` junto al destino y lo reemplaza de forma atómica. Dos compilaciones concurrentes aún pueden sustituirse entre sí. En Windows, si el reemplazo lanza `PermissionError` con `winerror` 5, 32 o 33, Orionis reintenta hasta cinco veces tras el primer intento. Los demás errores de E/S se propagan de inmediato. Si el reemplazo falla definitivamente, se conserva el artefacto anterior y se intenta eliminar el temporal antes de propagar el error.
+
+```python
+from orionis.cache import FileBasedCache
+
+
+def publish_routes(index: FileBasedCache):
+    version, fingerprint = index.save({"routes": ["orders", "reports"]})
+    return version, fingerprint
+```
 
 <a id="artifact-clear"></a>
 ### clear() -> bool
@@ -313,10 +331,24 @@ Importa `Serializer` desde `orionis.cache.serializer`. Sus métodos son estátic
 
 Transforma los tipos soportados en datos JSON con marcadores y devuelve un `str`. `indent=None` utiliza `msgspec.json` para una salida compacta; un `indent` explícito utiliza `json.dumps` con esa indentación. Un objeto no soportado genera `TypeError`. Para resultados portables utiliza números finitos y claves `str` en diccionarios: las claves no atraviesan la transformación de valores y JSON puede convertir una clave numérica en texto.
 
+```python
+from orionis.cache.serializer import Serializer
+
+raw = Serializer.dumps({"routes": ("orders", "reports")}, indent=2)
+print(raw)
+```
+
 <a id="serializer-loads"></a>
 ### loads(raw: str | bytes) -> Any
 
 Decodifica el JSON con `msgspec.json` y reconstruye los marcadores recursivamente. Devuelve el objeto restaurado: puede ser un diccionario, una colección o un valor simple. JSON inválido propaga `msgspec.DecodeError`; un marcador desconocido genera `ValueError`. Un marcador incompleto o un valor incompatible también puede generar `KeyError`, `TypeError`, `ValueError` u otros errores del conversor.
+
+```python
+from orionis.cache.serializer import Serializer
+
+raw = Serializer.dumps({"count": 4})
+assert Serializer.loads(raw)["count"] == 4
+```
 
 ### equivalent(left: Any, right: Any) -> bool
 
@@ -455,6 +487,17 @@ Los tipos y enums se resuelven por módulo y nombre de clase. Usa clases importa
 
 Escribe JSON enriquecido compacto en un temporal `<nombre>.<16 hex>.tmp` junto al destino antes del reemplazo. No crea directorios padre ni devuelve un booleano. Los errores de serialización se propagan. Solo se reintentan los errores de Windows descritos arriba durante el reemplazo. Ante un error de E/S definitivo se intenta eliminar el temporal y se propaga el error.
 
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.cache.serializer import Serializer
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "routes.json"
+    Serializer.dumpToFile({"count": 4}, path)
+    assert path.is_file()
+```
+
 <a id="serializer-loadfromfile"></a>
 ### loadFromFile(file_path: Path) -> Any
 
@@ -514,7 +557,7 @@ La reconstrucción de tipos/enums puede importar módulos por nombre. Utiliza es
 
 `FileBasedCache.get()` y `save()` llaman al mismo deserializador. Un sobre decodificado con metadatos mal formados o datos que no sean un diccionario se trata como ausencia; `save()` puede reemplazarlo. Un JSON truncado, tags desconocidos o módulos eliminados aún pueden propagar errores de decodificación o reconstrucción. Decide si debes eliminar y reconstruir un artefacto dañado o detener la compilación, registrando primero el error original. No confundas fallos de tu compilador con datos de caché inválidos.
 
-Las operaciones cierran sus archivos al terminar; `FileBasedCache` y `Serializer` no requieren `close()` ni ofrecen contextos de archivo. Las lecturas/escrituras siguen siendo bloqueantes: usa `asyncio.to_thread` desde componentes async cuando el coste importe. Cancelar esa espera no detiene una escritura ya iniciada en el hilo, y el reemplazo puede completarse después de la cancelación. La publicación con temporal evita mezclar dos escrituras en el mismo staging; no garantiza durabilidad tras un corte del proceso ni consistencia del cálculo con otras operaciones.
+Las operaciones cierran sus archivos al terminar; `FileBasedCache` y `Serializer` no requieren `close` ni ofrecen contextos de archivo. Las lecturas/escrituras siguen siendo bloqueantes: usa `asyncio.to_thread` desde componentes async cuando el coste importe. Cancelar esa espera no detiene una escritura ya iniciada en el hilo, y el reemplazo puede completarse después de la cancelación. La publicación con temporal evita mezclar dos escrituras en el mismo staging; no garantiza durabilidad tras un corte del proceso ni consistencia del cálculo con otras operaciones.
 
 <a id="ejecutar-una-invalidación-completa-sin-aplicación"></a>
 

@@ -34,6 +34,18 @@ uv run orionis up
 
 Son operaciones alternativas: ejecuta `down` al iniciar la ventana y `up` al finalizarla, no consecutivamente como preparación normal. Escriben el marcador `app.path("storage_framework") / "maintenance"`. Los workers que comparten ese directorio lo consultan con una caché de hasta 100 ms; no necesitan reiniciar para observarlo. Un marcador ilegible activa mantenimiento y una marca ausente/no reconocida vuelve a la configuración. No cierran conexiones ni cancelan trabajo ya iniciado. La ruta de salud sigue accesible y refleja el estado; los demás endpoints pasan por la política de mantenimiento.
 
+Conserva los archivos de rutas en la llamada de arranque existente. El ejemplo supone que el proyecto tiene un archivo de rutas de API.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+
+
+def maintenance_marker(app):
+    return app.path("storage_framework") / "maintenance"
+```
+
 ## Presentar errores desde un servicio
 
 Añade este controlador en un archivo nuevo de tu aplicación:
@@ -186,6 +198,14 @@ Los formularios de autenticación son una funcionalidad opcional de la aplicaci�
 
 El perfil web aporta sesión y CSRF. Login, registro y recuperación utilizan middleware para invitados; logout exige identidad de sesión y la verificación admite el enlace desde un navegador autenticado. El registro resuelve el modelo configurado en `auth.identity.model`; no está fijado a `app.models.user.User`. Los controladores predeterminados necesitan también vistas, hashing, correo, tablas y política de verificación compatibles. Sigue [identidad y sesión](/es/authentication/session-authentication) y [recuperación de cuentas](/es/authentication/account-recovery) para una integración completa, no una declaración aislada de rutas.
 
+Conserva un único registro de autenticación en el archivo de rutas web existente.
+
+```python
+from orionis.support.facades import Route
+
+Route.auth()
+```
+
 ## Cachés y cambios de archivos
 
 | Ruta | Candidato de la aplicación | Fallback |
@@ -199,3 +219,11 @@ Estos candidatos se buscan en `app.path("storage_app_public")`, normalmente `sto
 El servicio conserva el path elegido mientras exista. Cambiar su contenido se observa en lecturas posteriores; eliminarlo provoca una nueva selección. Al añadir un candidato de mayor prioridad, reinicia los workers para que lo seleccionen. El montaje `/static` es responsabilidad de Granian y es distinto de estos handlers y de `/_orionis/assets/`, que solo admite archivos internos de una lista cerrada. Un archivo publicado por Granian no atraviesa el middleware de las rutas.
 
 El HTML de salud se almacena por estado en la instancia y se invalida al cambiar nombre, locale o zona horaria de la aplicación. Las páginas de error y excepción se renderizan por petición. `exception()` puede incluir traceback, contexto y un enlace de asistencia que codifica diagnósticos: no es una frontera de autorización. Mantén `APP_DEBUG=bool:false` y una [política de excepciones](/es/exceptions) adecuada en producción.
+
+En una prueba local, pasa el generador de respuestas predeterminadas configurado. Mantén los diagnósticos en privado.
+
+```python
+async def inspect_local_error(responses):
+    response = await responses.exception("/reports", "GET", ValueError("Example"))
+    return response.getStatusCode()
+```

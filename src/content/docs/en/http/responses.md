@@ -294,6 +294,13 @@ Distinguish these mechanisms:
 - `-> ProductOutput` describes the return, but does not validate or convert a dictionary.
 - `await Validator.validate(data, ProductOutput)` checks types, constraints and rules asynchronously before returning the instance.
 
+To add a wrapper after validation, serialize the schema explicitly.
+
+```python
+def product_envelope(product):
+    return response.json({"data": product.toDict()})
+```
+
 ### HTTP options for a validated result
 
 - Call `response.schema()` synchronously during the request and return its result directly. Wrapping it in `response.json()` bypasses automatic validation. A new instance loses the options.
@@ -498,6 +505,14 @@ Specialized classes preserve the supplied Content-Type. `RedirectResponse` sets 
 
 Each response owns its mutable headers. Redirects and files set their metadata during construction. JSON is serialized during construction; streams are consumed during delivery.
 
+Check both representations in a response test before choosing the format expected by your adapter.
+
+```python
+result = response.text("Ready", headers={"X-Region": "eu"})
+raw = result.getRawHeaders()
+readable = result.getStringHeaders()
+assert raw and readable
+```
 
 ### Fluent response configuration
 
@@ -582,6 +597,24 @@ curl -i -X POST http://127.0.0.1:8000/responses/preferences
 `withCookies(mapping)` accepts a text value for each name or a mapping with `setCookie` options. Each cookie produces a separate header.
 
 `deleteCookie(key, *, path="/", domain=None)` and its fluent variant `withoutCookie(...)` emit past expiration and `Max-Age=0`. Use the path and domain with which the cookie was created. Configure `Secure` for cookies delivered over HTTPS and `HttpOnly` when client JavaScript should not read them. `Partitioned` requires `Secure` in supporting browsers. Acceptance rules depend on the browser. See [Set-Cookie on MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) and [sessions](/en/sessions).
+
+Update one preference and expire another on the same response.
+
+```python
+result = response.noContent()
+result.setCookie("language", "es", path="/")
+result.deleteCookie("old_language", path="/")
+```
+
+For a temporary preference, set an explicit expiration in UTC.
+
+```python
+from datetime import UTC, datetime, timedelta
+
+result = response.noContent()
+expires = datetime.now(UTC) + timedelta(days=7)
+result.setCookie("theme", "dark", expires=expires)
+```
 
 ## Files and downloads
 
@@ -697,6 +730,20 @@ async def physical_report(app: IApplication) -> FileResponse:
 
 
 Route.get("/responses/physical-report", physical_report)
+```
+
+Use a physical file created by the test so its size is known.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "info.txt"
+    path.write_bytes(b"Ready")
+    result = response.file(path)
+    assert Path(result.getPath()) == path
+    assert result.getFileSize() == 5
 ```
 
 ### Ranges and ASGI/RSGI delivery
@@ -877,6 +924,20 @@ The work remains inside the request cycle and delays its completion. It is not a
 
 The adapter calls `await result.runBackground()`; do not call it again inside the controller if you want to preserve that execution timing.
 
+Simulate delivery in an isolated test. In a controller, return the response and leave execution to the adapter.
+
+```python
+from orionis.background import BackgroundTask
+
+async def check_delivery():
+    events = []
+    task = BackgroundTask(events.append, "sent")
+    result = response.text("Ready").withBackground(task)
+    assert events == []
+    await result.runBackground()
+    assert events == ["sent"]
+```
+
 ## Reuse content with ResponseTemplate
 
 `ResponseTemplate` stores text or bytes encoded once and a snapshot of headers. It does not render HTML templates or validate schemas.
@@ -915,6 +976,19 @@ Read methods let you check the result before delivery, for example from middlewa
 | `runBackground()` | An asynchronous method that executes the associated task when awaited by the adapter. |
 
 Header and cookie operations are inherited by concrete classes. In FileResponse, `getBody()` does not read the file; use its metadata or the streaming mechanism. Avoid consuming the stream for inspection and then trying to deliver it again.
+
+Check each capability on the appropriate response type before testing the transport.
+
+```python
+plain = response.text("Ready")
+assert plain.render("New") == b"New"
+stream = response.stream([b"one", b"two"], media_type="text/plain")
+assert stream.hasStream()
+assert stream.getStream() is not None
+assert stream.getMediaType() == "text/plain"
+redirect = response.redirect("/edit").withInput({"name": "Ada"})
+assert redirect.getFlashData()
+```
 
 ## From the controller to HTTP delivery
 

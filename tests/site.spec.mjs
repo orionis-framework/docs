@@ -9,6 +9,15 @@ test.beforeEach(async ({ page, baseURL }) => {
 });
 
 for (const lang of ['en', 'es']) {
+  test(`${lang} query builder shows a working example next to latest()`, async ({ page }) => {
+    await page.goto(`/${lang}/database/query-builder/#latest`);
+    await expect(page.locator('main #latest')).toBeVisible();
+    const block = page.locator('main pre code').filter({ hasText: '.latest("id")' }).first();
+    await expect(block).toBeVisible();
+    await expect(block).toContainText('await query.pluck("id")');
+    await expect(block).toContainText('[4, 3, 2, 1]');
+  });
+
   test(`${lang} installation, menus and translation`, async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));

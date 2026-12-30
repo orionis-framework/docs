@@ -19,7 +19,7 @@ app.withRouting(
 )
 ```
 
-Elige archivos de tu proyecto que existan y no dupliques rutas. Declara también los POST de formularios en los archivos de páginas. Las entradas `inertia` mantienen la sesión web, CSRF e identidad. No admiten `.public()` para omitir estos controles. Un invitado puede ver una página sin middleware de autenticación obligatoria.
+Elige archivos de tu proyecto que existan y no dupliques rutas. Declara también los POST de formularios en los archivos de páginas. Las entradas `inertia` mantienen la sesión web, CSRF e identidad. No admiten `.public` para omitir estos controles. Un invitado puede ver una página sin middleware de autenticación obligatoria.
 
 Una cabecera `X-Inertia` enviada a una ruta API no altera su respuesta. Las rutas de página conservan semántica web y quedan fuera de la documentación automática del API. Omite `inertia` para desactivar la capacidad. El simple hecho de configurar opciones no abre un cliente de renderizado.
 
@@ -69,6 +69,17 @@ INERTIA_EXTERNAL_ORIGINS="list:['https://accounts.example']"
 ```
 
 Si usas Live con sesiones compartidas, el navegador puede pedir el favicon y abrir el flujo de eventos al mismo tiempo. En la prueba con Redis se usan `SESSION_TRACK_PREVIOUS_URL=False` y `SESSION_RENEWAL_INTERVAL=60` para evitar que ambas lecturas intenten renovar la sesión y una reciba un `409`. El intervalo se expresa en segundos y debe ser menor que la duración de la sesión. Desactiva el seguimiento solo si tu aplicación puede prescindir del historial de URL del servidor. Los cambios de sesión y las revocaciones conservan sus controles de concurrencia.
+
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withConfigInertia(entry="resources/js/app.ts", client_path=".", auto_build=True)
+    return app.create()
+```
 
 ## Coloca el cliente en un subdirectorio
 
@@ -163,3 +174,25 @@ El manifiesto, los archivos ocultos, los mapas de código y la salida SSR quedan
 Después de mutar usa `inertia.redirect("/catalog")` para volver con GET. `inertia.back(fallback="/catalog")` prefiere una referencia local válida. `inertia.fragment("/catalog#results")` selecciona una sección y `preserve_fragment=True` conserva el fragmento original durante un render.
 
 Para abrir otro documento usa `inertia.location("https://accounts.example/login")` y declara `external_origins=("https://accounts.example",)`. Mantén los destinos bajo tu control. Nunca introduzcas un valor enviado por el visitante directamente en una redirección.
+
+```python
+from orionis.inertia import Inertia
+
+
+def after_update(inertia: Inertia, invalid: bool, show_results: bool):
+    if invalid:
+        return inertia.back(fallback="/catalog")
+    if show_results:
+        return inertia.fragment("/catalog#results")
+    return inertia.redirect("/catalog")
+```
+
+Configura primero ese origen externo exacto.
+
+```python
+from orionis.inertia import Inertia
+
+
+def open_login(inertia: Inertia):
+    return inertia.location("https://accounts.example/login")
+```

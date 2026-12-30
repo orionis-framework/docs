@@ -407,6 +407,33 @@ HTTP streams send SSE keepalive comments during idle periods. Disconnecting rele
 
 For private streams, continuation calls and catalogs, retain the [authentication and access policy](/en/mcp/http-and-clients#mcp-authentication). Each new POST needs its own credential. Re-running a subscription hook uses the captured request authentication and may reuse its authorization snapshot; it does not imply fresh token or database-permission validation. Set connection renewal and revocation policy deliberately. A sealed `requestState` authenticates continuation state, not an otherwise unauthenticated caller.
 
+For a registered server with all three notifications enabled, publish only the lists that changed.
+
+```python
+from orionis.support.facades import Mcp
+from orionis.mcp import Server
+
+
+async def notify_catalogs(server: type[Server]):
+    await Mcp.toolsChanged(server)
+    await Mcp.promptsChanged(server)
+    await Mcp.resourcesChanged(server)
+```
+
+Use a finite method to test both client interfaces without waiting for a change event.
+
+```python
+from contextlib import aclosing
+from orionis.test.clients.mcp import McpTestClient
+
+
+async def inspect_catalog(client: McpTestClient):
+    listing = await client.request("tools/list")
+    listing.assertOk()
+    async with aclosing(client.stream("tools/list", request_id="catalog")) as events:
+        return await anext(events, None)
+```
+
 ## Large tool catalogs
 
 `ToolCatalog` avoids publishing every schema on each `tools/list`. Instead it exposes two tools: `search_tools` to discover tools and `execute_tools` to run them.

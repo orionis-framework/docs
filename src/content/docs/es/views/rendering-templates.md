@@ -267,6 +267,16 @@ Pasa solo los datos que la página necesita y evita usar como variables nombres 
 
 El mapping de contexto se copia al preparar la vista, pero sus objetos anidados siguen siendo compartidos. No modifiques esos objetos mientras se renderizan ni conserves datos de una petición en un global o servicio singleton. Usa `user["name"]` cuando necesites consultar explícitamente una clave: la notación de atributos puede coincidir con métodos del objeto, como `items` en un diccionario.
 
+Pasa el esquema de presentación creado para la vista del perfil.
+
+```python
+from orionis.support.facades import View
+
+
+async def show_profile(schema):
+    return await View.make("pages.profile", profile=schema.toDict())
+```
+
 ## Renderizado pendiente y respuesta HTTP
 
 `View.make()` es síncrono: prepara un `PendingView` sin cargar ni comprobar todavía la plantilla. Al esperarlo, crea una `HTMLResponse` con el estado configurado (`200` por defecto), los encabezados y la tarea en segundo plano. Solo añade `X-Orionis-Render: SSR` si los encabezados iniciales no lo incluyen.
@@ -332,6 +342,19 @@ Los métodos fluidos `withStatusCode(status_code)`, `withHeaders(headers)` y `wi
 `withHeaders()` combina los nombres proporcionados con los existentes, reemplazando coincidencias sin distinguir mayúsculas y conservando los demás. Una tarea `background` se asocia a la respuesta para ejecutarse después de su entrega HTTP; esperar el renderizado por sí solo no la ejecuta.
 
 Crea un pendiente por operación. Esperar el mismo objeto dos veces vuelve a renderizarlo y reproduce sus mutaciones; no almacena una respuesta ya calculada. Una acción debe devolver la respuesta obtenida con `await`, no el pendiente sin esperar ni un `str` suelto.
+
+```python
+from orionis.support.facades import View
+from orionis.background import BackgroundTask
+
+
+async def preview_page(task: BackgroundTask):
+    pending = View.make("pages.welcome", name="Ada")
+    pending.withHeaders({"Cache-Control": "private"})
+    pending.addHeader("X-Preview", "1")
+    pending.withBackground(task)
+    return await pending.render()
+```
 
 ### Errores de formulario y flash
 

@@ -9,7 +9,7 @@ Usa el manager de Storage configurado en la aplicación actual. El helper de arc
 
 Una operación puede utilizar un temporal interno sin crear un archivo temporal visible para tu aplicación. Storage también permite guardar un archivo de trabajo en una ruta lógica y eliminarlo cuando termines. Son ciclos de vida distintos: cerrar un stream libera su handle, pero no elimina el archivo guardado en el disco.
 
-No existe una API pública `Storage.temporaryFile()`, `tempfile()` ni un contexto temporal sobre `IFile`. `temporaryUrl()` genera una URL de acceso con vencimiento cuando el driver lo admite; no elimina el objeto al vencer. Para un archivo de trabajo utiliza las operaciones reales `file()`, `write()`/`writeStream()`, `open()` y `delete()`.
+No existe una API pública `Storage.temporaryFile()`, `tempfile` ni un contexto temporal sobre `IFile`. `temporaryUrl()` genera una URL de acceso con vencimiento cuando el driver lo admite; no elimina el objeto al vencer. Para un archivo de trabajo utiliza las operaciones reales `file()`, `write()`/`writeStream()`, `open()` y `delete()`.
 
 ## Dónde viven los temporales
 
@@ -23,6 +23,24 @@ No existe una API pública `Storage.temporaryFile()`, `tempfile()` ni un context
 | Upload multipart HTTP | `SpooledTemporaryFile` con umbral configurado para la petición. | Se cierra al finalizar la petición o antes mediante `move()`; cerrar elimina su temporal físico si había pasado a disco. |
 
 Los temporales de `tempfile` se ubican según la configuración del sistema operativo/Python; no se guardan necesariamente dentro de `storage/app`. La API de Storage no expone su ruta física ni el umbral cloud como argumentos de `open()` o `writeStream()`.
+
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def finish_export(disk: IDisk):
+    staged = await disk.put("stage/42.csv", b"id,total\n42,80\n")
+    ready = await disk.move(staged.path(), "exports/42.csv")
+    return ready.path()
+```
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def share_for_review(cloud_file: IFile):
+    return await cloud_file.temporaryUrl(expires_in=300)
+```
 
 ### Staging local y publicación
 
@@ -40,7 +58,7 @@ S3, Azure y GCS consumen primero todo el productor de `writeStream()` en un buff
 
 Para `open("rb")` y `open("rb+")` se descarga el objeto completo antes de entregar el handle. `ab` y `ab+` también descargan el contenido existente y sitúan el cursor al final; toleran un objeto ausente. `wb` y `wb+` comienzan con un buffer vacío. Cualquier modo distinto de `rb` vuelve a cargar el buffer completo al cerrar, incluso si no escribiste ningún byte adicional. Para lectura incremental utiliza `readStream()`.
 
-Estas llamadas no exponen una transacción remota, una operación `abort()` de Storage ni un cambio de visibilidad mediante `open()`. Si necesitas visibilidad explícita al publicar, usa `write()`/`writeStream()` o las operaciones del archivo documentadas en la [referencia de API](/es/storage/api-reference).
+Estas llamadas no exponen una transacción remota, una operación `abort` de Storage ni un cambio de visibilidad mediante `open()`. Si necesitas visibilidad explícita al publicar, usa `write()`/`writeStream()` o las operaciones del archivo documentadas en la [referencia de API](/es/storage/api-reference).
 
 ## Un contexto administra un handle
 
@@ -64,7 +82,7 @@ flowchart TD
 `async with` llama a `close()` al abandonar el bloque, tanto con éxito como con una excepción. En memory/cloud esa salida puede **publicar los bytes ya escritos aunque tu lógica haya fallado**. En local ya se modificó directamente el archivo. El contexto no interpreta la excepción como una orden de rollback.
 
 
-Cuando administras el stream manualmente, utiliza `try/finally` alrededor de las operaciones. `close()` es idempotente entre cierres, pero una lectura posterior puede volver a abrirlo. No hay un estado público `closed` ni un método público `flush()` para adelantar la publicación cloud.
+Cuando administras el stream manualmente, utiliza `try/finally` alrededor de las operaciones. `close()` es idempotente entre cierres, pero una lectura posterior puede volver a abrirlo. No hay un estado público `closed` ni un método público `flush` para adelantar la publicación cloud.
 
 ```python
 from orionis.support.facades import Storage
@@ -272,6 +290,34 @@ El parser limita por separado los bytes recibidos, tamaño de cada parte y memor
 Una vez creado `FormData`, `Request.close()` cierra sus archivos mediante `FormData.close()`. El kernel lo ejecuta en `finally` después de la entrega de respuesta en los flujos ASGI y RSGI. El contexto síncrono `with form:` también los cierra al salir; no lo termines mientras otro consumidor necesite el upload.
 
 El adaptador `Storage.uploaded(source)` referencia el mismo buffer: no prolonga su vida. `store()`, `storeAs()` y `copy()` lo mantienen abierto; `move()` guarda y después lo cierra. Persiste dentro de la petición y pasa a trabajos posteriores la ruta lógica del archivo guardado, no el objeto HTTP. Consulta [Request y payloads](/es/http/requests) y la [referencia del adaptador de uploads](/es/storage/streaming-and-uploads#upload-construction).
+
+```python
+from orionis.http import Request
+from orionis.http.payload.uploaded_file import UploadedFile
+from orionis.storage.contracts import IStorageManager
+
+
+async def keep_upload(request: Request, storage: IStorageManager):
+    form = await request.form()
+    source = form.get("document")
+    if not isinstance(source, UploadedFile):
+        return None
+    upload = storage.uploaded(source)
+    saved = await upload.store("inbox", disk="local")
+    backup = await upload.copy("backups", disk="local")
+    return saved.path(), backup.path()
+```
+
+Usa un nombre único generado por la aplicación.
+
+```python
+from orionis.storage.contracts import IUploadedFile
+
+
+async def save_review_copy(upload: IUploadedFile, filename: str):
+    file = await upload.storeAs("review", filename, disk="local")
+    return file.path()
+```
 
 ## Comprobación opcional: verificar publicación y limpieza de streams
 

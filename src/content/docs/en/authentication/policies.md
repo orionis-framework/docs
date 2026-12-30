@@ -178,6 +178,15 @@ The default implementation of `IAuthorizer` exposes `registry()`. Its `PolicyReg
 
 Registration associates a resource class with a class implementing `IPolicy`; `Policy` already implements that contract. Policy lookup also walks the resource's base classes, so a subclass may use its ancestor's policy. Registering a new association replaces the previous one for that type.
 
+Inspect the registry on the default authorizer after registering the policy for your User model.
+
+```python
+registry = authorizer.registry()
+registered = registry.bindings()
+user_policy = registry.policyFor(User)
+assert user_policy is UserPolicy
+```
+
 ## Authorize a resource in a controller
 
 Save `app/http/controllers/member_controller.py`:
@@ -367,6 +376,18 @@ The other tutorial's [PAT issuance](/en/authentication/personal-access-tokens) d
 `allows` returns `False` for guests. `authorizeResource` distinguishes a missing identity from denied access. Do not confuse `authorize("users.update")`, which requires a permission, with `authorizeResource("update", member)`, which evaluates `member`'s policy.
 
 Authorize before writing changes. For example, an action calling `await member.update(...)` must first execute `await Auth.authorizeResource("update", member)`.
+
+In the session controller, require permission to issue a token and check access to the selected member separately.
+
+```python
+from orionis.support.facades import Auth
+
+async def issue_member_reader(user_id: int):
+    member = await User.findOrFail(user_id)
+    await Auth.authorize("tokens.manage")
+    await Auth.authorizeResource("view", member)
+    return await Auth.createToken("member-reader", abilities=("view", "users.view"))
+```
 
 ## Middleware for class-level abilities
 

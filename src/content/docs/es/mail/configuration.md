@@ -43,6 +43,15 @@ MAIL_FROM_ADDRESS=notifications@example.com
 MAIL_FROM_NAME="Example application"
 ```
 
+```python
+from orionis.mail.contracts import IMailManager
+
+
+async def preview_sender(mail: IMailManager):
+    preview = mail.mailer("file").fromAddress("team@example.com")
+    return await preview.to("reader@example.com").raw("Report ready.")
+```
+
 <a id="config-mailers"></a>
 
 ## Mailers y nombres personalizados

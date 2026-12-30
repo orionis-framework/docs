@@ -4290,7 +4290,7 @@ print(type(value).__name__, value)
 
 **Optional CLI runner.** Copy this module only to execute literal catalog entries without adapting them; its model is test metadata, not an application requirement.
 
-Use the [Faker project setup](/en/faker#faker-demo), then save this complete module as `app/console/commands/docs_faker_reference_command.py` in that project's root. It runs in the current application command runtime without a new database, migration or existing `ProductFactory`. The model is only the factory's required metadata; none of these snippets calls `make()` or `create()`.
+Use the [Faker project setup](/en/faker#faker-demo), then save this complete module as `app/console/commands/docs_faker_reference_command.py` in that project's root. It runs in the current application command runtime without a new database, migration or existing `ProductFactory`. The model is only the factory's required metadata; none of these snippets calls `make` or `create`.
 
 Each catalog entry includes the additional datetime imports it needs. Copy those imports into the module import group; inside `handle()`, replace only the three sample statements with the entry's executable statements, retaining their indentation. The template does not import unused datetime names.
 

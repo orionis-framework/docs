@@ -22,6 +22,21 @@ Si la integración ya está configurada, no necesitas generar configuración ni 
 
 La autorización compara esquema, host y puerto normalizados. La lista autoriza el origen completo. El prefijo de ruta del perfil se antepone a las rutas solicitadas, por lo que `crm.get("/contacts/42")` utiliza `https://crm.example.com/api/contacts/42`. El prefijo organiza las peticiones de esa integración. Una llamada sin base, como `Http.get("https://crm.example.com/api/contacts/42")`, utiliza una URL absoluta de un origen permitido.
 
+Solo un script independiente que administra el ciclo de vida de la aplicación debe iniciarla y cerrarla. Aquí verifica que ambos accesos resuelven el mismo gestor.
+
+```python
+from orionis.http.client import IHttpManager
+from orionis.support.facades import Http
+
+async def check_manager(app):
+    await app.boot()
+    try:
+        manager = await app.make(IHttpManager)
+        assert await Http.resolve() is manager
+    finally:
+        await app.aclose()
+```
+
 ## Enviar peticiones desde un servicio
 
 El contenedor puede inyectar `IHttpManager` en una acción, comando o servicio. Mantén el tipo inyectable disponible en ejecución. Por ejemplo, guarda este servicio en `app/services/contact_lookup.py`.
@@ -68,6 +83,29 @@ class ContactLookup:
 
 En una aplicación arrancada, la fachada ofrece las mismas operaciones mediante `Http.client("crm")`. Fija el destino mediante un perfil con nombre o `Http.baseUrl(...)` antes de adjuntar credenciales con `withToken()` o `withBasicAuth()`. Los encabezados ordinarios utilizan `withHeaders(...)`. Mantén las credenciales fuera de los encabezados de perfiles compilados cuando su duración pertenezca a una llamada.
 
+En una prueba del servicio, prepara una respuesta por método HTTP. Todas las peticiones quedan dentro de la simulación, incluida la eliminación.
+
+```python
+from orionis.support.facades import Http
+
+async def check_methods():
+    url = "https://catalog.example.com/products/42"
+    verbs = ("GET", "HEAD", "OPTIONS", "QUERY", "POST", "PUT", "PATCH", "DELETE")
+    fixtures = {(verb, url): Http.response(status=204) for verb in verbs}
+    fixtures["GET", url] = [Http.response(status=204), Http.response(status=204)]
+    async with Http.fake(fixtures) as fake:
+        await Http.get(url)
+        await Http.head(url)
+        await Http.options(url)
+        await Http.query(url, json={"fields": ["stock"]})
+        await Http.post(url, json={"stock": 5})
+        await Http.put(url, json={"stock": 8})
+        await Http.patch(url, json={"stock": 4})
+        await Http.delete(url)
+        await Http.send("GET", url)
+        fake.assertSentCount(9)
+```
+
 ## Componer builders independientes
 
 Los métodos de `PendingRequest`, como `acceptJson()`, `withHeaders()`, `withToken()`, `asForm()`, `timeout()` y `deadline()`, son síncronos y devuelven un builder nuevo. Conserva el builder devuelto para utilizar sus cambios. Derivar uno autenticado deja el original disponible para otra operación. Un builder con base conserva su URL seleccionada.
@@ -90,6 +128,19 @@ Selecciona como máximo una representación del cuerpo. Con `asForm()`, utiliza 
 
 Cada envío realiza un intento. El llamador recibe las redirecciones como respuestas 3xx y puede inspeccionar `Location` antes de elegir la siguiente operación. Planifica los reintentos en la integración según la idempotencia de la operación y el tiempo restante. Cada petición gestiona las cookies de forma independiente. Consulta los campos `Set-Cookie` repetidos con `headerValues(...)` cuando la integración los necesite.
 
+En un servicio, lee las credenciales de la configuración y úsalas solo con el proveedor de confianza.
+
+```python
+from orionis.support.facades import Http
+
+async def submit(user, password):
+    provider = Http.baseUrl("https://catalog.example.com")
+    form = provider.withBasicAuth(user, password).asForm()
+    return await form.withHeaders({"X-Source": "web"}).post(
+        "/search", data={"sku": "NB-42"},
+    )
+```
+
 ## Leer y clasificar respuestas
 
 `ClientResponse` contiene un cuerpo completo y limitado en memoria. El stream de respuesta del transporte ya se ha liberado cuando retorna el método terminal.
@@ -109,6 +160,32 @@ Cada envío realiza un intento. El llamador recibe las redirecciones como respue
 | `headers()` | Pares de encabezados en orden de recepción, incluidos duplicados. |
 
 Una ruta JSON ausente lanza `KeyError` cuando omites `default`. Las rutas con puntos recorren claves de objetos. Un JSON inválido o un charset no admitido lanza `HttpDecodeException`. La `ClientResponse` saliente es distinta de una `Response` del servidor. Devuelve los datos seleccionados mediante `response.json(...)` al presentar el resultado externo al cliente de tu aplicación.
+
+Compara una respuesta normal con dos errores sin llamar al proveedor. Una cabecera repetida puede contener varios valores.
+
+```python
+from orionis.support.facades import Http
+
+async def check_responses():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    replies = [
+        Http.response("ready", headers=tags),
+        Http.response(status=404),
+        Http.response(status=503),
+    ]
+    async with Http.fake({("GET", url): replies}):
+        result = await Http.get(url)
+        assert result.ok() and result.successful()
+        assert result.status() == 200
+        assert result.text() == "ready" and result.body() == b"ready"
+        assert result.headers() and result.header("X-Tag") is not None
+        assert result.headerValues("X-Tag") == ("a", "b")
+        missing = await Http.get(url)
+        assert missing.failed() and missing.clientError()
+        busy = await Http.get(url)
+        assert busy.serverError()
+```
 
 ## Limitar tiempo, tamaño y concurrencia
 
@@ -132,6 +209,16 @@ La configuración oficial consume las siguientes variables.
 El deadline incluye preparación, admisión, transporte y lectura completa de la respuesta. `timeout(seconds)` fija cada fase de E/S dentro de su límite configurado. `connectTimeout(seconds)` y `deadline(seconds)` rechazan valores superiores a sus límites. Los tiempos deben ser positivos y finitos. Los límites de bytes se aplican al cuerpo codificado de la petición y a la respuesta recopilada. Los perfiles pueden reducir sus presupuestos.
 
 El runtime HTTP o CLI existente posee el arranque del pool, las operaciones admitidas y su limpieza final. Un controlador, servicio o comando que utiliza esta integración no llama por su cuenta a `app.boot()` ni a `app.aclose()`. La gestión independiente de un proceso sin servidor ni consola es otra integración descrita en [ciclo de vida](/es/application/lifecycle), no preparación necesaria para este servicio.
+
+Define tiempos de espera cortos para una consulta al catálogo y limita la respuesta a un MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
 
 ## Manejar fallos del cliente
 

@@ -361,7 +361,22 @@ Overrides do not change the cached driver's defaults. A hash generated with diff
 
 `Hash.setRounds(value)` modifies the shared default hasher and returns the manager. It changes time cost for Argon2 and work factor for bcrypt. Concrete `Argon2Hasher` additionally exposes `setMemory()` and `setThreads()`; concrete setters return that instance. Invalid combinations are rejected without changing the previous policy.
 
-A cached driver is shared: a setter affects its other callers, and already running operations can finish with their earlier cost snapshot. Set global policy during startup. Prefer per-call overrides or an independent concrete driver for isolated work. Manager and facade do not expose `setMemory()`, `setThreads()` or `extend()`; select the appropriate concrete driver or implement and bind the public contract when a custom service is required.
+A cached driver is shared: a setter affects its other callers, and already running operations can finish with their earlier cost snapshot. Set global policy during startup. Prefer per-call overrides or an independent concrete driver for isolated work. Manager and facade do not expose `setMemory()`, `setThreads()` or `extend`; select the appropriate concrete driver or implement and bind the public contract when a custom service is required.
+
+Use a dedicated instance for this policy test.
+
+```python
+from orionis.hashing import Argon2Hasher
+
+
+async def check_costs(password: str):
+    hasher = Argon2Hasher()
+    hasher.setMemory(65536)
+    hasher.setThreads(2)
+    hasher.setRounds(3)
+    digest = await hasher.make(password)
+    return await hasher.check(password, digest)
+```
 
 ## Operation reference
 
@@ -375,6 +390,15 @@ A cached driver is shared: a setter affects its other callers, and already runni
 | `driver(name=None)` | `IHasher`, or the concrete type for a literal supported name | Manager/facade only; no default switch. |
 | `getDefaultDriver()` | `str` | Manager/facade only. |
 | `await Hash.resolve()` / `await app.make(IHashManager)` | `IHashManager` | Explicit resolution in an initialized application. |
+
+```python
+from orionis.support.facades import Hash
+
+
+async def current_policy():
+    manager = await Hash.resolve()
+    return manager.getDefaultDriver()
+```
 
 ## Errors and verified behavior
 

@@ -189,6 +189,19 @@ Para enviar realmente, configura [SMTP](/es/mail/transports-and-extensions) y el
 
 Los adjuntos se declaran con `Attachment.fromStorage(...)` y una ruta relativa a un disco configurado. Se leen durante la preparación, no al construir la declaración, y se materializan en memoria junto con el MIME. El origen sigue perteneciendo a tu aplicación: Mail no lo elimina ni proporciona adjuntos inline/CID. La guía de [adjuntos](/es/mail/attachments) incluye archivos, streams y uploads persistidos.
 
+Primero guarda el PDF en el disco local.
+
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail import Attachment
+
+
+async def preview_report(mail: IMailManager):
+    report = Attachment.fromStorage("reports/42.pdf", disk="local")
+    preview = mail.mailer("file").to("reader@example.com").attach(report)
+    return await preview.html("<p>Report attached.</p>")
+```
+
 <a id="preparar-e-inspeccionar-el-primer-mensaje"></a>
 
 ## Comprobación opcional: Preparar e inspeccionar el primer mensaje

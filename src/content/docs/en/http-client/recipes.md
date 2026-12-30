@@ -192,6 +192,16 @@ async def upload_label(http: IHttpManager, path: Path) -> int:
 
 To cap the label at 256 KiB in an async operation, use `result = await Http.client("catalog").maxResponseBytes(262144).get("/products/42/label")` with `Http` from `orionis.support.facades`. A lower profile limit still wins. Check the expected `200` and media type before saving `result.body()`. Orionis buffers the body. Use `content=` if the provider accepts a raw file upload. The public API lacks a multipart `files=` argument and a streaming download iterator. [Body formats](/en/http-client/request-data)
 
+Set short timeouts for one catalog lookup and limit the payload to one MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
+
 ## Handle rate limits and uncertain writes
 
 Suppose `POST /exports` creates one export and returns `201` with `{"id":"exp-7"}`. This provider documents an `Idempotency-Key` header. Create and persist an operation key when the business action begins. Give the same key and payload to every delivery of that action. The provider must actually implement deduplication for this to work.

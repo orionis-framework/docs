@@ -40,6 +40,23 @@ Intermediate directories are created. Absolute paths, `..` and invalid Python mo
 
 Declare `def register(self) -> None`. Use `singleton`, `transient`, `scoped` or `instance` according to the [required lifetime](/en/application/container/bindings-and-invocation). The loader calls this method synchronously; an `async def register()` would produce an unawaited coroutine.
 
+To test the hook in isolation, supply a test application where this provider is not yet registered. Let Orionis invoke it in normal operation.
+
+```python
+from app.providers.docs_catalog_provider import DocsCatalogProvider
+
+
+def check_registration(app):
+    provider = DocsCatalogProvider(app)
+    provider.register()
+    return provider
+```
+
+```python
+def register_existing(app, contract, service):
+    app.instance(contract, service)
+```
+
 <a id="provider-boot"></a>
 
 ### `boot()`: initialize registered services
@@ -47,6 +64,25 @@ Declare `def register(self) -> None`. Use `singleton`, `transient`, `scoped` or 
 Declare `async def boot(self) -> None` for work requiring `await`. Eager asynchronous hooks run after eager registration completes. The CLI and HTTP startup await them before executing handlers. `app.create()` alone makes `isCreated` and its compatibility alias `isBooted` true; it does **not** guarantee these hooks finished. `areProvidersBooted` reports completion of eager hooks, not activation of every deferred provider or HTTP readiness.
 
 A host that owns application integration can await `app.boot()` for provider startup. Commands below already receive a ready application. Do not call application startup recursively from a provider hook. A synchronous `boot()` is called immediately during the registration traversal, so it may run before other providers register; a coroutine returned from such a synchronous hook is not awaited.
+
+To test the hook in isolation, supply a test application where this provider is not yet registered. Let Orionis invoke it in normal operation.
+
+```python
+from app.providers.docs_catalog_provider import DocsCatalogProvider
+
+
+async def check_boot(provider: DocsCatalogProvider):
+    await provider.boot()
+    return provider.app.config("app.name")
+```
+
+```python
+from app.services.provider_catalog import ProviderCatalog
+
+
+async def build_catalog(app):
+    return await app.build(ProviderCatalog)
+```
 
 ## Complete example: contract, implementation and consumer
 
@@ -271,6 +307,17 @@ If the application uses another provider directory, extend its existing registra
 
 `withProviders(*providers: type[IServiceProvider]) -> Self` accepts classes, returns the application and rejects instances or incompatible classes with `TypeError`. An eager class is identified by module and name; repeating it repositions its metadata instead of creating a duplicate entry.
 
+Adapt the existing declarations in `bootstrap/app.py` before its final creation step. Keep the routes and options already used by the project.
+
+```python
+from app.providers.docs_catalog_provider import DocsCatalogProvider
+
+
+def configure_catalog(app):
+    app.withProviders(DocsCatalogProvider)
+    return app.create()
+```
+
 <a id="provider-order"></a>
 
 ## Actual order and concurrent initialization
@@ -395,6 +442,12 @@ In a fresh CLI process with no other consumer of this catalog, output is `bound 
 Return every triggering class and alias in `list[type | str]`. Classes become module-and-class identifiers; strings stay unchanged. Invalid entry types raise `TypeError`; the base method raises `NotImplementedError`. An empty list or an omitted alias cannot activate loading for that key. The framework validates entry types, not agreement with `register()`; an advertised alias never bound still ends in `ValueError`.
 
 `provides()` runs during registry construction, even when the service is never used. Keep it free of initialization and service reads. Assign each deferred key to one provider: later metadata for the same key replaces the earlier entry. A binding already present can satisfy resolution before deferred activation.
+
+```python
+from app.providers.docs_deferred_catalog_provider import DocsDeferredCatalogProvider
+
+print(DocsDeferredCatalogProvider.provides())
+```
 
 ### What happens on the first resolution
 

@@ -30,6 +30,17 @@ For application integrators, `await Mcp.dispatchHttp(request)` takes an Orionis 
 
 `server/discover` inspects capabilities but does not initialize a session or need to precede each operation. Orionis implements only [MCP `2026-07-28`](/en/mcp#supported-protocol-revision).
 
+An adapter calls this after routing and middleware have completed their checks.
+
+```python
+from orionis.support.facades import Mcp
+from orionis.http import Request
+
+
+async def dispatch_matched_request(request: Request):
+    return await Mcp.dispatchHttp(request)
+```
+
 ## Required headers and metadata
 
 | Element | Value and purpose |
@@ -368,6 +379,20 @@ class McpReportAccess:
 
 This `None` row describes an unrestricted PAT. JWT always supplies an explicit scope set, which may be empty. An unrestricted credential still needs the identity's permission. An empty ability set permits none. A JWT claim named `roles` or a tool named `report-preview` does not automatically grant `reports.read`.
 
+Use the boolean check in your MCP hook. The second function illustrates the exception-based check in a separate authenticated HTTP action.
+
+```python
+from orionis.mcp import McpRequest
+from orionis.support.facades import Auth
+
+async def authorize(self, request: McpRequest) -> bool:
+    return request.identity is not None and await Auth.can("reports.read")
+
+async def report_status():
+    await Auth.authorize("reports.read")
+    return {"available": True}
+```
+
 <a id="mcp-component-authorization"></a>
 
 ### 2. Apply the policy to tools, resources and prompts
@@ -527,6 +552,17 @@ For a policy involving a specific record, load that record through the applicati
 
 Do not use `return await Auth.authorize(...)` as an MCP hook: that API returns `None` on success and raises authentication/authorization exceptions on denial. An ordinary Auth exception inside a tool can become `result.isError=true` rather than the intended MCP access-denied error; an ordinary hook exception can become an internal error. Use boolean queries in hooks.
 
+```python
+from orionis.support.facades import Auth
+from orionis.mcp.exceptions import McpAuthorizationException
+
+
+async def require_view(record):
+    if not await Auth.allows("view", record):
+        raise McpAuthorizationException()
+    return record
+```
+
 ### 3. Require authentication on the current HTTP endpoint
 
 In the AI route file your bootstrap **already loads**, normally `routes/ai.py`, use this PAT variant. Update an existing equivalent registration rather than adding a duplicate path; retain other routes, middleware and deployment prefixes:
@@ -543,7 +579,7 @@ Mcp.web("/mcp/reports", PrivateReportsServer).authGuard("token").middleware(
 )
 ```
 
-Explicit `.authGuard("token")` keeps this route on PAT even when the application default is JWT. Do not add `.public()`: it skips automatic identity resolution. Every MCP operation at this protected endpoint, including `server/discover` and listings, requires a valid credential.
+Explicit `.authGuard("token")` keeps this route on PAT even when the application default is JWT. Do not add `.public`: it skips automatic identity resolution. Every MCP operation at this protected endpoint, including `server/discover` and listings, requires a valid credential.
 
 If the application already uses [JWT](/en/authentication/jwt), select this **alternative** on the same registration; use only one variant:
 
@@ -562,6 +598,15 @@ Mcp.web("/mcp/reports", PrivateReportsServer).authGuard("jwt").middleware(
 Changing a route is not a request to replace the application's global `AUTH_API_GUARD`, keys, configuration or bootstrap. A disabled/incomplete JWT profile or incompatible guard/middleware is a configuration problem; fix the selected integration rather than treating it as a bad user token. Keep using the current server and its normal reload mechanism.
 
 Do not assume that `Mcp.local()` inherits this HTTP policy. A private local handle needs its own trusted process policy, and the primitive hooks still apply.
+
+For a separate local demonstration, register the public greeting server once. Private reports stay on the protected HTTP endpoint.
+
+```python
+from app.mcp.servers.demo_server import DemoServer
+from orionis.support.facades import Mcp
+
+Mcp.local("demo", DemoServer)
+```
 
 <a id="mcp-client-credentials"></a>
 

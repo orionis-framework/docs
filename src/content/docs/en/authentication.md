@@ -42,6 +42,13 @@ Think of a library: presenting a membership card identifies a person; borrowing 
 
 Remember-me extends session login through an optional persistent credential. Token abilities restrict a credential's scope; roles, permissions, and policies determine its owner's authorization.
 
+In `routes/api.py`, keep the status check public and select the token guard only for the private action. Both handlers belong to your application.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ## Inspect the current identity
 
 Import the facade from `orionis.support.facades`. `Auth.check()`, `guest()`, `user()`, `identifier()`, and `context()` are synchronous operations.
@@ -80,6 +87,24 @@ from app.http.controllers.auth_status_controller import AuthStatusController
 from orionis.support.facades import Route
 
 Route.get("/authentication/status", [AuthStatusController, "show"])
+```
+
+In separate session controller actions, pass validated login fields and check permissions before returning the account. Call the last action only on a CSRF-protected POST.
+
+```python
+from orionis.support.facades import Auth
+
+async def sign_in(email: str, password: str):
+    return await Auth.attempt({"email": email, "password": password})
+
+async def can_edit(member):
+    if Auth.user() is None or not await Auth.can("users.update"):
+        return False
+    await Auth.authorizeResource("update", member)
+    return True
+
+async def sign_out():
+    await Auth.logout()
 ```
 
 ### Test the route step by step
@@ -203,3 +228,10 @@ uv run orionis seed
 ```
 
 `auth:migrate` prepares seven tables on the default SQL connection and, for an enabled JWT issuer, adds two refresh tables on its configured connection. It respects configured names and prefixes and preserves existing records, but does not upgrade existing table structures. The identity model, its migration and business seeders remain in the application. Preparing tables does not create users or grant privileges. For existing projects, see [authentication storage setup](/en/database/migrations#authentication-storage) and the [JWT guide](/en/authentication/jwt).
+
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```

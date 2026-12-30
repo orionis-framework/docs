@@ -383,6 +383,14 @@ An HTTP `Request` parameter resolves only on the HTTP transport; use `McpRequest
 
 Instances are also built during listings to check visibility. Avoid business side effects in constructors and previous-call state in singleton services.
 
+```python
+from orionis.mcp import McpRequest
+
+
+def client_extensions(request: McpRequest):
+    return request.clientCapabilities.get("extensions", {})
+```
+
 ## Visibility and authorization
 
 The optional hooks are `shouldRegister()` and `authorize()`. The first decides whether a component is available; the second decides whether the identity may access it. Both run during listing and direct invocation:
@@ -461,6 +469,20 @@ When `shouldRegister()` returns false, the component is omitted from listings an
 The identity-only example above establishes no application permission requirement. For a private operation, use the [shared report access service and complete tool](/en/mcp/http-and-clients#mcp-component-authorization): return the effective permission decision from `authorize()`. The service checks the framework's `McpRequest.authentication` snapshot, intersecting identity permissions with PAT/JWT abilities; client metadata is never authority.
 
 Hooks execute before validating tool arguments, including during listing. Use context/services there, not a typed payload. Do not return `await Auth.authorize(...)`: it returns `None` on success and raises exceptions; use a boolean query. An ID-dependent resource policy belongs after validated input, before accessing the record, and can explicitly raise `McpAuthorizationException` on denial. The full walkthrough explains its error/stream behavior.
+
+Use the boolean check in your MCP hook. The second function illustrates the exception-based check in a separate authenticated HTTP action.
+
+```python
+from orionis.mcp import McpRequest
+from orionis.support.facades import Auth
+
+async def authorize(self, request: McpRequest) -> bool:
+    return request.identity is not None and await Auth.can("reports.read")
+
+async def report_status():
+    await Auth.authorize("reports.read")
+    return {"available": True}
+```
 
 ## Metadata and annotations
 

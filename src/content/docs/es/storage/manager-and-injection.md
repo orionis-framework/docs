@@ -201,6 +201,29 @@ Recibe `ReportArchive` en el componente consumidor. Para resolver explícitament
 
 El `StorageProvider` nativo registra `IStorageManager → StorageManager` como singleton y fija la fachada durante su `boot()` asíncrono. No necesitas registrar ese provider ni crear managers por petición. El singleton y su caché pertenecen a la instancia de aplicación.
 
+```python
+from orionis.foundation.contracts.application import IApplication
+from orionis.storage.contracts import IStorageManager
+
+
+async def storage_settings(app: IApplication):
+    manager = await app.make(IStorageManager)
+    return app.config("filesystems.default"), manager.default().name()
+```
+
+En una prueba con una aplicación nueva, ejecuta el proveedor antes de resolver el servicio. Omite este paso en el arranque normal.
+
+```python
+from orionis.storage.provider import StorageProvider
+
+
+async def install_for_test(app):
+    provider = StorageProvider(app)
+    provider.register()
+    await provider.boot()
+    return provider.provides()
+```
+
 <a id="manager-disk"></a>
 
 ### disk(name: str | None = None) → IDisk

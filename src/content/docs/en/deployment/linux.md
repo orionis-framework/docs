@@ -63,6 +63,14 @@ sudo -u orionis -H /var/lib/orionis/.local/bin/uv sync --locked --no-default-gro
 
 `--locked` requires the delivered lockfile to match `pyproject.toml`; installation fails instead of changing it when an update is required. `--no-default-groups` excludes development and other default dependency groups. Your application’s production dependencies and required extras must be declared and selected in that release; if your own project defines required extras, add their corresponding `--extra` options. See [project synchronization](https://docs.astral.sh/uv/concepts/projects/sync/) and the [uv sync options](https://docs.astral.sh/uv/reference/cli/#uv-sync).
 
+Keep the current route files in the existing bootstrap call. This example assumes the project has an API route file.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 ## 3. Provide configuration and permissions
 
 Deliver the production `.env` through your secrets mechanism. For example, when temporarily mounted as `/run/secrets/orionis-app.env`:

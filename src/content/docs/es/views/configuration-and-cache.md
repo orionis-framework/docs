@@ -86,6 +86,14 @@ Los archivos no necesitan un módulo Python ni archivos de inicialización: son 
 
 El prefijo `__orionis__/default/` está reservado para páginas incluidas en el framework. Un loader propio del framework las busca antes de los directorios de aplicación. Estas páginas conservan el escape HTML aunque `autoescape=False` para las vistas de aplicación.
 
+```python
+from orionis.support.facades import View
+
+
+async def dashboard():
+    return await View.make("dashboard", title="Reports")
+```
+
 ## Caché en memoria y bytecode en disco
 
 Son dos mecanismos distintos:
@@ -145,6 +153,14 @@ En `engine.render()`, una plantilla de nivel superior ausente produce `ViewTempl
 
 Para añadir filtros, globals, tests o etiquetas, utiliza un [provider de vistas](/es/views/providers-and-extensions). La configuración anterior controla carga y caché; el provider amplía el entorno compartido antes de atender peticiones.
 
+```python
+from orionis.view.contracts.engine import IViewEngine
+
+
+async def preview(engine: IViewEngine):
+    return await engine.render("dashboard", {"title": "Reports"})
+```
+
 <a id="view-warmup"></a>
 
 ## Preparar plantillas antes de recibir peticiones
@@ -188,3 +204,14 @@ Conserva el helper opcional en un módulo de la aplicación y elige plantillas q
 La carga anidada de `include`, `extends` e imports de Jinja sigue siendo síncrona dentro del renderizador. Incluye explícitamente las dependencias conocidas en warmup; cargar un padre no precarga recursivamente todas sus dependencias dinámicas. Warmup respeta el tamaño de caché y la configuración de bytecode existentes y no impide la expulsión de plantillas. Los nombres dinámicos o las comprobaciones de recarga anidada aún pueden realizar I/O síncrono.
 
 `warmup()` no utiliza la normalización de excepciones de `render()`: puede propagar `jinja2.TemplateNotFound`, errores de sintaxis Jinja, fallos del filesystem o `WorkQueueFullError`. Si lo registras como callback, esos errores pueden impedir que el servidor complete su arranque; comprueba los nombres al desplegar.
+
+```python
+from app.views.warmup import prepare_views
+from orionis.foundation.contracts.application import IApplication
+
+
+async def warm_application(app: IApplication):
+    paths = app.config("view.paths")
+    await app.invoke(prepare_views)
+    return paths
+```

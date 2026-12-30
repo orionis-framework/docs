@@ -291,6 +291,17 @@ The parser supports quoted boundaries, international names through `filename*`, 
 
 Use `with form` when all file reads and copies finish inside that block. If a response stream or an attached task needs an upload, leave the form open so the kernel closes it after that work. For a detached task or queued job, persist a copy during the request and pass its storage identifier.
 
+In a multipart action, count repeated text fields without counting files with the same name. The kernel closes the form at the end of the request.
+
+```python
+async def count_tags(request):
+    form = await request.form()
+    return sum(
+        1 for key, value in form.multiItems()
+        if key == "tag" and isinstance(value, str)
+    )
+```
+
 ### UploadedFile API
 
 File methods are synchronous. `filename` is already sanitized, but `content_type` comes from the client; neither proves that the content is valid.
@@ -364,6 +375,27 @@ curl -X POST http://127.0.0.1:8000/payloads/attachments/save -F "attachment=@./n
 The write finishes before the form is closed. The storage name does not depend on the client, and the file is not published automatically. For the storage API and file rules, see [storage](/en/storage) and [file validation](/en/validation/constraints-and-reference#files-and-images).
 
 To transform content before saving it, within the same `with` block read it with `await Storage.uploaded(upload).read()`, apply the transformation, and save the resulting bytes with `await Storage.disk("local").put(f"uploads/{storage_name}", transformed_bytes)` instead of `storeAs()`. This variant reads the entire file into memory. The streaming parser uses the configured threshold; a manually created `UploadedFile(...)` has a different default of 1 MiB.
+
+In a test, create your own upload and replace its contents before saving. The small threshold lets you check when another write would need a disk.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.http.payload.uploaded_file import UploadedFile
+
+upload = UploadedFile("note.txt", "text/plain", memory_threshold=8)
+try:
+    upload.write(b"draft")
+    assert upload.requiresDiskWrite(5)
+    upload.replace(b"sent")
+    assert list(upload.chunks(2)) == [b"se", b"nt"]
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "note.txt"
+        upload.save(path)
+        assert path.read_bytes() == b"sent"
+finally:
+    upload.close()
+```
 
 ## MessagePack: maps and other values
 
@@ -532,6 +564,18 @@ curl -X POST http://127.0.0.1:8000/payloads/binary -H "Content-Type: application
 
 No `UploadedFile` is created for this body. `payload()` also returns bytes for `application/octet-stream`, an unknown media type, or a missing header. In contrast, `data()` rejects those types.
 
+Store a small binary body on the configured local disk under a server-generated name.
+
+```python
+from uuid import uuid4
+from orionis.support.facades import Storage
+
+async def archive(request):
+    path = f"receipts/{uuid4().hex}.bin"
+    await Storage.disk("local").put(path, await request.raw())
+    return {"path": path}
+```
+
 ## Streaming: processing chunks without gathering the entire body
 
 `stream()` lets you consume payloads that exceed the complete-buffer budget while respecting the total request limit. The transport determines chunk boundaries: they do not represent lines, JSON objects, or multipart parts.
@@ -656,6 +700,20 @@ curl "http://127.0.0.1:8000/request-info/42?tag=python&tag=api&page=2" -H "X-Cli
 
 All three structures provide `keys()`, `values()`, and `items()`. In `QueryParams` and `Headers`, `keys()` returns a set of names, `values()` preserves values, and `len(...)` counts pairs, including duplicates. In `Cookies`, it counts names. You can use `key in structure`; direct iteration yields `(name, value)` pairs. Query and cookie lookups are case-sensitive. Accessing a missing name with `[key]` raises `KeyError` in these three structures, unlike `FormData`.
 
+For a request to /search?tag=a&tag=b, check duplicate values and inspect the header counts without logging credentials.
+
+```python
+def check_search(request):
+    query = request.queryParams
+    assert query.getList("tag") == ["a", "b"]
+    assert query.items() == query.multiItems()
+    assert "tag" in query.keys()
+    assert "a" in query.values()
+    headers = request.headers
+    assert not headers.hasInvalidFormat()
+    return headers.count("accept"), len(headers.byteItems())
+```
+
 ### Request properties
 
 | Property | Content |
@@ -705,6 +763,16 @@ The `Accept` helpers perform text searches rather than preference negotiation wi
 
 The CSRF token is usually available in the WEB context where its middleware runs; the helper does not create one itself. See [WEB route layers](/en/http/routing#automatic-web-layers) and [view forms](/en/views/rendering-templates) for that context.
 
+When a test owns the request, release any parsed files after checking the route parameters.
+
+```python
+def check_route(request):
+    try:
+        assert request.routeParams()["slug"] == "news"
+    finally:
+        request.close()
+```
+
 ## Additional parsers for payload()
 
 `MediaTypeRegistry` maps exact media types to synchronous `(bytes) -> object` functions. The kernel uses `DEFAULT_MEDIA_TYPES` for the Request objects it constructs. Register parsers during application startup, before serving requests.
@@ -745,6 +813,12 @@ curl -X POST http://127.0.0.1:8000/payloads/registered -H "Content-Type: applica
 ```
 
 The registry also accepts a custom parser, such as a function that decodes CSV. The parser must be synchronous: `payload()` calls it directly and does not await a coroutine. It does not change the fixed formats supported by `data()`. `register(media_type, parser)` adds or replaces a parser; `get(media_type)` returns the parser or `None`; both normalize to lowercase. `extend(parsers)` returns another registry without modifying the original and only applies if you pass it to a manually constructed Request; it does not reconfigure the kernel automatically.
+
+For a test with a custom JSON type, pass this copy as the media registry when constructing the request.
+
+```python
+registry = DEFAULT_MEDIA_TYPES.extend({"application/vnd.catalog+json": parse_json})
+```
 
 ### Constructing Request in adapters
 

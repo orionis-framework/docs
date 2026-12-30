@@ -68,6 +68,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Environment synchronization failed.' }
 
 `--locked` rejects a stale lockfile; `--no-default-groups` excludes default development groups. Application drivers must already belong to its locked dependencies. See [uv project synchronization](https://docs.astral.sh/uv/concepts/projects/sync/).
 
+Keep the current route files in the existing bootstrap call. This example assumes the project has an API route file.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 <a id="windows-environment"></a>
 
 ## 3. Configure the application and storage

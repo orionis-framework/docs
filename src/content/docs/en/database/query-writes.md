@@ -9,6 +9,8 @@ Writes persist changes when executed. A builder is not an individual model: raw 
 
 Use these operations in the [application service or controller](/en/database#query-from-the-current-service-and-controller), with the connection already configured. In reference fragments, `db` denotes that gateway (`IQueryBuilder` or `DB.connection(existing_name)`), and `connection` denotes a connection resolved by the current `IConnectionManager`; select the level whose contract is described. Adapt tables and columns to the domain and retain its filters and authorization. Complete fixtures and commands are optional checks reproducing exact synthetic data, not preliminary API setup.
 
+Run each fragment in an asynchronous service method using its injected gateway. For the sample results, use the [four-product catalog](/en/database/db-facade#query-demo-data) inside `async with query_demo_database(manager) as db:`. Start each write example with fresh, disposable data.
+
 ## Understand each result and its scope
 
 `insert(dict_or_list)` returns an `InsertResult` with `.row_count` and `.last_insert_id` attributes. Read these attributes rather than treating the result as a row or tuple. A single generated ID can be unavailable; a batch does not return one ID per row. An empty list is invalid.
@@ -19,6 +21,14 @@ Heterogeneous rows in a single batch may omit different columns. An omitted colu
 
 Model builders serialize storage values and can add an update timestamp where configured, but bulk writes do not run assignment casts, mutators, fillable or per-instance save events. Raw table operations have no model scopes, timestamp additions or soft-delete policy. See [ORM persistence](/en/orm/model-api) for individual model operations.
 
+```python
+from orionis.support.facades import DB
+
+db = DB.connection("docs_queries")
+preview = await db.table("products").orderBy("id").limit(2).get()
+print([row["id"] for row in preview])  # [1, 2]
+```
+
 ## Coordinate races and locks
 
 For a concurrent stock reservation, use a database condition such as `where("stock", ">=", amount)` together with an appropriate atomic update, and check the affected-row result. Reading stock first does not reserve it. This API has no generic `upsert`, `increment`, `decrement` or returning-row helper; do not invent those fluent methods. Use an engine-supported raw statement with bindings or the documented persistence workflow when needed.
@@ -27,7 +37,6 @@ For a concurrent stock reservation, use a database condition such as `where("sto
 
 Use [transactions](/en/database/transactions) to group dependent writes. Driver row counts can reflect matched rows, and failures after COMMIT submission can leave persisted data; retries need an application idempotency policy.
 
-The following expressions use `db` inside the demonstrated command, after its fixture has been prepared. They are API reference expressions, not extra application files.
 
 ## Operation reference
 
@@ -45,8 +54,13 @@ Requests UPDATE locking for a SELECT. Does not begin a transaction.
 
 Redshift rejects these row locks with QueryException. SQLite omits FOR UPDATE and provides no row lock. On compatible engines, use inside a transaction owned by the same task.
 
-Expression inside the prepared command: `db.table("products").where("id", 1).lockForUpdate()`
-
+```python
+async with db.transaction():
+    query = db.table("products").where("id", 1).lockForUpdate()
+    item = await query.first()
+    if item is not None:
+        print(item["stock"])  # 5
+```
 
 <a id="api-sharedlock"></a>
 
@@ -62,8 +76,13 @@ Requests SHARE locking for a SELECT. Does not begin a transaction.
 
 Redshift rejects these row locks with QueryException. SQLite omits FOR UPDATE and provides no row lock. On compatible engines, use inside a transaction owned by the same task.
 
-Expression inside the prepared command: `db.table("products").where("id", 1).sharedLock()`
-
+```python
+async with db.transaction():
+    query = db.table("products").where("id", 1).sharedLock()
+    item = await query.first()
+    if item is not None:
+        print(item["stock"])  # 5
+```
 
 <a id="api-insert"></a>
 
@@ -85,8 +104,12 @@ Rows in one `insert()` call may supply different columns. An omitted field uses 
 
 An empty list raises InvalidQueryException. Generated keys depend on the driver; multi-row inserts do not return a list of IDs. Model.query().insert() serializes dict/list/UUID according to column types, without running Model.casts, save(), events, fillable or mutators.
 
-Expression inside the prepared command: `await db.table("products").insert({"name": "Orionis kit", "price": 20, "stock": 5, "reserved": 0, "active": True, "category_id": 1})`
-
+```python
+result = await db.table("products").insert(
+    {"name": "Pocket guide", "price": 20, "stock": 5, "category_id": 1},
+)
+print(result.row_count)  # 1
+```
 
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
@@ -108,8 +131,11 @@ Updates the matching row set and returns its count. An empty dictionary raises I
 
 Without where it can update the whole table. The write plan retains WHERE, not JOIN/ORDER/LIMIT/OFFSET. For models it applies scopes, deleted visibility and storage serialization, without Model.casts, fillable, mutators or per-instance events. Adds updated_at where configured and absent from values; an explicit value, even None, is retained.
 
-Expression inside the prepared command: `await db.table("products").where("id", 1).update({"price": 25})`
-
+```python
+product = db.table("products").where("id", 1).where("price", 20)
+changed = await product.update({"price": 25})
+print(changed)  # 1
+```
 
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 
@@ -127,8 +153,11 @@ Physically deletes matching raw-table rows and returns their count.
 
 Without where it can delete the whole table; limit/offset do not limit the DELETE plan. Model builders with SoftDeletes override this behavior; see soft deletes.
 
-Expression inside the prepared command: `await db.table("products").where("id", 1).delete()`
-
+```python
+draft = db.table("products").where("id", 4).where("active", False)
+deleted = await draft.delete()
+print(deleted)  # 1
+```
 
 **Errors:** `QueryException` on compilation/execution failure; the connection layer sanitizes messages and suppresses chained driver causes.
 

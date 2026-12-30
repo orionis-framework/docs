@@ -314,6 +314,16 @@ También puedes añadir las clases a `DemoServer.resources` para mantener un ún
 
 Los listados están ordenados y paginados con cursores opacos. Utiliza `nextCursor` hasta que no aparezca; el cursor pertenece a su método y no se reutiliza entre catálogos. Los ejemplos JSON-RPC completos están en [HTTP y clientes](/es/mcp/http-and-clients).
 
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(ai="routes/ai.py")
+```
+
 ## Acceso, errores y metadata
 
 `shouldRegister()` y `authorize()` siguen las mismas reglas de [acceso de las herramientas](/es/mcp/tools#visibilidad-y-autorización), y aceptan contexto y servicios inyectados. Por ejemplo:
@@ -409,6 +419,15 @@ async def publish_greeting_change(name: str) -> None:
 `Mcp.resourceUpdated()` notifica; no modifica el recurso ni envía su nuevo contenido. Para cambios del catálogo utiliza `await Mcp.resourcesChanged(DirectoryServer)`. Debes haber registrado ese servidor. No hay observación automática del filesystem o de la base de datos.
 
 El cliente usa `subscriptions/listen` con `notifications.resourceSubscriptions` y las capacidades apropiadas. No utiliza los métodos históricos `resources/subscribe` ni `resources/unsubscribe`. La conexión del listener transporta las notificaciones y su cierre finaliza esa escucha; los eventos en memoria pertenecen al worker actual. Consulta los [flujos avanzados](/es/mcp/advanced-workflows) para filtros, cancelación y límites.
+
+```python
+from app.mcp.servers.directory_server import DirectoryServer
+from orionis.support.facades import Mcp
+
+
+async def notify_catalog():
+    await Mcp.resourcesChanged(DirectoryServer)
+```
 
 ## Construir un prompt reutilizable
 

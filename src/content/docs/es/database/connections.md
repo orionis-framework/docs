@@ -57,6 +57,14 @@ Añade `ReportingProvider` al `app.withProviders(...)` existente antes de `app.c
 
 También puedes añadir `reporting=SQLite(...)` a la factoría `Connections(...)` existente de `config/database.py`. Los nombres públicos adicionales se conservan en `toDict()`, pero `Database.default` tipado solo admite los seis nombres incorporados. Selecciona expresamente otros nombres o cambia deliberadamente un default registrado durante el arranque. `addConnection()` comprueba nombre y mapping, no cada opción del motor; construye primero la entidad tipada para validarlas.
 
+```python
+from app.providers.reporting_provider import ReportingProvider
+
+app.withProviders(ReportingProvider)
+app.create()
+database_config = app.config("database")
+```
+
 ## ConnectionManager
 
 `ConnectionManager(app: IApplication)` consume `app.config("database")` como entidad `Database` o diccionario. El contenedor la registra como singleton bajo `IConnectionManager`. Estos son todos sus métodos públicos:
@@ -69,6 +77,10 @@ def connection(self, name: str | None = None) -> IConnection:
 
 Resuelve `name` o el predeterminado; crea y cachea `Connection` en el primer acceso. No hace E/S todavía. Nombre desconocido: `ConnectionNotFoundException`. Driver inválido: `UnsupportedDriverException` al construir la conexión.
 
+```python
+report = manager.connection("reporting")
+print(report.getName())  # reporting
+```
 
 ### addConnection()
 
@@ -78,6 +90,11 @@ def addConnection(self, name: str, config: dict[str, Any]) -> None:
 
 Registra o reemplaza configuración; nombre vacío produce `ValueError` y configuración no `dict` produce `TypeError`. Conserva el diccionario recibido. Una conexión cacheada sigue usando su copia anterior hasta desconectarla.
 
+```python
+if not manager.hasConnection("sample_notes"):
+    manager.addConnection("sample_notes", {"driver": "sqlite", "database": ":memory:"})
+    print(manager.connection("sample_notes").getName())
+```
 
 ### hasConnection()
 
@@ -87,6 +104,11 @@ def hasConnection(self, name: str) -> bool:
 
 Comprueba registro, no conectividad. La búsqueda distingue mayúsculas y minúsculas.
 
+```python
+if manager.hasConnection("reporting"):
+    report = manager.connection("reporting")
+    print(report.getName())
+```
 
 ### getDefaultName()
 
@@ -96,6 +118,10 @@ def getDefaultName(self) -> str:
 
 Devuelve el valor predeterminado configurado, conservando la coincidencia exacta y sus mayúsculas. Si no existe ese nombre registrado, el constructor intenta su forma minúscula. No abre una conexión física.
 
+```python
+name = manager.getDefaultName()
+print(name)
+```
 
 ### setDefaultName()
 
@@ -105,6 +131,16 @@ def setDefaultName(self, name: str) -> None:
 
 Selecciona un nombre registrado o lanza `ConnectionNotFoundException`. Cambia futuras operaciones sin selección explícita, pero no builders que ya fijaron conexión.
 
+Usa un proceso de prueba con una sola tarea y la conexión de informes registrada.
+
+```python
+previous = manager.getDefaultName()
+try:
+    manager.setDefaultName("reporting")
+    print(manager.connection().getName())  # reporting
+finally:
+    manager.setDefaultName(previous)
+```
 
 ### configFor()
 
@@ -114,6 +150,10 @@ def configFor(self, name: str | None = None) -> dict[str, Any]:
 
 Devuelve el diccionario registrado, no una copia. Nombre desconocido: `ConnectionNotFoundException`. Copia con `dict(...)` antes de personalizar. Puede incluir contraseñas: no lo expongas al cliente.
 
+```python
+settings = dict(manager.configFor("reporting"))
+print(settings["driver"])
+```
 
 ### disconnect()
 
@@ -123,6 +163,10 @@ async def disconnect(self, name: str | None = None) -> None:
 
 Un nombre elimina y cierra esa instancia en caché; si no está en caché, no hace nada. `None` vacía la caché e intenta cerrar todas las conexiones, aunque falle una anterior. La cancelación tiene prioridad; en otro caso propaga el primer fallo y reporta los secundarios centralmente. La configuración permanece registrada. Cierra durante el apagado o una reconfiguración controlada, no tras cada petición.
 
+```python
+if manager.hasConnection("sample_notes"):
+    await manager.disconnect("sample_notes")
+```
 
 ## Inyección por constructor y método
 

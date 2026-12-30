@@ -15,6 +15,26 @@ Do not add a second application or registration call. Integrate overrides you al
 
 The application prepares and reuses one handler outside request scopes. Constructor dependencies need a compatible lifetime. `handleFailure(exception, context)` and `handleResult(value, context)` must return their selected plan or `None`. Awaiting the inherited method and discarding its return drops its effects. Do not capture again from a hook or retain exceptions or plans on the singleton.
 
+Keep a single registration and creation step in the existing bootstrap. Only a standalone host manages its own startup and shutdown.
+
+```python
+from app.exceptions.handler import ExceptionHandler
+
+
+def configure_handler(app):
+    app.withExceptionHandler(ExceptionHandler)
+    return app.create()
+
+
+async def inspect_in_host(app):
+    await app.boot()
+    try:
+        handler = await app.getExceptionHandler()
+        return type(handler).__name__
+    finally:
+        await app.aclose()
+```
+
 ## One incident, one deferred plan
 
 1. An execution boundary supplies the original exception and immutable `FailureContext` to the runtime.
@@ -292,3 +312,20 @@ An external headless host has a different ownership contract: `IApplication.boot
 For a receipt without presentation, you can also inject `ICatch` and await `catch.capture(error, context=FailureContext(...))`. It requires no scope, but does need an active runtime. A receipt distinguishes delivery, reporting, duplication and degradation. `None` means no active runtime or an excluded control signal. For synchronous callbacks, use the [complete callback example](/en/exceptions/contexts-and-transports#explicit-headless-observation).
 
 Keep stream consumption and supervised tasks within their owning operation. `Loop.createTask` permits supervision; external tasks created directly with `asyncio.create_task` need their own owner and cleanup. No global Python hook automatically observes arbitrary external execution.
+
+Use the first function for a recovered failure. The second belongs only to the owner of an active HTTP scope that needs a response.
+
+```python
+from orionis.failure.entities import FailureContext
+from orionis.support.facades import Catch
+
+
+async def observe_retry(error):
+    context = FailureContext(flow="runtime", expected=True)
+    receipt = await Catch.capture(error, context=context)
+    return receipt is not None and receipt.delivered
+
+
+async def render_http_error(error, request):
+    return await Catch.exception(error, request=request)
+```

@@ -44,6 +44,19 @@ Es el punto de entrada obligatorio. El contrato base declara `async handle(self)
 
 El worker espera a que `handle()` termine. Su valor de retorno no es un resultado recuperable de la cola: al finalizar correctamente se confirma y elimina el trabajo, salvo que `JobContext` haya efectuado otra transición. Lanza una excepción para que el worker aplique la política de errores, o utiliza los controles explícitos de [`JobContext`](/es/queues/workers).
 
+Después de añadir la clase siguiente, prueba su manejador en un espacio temporal de la aplicación.
+
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.foundation.contracts.application import IApplication
+from uuid import uuid4
+
+
+async def test_export(app: IApplication):
+    job = QueuesDemoJob(str(uuid4()))
+    await job.handle(app)
+```
+
 <a id="job-retryuntil"></a>
 
 ### `retryUntil() -> float | None`
@@ -51,6 +64,14 @@ El worker espera a que `handle()` termine. Su valor de retorno no es un resultad
 Devuelve un instante absoluto Unix en segundos, o `None` para no establecer una fecha límite adicional. El manager llama a este método al enviar y persiste el resultado. El worker verifica la fecha antes de ejecutar y antes de programar un reintento.
 
 La fecha límite y `tries` se aplican a la vez. Un plazo vencido puede impedir incluso el primer intento. Si decides el plazo al crear el job, guarda la fecha como un número finito de segundos desde el inicio de la época Unix.
+
+```python
+from orionis.queues import BaseJob
+
+
+def submission_deadline(job: BaseJob):
+    return job.retryUntil()
+```
 
 ### Relación entre timeout, backoff y reserva
 
@@ -272,6 +293,15 @@ Con `unique=True` y `unique_until_processing=False`, la clave se libera al elimi
 
 Con `database` o `redis` los productores comparten la clave en el backend. Con `sync` solo se agrupan ejecuciones simultáneas en la misma instancia del driver. Dos llamadas consecutivas con `await` se ejecutan ambas. Con `sync` y `unique_until_processing=True` cada llamada se ejecuta de inmediato, incluso cuando las llamadas se solapan. Como la reserva de un worker puede vencer y el mismo mensaje puede volver a ejecutarse, mantén los efectos de `handle()` idempotentes.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def until_reserved(queue: IQueueManager, job: BaseJob, key: str):
+    return await queue.dispatch(job).onConnection("queues_demo").uniqueUntilProcessing(key)
+```
+
 <a id="enviar-desde-un-controlador"></a>
 
 ## Comprobación opcional desde la consola
@@ -372,6 +402,15 @@ Normalmente basta con `dispatch()`. Si construyes `PendingDispatch(submit, job, 
 
 Selecciona una **conexión configurada**, no directamente un driver. Devuelve el mismo objeto para continuar la cadena. Si se omite, al enviar se usa `queue.default`. La existencia de la conexión se comprueba al enviar; un nombre sintácticamente inválido se rechaza al configurar la opción.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo")
+```
+
 <a id="pending-onqueue"></a>
 
 ### `onQueue(name: str) -> PendingDispatch`
@@ -380,6 +419,15 @@ Selecciona un canal lógico dentro de la conexión. No hace falta declararlo pre
 
 Los nombres de conexiones y colas tienen entre 1 y 128 caracteres, comienzan con una letra ASCII o un dígito, y admiten después letras ASCII, dígitos, `.`, `_` y `-`. No se recortan espacios ni se convierten a minúsculas. Por ejemplo, `reports.high` es válido y `reports:high`, `../reports` o `monthly reports` no lo son.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").onQueue("queues_demo")
+```
+
 <a id="pending-delay"></a>
 
 ### `delay(seconds: float) -> PendingDispatch`
@@ -387,6 +435,15 @@ Los nombres de conexiones y colas tienen entre 1 y 128 caracteres, comienzan con
 Establece una demora finita y no negativa, relativa al momento del envío. Acepta `int` o `float`, pero no booleanos. El valor inicial es `0.0`; llamadas sucesivas sustituyen la demora.
 
 Prueba el comando completo con `uv run --no-sync orionis queues:demo dispatch --delay 2`. En `database` y `redis` determina cuándo estará disponible el mensaje; no programa una ejecución exacta en ese instante. `sync` rechaza toda demora diferente de cero mediante `QueueDispatchError`. Cero significa disponible inmediatamente, y solo `sync` lo ejecuta durante ese mismo envío.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").delay(30)
+```
 
 <a id="pending-timing"></a>
 
@@ -404,6 +461,23 @@ Cada opción se resuelve por separado. Si omites el argumento o pasas `None`, se
 
 Cada valor se valida de inmediato. Los booleanos son inválidos. Al hacer `await`, el manager ya conoce ambos tiempos efectivos y comprueba que `timeout < retry_after`. Una opción inválida produce `QueueConfigurationError`.
 
+```python
+from orionis.queues import JobContext
+
+
+async def defer_attempt(context: JobContext):
+    await context.release(delay=60)
+```
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").timeout(10).retryAfter(90).backoff([5, 20])
+```
+
 <a id="pending-unique"></a>
 
 ### Unicidad por envío
@@ -416,11 +490,20 @@ En `Queue.dispatch()`, `unique_id` activa la unicidad y sustituye a `job.uniqueI
 
 Combinar `unique=False` con un identificador explícito o con `unique_until_processing=True` produce `QueueConfigurationError`. Los indicadores solo aceptan booleanos. Los identificadores rechazan booleanos, decimales y cadenas vacías o compuestas solo de espacios. Las opciones explícitas se validan al configurarlas y el resultado de `uniqueId()` al hacer `await`.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob, key: str):
+    return await queue.dispatch(job).onConnection("queues_demo").unique(key)
+```
+
 <a id="pending-__await__"></a>
 
 ### `__await__() -> Generator[object, None, str]`
 
-Usa `await pending`: este protocolo llama al callback una sola vez y devuelve el identificador `str`. No hay un método terminal `send()`, ni un destructor que envíe automáticamente.
+Usa `await pending`: este protocolo llama al callback una sola vez y devuelve el identificador `str`. No hay un método terminal `send`, ni un destructor que envíe automáticamente.
 
 El comando anterior espera dos veces el mismo objeto y comprueba que el ID no cambia. La prueba siguiente comprueba el comportamiento concurrente y la cancelación sin acceder a un backend. Guárdala en `tests/test_queue_pending.py`:
 
@@ -613,17 +696,45 @@ El servicio nativo registra `IJobSerializer` con `JobSerializer` como singleton.
 
 Crea codecs reutilizables y un registro vacío. No importa automáticamente jobs de la aplicación ni abre conexiones.
 
+```python
+from orionis.queues.serializer import JobSerializer
+
+serializer = JobSerializer()
+print(type(serializer).__name__)
+```
+
 <a id="serializer-register"></a>
 
 ### `register(job_type: type[BaseJob]) -> None`
 
 Registra una clase concreta con `async handle()` e inspecciona sus campos. Repetir la misma clase es válido. Rechaza clases abstractas, no importables por estar en funciones locales, handlers síncronos, anotaciones incompatibles o identidades ya ocupadas por una clase diferente, mediante `QueueConfigurationError`.
 
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.serializer import JobSerializer
+from uuid import uuid4
+
+serializer = JobSerializer()
+serializer.register(QueuesDemoJob)
+print(QueuesDemoJob.__name__)
+```
+
 <a id="serializer-encode"></a>
 
 ### `encode(job: BaseJob) -> tuple[str, bytes]`
 
 Registra el tipo si hace falta y devuelve `(identidad, estado_MessagePack)`. Valida todos sus campos y el límite de tamaño. Un estado incompatible produce `QueuePayloadError`.
+
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.serializer import JobSerializer
+from uuid import uuid4
+
+serializer = JobSerializer()
+serializer.register(QueuesDemoJob)
+identity, payload = serializer.encode(QueuesDemoJob(str(uuid4())))
+print(identity, len(payload))
+```
 
 <a id="serializer-decode"></a>
 
@@ -635,17 +746,51 @@ La siguiente inspección puede ejecutarse dentro de un componente async de la ap
 
 La prueba `testSerializer` de `tests/test_queue_pending.py` registra, codifica y restaura un job sin ejecutarlo. Usa `JobSerializer` local para aislar el registro; la aplicación enlaza el contrato `IJobSerializer` al serializer singleton que usa su manager.
 
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.serializer import JobSerializer
+from uuid import uuid4
+
+serializer = JobSerializer()
+serializer.register(QueuesDemoJob)
+identity, payload = serializer.encode(QueuesDemoJob(str(uuid4())))
+restored = serializer.decode(identity, payload)
+print(restored.record_id)
+```
+
 <a id="serializer-encodeenvelope"></a>
 
 ### `encodeEnvelope(envelope: JobEnvelope) -> bytes`
 
 Codifica el envelope inmutable como JSON y verifica el límite de 1 MiB. No envía ni reserva un job.
 
+```python
+from orionis.queues.serializer import JobSerializer
+from orionis.queues import JobEnvelope
+
+
+def check_envelope(envelope: JobEnvelope):
+    serializer = JobSerializer()
+    wire = serializer.encodeEnvelope(envelope)
+    return len(wire)
+```
+
 <a id="serializer-decodeenvelope"></a>
 
 ### `decodeEnvelope(payload: bytes) -> JobEnvelope`
 
 Valida bytes JSON y los campos del envelope sin resolver su clase. Rechaza campos desconocidos, formatos inválidos o un número de versión de formato no admitido mediante `QueuePayloadError`.
+
+```python
+from orionis.queues.serializer import JobSerializer
+from orionis.queues import JobEnvelope
+
+
+def check_envelope(envelope: JobEnvelope):
+    serializer = JobSerializer()
+    wire = serializer.encodeEnvelope(envelope)
+    return serializer.decodeEnvelope(wire).id == envelope.id
+```
 
 <a id="job-envelope"></a>
 

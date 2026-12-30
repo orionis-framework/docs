@@ -192,6 +192,16 @@ async def upload_label(http: IHttpManager, path: Path) -> int:
 
 Para limitar la etiqueta a 256 KiB dentro de una operación asíncrona, usa `result = await Http.client("catalog").maxResponseBytes(262144).get("/products/42/label")` con `Http` de `orionis.support.facades`. Si el perfil fija un límite inferior, prevalece ese valor. Comprueba el `200` y el tipo de medio esperados antes de guardar `result.body()`. Orionis carga el cuerpo en memoria. Usa `content=` si el proveedor acepta el archivo como cuerpo. La API pública carece de un argumento multipart `files=` y de un iterador de descarga en streaming. [Formatos de envío](/es/http-client/request-data)
 
+Define tiempos de espera cortos para una consulta al catálogo y limita la respuesta a un MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
+
 ## Gestionar un 429 y una escritura con resultado incierto
 
 Supón que `POST /exports` crea una exportación y devuelve `201` con `{"id":"exp-7"}`. Este proveedor reconoce la cabecera `Idempotency-Key`. Al iniciar la acción de negocio, crea y guarda una clave de operación. Utiliza esa misma clave y el mismo cuerpo en cada entrega de la acción. Para evitar duplicados, el proveedor debe ofrecer esa garantía.

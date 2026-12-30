@@ -279,6 +279,15 @@ Injecting `WebSocket` into an action and validating a message are different oper
 
 Groups support prefixes and nested groups. Use `WebSocketMiddleware` classes for connections and hubs, and `BaseMiddleware` for HTTP/SSE. The compiler rejects middleware from an incompatible protocol. The complete [socket](/en/realtime/websocket) and [HTTP routing](/en/http/routing) examples develop this composition.
 
+For a protocol that sends JSON metadata followed by a binary frame, read both in order on the accepted socket.
+
+```python
+async def read_attachment(socket):
+    metadata = await socket.receiveJson()
+    content = await socket.receiveBytes()
+    return metadata["name"], len(content)
+```
+
 ## From files to execution
 
 ```mermaid

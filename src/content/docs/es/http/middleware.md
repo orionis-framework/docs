@@ -351,6 +351,13 @@ Una respuesta anticipada del kernel, el `OPTIONS` automático o una ruta no resu
 
 Si cambias el registro en una aplicación con configuración compilada, revisa la [invalidación de caché y el reinicio del proceso](/es/application/paths-and-caching).
 
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ## CORS HTTP
 
 La configuración CORS HTTP utiliza estos valores por defecto:
@@ -553,6 +560,13 @@ Route.get("/client", client_profile).middleware(
 
 Una clase registrada únicamente en esta ruta no se añade a las demás. `.middleware()` admite una o varias clases; también puedes pasar una lista o tupla de clases.
 
+En `routes/api.py`, deja pública la comprobación de estado y selecciona el guard de token solo para la acción privada. Ambos controladores pertenecen a tu aplicación.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ### Middleware en grupos de rutas
 
 Este es un ejemplo alternativo de `routes/api.py`, con dos rutas que comparten la misma condición:
@@ -607,6 +621,19 @@ Route.group(
 ```
 
 Ambas rutas, `/client/profile` y `/client/orders`, heredan los middleware del grupo en el orden declarado. Así evitas repetir la configuración. Los grupos interiores heredan primero las capas de sus padres; consulta [Grupos y grupos anidados](/es/http/routing#grupos-y-grupos-anidados).
+
+Excluye el middleware opcional de medición de tiempo para una sola comprobación de estado dentro del grupo.
+
+```python
+Route.group(
+    prefix="/ops",
+    middleware=[MeasureTime],
+    routes=[
+        Route.get("/health", health).withOutMiddleware(MeasureTime),
+        Route.get("/summary", summary),
+    ],
+)
+```
 
 ### Elegir el alcance
 

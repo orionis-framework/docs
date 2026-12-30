@@ -45,6 +45,18 @@ Both the framework `Logging` entity and the current editable `BootstrapLogging` 
 
 The queue moves emission, rotation and compression to a listener thread. Saturation raises `queue.Full` at every severity, including `CRITICAL`; it does not silently discard messages or switch to blocking disk writes. Background sink failures surface as `LoggingDeliveryError` from `orionis.logging.handlers.queued` during a subsequent emission, flush or close. See [shutdown and ownership](/en/logging/rotation-and-lifecycle#logging-async-close).
 
+Merge these options into the existing bootstrap before startup. Preserve the other registrations and the single final call that creates the application.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+
+def configure(app: IApplication):
+    app.withConfigLogging(queue_capacity=1024)
+    return app.create()
+```
+
 <a id="logging-channels"></a>
 ## The six available channels
 
@@ -59,9 +71,21 @@ Each field in `Channels` accepts its corresponding entity or a `dict`, converted
 | `monthly` | `Monthly` | `storage/logs/monthly_{suffix}.log` | Year and month suffix. |
 | `chunked` | `Chunked` | `storage/logs/chunked_{suffix}.log` | Date and counter suffix; gzip compression of closed files. |
 
-The names select concrete implementations; these entities do not have a `driver` field or an `extend()` channel registry. The included system writes UTF-8 files and requires no additional Orionis extras. SMTP, Redis, remote services and JSON output are not channel options in this configuration.
+The names select concrete implementations; these entities do not have a `driver` field or an `extend` channel registry. The included system writes UTF-8 files and requires no additional Orionis extras. SMTP, Redis, remote services and JSON output are not channel options in this configuration.
 
 For writing messages and inspecting the active channel, see [facade and logger injection](/en/logging/writing-logs). The service maintains **one active channel**; declaring six configurations does not send every message to six files.
+
+```python
+from orionis.logging.contracts.logger import ILogger
+from orionis.foundation.contracts.application import IApplication
+
+
+def select_channel(app: IApplication, logger: ILogger):
+    name = app.config("logging.default")
+    if name and logger.switchChannel(name):
+        logger.info("Logging channel ready")
+    return logger.getActiveChannel()
+```
 
 <a id="logging-levels"></a>
 ## Channel levels
@@ -168,6 +192,14 @@ Numeric fields reject booleans and numeric strings. Incorrect types raise `TypeE
 `Daily.at` is passed to the resolver for its next-time calculation; the integrated handler instead rotates on a date-suffix change. `Chunked.mb_size` accumulates records until the size threshold is reached, then rotates before writing the next record. See [rotation and retention](/en/logging/rotation-and-lifecycle#time-rotation) for the exact boundaries.
 
 `Stack` has no rotation or retention fields. `Weekly` and `Monthly` do not expose an `at` field in their entities, although the low-level factory can read a dictionary key with that name.
+
+```python
+from datetime import time
+from orionis.foundation.config.logging import Daily
+
+rotation = Daily(at=time(2, 30))
+print(rotation.at)
+```
 
 <a id="logging-environment"></a>
 ## Project environment variables

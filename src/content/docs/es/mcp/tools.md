@@ -383,6 +383,14 @@ Un parámetro `Request` HTTP solo puede resolverse en el transporte HTTP; utiliz
 
 Las instancias se construyen también durante los listados para comprobar visibilidad. Evita efectos de negocio en el constructor y estado de llamadas anteriores en servicios singleton.
 
+```python
+from orionis.mcp import McpRequest
+
+
+def client_extensions(request: McpRequest):
+    return request.clientCapabilities.get("extensions", {})
+```
+
 ## Visibilidad y autorización
 
 Los hooks opcionales se llaman `shouldRegister()` y `authorize()`. El primero decide si el componente está disponible; el segundo si la identidad puede acceder. Ambos se evalúan al listar y al invocar directamente:
@@ -461,6 +469,20 @@ Si `shouldRegister()` devuelve falso, el componente desaparece del listado y la 
 El ejemplo anterior que solo comprueba identidad no exige un permiso de aplicación. Para una operación privada, utiliza el [servicio compartido de acceso y la herramienta completos](/es/mcp/http-and-clients#mcp-component-authorization): devuelve desde `authorize()` la decisión del permiso efectivo. El servicio consulta el snapshot de `McpRequest.authentication` del framework e intersecta permisos de la identidad con abilities PAT/JWT; la metadata del cliente nunca es autoridad.
 
 Los hooks se ejecutan antes de validar argumentos y también durante los listados. Recibe contexto/servicios, no un payload tipado. No devuelvas `await Auth.authorize(...)`: retorna `None` al permitir y lanza excepciones; utiliza una consulta booleana. Una policy dependiente del ID pertenece al flujo posterior a la entrada validada, antes de acceder al registro, y puede lanzar explícitamente `McpAuthorizationException` al denegar. El recorrido completo explica sus errores y el comportamiento de los streams.
+
+Usa la comprobación booleana en el hook MCP. La segunda función muestra la comprobación por excepción en una acción HTTP autenticada independiente.
+
+```python
+from orionis.mcp import McpRequest
+from orionis.support.facades import Auth
+
+async def authorize(self, request: McpRequest) -> bool:
+    return request.identity is not None and await Auth.can("reports.read")
+
+async def report_status():
+    await Auth.authorize("reports.read")
+    return {"available": True}
+```
 
 ## Metadata y anotaciones
 

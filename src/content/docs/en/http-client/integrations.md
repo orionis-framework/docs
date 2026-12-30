@@ -265,3 +265,18 @@ With the `sync` queue connection, the work executes during dispatch. With an exi
 A controller, service, command or queued job already runs under its application's runtime owner. Do not import `bootstrap.app`, call `boot()`/`aclose()`, or create an event loop from those components. For a repeatable local check, use the optional `catalog:check` command above or the application's [native tests with fake responses](/en/http-client/testing).
 
 A genuinely independent host embedding Orionis has a separate lifecycle contract, including boot and final closure on its owning loop. That integration is not a prerequisite for these examples; consult [application lifecycle](/en/application/lifecycle) and [connection ownership](/en/http-client/runtime).
+
+Only a standalone script that owns the application lifecycle should start and close it. Here it verifies that both access paths resolve the same manager.
+
+```python
+from orionis.http.client import IHttpManager
+from orionis.support.facades import Http
+
+async def check_manager(app):
+    await app.boot()
+    try:
+        manager = await app.make(IHttpManager)
+        assert await Http.resolve() is manager
+    finally:
+        await app.aclose()
+```

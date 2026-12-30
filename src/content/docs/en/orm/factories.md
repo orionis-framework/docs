@@ -15,6 +15,13 @@ Merge order is definition → states in registration order → sequence → term
 
 A state callback synchronously receives a detached copy of the current attributes and returns a dictionary. `Sequence(*entries)` cycles mappings or synchronous callbacks: a callback receives the absolute zero-based factory index, not the cycle position. Each factory owns that index, which advances across calls and resets on `sequence(...)`. Dictionaries and nested containers are copied between records. Count, states, sequence position and Faker state persist on the factory instance.
 
+```python
+from database.factories.factory_product_factory import FactoryProductFactory
+
+factory = await app.build(FactoryProductFactory, seed=7)
+print(factory.make(name="Preview").name)
+```
+
 ## Faker and reproducibility
 
 `self.fake` is Orionis' typed camelCase facade (`word`, `firstName`, `safeEmail`, `randomInt`). Explicit `locale="es_CO"` wins; otherwise the factory reads `app.locale` without initializing another application. Locale names are normalized and unavailable locales fall back to `en_US`. Each factory has an independent random generator; the same seed reproduces output only for the same provider versions, locale and call order. It does not guarantee database uniqueness. `clearUnique()` resets remembered values without resetting random or sequence state. See [Faker](/en/faker) for providers, optional values, custom providers and temporal timezone rules. Never treat fake values as production secrets.
@@ -48,6 +55,10 @@ __init__(*, locale: str | None=None, seed: int | None=None) -> None
 
 Builds a factory with count 1, no states or sequence. locale=None uses app.locale; an unsupported locale falls back to en_US. seed=None uses entropy and an independent RNG.
 
+```python
+factory = FactoryProductFactory(seed=7)
+print(factory.fake.word())
+```
 
 <a id="factory-fake"></a>
 
@@ -59,6 +70,10 @@ factory.fake: Fake
 
 Property returning this instance’s same Fake; not recreated for every record.
 
+```python
+factory = FactoryProductFactory(seed=7)
+print(factory.fake.firstName())
+```
 
 <a id="factory-definition"></a>
 
@@ -70,6 +85,11 @@ definition() -> dict[str, Any]
 
 Required synchronous override returning dict[str, Any]. The base implementation raises FactoryDefinitionException.
 
+```python
+factory = FactoryProductFactory(seed=7)
+values = factory.definition()
+print(values["price"])  # 10
+```
 
 <a id="factory-count"></a>
 
@@ -81,6 +101,11 @@ count(count: int) -> Self
 
 Changes the count for later calls. Accepts int >=0; bool, negative values and other types raise FactoryConfigurationException. Returns the same factory.
 
+```python
+factory = FactoryProductFactory(seed=7)
+drafts = factory.count(3).make()
+print(len(drafts))  # 3
+```
 
 <a id="factory-state"></a>
 
@@ -92,6 +117,11 @@ state(state: State) -> Self
 
 Appends a copied dictionary or synchronous callback receiving detached current attributes and returning a dictionary. Returned fields merge. Async callbacks or invalid inputs raise FactoryConfigurationException; invalid results raise FactoryDefinitionException.
 
+```python
+factory = FactoryProductFactory(seed=7)
+draft = factory.state({"price": 25}).make()
+print(draft.price)  # 25
+```
 
 <a id="factory-sequence"></a>
 
@@ -103,6 +133,12 @@ sequence(sequence: Sequence) -> Self
 
 Installs a Sequence and resets the index to zero. Non-Sequence input raises FactoryConfigurationException. Returns the same factory.
 
+```python
+factory = FactoryProductFactory(seed=7)
+cycle = Sequence({"active": True}, {"active": False})
+drafts = factory.count(3).sequence(cycle).make()
+print([draft.active for draft in drafts])  # [True, False, True]
+```
 
 <a id="factory-clearunique"></a>
 
@@ -114,6 +150,13 @@ clearUnique() -> Self
 
 Clears self.fake.unique history without reseeding the RNG or resetting sequence or states. Returns the same factory.
 
+```python
+factory = FactoryProductFactory(seed=7)
+first = factory.fake.unique.word()
+factory.clearUnique()
+second = factory.fake.unique.word()
+print(first, second)
+```
 
 <a id="factory-make"></a>
 
@@ -125,6 +168,11 @@ make(**overrides: Any) -> TModel | Collection
 
 Constructs one model when count=1; otherwise returns Collection. Does not access the database or fire persistence events. Overrides take precedence over states and sequence.
 
+```python
+factory = FactoryProductFactory(seed=7)
+draft = factory.make(name="Guide")
+print(draft.name, draft.id)  # Guide None
+```
 
 <a id="factory-create"></a>
 
@@ -136,6 +184,11 @@ async create(**overrides: Any) -> TModel | Collection
 
 Saves each model through await save(). Same cardinality as make; opens no transaction and does not combine inserts into bulk SQL. A veto raises FactoryPersistenceException; SQL errors propagate.
 
+```python
+factory = FactoryProductFactory(seed=7)
+product = await factory.create(name="Guide")
+print(product.id)
+```
 
 <a id="factory-itermake"></a>
 
@@ -147,6 +200,11 @@ iterMake(**overrides: Any) -> Iterator[TModel]
 
 Returns Iterator[TModel]. Generates attributes on advancement and keeps the factory busy until the iterator is exhausted or closed.
 
+```python
+factory = FactoryProductFactory(seed=7)
+for draft in factory.count(2).iterMake():
+    print(draft.name)
+```
 
 <a id="factory-itercreate"></a>
 
@@ -158,11 +216,22 @@ async iterCreate(**overrides: Any) -> AsyncIterator[TModel]
 
 Returns AsyncIterator[TModel]. Awaits save before every yield; closing the stream releases the factory but does not roll back records already saved.
 
+```python
+factory = FactoryProductFactory(seed=7)
+async for product in factory.count(2).iterCreate():
+    print(product.id, product.name)
+```
 
 ## Sequence
 
 `Sequence(*entries)` requires at least one dictionary or synchronous callback. `resolve(index: int) -> dict[str, Any]` requires a nonnegative integer and returns a copy of `entries[index % len(entries)]`; callbacks receive the absolute index rather than the modulo position. The object owns no counter: every factory owns an index advancing across operations and resetting on sequence(). String keys are required and async callbacks rejected.
 
+```python
+from orionis.orm.factories import Sequence
+
+states = Sequence({"active": True}, {"active": False})
+print(states.resolve(0), states.resolve(1))
+```
 
 <a id="factory-types"></a>
 

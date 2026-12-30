@@ -15,7 +15,7 @@ Apply this API to the model already declared by the application, from its [curre
 
 `DELETED_AT = "removed_at"` changes the expected name; declare and migrate that column. Inline columns are normalized to nullable by the metaclass; a shared `table_definition` with a nonnullable stamp raises `OrmConfigurationException`. The flag alone without a column does not enable soft deletion: deletion would be physical.
 
-Create `app/console/commands/orm_delete_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run()` is needed.
+Create `app/console/commands/orm_delete_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run` is needed.
 
 ```python
 """Exercise soft deletion, restoration and deliberate permanent deletion."""
@@ -125,7 +125,10 @@ def trashed(self) -> bool
 
 Checks the in-memory deletion stamp and returns a bool; models without an active deletion column return `False`. Does not query SQL or prove row existence.
 
-Reference expressions: `is_deleted = document.trashed()`.
+```python
+record = await DemoRecord.findOrFail(1)
+print(record.trashed())  # False
+```
 
 <a id="softdeletesmixin-restore"></a>
 
@@ -137,6 +140,11 @@ async def restore(self) -> bool
 
 Instance: returns `False` without a deletion column or persistence. Runs `restoring`, sets `None`, performs the dirty UPDATE and emits `restored`; a veto returns `False`. Does not fire `saving/updating/saved`. May return `True` when already restored with no changes.
 
+```python
+record = await DemoRecord.findOrFail(1)
+await record.delete()
+print(await record.restore(), record.trashed())  # True False
+```
 
 <a id="softdeletesmixin-forcedelete"></a>
 
@@ -148,6 +156,11 @@ async def forceDelete(self) -> bool
 
 Instance: runs `deleting`, physically removes by original PK and emits `deleted`, including for models without soft deletion. Returns bool; unsaved instances/veto return `False`. There is no separate `forceDeleted` event.
 
+```python
+record = await DemoRecord.findOrFail(1)
+await record.delete()
+print(await record.forceDelete())
+```
 
 ## Visibility and mass operations
 
@@ -162,6 +175,10 @@ def withTrashed(self) -> Self
 
 Includes live and deleted rows in this builder; returns the same builder. Does not disable other scopes. Configure before execution.
 
+```python
+rows = await DemoRecord.withTrashed().orderBy("id").get()
+print([(row.id, row.trashed()) for row in rows])
+```
 
 <a id="modelquerybuilder-onlytrashed"></a>
 
@@ -173,6 +190,11 @@ def onlyTrashed(self) -> Self
 
 Selects only rows with nonnull deletion stamps on execution. Without an active soft deletion column it adds no such filter.
 
+```python
+await DemoRecord.where("id", 2).delete()
+archived = await DemoRecord.onlyTrashed().pluck("id")
+print(archived.all())  # [2]
+```
 
 <a id="modelquerybuilder-withouttrashed"></a>
 
@@ -184,6 +206,10 @@ def withoutTrashed(self) -> Self
 
 Restores default exclusion before execution; does not remove filters already materialized in a used builder.
 
+```python
+visible = DemoRecord.withTrashed().withoutTrashed()
+print(await visible.count())
+```
 
 <a id="modelquerybuilder-restore"></a>
 
@@ -195,6 +221,12 @@ async def restore(self) -> int
 
 Builder: returns `0` without a deletion column; otherwise restricts to deleted rows and clears the stamp. Returns a count without per-row `restoring/restored`. Use a new builder for this operation.
 
+```python
+await DemoRecord.where("id", 2).delete()
+archived = DemoRecord.onlyTrashed().where("id", 2)
+changed = await archived.restore()
+print(changed)
+```
 
 <a id="modelquerybuilder-forcedelete"></a>
 
@@ -206,6 +238,12 @@ async def forceDelete(self) -> int
 
 Builder: includes deleted rows and sends permanent DELETE with filters/scopes; returns a count. No events or ORM child/link deletion are performed.
 
+```python
+await DemoRecord.where("id", 2).delete()
+archived = DemoRecord.onlyTrashed().where("id", 2)
+changed = await archived.forceDelete()
+print(changed)
+```
 
 <a id="modelquerybuilder-delete"></a>
 
@@ -219,6 +257,11 @@ Builder: with soft deletion updates the stamp and update timestamp; otherwise se
 
 
 **Permanent deletion:** on a fresh builder `forceDelete()` changes visibility to include live and deleted rows. `onlyTrashed().forceDelete()` alone does not safely mean deleted-only. Keep an explicit `whereNotNull("deleted_at")` plus the intended keys/business filters, as in the runnable command. Always use a fresh builder for restore/purge after another terminal.
+
+```python
+deleted = await DemoRecord.where("id", 2).delete()
+print(deleted, await DemoRecord.onlyTrashed().count())
+```
 
 ## Relationships, events and edge cases
 

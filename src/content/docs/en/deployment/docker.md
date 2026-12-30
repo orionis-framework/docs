@@ -34,6 +34,14 @@ The host must accept inbound TCP connections on ports 80 and 443. Replace `app.e
 
 Keep the approved lockfile for your application release. Add any database or storage extras to `pyproject.toml` and `uv.lock` beforehand. SQLite and local storage require no extras. Drivers requiring system libraries—for example, an ODBC driver—need those libraries in the image as well as the Python extra; see [Database drivers](/en/database/drivers).
 
+Keep the current route files in the existing bootstrap call. This example assumes the project has an API route file.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 <a id="docker-image"></a>
 
 ## 2. Build the image

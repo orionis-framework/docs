@@ -75,6 +75,18 @@ El convertidor `:int` entrega `folder_id` como entero. Para resolver `draft`, el
 
 La anotación de retorno guía la generación del contrato. Un `dict`, un `TypedDict` o una estructura `msgspec.Struct` devueltos directamente se describen como JSON `200`. La comprobación de salida de `Schema` se aplica a la instancia devuelta directamente. Para [personalizar el estado con `response.schema()`](/es/openapi/responses#schema-status), declara cada código de éxito en `responses`. Orionis deduce el modelo JSON a partir de la anotación de retorno. Si construyes una `JSONResponse` con otro estado o formato, [declara la respuesta](/es/openapi/responses) y comprueba los datos que serializa.
 
+Para validar la entrada manualmente con el mismo esquema, reutiliza la acción de vista previa y devuelve su resultado con un estado explícito.
+
+```python
+from orionis.http import Request, response
+from orionis.schemas.validator import Schema as Validator
+
+async def manual_preview(folder_id: int, request: Request):
+    draft = await Validator.validate(await request.data(), DraftInput)
+    result = await preview_draft(folder_id, draft)
+    return response.schema(result, status_code=200)
+```
+
 ## Campos requeridos, valores nulos y alias
 
 En OpenAPI hay tres decisiones independientes. `requestBody.required` indica si hace falta enviar el cuerpo. La lista `required` del objeto indica qué claves debe contener. El esquema de cada propiedad determina si acepta `null`.
@@ -196,3 +208,15 @@ Si sustituyes `MediaSpec(RenderInput)` por `MediaSpec(DocumentKey)`, la descripc
 ## Cuándo declarar la entrada a mano
 
 Un parámetro con valor predeterminado, una dependencia del contenedor y una variable de URL tienen otras fuentes de datos. Solo un parámetro de modelo que el contenedor deba resolver como `Schema` activa la inferencia del cuerpo. Una llamada manual a `request.json()` o `request.form()` necesita su propia declaración. Continúa con [parámetros y cuerpos](/es/openapi/requests).
+
+Si lees el cuerpo manualmente, describe el tipo de contenido JSON o multipart correspondiente en cada ruta.
+
+```python
+async def json_title(request):
+    payload = await request.json()
+    return payload["title"]
+
+async def form_title(request):
+    fields = await request.form()
+    return fields.get("title")
+```

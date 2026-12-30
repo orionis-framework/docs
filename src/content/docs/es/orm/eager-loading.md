@@ -137,6 +137,12 @@ withRelations(*names: str) -> Self
 
 Registra nombres directos únicos de métodos de relación en orden y devuelve el mismo builder síncronamente. SQL se ejecuta en terminales como `get`, `first` o `findOrFail`. El cargador construye cada relación sin la restricción individual del padre, agrega todas las claves, consulta y asigna resultados. Métodos inexistentes o que devuelvan otro tipo generan `RelationNotFoundException` cuando hay padres; un resultado de padres vacío no valida nombres.
 
+```python
+teams = await Team.withRelations("players", "profile").orderBy("id").get()
+for team in teams:
+    print(team.name, len(team.getRelation("players")))
+```
+
 <a id="modelquerybuilder-load"></a>
 
 ### `load`
@@ -146,6 +152,12 @@ load(*names: str) -> Self
 ```
 
 Alias síncrono de `withRelations` en el builder, mostrado mediante `Team.query().load("players")`. Una instancia `team` ya recuperada no tiene API `load()`.
+
+```python
+query = Team.query().load("players")
+parent = await query.findOrFail(team.id)
+print([player.name for player in parent.getRelation("players")])
+```
 
 ## Proyecciones, filtros y niveles adicionales
 

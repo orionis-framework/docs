@@ -15,6 +15,26 @@ No añadas una segunda aplicación ni una segunda llamada de registro. Integra c
 
 La aplicación prepara y reutiliza un handler fuera de scopes de request. Sus dependencias de constructor deben tener una vida compatible. `handleFailure(exception, context)` y `handleResult(value, context)` deben retornar el plan seleccionado o `None`. Awaitar el método heredado y descartar su retorno elimina sus efectos. No vuelvas a capturar desde el hook ni guardes excepciones o planes en atributos del singleton.
 
+Conserva un único registro y paso de creación en el arranque existente. Solo un proceso autónomo gestiona su propio inicio y cierre.
+
+```python
+from app.exceptions.handler import ExceptionHandler
+
+
+def configure_handler(app):
+    app.withExceptionHandler(ExceptionHandler)
+    return app.create()
+
+
+async def inspect_in_host(app):
+    await app.boot()
+    try:
+        handler = await app.getExceptionHandler()
+        return type(handler).__name__
+    finally:
+        await app.aclose()
+```
+
 ## Un incidente, un plan diferido
 
 1. Un límite de ejecución entrega la excepción original y su `FailureContext` inmutable al runtime.
@@ -292,3 +312,20 @@ Un host headless externo tiene un contrato de propiedad distinto: `IApplication.
 Para recibir un recibo sin presentación, también puedes inyectar `ICatch` y esperar `catch.capture(error, context=FailureContext(...))`. No requiere un scope; sí un runtime activo. Un recibo distingue entrega, reporte, duplicación y degradación. `None` significa que no hay runtime activo o que la excepción es una señal de control excluida. Para callbacks síncronos, usa el [ejemplo completo de callback](/es/exceptions/contexts-and-transports#observación-explícita-en-headless).
 
 Conserva consumo de streams y tareas supervisadas dentro de la operación que los posee. `Loop.createTask` permite supervisión; tareas externas creadas directamente con `asyncio.create_task` necesitan su propio propietario y limpieza. Ningún hook global de Python observa por sí solo ejecución externa arbitraria.
+
+Usa la primera función para un fallo recuperado. La segunda corresponde únicamente al responsable de un ámbito HTTP activo que necesita una respuesta.
+
+```python
+from orionis.failure.entities import FailureContext
+from orionis.support.facades import Catch
+
+
+async def observe_retry(error):
+    context = FailureContext(flow="runtime", expected=True)
+    receipt = await Catch.capture(error, context=context)
+    return receipt is not None and receipt.delivered
+
+
+async def render_http_error(error, request):
+    return await Catch.exception(error, request=request)
+```

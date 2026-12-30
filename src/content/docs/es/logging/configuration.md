@@ -35,7 +35,7 @@ from orionis.foundation.config.logging import (
 
 ## Habilitar logging en segundo plano con capacidad limitada
 
-`Logging.queue_capacity: int` limita los registros pendientes **por handler**. El valor predeterminado `0` conserva la entrega síncrona. Define un valor positivo en la configuración o mediante `app.withConfigLogging(queue_capacity=1024)` sobre la instancia existente del bootstrap antes de crear la aplicación:
+`Logging.queue_capacity: int` limita los registros pendientes **por handler**. El valor predeterminado `0` conserva la entrega síncrona. Define un valor positivo en la configuración o mediante `app.withConfigLogging(queue_capacity=1024)` sobre la instancia existente del bootstrap antes de llamar a `app.create()`:
 
 ```dotenv
 LOG_QUEUE_CAPACITY=int:1024
@@ -44,6 +44,18 @@ LOG_QUEUE_CAPACITY=int:1024
 La entidad `Logging` del framework y el `BootstrapLogging` editable actual leen esta variable. Las clases existentes que heredan el campo reciben ese comportamiento; si tu aplicación reemplaza el campo o construye diccionarios de configuración, incluye el valor allí. Un número negativo, booleano o valor no entero produce `ValueError`.
 
 La cola mueve la escritura, rotación y compresión a un hilo listener. La saturación produce `queue.Full` en cualquier severidad, incluido `CRITICAL`; no descarta mensajes silenciosamente ni cambia a escritura bloqueante. Los fallos del destino se exponen mediante `LoggingDeliveryError`, de `orionis.logging.handlers.queued`, en una emisión, flush o cierre posterior. Consulta [apagado y propiedad de recursos](/es/logging/rotation-and-lifecycle#logging-async-close).
+
+Integra estas opciones en el arranque existente. Conserva los demás registros y la única llamada final que crea la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+
+def configure(app: IApplication):
+    app.withConfigLogging(queue_capacity=1024)
+    return app.create()
+```
 
 <a id="logging-channels"></a>
 ## Los seis canales disponibles
@@ -59,9 +71,21 @@ Cada campo de `Channels` acepta su entidad correspondiente o un `dict`, converti
 | `monthly` | `Monthly` | `storage/logs/monthly_{suffix}.log` | Sufijo por año y mes. |
 | `chunked` | `Chunked` | `storage/logs/chunked_{suffix}.log` | Sufijo con fecha y contador, compresión gzip de los archivos cerrados. |
 
-Los nombres seleccionan implementaciones concretas; no hay un campo `driver` ni un registro `extend()` de canales en estas entidades. El sistema incluido escribe archivos UTF-8 y no necesita instalar extras de Orionis. No incluye canales SMTP, Redis, servicios remotos ni salida JSON como opciones de esta configuración.
+Los nombres seleccionan implementaciones concretas; no hay un campo `driver` ni un registro `extend` de canales en estas entidades. El sistema incluido escribe archivos UTF-8 y no necesita instalar extras de Orionis. No incluye canales SMTP, Redis, servicios remotos ni salida JSON como opciones de esta configuración.
 
 Para escribir y consultar el canal activo, consulta [fachada e inyección del logger](/es/logging/writing-logs). El servicio mantiene **un canal activo**; declarar seis configuraciones no envía cada mensaje a seis archivos.
+
+```python
+from orionis.logging.contracts.logger import ILogger
+from orionis.foundation.contracts.application import IApplication
+
+
+def select_channel(app: IApplication, logger: ILogger):
+    name = app.config("logging.default")
+    if name and logger.switchChannel(name):
+        logger.info("Logging channel ready")
+    return logger.getActiveChannel()
+```
 
 <a id="logging-levels"></a>
 ## Nivel de cada canal
@@ -168,6 +192,14 @@ Los campos numéricos no aceptan booleanos ni cadenas numéricas. Tipos incorrec
 `Daily.at` se entrega al resolver para calcular la próxima hora; el handler integrado rota por cambio del sufijo de fecha. `Chunked.mb_size` acumula registros hasta alcanzar el umbral y después rota antes de escribir el siguiente registro. Consulta [rotación y retención](/es/logging/rotation-and-lifecycle#time-rotation) para conocer los límites exactos.
 
 `Stack` no tiene campos de rotación ni retención. `Weekly` y `Monthly` no exponen un campo `at` en sus entidades, aunque la factory de bajo nivel pueda leer una clave con ese nombre de un diccionario.
+
+```python
+from datetime import time
+from orionis.foundation.config.logging import Daily
+
+rotation = Daily(at=time(2, 30))
+print(rotation.at)
+```
 
 <a id="logging-environment"></a>
 ## Variables del archivo del proyecto

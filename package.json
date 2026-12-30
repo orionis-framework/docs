@@ -11,7 +11,7 @@
     "preview": "astro preview",
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check \"*.mjs\" \"src/**/*.mjs\" \"src/**/*.ts\" \"tests/*.mjs\" \"config/*.json\" \"public/js/*.js\" \"src/styles/*.css\" \".github/workflows/*.yml\" && uvx ruff@0.15.16 format --check scripts && uvx ruff@0.15.16 check scripts",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs && uv run --no-project --python 3.14 python -B -m unittest discover -s scripts",
     "check:docs": "uv run --python 3.14 --script scripts/check_docs.py",
     "browser:install": "playwright install --with-deps chromium --only-shell",
     "test:e2e": "playwright test",

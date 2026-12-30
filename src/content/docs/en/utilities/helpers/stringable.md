@@ -79,6 +79,15 @@ Use the current handler's injected application when explicit construction needs 
 
 Explicit instance binding is possible when the data value is intentionally fixed for that container/scope; it does not connect the type to arbitrary incoming text. See [service bindings and invocation](/en/application/container/bindings-and-invocation) for lifetimes. `toDate` uses the standalone DateTime timezone configuration; encryption uses the configured `IEncrypter` service through Crypt.
 
+```python
+from orionis.support.types import Stringable
+
+
+async def build_label(app):
+    label = await app.build(Stringable, "Report 2026")
+    return label.value()
+```
+
 ## Values, construction and Python protocols
 
 <a id="stringable-method-value"></a>
@@ -507,6 +516,11 @@ from orionis.support.types import Stringable
 
 assert Stringable("hi").offsetGet(-1) == "i"
 assert type(Stringable("hi").offsetGet(0)) is str
+```
+
+```python
+needles = ["daily", "report"]
+print(all(needle in "daily report" for needle in needles))
 ```
 
 ## Case, names and Unicode
@@ -2058,9 +2072,16 @@ assert Stringable('<b>"&"</b>').toHtmlString() == "&lt;b&gt;&quot;&amp;&quot;&lt
 
 **`encrypt() -> str`**
 
-Delegate the value to the configured `Crypt.encrypt` service and return its plain string payload. The native `EncrypterProvider.boot()` pins `Crypt`; after application startup, `Stringable.encrypt()` and `Stringable.decrypt()` are **synchronous**, including inside an async command. Do not add `await` to these native calls. A valid `app.key` and `app.cipher` are required; empty plaintext raises `ValueError` and encryption failures can raise `RuntimeError`.
+Delegate the value to the configured `Crypt.encrypt` service and return its plain string payload. The native `EncrypterProvider.boot` pins `Crypt`; after application startup, `Stringable.encrypt()` and `Stringable.decrypt()` are **synchronous**, including inside an async command. Do not add `await` to these native calls. A valid `app.key` and `app.cipher` are required; empty plaintext raises `ValueError` and encryption failures can raise `RuntimeError`.
 
 Inside an existing service, call `Stringable(label).encrypt()` only after the normal application startup has prepared its configured encrypter. Retain the existing key and cipher. The optional encryption diagnostic at the end verifies a round trip without printing either value.
+
+```python
+from orionis.support.types import Stringable
+
+protected = Stringable("draft-24").encrypt()
+print(protected != "draft-24")
+```
 
 <a id="stringable-method-decrypt"></a>
 
@@ -2069,6 +2090,23 @@ Inside an existing service, call `Stringable(label).encrypt()` only after the no
 Delegate ciphertext to the same configured `Crypt.decrypt` service and return the plaintext as a plain string. With the native provider prepared, call it synchronously, as in `Stringable(ciphertext).decrypt()`. Invalid or empty payloads raise service `ValueError`; authentication or decryption failures can propagate `RuntimeError`. Construct `Stringable(plaintext)` explicitly to continue fluent transformations.
 
 If custom application code explicitly unpins `Crypt`, facade dispatch can instead return an awaitable. That is not the native provider's prepared state. For an integration that must be independent of facade pinning, resolve `service = await Crypt.resolve()` and call the resolved service's synchronous methods. See [encryption](/en/cryptography/encryption/encrypting-values) for payload formats, keys and cipher choices.
+
+```python
+from orionis.support.types import Stringable
+
+protected = Stringable("draft-24").encrypt()
+print(Stringable(protected).decrypt() == "draft-24")
+```
+
+```python
+from orionis.support.facades import Crypt
+
+
+async def verify_round_trip(label):
+    service = await Crypt.resolve()
+    ciphertext = service.encrypt(label)
+    return service.decrypt(ciphertext) == label
+```
 
 ## Callbacks and conditional chains
 
@@ -2111,7 +2149,7 @@ assert s.tap(lambda value: value.upper()) == "hello"
 
 **`when(condition: bool | Callable[[Stringable], object], callback: Callable[[Stringable], object], default: Callable[[Stringable], object] | None=None) -> Stringable`**
 
-Accept a bool or synchronous predicate `condition(self)`; evaluate a callable predicate once and test its result by truthiness. Execute `callback(self)` if true, otherwise `default(self)` when provided. Wrap a non-Stringable branch result with `Stringable`, including `None`→`"None"`. With no selected branch, return the same instance. Invalid condition/callback/default types raise `TypeError`; callback exceptions propagate. Predicates and callbacks are not awaited.
+Accept a bool or synchronous predicate `condition(self)`; evaluate a callable predicate once and test its result by truthiness. Execute `callback(self)` if true, otherwise the fallback `default` with the same value when provided. Wrap a non-Stringable branch result with `Stringable`, including `None`→`"None"`. With no selected branch, return the same instance. Invalid condition/callback/default types raise `TypeError`; callback exceptions propagate. Predicates and callbacks are not awaited.
 
 ```python
 # ruff: noqa: FBT003, PLR2004, S101

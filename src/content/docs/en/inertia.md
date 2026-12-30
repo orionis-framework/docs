@@ -86,6 +86,17 @@ Route.get("/archive", archive)
 
 The `inertia=` route dispatcher injects the active request's `IInertia`. The concrete `orionis.inertia.Inertia` annotation and the `from orionis.support.facades import Inertia` facade resolve the same visit. In a controller using that facade you can write `return await Inertia.render("Catalog", {"title": "Catalog"})`. Await `render`. The `flash` and `redirect` methods are synchronous. Never cache the request instance across visits.
 
+Merge this into the corresponding steps of your existing bootstrap, keeping the other settings and a single application creation call.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(web="routes/web.py", inertia="routes/pages.py")
+    return app.create()
+```
+
 <a id="vite-plugin-install"></a>
 
 ## 2. Prepare Vue and Vite

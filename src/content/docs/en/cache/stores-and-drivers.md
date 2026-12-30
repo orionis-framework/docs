@@ -309,6 +309,20 @@ All five backends use msgspec JSON: `MsgspecSerializer` for memory/Redis/Memcach
 
 For shared results, prefer explicit JSON data contracts: dictionaries, lists, strings, numbers, booleans, and `None`. The rich `Serializer` described under [cache artifacts](/en/cache/source-artifacts) is not used by these backends.
 
+Only clear an isolated backend. This example creates its own in-memory store.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```
+
 ### Compare coordination
 
 | Store | Public lock scope |
@@ -323,7 +337,7 @@ See [locks and regeneration](/en/cache/locks) for `timeout` semantics, lease exp
 
 ## Custom backends and failures
 
-The manager recognizes five built-in names and reuses their repositories. It has no `extend()` registry for new names or common retry/fallback mechanism. Unconfigured Redis, Memcached, or database stores raise `CacheStoreException`; inaccessible services retain their backend's errors.
+The manager recognizes five built-in names and reuses their repositories. It has no `extend` registry for new names or common retry/fallback mechanism. Unconfigured Redis, Memcached, or database stores raise `CacheStoreException`; inaccessible services retain their backend's errors.
 
 You can construct `CacheRepository(backend, prefix)` using a compatible backend or replace `ICacheManager` through a provider. Implement the operations the repository actually uses, including the concurrency features you require; changing only a `driver` field does not register an implementation. The [technical reference](/en/cache/api-reference) documents contracts and builders.
 

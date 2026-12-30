@@ -30,7 +30,7 @@ La fachada se importa siempre desde `orionis.support.facades`. Estas lecturas so
 
 Lee o vuelve a obtener el contexto después de login, logout o revocación. Un contexto retenido deja de proporcionar identidad y autorización cuando se sustituye, se cierra su scope o se utiliza desde otro scope; los metadatos del guard pueden seguir siendo legibles.
 
-El nombre de la API es `identifier()`; no existe un alias `Auth.id()`. La identidad puede leerse desde cualquier componente ejecutado en el scope de la petición. No conserves el usuario de una petición en una variable global o en un servicio compartido.
+El nombre de la API es `identifier()`; no existe un alias `Auth.id`. La identidad puede leerse desde cualquier componente ejecutado en el scope de la petición. No conserves el usuario de una petición en una variable global o en un servicio compartido.
 
 La alternativa a la fachada es inyectar `IAuthManager`. También puedes recibir `IAuthenticationContext` para consultar la identidad resuelta de esa petición. Por ejemplo, crea `app/http/controllers/session_status_controller.py`:
 
@@ -94,6 +94,17 @@ Route.get("/account/session", [SessionStatusController, "show"]).middleware(
 ```
 
 El constructor recibe el manager y la acción recibe el contexto mediante sus anotaciones. Ambos consultan la misma petición; no hay que construirlos ni pasar `Request` manualmente. Las operaciones `await auth.attempt(...)`, `await auth.login(identity)` y `await auth.logout()` tienen el mismo contrato que sus equivalentes en `Auth`.
+
+En una acción web comprueba si existe sesión y lee el valor CSRF del formulario actual.
+
+```python
+from orionis.support.facades import Auth
+
+context = Auth.context()
+signed_in = not Auth.guest()
+owner_id = Auth.identifier()
+form_token = request.csrfToken()
+```
 
 ## Preparar la identidad y la contraseña
 
@@ -199,6 +210,13 @@ class AccountCreator:
 ```
 
 Este servicio presupone datos ya validados y no implementa el registro ni la verificación de correo completos. El modelo no hashea automáticamente la contraseña al asignarla. Consulta [almacenamiento de contraseñas](/es/cryptography/hashing/password-storage) para configurar el algoritmo y su coste.
+
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
 
 <a id="local-account"></a>
 
@@ -548,6 +566,16 @@ Consulta `request.csrfToken()` en la misma petición. Al iniciar sesión, el tok
 
 `attempt()`, `login()` y `logout()` del manager siempre operan con el guard de sesión, incluso si `auth.default` es `"token"`. Necesitan una petición HTTP activa; el login además necesita la sesión del pipeline web. Para clientes API utiliza [tokens personales](/es/authentication/personal-access-tokens) o el mecanismo opcional [JWT](/es/authentication/jwt).
 
+Llama a este servicio solo después de verificar la identidad en el flujo de sesión web existente. Nunca aceptes un identificador de cuenta arbitrario como prueba.
+
+```python
+from orionis.support.facades import Auth
+
+async def start_session(verified_identity):
+    await Auth.login(verified_identity)
+    assert Auth.check()
+```
+
 ## Utilizar las rutas integradas
 
 Si prefieres las pantallas y los controladores incluidos, registra una sola vez en `routes/web.py`:
@@ -568,3 +596,11 @@ Consulta el [catálogo de rutas y pantallas integradas](/es/authentication/accou
 ### Accesores del contrato de identidad
 
 `Authenticatable` implementa los accesores del modelo: `getAuthIdentifierName()` devuelve el nombre del atributo de clave primaria, `getAuthIdentifier()` devuelve su valor (o `None` si ese atributo no está definido) y `getAuthPassword()` devuelve el hash guardado, o `""` si el atributo está ausente o no es texto. Son métodos síncronos. Define la constante de clase `AUTH_PASSWORD` si el hash utiliza otro atributo; el predeterminado es `"password"`. No incluyas el resultado de `getAuthPassword()` en una respuesta HTTP.
+
+Prueba el modelo persistido sin imprimir el hash de la contraseña.
+
+```python
+key = user.getAuthIdentifierName()
+assert getattr(user, key) == user.getAuthIdentifier()
+assert user.getAuthPassword()
+```

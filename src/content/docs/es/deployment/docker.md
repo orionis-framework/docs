@@ -34,6 +34,14 @@ El host debe permitir conexiones entrantes TCP a los puertos 80 y 443. Sustituye
 
 Conserva el lockfile aprobado para la versión de tu aplicación. Añade previamente a `pyproject.toml` y `uv.lock` los extras que requiera tu motor de base de datos o almacenamiento. SQLite y el almacenamiento local no requieren extras. Los drivers que necesiten bibliotecas del sistema —por ejemplo, un controlador ODBC— requieren incorporarlas a la imagen, además del extra de Python; revisa [los drivers de Database](/es/database/drivers).
 
+Conserva los archivos de rutas en la llamada de arranque existente. El ejemplo supone que el proyecto tiene un archivo de rutas de API.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 <a id="docker-image"></a>
 
 ## 2. Crear la imagen

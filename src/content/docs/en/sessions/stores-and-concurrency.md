@@ -115,7 +115,7 @@ Route.get(
 Route.get("/sessions/storage/csrf", [DisplayPreferencesController, "csrf"])
 ```
 
-These are WEB routes without `.public()`: they need the session and [CSRF](/en/sessions/configuration-and-security/) profile. The modifying `PUT` requires that proof; `GET` reads preferences using the same cookie. `/sessions/storage/csrf` starts this demonstration without login; keep it under the application's origin policy rather than permissive CORS for unrelated sites. `worker_pid` identifies the process for local diagnosis; it is not a session identifier.
+These are WEB routes without `.public`: they need the session and [CSRF](/en/sessions/configuration-and-security/) profile. The modifying `PUT` requires that proof; `GET` reads preferences using the same cookie. `/sessions/storage/csrf` starts this demonstration without login; keep it under the application's origin policy rather than permissive CORS for unrelated sites. `worker_pid` identifies the process for local diagnosis; it is not a session identifier.
 
 File and database serialize payloads as JSON through `msgspec`. The `cache` session adapter delegates serialization to its repository; native backends constructed by `CacheManager` use JSON. For an ordinary session, check the contract and serializer of a custom backend. Guarded sessions also require atomic comparison. For portable data, store strings, numbers, booleans, `None`, lists and dictionaries with string keys. A date may return as a string and a tuple as a list; transform those values explicitly if you need to reconstruct their types.
 
@@ -191,6 +191,28 @@ The store saves each session under `session:<identifier>` and also applies `CACH
 Truncating TTL can make a cache session unavailable up to one second before its deadline. A write with less than one second remaining removes its key; an update with that deadline returns `False`. TTL zero is not sent as though it meant a permanent session.
 
 Scope depends on the repository: `cache` with `SESSION_CACHE_STORE=memory` remains local to the process; selecting `cache` alone does not make sessions shared. Deleting entries from that repository, including sessions, causes affected clients to start a new session.
+
+```python
+from orionis.cache.contracts import ICacheManager
+
+
+def session_store(cache: ICacheManager):
+    return cache.store("file")
+```
+
+Use a disposable backend for this test. Never clear the active session store.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def clear_fixture():
+    cache = CacheRepository(build())
+    await cache.set("sample", 1)
+    await cache.clear()
+    return await cache.has("sample")
+```
 
 <a id="sql-session-store"></a>
 
@@ -269,6 +291,22 @@ The `ISessionStore` contract in `orionis.session.contracts` uses async methods. 
 Stores provide `gc()` to collect expired records; in cache it is a no-op because expiration is delegated to the repository. The session manager does not schedule automatic bulk collection. If you need to remove expired files or rows that no longer receive reads, add explicit maintenance for the chosen storage.
 
 Changing the driver, directory, cache repository, prefix or table changes where Orionis looks for sessions. Existing records are not migrated automatically. Plan the change knowing that existing cookies may no longer find their session.
+
+Pass an isolated store and a session created by the test. Cleanup may affect other expired sessions.
+
+```python
+from orionis.session.contracts import ISessionStore
+
+
+async def exercise_store(store: ISessionStore, session_id: str):
+    record = await store.read(session_id)
+    if record is None:
+        return False
+    updated = await store.update(record)
+    await store.delete(session_id)
+    await store.gc()
+    return updated
+```
 
 ### Check two processes with the same cookie
 

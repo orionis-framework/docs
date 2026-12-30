@@ -66,11 +66,21 @@ class DocsProviderCatalog(Facade):
 | --- | --- | --- | --- |
 | `Facade` ordinaria sin fijar | `await MyFacade.names()` | `await MyFacade.summary()` | `await MyFacade.ready()` |
 | `Facade` fijada | `MyFacade.names()` | `await MyFacade.summary()` | `MyFacade.ready` |
-| `ScopedFacade` | `MyFacade.method()` | `await MyFacade.asyncMethod()` | `MyFacade.value` |
+| `ScopedFacade` | `MyFacade.names()` | `await MyFacade.asyncMethod()` | `MyFacade.value` |
 
 ### Fachada fijada: conserva la API del servicio
 
 `await MyFacade.pin()` resuelve y conserva una instancia en esa clase de fachada. Los miembros reenviados se comportan entonces como el acceso directo a la instancia. Fija solo un servicio compartido deliberadamente durante el proceso, después de su inicialización necesaria. Fijar un transitorio conserva una resolución; fijar un servicio de ámbito permite que escape de ese ámbito. Mantén el estado de ámbito en una `ScopedFacade`.
+
+Para fijar la fachada, utiliza un método asíncrono del proveedor de la aplicación.
+
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def boot(self):
+    await DocsProviderCatalog.pin()
+```
 
 ### Fachada sin fijar: resolver al esperar la llamada
 
@@ -82,7 +92,7 @@ La metaclase guarda funciones de despacho para hasta 1.024 pares de clase de fac
 
 Un atributo simple sin fijar usa sintaxis de llamada, como `await DocsProviderCatalog.ready()`. Después de fijar la fachada, léelo directamente como `DocsProviderCatalog.ready`.
 
-Para un método que **devuelve directamente** un gestor de contexto asíncrono, el despachador sin fijar permite `async with MyFacade.open(...) as resource:`. Una fábrica decorada con `@asynccontextmanager` tiene esa forma. Esta vía entra directamente en el gestor devuelto; no espera primero una corrutina que devolvería un gestor. Tras fijar la fachada, sigue la API de contexto del servicio.
+Para un método que **devuelve directamente** un gestor de contexto asíncrono, el despachador sin fijar permite `async with MyFacade.openReport() as resource:`. Una fábrica decorada con `@asynccontextmanager` tiene esa forma. Esta vía entra directamente en el gestor devuelto; no espera primero una corrutina que devolvería un gestor. Tras fijar la fachada, sigue la API de contexto del servicio.
 
 <a id="facade-resolve"></a>
 
@@ -90,17 +100,44 @@ Para un método que **devuelve directamente** un gestor de contexto asíncrono, 
 
 `await MyFacade.resolve(*args, **kwargs)` llama `make(accessor, *args, **kwargs)` de la aplicación actual **cada vez, incluso si está fijada**. Devuelve el servicio, no la fachada. La resolución requiere una aplicación creada y produce `RuntimeError` en caso contrario. La comprobación de creación no espera el inicio de proveedores inmediatos; usa el ciclo de vida CLI/HTTP o el inicio completado del host cuando se necesite inicialización. La resolución diferida espera la inicialización de su proveedor según la [guía de proveedores](/es/application/container/providers#provider-deferred).
 
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def catalog_names():
+    catalog = await DocsProviderCatalog.resolve()
+    return catalog.names()
+```
+
 <a id="facade-pin"></a>
 
 ## `pin()`: fijar una instancia de proceso
 
 El comando siguiente fija temporalmente solo la fachada personalizada del catálogo y la restaura en `finally`. Un proveedor puede fijar su singleton durante `boot()` asíncrono si todos los consumidores necesitan acceso directo; preparar ese servicio sigue siendo responsabilidad del proveedor.
 
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def start_catalog():
+    await DocsProviderCatalog.pin()
+    return DocsProviderCatalog.names()
+```
+
 <a id="facade-unpin"></a>
 
 ## `unpin()`: volver al despacho diferido
 
 `MyFacade.unpin()` es síncrono y borra la referencia retenida por la fachada. No elimina el binding del contenedor, no vacía su caché singleton ni cierra el servicio. Las llamadas reenviadas posteriores vuelven a resolver de forma diferida. Se puede repetir en una fachada ordinaria que ya esté sin fijar.
+
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def release_catalog():
+    DocsProviderCatalog.unpin()
+    return await DocsProviderCatalog.names()
+```
 
 <a id="scoped-facade"></a>
 <a id="scoped-facade-meta"></a>
@@ -195,6 +232,11 @@ uv run --no-sync orionis docs:provider-facades
 Salida esperada: `provider-command` y después `book, lamp`; código de salida `0`. El descubrimiento de comandos ejecuta este handler sobre la aplicación actual y abre su ámbito. El `app.make(ProviderOperation)` explícito llena la caché de ese ámbito. Declarar solo `scoped()` no publicaría una instancia preparada para la fachada.
 
 Después de cerrar el ámbito, el acceso a la fachada produce `RuntimeError`. Un hijo asíncrono puede heredar la misma referencia al ámbito, pero el cierre de su propietario también lo vuelve inaccesible para el hijo. Termina las tareas hijas antes de finalizar el ámbito; su cierre no cierra recursos arbitrarios del servicio ni asume la propiedad de tareas externas.
+
+```python
+def register_scoped_service(app, contract, implementation):
+    app.scoped(contract, implementation)
+```
 
 <a id="scoped-facade-instance"></a>
 

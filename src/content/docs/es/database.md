@@ -232,6 +232,12 @@ Importa `DocumentationDatabaseProvider` desde ese módulo en `bootstrap/app.py` 
 
 El provider crea solo un directorio de recursos propios bajo `app.path("storage")` y declara conexiones lazy con prefijo vacío y claves foráneas habilitadas. Las bases `docs_database.sqlite` persisten para que CLI y HTTP vean los mismos datos; no utiliza `:memory:` para ese flujo. No aplica ninguna migración de negocio al arrancar ni reemplaza la configuración existente. El ejemplo siguiente crea únicamente su tabla, mediante una conexión explícita.
 
+```python
+from app.providers.documentation_database_provider import DocumentationDatabaseProvider
+
+app.withProviders(DocumentationDatabaseProvider)
+```
+
 ### Crear la tabla con una migración
 
 Guarda este módulo completo como `app/console/commands/database_prepare_demo_command.py`. Conserva las migraciones existentes. La clase `Migration` declara `up()` y `down()`; el comando ejecuta **solo su `up()`**, con `docs_database` explícita, y no descubre ni aplica otras migraciones:

@@ -42,6 +42,13 @@ No importa los archivos ni valida que los nombres de directorio sean identificad
 
 Omite directorios llamados `__pycache__` o `site-packages`, sin distinguir mayúsculas. También omite `.env`, `.venv`, `env` y `venv` cuando contienen `pyvenv.cfg`; una carpeta `env` normal sí se recorre. La misma comprobación se aplica a los directorios que conducen desde la base al objetivo. No excluye una carpeta por contener simplemente la palabra `env`.
 
+```python
+from pathlib import Path
+
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.discoverModules(Path.cwd(), Path("app/services")))
+```
 
 ## Filtrar imports con AST
 
@@ -60,6 +67,14 @@ El recorrido AST incluye imports dentro de funciones, condiciones y bloques `TYP
 
 Devuelve `False` para un conjunto objetivo vacío, ruta ausente/no archivo, errores de sintaxis o fuente no decodificable. Admite declaraciones de codificación Python y BOM UTF-8. Con módulos objetivo no vacíos, `allow_empty=True` acepta archivos solo con espacios; los comentarios no cuentan como vacío. Otros errores de lectura, como permisos, se propagan.
 
+```python
+import math
+from pathlib import Path
+
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.fileImportsAny(Path("app/services/introspection_examples.py"), {"math"}))
+```
 
 ## Cargar una clase
 
@@ -83,6 +98,11 @@ Un módulo desconocido genera `ImportError`; un nombre ausente, `AttributeError`
 
 No conserva una caché de clases separada: reemplazar la clase en el módulo es visible en la siguiente llamada. Sigue aplicándose la caché de módulos Python; el método no recarga automáticamente archivos fuente.
 
+```python
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.loadClass("app.services.introspection_examples", "ReportService"))
+```
 
 ## Descubrir dataclasses inmutables
 
@@ -101,6 +121,11 @@ Devuelve un conjunto de tuplas `(file_stem, module_path, attribute_name, class_t
 
 Cualquier excepción durante la importación o la inspección de un módulo se envuelve en `RuntimeError`, conservando su causa; la operación no continúa silenciosamente con los demás módulos.
 
+```python
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.discoverFrozenDataclasses({"app.services.introspection_examples"}))
+```
 
 ## Ejemplo completo: descubrir y cargar un plugin
 

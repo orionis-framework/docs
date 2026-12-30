@@ -42,6 +42,15 @@ To inspect specific help:
 uv run orionis db:show --help
 ```
 
+Inspect the sample database after its migration.
+
+```python
+from orionis.support.facades import DB
+
+sample = DB.connection("docs_database")
+print(await sample.table("demo_products").count())
+```
+
 ## Choose a command
 
 | Command | Purpose |
@@ -285,6 +294,28 @@ With default paths it creates `database/migrations/m<YYYYmmddHHMMSS>_create_prod
 
 It also accepts `catalog/create_products`. Implement `up()` and `down()` before running `migrate`; the generator does not infer operations from the name. It has no `--create`, `--table`, `--database` or `--force` flags. See [Migrations](/en/database/migrations) for the full workflow.
 
+In an isolated exercise, implement the generated migration with the table definition used below.
+
+```python
+from orionis.database import Migration
+from orionis.orm import Integer, String
+from orionis.orm.schema import TableDefinition
+from orionis.support.facades import Schema
+
+columns = {"id": Integer().primary(), "name": String(100)}
+for key, column in columns.items():
+    column.name = key
+TABLE = TableDefinition(name="sample_products", columns=columns)
+
+
+class CreateSampleProducts(Migration):
+    async def up(self) -> None:
+        await Schema.createFromDefinition(TABLE)
+
+    async def down(self) -> None:
+        await Schema.drop(TABLE.name)
+```
+
 <a id="make-database-schema"></a>
 
 ## `make:database-schema`
@@ -340,6 +371,18 @@ With default paths, this creates a file such as `database/seeders/s2026102209000
 
 Implement `run()` and execute `db:seed` once the tables exist. Only `name` and help are supported; there are no model, overwrite or count flags. See [Seeders](/en/database/seeders).
 
+Seed the table created by the preceding migration once.
+
+```python
+from orionis.database import Seeder
+from orionis.support.facades import DB
+
+
+class SampleProductsSeeder(Seeder):
+    async def run(self) -> None:
+        await DB.table("sample_products").insert({"id": 1, "name": "Guide"})
+```
+
 <a id="make-factory"></a>
 
 ## `make:factory`
@@ -369,6 +412,15 @@ The first example creates `database/factories/product_factory.py`, class `Produc
 
 The generator does not check whether the model module exists: a syntactically valid name may create an import that fails later if the file is missing. The stub includes `model = Product` and synchronous `definition()` returning `{}`. Implement the attributes: the command does not generate the model or create its table, and accepts neither `--count` nor `--force`. Build or persist data later through `make()`/`create()` in code; see [Factories](/en/orm/factories).
 
+With the product factory and table from the ORM factory guide, compare generated attributes, a draft and a saved product.
+
+```python
+factory = FactoryProductFactory(seed=7)
+attributes = factory.definition()
+draft = factory.make(name="Preview")
+stored = await factory.create(name="Guide")
+print(attributes["price"], draft.id, stored.id)
+```
 
 ## `migrate`
 

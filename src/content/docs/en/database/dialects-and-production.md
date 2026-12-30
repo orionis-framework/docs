@@ -71,6 +71,27 @@ A single-row insert may report its first primary-key value depending on the driv
 
 Distinguish the integer from `DB.execute("INSERT...")` from the `InsertResult` returned by `DB.table(...).insert(...)` or `Connection.insert(plan)`. Read the available identity from `result.last_insert_id`; this API has no `insertGetId()`. Submitted batch length alone does not prove every entry was inserted.
 
+Use a disposable catalog on a driver that supports both locking modes. Use the same registered target throughout.
+
+```python
+from orionis.support.facades import DB
+
+connection = manager.connection("reporting")
+catalog = DB.connection("reporting")
+print(connection.supportsUniqueConstraints())
+async with connection.transaction():
+    result = await catalog.table("notes").insert({"body": "Review"})
+    print(result.row_count)
+    item = await catalog.table("products").where("id", 1).lockForUpdate().first()
+    categories = await catalog.table("categories").sharedLock().get()
+    if item is not None and categories:
+        changed = await connection.execute(
+            "UPDATE products SET stock = :stock WHERE id = :id",
+            {"stock": 2, "id": item["id"]},
+        )
+        print(changed)
+```
+
 ## Resources, cancellation and diagnosis
 
 Engines are lazy. Temporary operations release checkouts after buffering results and settling transaction control; explicit transactions retain them until their final level settles. Do not dispose shared services midway through requests.

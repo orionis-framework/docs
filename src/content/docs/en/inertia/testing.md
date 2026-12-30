@@ -64,6 +64,16 @@ If the starter returns HTTP 200 but `/login` is blank, inspect the browser conso
 
 Press Ctrl+C. Check that both servers exit and the plugin removes its marker. Start `uv run orionis serve` and verify that the page uses `/build/assets/` again.
 
+Merge this into the corresponding steps of your existing bootstrap, keeping the other settings and a single application creation call.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.compile(invalidation_paths=["app/http/controllers"])
+```
+
 ## Automate critical paths
 
 In a server test, call `assert_page` on the Orionis `Response` for `GET /archive`. The helper accepts HTML or JSON, requires a `Vary` header, checks status, page structure and component, then returns the decoded data. Pass `root_id` for a custom mount and `status` for an error page.

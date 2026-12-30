@@ -35,6 +35,15 @@ Consider an existing account holding `reports.read` and `reports.export` through
 
 Use nonempty lists when requiring permissions: for an authenticated identity, `canAny(())` returns `False` and `canAll(())` returns `True`, even if the JWT allows no capabilities. Guests receive `False` from both. An empty list is not a useful access control.
 
+In the protected action, confirm that the guard resolved an identity before applying the policy.
+
+```python
+from orionis.support.facades import Auth
+
+if Auth.check():
+    await Auth.authorizeResource("update", member)
+```
+
 <a id="1-create-actions-that-inspect-and-enforce-permissions"></a>
 
 <a id="jwt-authorization-controller"></a>
@@ -292,6 +301,13 @@ Route.group(prefix="/jwt/authorization", middleware=AuthenticateJwtMiddleware, r
 The group shares its prefix and identity-requiring middleware. Each **route** selects `.authGuard("jwt")`; `Route.group()` is not a middleware constructor or an object supporting those chained methods. Additional permission and ownership checks start each protected action.
 
 Reload the same application's processes through the project's usual workflow after integrating the actions and policy registration. These actions reuse its model and authorization storage; they do not require creating tables or running seeders. For the ownership example, `User` represents your current ORM model with an integer ID and `name` field: adapt the import and, for another ID type, change the controller annotation and route converter together.
+
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
 
 <a id="4-verify-outcomes-without-assuming-identifiers"></a>
 

@@ -64,6 +64,13 @@ When a request arrives, use the applicable row for its route file. WEB and API d
 
 For example, changing `AUTH_GUARD` to `jwt` does not make `/login` accept JWT or change the API guard. Do not choose the guard from a client-supplied field. PAT and JWT travel in a similar-looking header, but their verification differs and the framework does not try them successively.
 
+In `routes/api.py`, keep the status check public and select the token guard only for the private action. Both handlers belong to your application.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ## The config/auth.py file
 
 The file is optional: without it, the core entities and their environment variables apply. Generate it with `uv run orionis bootstrap:config auth` when needed. `BootstrapAppAuth` contains the options; edit its existing fields:
@@ -156,6 +163,14 @@ class BootstrapAppAuth(Auth):
 ```
 
 The `Auth` imported from `orionis.foundation.config.auth` is the configuration entity; the runtime facade lives in `orionis.support.facades`. Fields are typed, immutable entities. They also accept dictionaries using the option names, which are normalized into those entities. Configuration is prepared during startup; changing a separate instance does not reconfigure services in a running application. Restart workers after changing configuration or keys. When configuring with `Application.withConfigAuth()`, avoid a discovered class for the same section: local `config/` configuration takes precedence.
+
+For an application configured in code, set the guard before creation. Read only the selected setting during boot.
+
+```python
+app.withConfigAuth(default="session", api_guard="token")
+app.create()
+api_guard = app.config("auth.api_guard")
+```
 
 ### default: default guard
 
@@ -258,6 +273,19 @@ To limit new tokens to one hour, change only `AUTH_TOKEN_EXPIRATION=int:60`. To 
 
 `Auth.guard(name=None)` returns an `IGuard` from `orionis.auth.contracts`. The selected guard exposes a `name` property. `await guard.resolve(request)` returns `None` for a guest or a `GuardResult` with `identity`, `guard`, optional `abilities` and `credential_id`. The manager registers session and `TokenGuard`, adding `JwtGuard` only when JWT is enabled. Adding a string to the configuration does not register another guard.
 
+In an HTTP action, resolve the named guard for this request. Use the separate session action for validated form data.
+
+```python
+from orionis.support.facades import Auth
+
+async def resolve_request(request):
+    guard = Auth.guard("token")
+    return await guard.resolve(request)
+
+async def sign_in(credentials):
+    return await Auth.attempt(credentials)
+```
+
 ### Check which value is being used
 
 `AUTH_TOKEN_EXPIRATION=int:60` means a PAT lifetime of **60 minutes**; `AUTH_JWT_ACCESS_TTL=int:300` means an access JWT lifetime of **300 seconds**. The prefix expresses the type, not the unit. `bool:false` produces a false boolean and `null` produces `None`; a string such as `str:false` remains text and cannot replace a boolean option.
@@ -278,6 +306,19 @@ All three guards resolve `IIdentityProvider` from the container. The framework b
 | `updateRememberToken(identity, expected, token)` | For persistent login, replace the stored token conditionally and report whether the update succeeded. A `None` replacement revokes it. The inherited implementation returns `False`. |
 
 For the default provider, an unimportable or incompatible `auth.identity.model` raises `IdentityProviderException`. Asking `Auth.guard(name)` for an unregistered name raises `GuardNotFoundException`. Invalid token names, abilities or timestamps can raise `TokenException`. These exceptions are exported from `orionis.auth`.
+
+In a provider integration test, compare credential lookup with lookup by ID. Clear the remember token conditionally using its previous stored value.
+
+```python
+async def check_provider(provider, credentials, previous_token):
+    user = await provider.retrieveByCredentials(credentials)
+    if user is None or not await provider.validateCredentials(user, credentials):
+        return False
+    stored = await provider.retrieveById(user.getAuthIdentifier())
+    if stored is None:
+        return False
+    return await provider.updateRememberToken(stored, previous_token, None)
+```
 
 ## Choose your application's flow
 

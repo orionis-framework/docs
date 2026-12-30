@@ -320,8 +320,27 @@ Los servicios siguen sus ciclos de vida registrados en el contenedor. Elige un b
 
 Un parámetro de acción anotado con un esquema se resuelve a partir de `await request.data()` y se valida antes de ejecutar la acción. Los parámetros de ruta siguen suministrándose separadamente como argumentos nombrados. Conserva los imports del esquema disponibles en ejecución y utiliza su clase de declaración como anotación. Consulta [Peticiones y validación](/es/http/validation) para ejemplos completos, coerción explícita y errores web/API.
 
+Para validar manualmente, recibe la petición en la acción y devuelve los campos públicos validados. Define ProfileInput en el módulo de esquemas.
+
+```python
+from orionis.http import Request, response
+from orionis.schemas.validator import Schema as Validator
+
+async def preview(self, request: Request):
+    data = await request.data()
+    profile = await Validator.validate(data, ProfileInput)
+    return response.schema(profile)
+```
+
 ## Organización y consideraciones
 
 Agrupa los controladores por dominio dentro de la ruta configurada. Utiliza acciones asíncronas para I/O y espera sus APIs con `await`. Las acciones síncronas se ejecutan en el event loop de la petición, por lo que las operaciones bloqueantes requieren un worker o servicio apropiado.
 
 El constructor y la acción se ejecutan dentro del scope de la petición actual. Guarda el estado que deba sobrevivir a ese scope en un servicio persistente y conserva los uploads antes de programar trabajo posterior. Los middleware de aplicación y ruta pueden responder antes de ejecutar la acción. Consulta [Middleware](/es/http/middleware), [Excepciones](/es/http/exceptions) y [Respuestas](/es/http/responses) para el procesamiento que los rodea.
+
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```

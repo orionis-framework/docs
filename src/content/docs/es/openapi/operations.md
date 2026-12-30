@@ -69,6 +69,27 @@ La tabla indica qué operaciones se seleccionan para la generación. Todavía de
 - Una acción de aplicación que devuelve HTML o JSON en un archivo WEB sí puede incluirse con visibilidad explícita. Describe sus respuestas, sesiones, redirecciones y errores reales.
 - Cambiar `visibility` deja intacto el acceso HTTP. `.public()` afecta a las capas automáticas de la ruta. No lo añadas para que aparezca en Swagger UI. Una operación protegida puede estar documentada públicamente y seguir exigiendo autenticación y permisos.
 
+En bootstrap/app.py conserva los archivos de rutas y la URL de documentación en un solo registro. Mantén los demás archivos configurados.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py", docs="/docs")
+app.create()
+```
+
+Una página en routes/web.py puede renderizar una plantilla existente sin añadir una operación al contrato de la API.
+
+```python
+Route.view("/catalog", "catalog.index")
+```
+
+En routes/api.py, usa una acción pública de estado solo si no expone información privada. Declara la visibilidad por separado.
+
+```python
+Route.get("/status", status).public().document(
+    summary="Service availability", visibility="public",
+)
+```
+
 ## Completar una operación con `.document()`
 
 Usa una sola llamada por ruta, con argumentos por nombre. Devuelve la misma ruta para continuar la cadena. Una segunda llamada produce `ValueError` durante el registro, incluso si intentas añadir un campo distinto. Integra los cambios en la llamada existente.
@@ -86,6 +107,21 @@ Usa una sola llamada por ruta, con argumentos por nombre. Devuelve la misma ruta
 | `security` | [Alternativas de autenticación](/es/openapi/security) o `()` para una acción revisada de acceso anónimo. |
 
 Escribe el texto para quien consume la API. Los comentarios del controlador no completan estos campos. Mantén credenciales, datos personales y detalles internos fuera de nombres, descripciones y ejemplos. Declara funciones, controladores y modelos en módulos importables para que Orionis pueda volver a resolverlos al restaurar la caché.
+
+En routes/api.py, añade metadatos directamente a la acción del producto. Incluye solo las operaciones que implemente tu controlador.
+
+```python
+from orionis.support.facades import Route
+
+Route.get("/products/{id:int}", [ProductController, "show"]).document(
+    summary="Find a product", tags=["Products"], operation_id="showProduct",
+)
+Route.post("/products", [ProductController, "store"])
+Route.put("/products/{id:int}", [ProductController, "replace"])
+Route.patch("/products/{id:int}", [ProductController, "update"])
+Route.delete("/products/{id:int}", [ProductController, "destroy"])
+Route.query("/products", [ProductController, "search"])
+```
 
 ## Agrupar rutas y retirar una operación gradualmente
 

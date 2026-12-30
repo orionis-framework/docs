@@ -80,6 +80,17 @@ The flow is `.env` → `Env.get(...)` → validated entity → session manager. 
 
 Restart workers after changing configuration. When using compiled configuration, also follow the [startup invalidation flow](/en/getting-started/architecture-and-lifecycle); an existing manager retains its store and cookie policy.
 
+Merge these options into the existing bootstrap before startup. Preserve the other registrations and the single final call that creates the application.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+
+def configure(app: IApplication):
+    return app.withConfigSession(lifetime=120)
+```
+
 ## All configuration options
 
 These are core and template defaults without environment overrides. Preserve the current effective policy; the local file profile below is only a configuration reference.
@@ -349,7 +360,7 @@ class SessionLifecycleController:
         return response.json({"invalidated": Session.invalidated})
 ```
 
-Append these routes to `routes/web.py`, already registered in `bootstrap/app.py`. Do not mark them `.public()` or move them to `routes/api.py`: they need automatic session and CSRF handling.
+Append these routes to `routes/web.py`, already registered in `bootstrap/app.py`. Do not mark them `.public` or move them to `routes/api.py`: they need automatic session and CSRF handling.
 
 ```python
 from app.http.controllers.session_lifecycle_controller import (
@@ -592,9 +603,21 @@ Use `await Auth.logout()` to [end authenticated access](/en/authentication/sessi
 
 Native login requests rotation and explicitly replaces CSRF; clients must therefore obtain a fresh proof after login. This exercise only rotates guest state and retains its CSRF. Do not implement another login flow by storing `user_id` manually.
 
+Call this from an authenticated web action.
+
+```python
+from orionis.session.contracts import ISession
+from orionis.support.facades import Auth
+
+
+async def sign_out(session: ISession):
+    session.forget("draft")
+    await Auth.logout()
+```
+
 ### Respect response and scope boundaries
 
-- **API and `.public()`:** neither has automatic WEB session handling. Booting `Application` does not establish an `ISession` binding; injecting it or using the facade outside its scope fails. Register the route as WEB when it needs session cookies.
+- **API and `.public`:** neither has automatic WEB session handling. Booting `Application` does not establish an `ISession` binding; injecting it or using the facade outside its scope fails. Register the route as WEB when it needs session cookies.
 - **Streaming and SSE:** change state before returning the controller's response. Middleware persists and sets cookies before iterating the body; mutating session state inside a streaming generator is too late and does not cause a second save. Headers cannot change once sent either.
 - **WebSocket:** its connection chain does not run HTTP session middleware. Do not assume `ISession`, cookie renewal, or persistence after every message. Follow the [WebSocket profile](/en/realtime) and design authentication explicitly.
 - **Background tasks:** do not capture a request's facade or session object for later use. Its binding closes with the operation; pass only required application data to an independent service.
@@ -609,6 +632,25 @@ Native login requests rotation and explicitly replaces CSRF; clients must theref
 - `HttpOnly` protects reading the cookie from scripts and does not replace CSRF protection. The session cookie and optional `XSRF-TOKEN` cookie serve different purposes.
 
 If a session is not retained across requests, inspect `Set-Cookie`, the cookie sent by the next request, its domain/path, `Secure` and the selected driver. If a state-changing WEB request fails CSRF validation, use a token from that same session. Actual backend errors propagate; they are not hidden by issuing a cookie promising data that could not be saved.
+
+Only test the adapter lifecycle outside automatic session middleware.
+
+```python
+from orionis.session.manager import SessionManager
+from orionis.http import Request, JSONResponse
+
+
+async def test_session(manager: SessionManager, request: Request):
+    session = await manager.start(request)
+    try:
+        session.put("step", 1)
+        response = JSONResponse({"step": 1})
+        await manager.save(response, session)
+        return response
+    except Exception:
+        await manager.abort(session)
+        raise
+```
 
 ### Inspect pending lifecycle changes
 

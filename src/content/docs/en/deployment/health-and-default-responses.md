@@ -34,6 +34,18 @@ uv run orionis up
 
 These are alternative operations: run `down` when the window starts and `up` when it ends, not consecutively as ordinary setup. They write `app.path("storage_framework") / "maintenance"`. Workers sharing that directory check it with a cache of up to 100 ms; no restart is needed to observe it. An unreadable marker enables maintenance and a missing/unrecognized marker falls back to configuration. They do not close connections or cancel existing work. The health route remains accessible and reflects state; other endpoints pass through maintenance policy.
 
+Keep the current route files in the existing bootstrap call. This example assumes the project has an API route file.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+
+
+def maintenance_marker(app):
+    return app.path("storage_framework") / "maintenance"
+```
+
 ## Presenting an error from a service
 
 Add this controller in a new application file:
@@ -186,6 +198,14 @@ Authentication forms are an optional application feature, not a prerequisite for
 
 The web profile provides sessions and CSRF. Login, registration and recovery use guest middleware; logout requires session identity and verification accepts the link from a signed-in browser. Registration resolves the model configured in `auth.identity.model`; it is not hardcoded to `app.models.user.User`. Default controllers also need compatible views, hashing, mail, tables and verification policy. Follow [identity and session](/en/authentication/session-authentication) and [account recovery](/en/authentication/account-recovery) for complete integration rather than an isolated route declaration.
 
+In the existing web route file, keep only one authentication registration.
+
+```python
+from orionis.support.facades import Route
+
+Route.auth()
+```
+
 ## Caches and file changes
 
 | Route | Application candidate | Fallback |
@@ -199,3 +219,11 @@ Candidates are searched under `app.path("storage_app_public")`, normally `storag
 The service retains the selected path while it exists. Content edits are observed by subsequent reads; removal triggers selection again. Restart workers after adding a higher-priority candidate so they can select it. Granian's `/static` mount is separate from these handlers and from `/_orionis/assets/`, which accepts only an internal allowlist. A file served by Granian does not pass through route middleware.
 
 Health HTML is cached by state on the instance and invalidated when application name, locale or timezone changes. Error and exception pages render per request. `exception()` can include a traceback, context and an assistance link encoding diagnostics: it is not an authorization boundary. Keep `APP_DEBUG=bool:false` and an appropriate [exception policy](/en/exceptions) in production.
+
+In a local test, pass the configured default response renderer. Keep the rendered diagnostics private.
+
+```python
+async def inspect_local_error(responses):
+    response = await responses.exception("/reports", "GET", ValueError("Example"))
+    return response.getStatusCode()
+```

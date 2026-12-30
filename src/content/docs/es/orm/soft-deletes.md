@@ -15,7 +15,7 @@ Aplica esta API al modelo que tu aplicación ya declara, desde sus [servicios y 
 
 `DELETED_AT = "removed_at"` cambia el nombre esperado; declara esa columna y migra la tabla. En columnas inline el metaclass normaliza la marca a nullable; una `table_definition` compartida con marca no anulable se rechaza con `OrmConfigurationException`. El flag sin columna no activa borrado lógico: la eliminación sería física.
 
-Crea `app/console/commands/orm_delete_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run()`.
+Crea `app/console/commands/orm_delete_demo_command.py`. Orionis descubre el comando y resuelve `IConnectionManager` desde el contenedor; no necesitas una ruta HTTP ni `asyncio.run`.
 
 ```python
 """Exercise soft deletion, restoration and deliberate permanent deletion."""
@@ -125,7 +125,10 @@ def trashed(self) -> bool
 
 Comprueba la marca de borrado en memoria, devolviendo bool; si el modelo no tiene columna activa devuelve `False`. No consulta SQL ni prueba existencia de la fila.
 
-Expresiones de referencia: `is_deleted = document.trashed()`.
+```python
+record = await DemoRecord.findOrFail(1)
+print(record.trashed())  # False
+```
 
 <a id="softdeletesmixin-restore"></a>
 
@@ -137,6 +140,11 @@ async def restore(self) -> bool
 
 Instancia: si no tiene columna de borrado o no está persistida, retorna `False`. Ejecuta `restoring`, asigna `None`, usa el UPDATE de diferencias y emite `restored`; un veto devuelve `False`. No dispara `saving/updating/saved`. Puede retornar `True` si ya estaba restaurada y no hay cambios.
 
+```python
+record = await DemoRecord.findOrFail(1)
+await record.delete()
+print(await record.restore(), record.trashed())  # True False
+```
 
 <a id="softdeletesmixin-forcedelete"></a>
 
@@ -148,6 +156,11 @@ async def forceDelete(self) -> bool
 
 Instancia: ejecuta `deleting`, elimina físicamente por PK original y emite `deleted`, incluso para modelos sin soft deletes. Retorna bool; instancia nueva/veto devuelve `False`. No existe un evento separado `forceDeleted`.
 
+```python
+record = await DemoRecord.findOrFail(1)
+await record.delete()
+print(await record.forceDelete())
+```
 
 ## Visibilidad y operaciones masivas
 
@@ -162,6 +175,10 @@ def withTrashed(self) -> Self
 
 Incluye filas vivas y eliminadas en este builder; retorna el mismo builder. No desactiva otros scopes. Configura antes de ejecutar.
 
+```python
+rows = await DemoRecord.withTrashed().orderBy("id").get()
+print([(row.id, row.trashed()) for row in rows])
+```
 
 <a id="modelquerybuilder-onlytrashed"></a>
 
@@ -173,6 +190,11 @@ def onlyTrashed(self) -> Self
 
 Añade visibilidad de solo filas con marca no nula al ejecutar. Sin una columna de soft delete activa no introduce ese filtro.
 
+```python
+await DemoRecord.where("id", 2).delete()
+archived = await DemoRecord.onlyTrashed().pluck("id")
+print(archived.all())  # [2]
+```
 
 <a id="modelquerybuilder-withouttrashed"></a>
 
@@ -184,6 +206,10 @@ def withoutTrashed(self) -> Self
 
 Restablece el modo de exclusión (predeterminado) antes de ejecutar; no elimina filtros ya materializados en un builder usado.
 
+```python
+visible = DemoRecord.withTrashed().withoutTrashed()
+print(await visible.count())
+```
 
 <a id="modelquerybuilder-restore"></a>
 
@@ -195,6 +221,12 @@ async def restore(self) -> int
 
 Builder: sin columna de borrado retorna `0`; de otro modo restringe a eliminados y actualiza la marca a `None`. Devuelve recuento sin `restoring/restored` por fila. Usa un builder nuevo para esta operación.
 
+```python
+await DemoRecord.where("id", 2).delete()
+archived = DemoRecord.onlyTrashed().where("id", 2)
+changed = await archived.restore()
+print(changed)
+```
 
 <a id="modelquerybuilder-forcedelete"></a>
 
@@ -206,6 +238,12 @@ async def forceDelete(self) -> int
 
 Builder: incluye también eliminados y envía DELETE permanente con sus filtros/scopes; retorna recuento. No dispara eventos ni elimina vínculos o hijos por lógica ORM.
 
+```python
+await DemoRecord.where("id", 2).delete()
+archived = DemoRecord.onlyTrashed().where("id", 2)
+changed = await archived.forceDelete()
+print(changed)
+```
 
 <a id="modelquerybuilder-delete"></a>
 
@@ -219,6 +257,11 @@ Builder: con soft delete actualiza la marca y timestamp de actualización; sin �
 
 
 **Borrado permanente:** en un builder nuevo `forceDelete()` cambia la visibilidad para incluir filas vivas y eliminadas. `onlyTrashed().forceDelete()` por sí solo no garantiza borrar solo eliminadas. Conserva un `whereNotNull("deleted_at")` explícito más las claves/filtros previstos, como en el comando ejecutable. Usa un builder nuevo para restaurar/purgar después de otro terminal.
+
+```python
+deleted = await DemoRecord.where("id", 2).delete()
+print(deleted, await DemoRecord.onlyTrashed().count())
+```
 
 ## Relaciones, eventos y casos límite
 

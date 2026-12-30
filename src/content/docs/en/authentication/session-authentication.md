@@ -30,7 +30,7 @@ Always import the facade from `orionis.support.facades`. These reads are synchro
 
 Read or reacquire the context after login, logout or revocation. A retained context stops supplying identity and authorization when it is replaced, its scope closes or another scope uses it. Guard metadata can remain readable.
 
-The API is named `identifier()`; there is no `Auth.id()` alias. Any component executing within the request scope can read the identity. Do not retain a request's user in a global variable or shared service.
+The API is named `identifier()`; there is no `Auth.id` alias. Any component executing within the request scope can read the identity. Do not retain a request's user in a global variable or shared service.
 
 Injecting `IAuthManager` is an alternative to the facade. Inject `IAuthenticationContext` to inspect the identity resolved for that request. For example, create `app/http/controllers/session_status_controller.py`:
 
@@ -94,6 +94,17 @@ Route.get("/account/session", [SessionStatusController, "show"]).middleware(
 ```
 
 The constructor receives the manager and the action receives the context through their annotations. Both consult the same request; there is no need to construct them or pass `Request` manually. `await auth.attempt(...)`, `await auth.login(identity)` and `await auth.logout()` have the same contract as their `Auth` equivalents.
+
+In a web action, check whether a session exists and read the CSRF value for the current form.
+
+```python
+from orionis.support.facades import Auth
+
+context = Auth.context()
+signed_in = not Auth.guest()
+owner_id = Auth.identifier()
+form_token = request.csrfToken()
+```
 
 ## Prepare the identity and password
 
@@ -199,6 +210,13 @@ class AccountCreator:
 ```
 
 This service assumes already validated input and does not implement a complete registration or email verification workflow. Assigning a password does not hash it automatically. See [password storage](/en/cryptography/hashing/password-storage) for algorithm and cost settings.
+
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
 
 <a id="local-account"></a>
 
@@ -548,6 +566,16 @@ Check `request.csrfToken()` in the same request. Signing in rotates the CSRF tok
 
 The manager's `attempt()`, `login()` and `logout()` always use the session guard, even if `auth.default` is `"token"`. They require an active HTTP request; login additionally requires the web pipeline's session. For API clients, use [personal access tokens](/en/authentication/personal-access-tokens) or optional [JWT](/en/authentication/jwt).
 
+Call this service only after verifying the identity in an existing web session flow. Never accept an arbitrary account ID as proof.
+
+```python
+from orionis.support.facades import Auth
+
+async def start_session(verified_identity):
+    await Auth.login(verified_identity)
+    assert Auth.check()
+```
+
 ## Use the built-in routes
 
 If you prefer the included screens and controllers, register once in `routes/web.py`:
@@ -568,3 +596,11 @@ See the [built-in routes and screens](/en/authentication/account-recovery) and [
 ### Identity contract accessors
 
 `Authenticatable` implements the model's identity accessors: `getAuthIdentifierName()` returns its primary-key attribute name, `getAuthIdentifier()` returns its value (or `None` when that attribute is unset), and `getAuthPassword()` returns the stored hash, or `""` when the attribute is absent or is not a string. These methods are synchronous. Set the class constant `AUTH_PASSWORD` when the hash uses a different model attribute; the default is `"password"`. Never include the result of `getAuthPassword()` in an HTTP response.
+
+Test your persisted model without printing the password hash.
+
+```python
+key = user.getAuthIdentifierName()
+assert getattr(user, key) == user.getAuthIdentifier()
+assert user.getAuthPassword()
+```

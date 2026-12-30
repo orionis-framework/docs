@@ -42,6 +42,13 @@ This does not import files or validate that directory names are Python identifie
 
 Skip directories named `__pycache__` or `site-packages`, case-insensitively. Also skip `.env`, `.venv`, `env` and `venv` when they contain `pyvenv.cfg`; a normal `env` directory is still traversed. The same check applies to directories leading from the base to the target. Merely containing the word `env` does not exclude a directory.
 
+```python
+from pathlib import Path
+
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.discoverModules(Path.cwd(), Path("app/services")))
+```
 
 ## Filter imports using the AST
 
@@ -60,6 +67,14 @@ The AST walk includes imports inside functions, conditions and `TYPE_CHECKING` b
 
 Returns `False` for an empty target set, a missing/non-file path, syntax errors or undecodable source. Python encoding cookies and UTF-8 BOMs are supported. With nonempty target modules, `allow_empty=True` accepts whitespace-only files; comments alone do not count. Other read errors, such as permission failures, propagate.
 
+```python
+import math
+from pathlib import Path
+
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.fileImportsAny(Path("app/services/introspection_examples.py"), {"math"}))
+```
 
 ## Load a class
 
@@ -83,6 +98,11 @@ An unknown module raises `ImportError`; an absent name raises `AttributeError`; 
 
 There is no separate retained class cache: replacing the class in the module is visible on the next call. Python's module import cache still applies; the method does not automatically reload source files.
 
+```python
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.loadClass("app.services.introspection_examples", "ReportService"))
+```
 
 ## Discover frozen dataclasses
 
@@ -101,6 +121,11 @@ Return a set of `(file_stem, module_path, attribute_name, class_type)` tuples. `
 
 Any exception during a module’s import or inspection is wrapped in `RuntimeError`, preserving its cause; the operation does not silently continue with the remaining modules.
 
+```python
+from orionis.introspection import ModuleInspector
+
+print(ModuleInspector.discoverFrozenDataclasses({"app.services.introspection_examples"}))
+```
 
 ## Complete example: discover and load a plugin
 

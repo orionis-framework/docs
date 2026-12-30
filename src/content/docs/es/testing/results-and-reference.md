@@ -123,6 +123,11 @@ class BootstrapTesting(Testing):
 
 Las variables de entorno conservan prioridad sobre estos valores predeterminados. Si la aplicación usa configuración compilada, actualiza su snapshot siguiendo [caché de la aplicación](/es/application/paths-and-caching) antes de esperar cambios en la ejecución.
 
+```python
+def describe_test_settings(app):
+    return app.config("testing")
+```
+
 ### Validación y precedencia
 
 `Testing` normaliza `VerbosityMode` a su entero. Solo admite `0`, `1` y `2`; un booleano no es una verbosidad válida. `fail_fast` y `cache_results` deben ser booleanos reales, no `1` ni cadenas. Los otros tres campos deben ser cadenas no vacías ni compuestas únicamente de espacios. Los tipos inválidos producen `TypeError`; una verbosidad fuera de rango o una cadena vacía producen `ValueError`. No se comprueba aquí que el directorio exista.
@@ -318,6 +323,20 @@ Debe informar `results: 3`, `PASSED: 3`, los otros estados en `0` y `shared_engi
 
 `setDiscoveryRoot()` recibe un `Path` y admite exclusiones de directorios relativas a esa raíz o absolutas. Las exclusiones podan subárboles durante un recorrido más amplio; seleccionar directamente un directorio excluido permite ejecutarlo. No es un sandbox ni una nueva aplicación. Para el uso habitual conserva la raíz predeterminada. La caché de imports de Python es global al proceso: utiliza procesos separados para proyectos con nombres de módulo coincidentes. `TestCase.setMethodPattern()` cambia el matcher del contexto actual, no el filtro de archivos del motor; prefiere CLI o `engine.setMethodPattern()`.
 
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+def inspect_suite(app):
+    engine = TestingEngine(app)
+    engine.setDiscoveryRoot(app.basePath)
+    engine.setStartDir("tests")
+    engine.setFilePattern("test_*.py")
+    suite = engine.discover()
+    print(app.path("tests"), suite.countTestCases())
+    return suite
+```
+
 ## Runner y procesamiento de resultados
 
 Normalmente utiliza el CLI o `ITestingEngine`. Para una integración con la aplicación ya inicializada, el runner expone:
@@ -354,3 +373,62 @@ El runner llama a `startTestRun()` y garantiza `stopTestRun()` mediante `finally
 Los errores y omisiones de fixtures de clase se registran incluso antes de iniciar el primer caso. Un resultado fuera de una prueba activa tiene `execution_time=0` y conserva los diagnósticos disponibles. Las ubicaciones del código provienen del traceback recibido, incluso si se registra después de terminar el manejo de la excepción.
 
 Continúa con [casos y decoradores](/es/testing/cases-and-decorators) o vuelve a [Pruebas](/es/testing).
+
+En una integración síncrona, reenvía una vez cada evento original. La suite proporciona las pruebas, las subpruebas y las tuplas de excepción.
+
+```python
+from orionis.test.executors.results import TestResultProcessor
+
+
+class CountingResults(TestResultProcessor):
+    def startTest(self, test):
+        super().startTest(test)
+        print(test.id())
+
+    def stopTest(self, test):
+        super().stopTest(test)
+        print(len(self.getTestResults()))
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+
+    def addError(self, test, err):
+        super().addError(test, err)
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+
+    def addExpectedFailure(self, test, err):
+        super().addExpectedFailure(test, err)
+
+    def addUnexpectedSuccess(self, test):
+        super().addUnexpectedSuccess(test)
+
+
+def run_discovered_suite(suite):
+    processor = CountingResults()
+    processor.startTestRun()
+    try:
+        suite.run(processor)
+    finally:
+        processor.stopTestRun()
+    return [record.toDict() for record in processor.getTestResults()]
+```
+
+Desde un proceso síncrono, pasa una suite previamente descubierta.
+
+```python
+from orionis.test.executors.runner import TestRunner
+
+
+def run_selected(suite):
+    runner = TestRunner(verbosity=1, with_panel=False)
+    result = runner.run(suite)
+    return result.wasSuccessful()
+```

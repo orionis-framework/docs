@@ -63,6 +63,17 @@ app.withConfigApp(
 
 Keep the other options your application already uses in that same call. Programmatic values are merged before discovered dataclasses. A class in `config/app.py`, including its inherited fields, can replace them. When the project uses that file, configure its fields or environment variables rather than assuming `withConfigApp(...)` has higher priority. The manager builds the translator from the effective configuration at startup; changing it later does not rebuild an already resolved translator.
 
+Merge these settings into the existing bootstrap. Keep a single application creation step.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure(app: IApplication):
+    app.withConfigApp(locale="es", fallback_locale="en", language_path="resources/lang/")
+    return app.create()
+```
+
 ## Create translation files
 
 One possible layout is:
@@ -176,6 +187,14 @@ Use codes such as `en`, `es`, `es-CO`, `pt_BR`, or `zh-Hant`. The translator acc
 
 `Lang.availableLocales()` returns a sorted tuple of valid locale codes discovered in root `.json` files and directories containing at least one `.json` file directly. Discovery skips malformed locale names and sources resolving outside the language root; it does not parse file contents. An empty or malformed file can make a locale appear in discovery and fail on load. Check required keys to establish catalog completeness; this is neither a list of locales installed in Python nor a list of maps already loaded into the cache.
 
+```python
+from orionis.localization.contracts.translator import ITranslator
+
+
+def language_picker(translator: ITranslator):
+    return sorted(translator.availableLocales())
+```
+
 ## How fallback works
 
 With `locale="es-CO"` and `fallback_locale="en"`, a query searches for the key in `es-CO` and then in `en`. **It does not automatically search `es`**. Orionis uses the single configured fallback, without a regional hierarchy or an additional locale list.
@@ -270,6 +289,25 @@ The returned translator uses the same `get()`, `has()`, `choice()`, and invalida
 | `loadedLocales() -> tuple[str, ...]` | Report cached locale codes from least to most recently used, excluding expired empty entries; it does not scan the filesystem. |
 
 The repository serializes access with an `RLock`, including synchronous loader reads. Cold loads for different locales in the same repository also serialize. The manager publishes one translator across concurrent first resolutions. The translator's active locale is still shared state: use per-call `locale=` for concurrent requests.
+
+Pass the application language directory. This repository is private to the example.
+
+```python
+from pathlib import Path
+from orionis.localization import TranslationLoader, TranslationRepository, Translator
+
+
+def inspect_messages(path: Path):
+    loader = TranslationLoader(path)
+    repository = TranslationRepository(loader)
+    translator = Translator(locale="en", fallback="en", loader=loader, repository=repository)
+    raw = loader.load("en")
+    label = translator.choice("orders.count", 2)
+    loaded = repository.loadedLocales()
+    repository.forget("en")
+    repository.flush()
+    return len(raw), label, loaded
+```
 
 ### Verify a catalog update
 

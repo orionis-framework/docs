@@ -291,6 +291,21 @@ Comprueba `GET /index.csv`. Debe devolver `200`, el tipo `text/csv`, la cabecera
 
 La generación del contrato no consume el flujo ni lee el archivo. Prueba la descarga y la desconexión del cliente. Cierra los recursos que sean responsabilidad del generador. Consulta [respuestas, cookies y descargas](/es/http/responses).
 
+Para un informe físico existente, elige entre mostrarlo o descargarlo. Usa un flujo de eventos independiente para el progreso y declara su tipo text/event-stream.
+
+```python
+from pathlib import Path
+from orionis.http import response
+
+def report(path: Path, *, download: bool):
+    if download:
+        return response.download(path, filename="report.pdf")
+    return response.file(path, media_type="application/pdf")
+
+def progress():
+    return response.eventStream(["started", "ready"])
+```
+
 ## Incluir validación y políticas de error
 
 - **API con un `Schema` inyectado y política nativa.** Orionis añade `422` con una referencia a `#/components/schemas/OrionisValidationError`. El cuerpo contiene `message` y `errors`, con listas de infracciones por campo. Cada infracción incluye `rule` y `message`. Puedes cambiar la descripción con `422: ResponseSpec("Invalid document")`. Evita reemplazar su esquema o su tipo de contenido.

@@ -38,6 +38,15 @@ Eager providers run `register()` during `create()`. A synchronous `boot()` also 
 
 Later calls to `create()` return the instance without repeating completed creation. They do not turn modified configuration into a new initialization. `Application.current() -> Self | None` returns the existing instance without constructing or booting it; it can return an application not yet created, or `None` when none exists.
 
+Adapt the existing declarations in `bootstrap/app.py` before its final creation step. Keep the routes and options already used by the project.
+
+```python
+def configure_bootstrap(app):
+    app.compile(path="storage/framework/bootstrap", invalidation_paths=["config", "routes"])
+    app.withRouting(api="routes/api.py", health="/up")
+    return app.create()
+```
+
 <a id="readiness"></a>
 
 ## 2. Creation, providers and HTTP readiness
@@ -60,6 +69,20 @@ Use `AppInfoController` and the route from [the complete example](/en/applicatio
 
 Register it like any [HTTP controller](/en/http/controllers). This example exposes internal states; the health route configured through `withRouting(health=...)` has its own treatment in the kernel.
 
+```python
+from orionis import Application
+
+app = Application.current()
+if app is not None:
+    print(app.isCreated, app.areProvidersBooted)
+```
+
+```python
+def test_registration(provider):
+    provider.register()
+    return provider.app.isCreated
+```
+
 <a id="headless-boot"></a>
 
 ## 3. Boot services without an HTTP server
@@ -78,6 +101,17 @@ async aclose() -> None
 `aclose()` releases headless ownership and, when it is the final owner, drains supervised work and closes shared reporting resources. Other runtimes retain resources they still own. It does not scan every service for `close()`/`aclose()`, execute HTTP/CLI callbacks or undo creation. Application-owned resources need explicit cleanup in their owning component.
 
 Async eager startup is coordinated through a lock in registration order. A failed or cancelled provider stays pending for a possible retry: initialization must tolerate partial execution. See [providers](/en/application/container/providers) for a complete example inside the existing bootstrap.
+
+Use this only in an isolated host that owns startup and shutdown. The normal HTTP and CLI runtimes already own these steps.
+
+```python
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```
 
 <a id="lifespan-events"></a>
 
@@ -222,6 +256,11 @@ Registration does not execute a function. The `app` dependency is resolved when 
 
 You can register callbacks after `create()`; that method does not lock `on()`. They must be registered before the event you want to observe. Adding one after startup does not replay the earlier event.
 
+```python
+async def run_callback(app, callback):
+    return await app.invoke(callback)
+```
+
 <a id="callback-order"></a>
 
 ### Ordering and deduplication
@@ -290,6 +329,18 @@ The shutdown `finally` begins after CLI startup finishes successfully. If kernel
 
 To invoke a command from another component, normally use [Reactor](/en/console/reactor-and-injection). `Reactor.call()` executes the command within its scope; it does not replay the application callbacks of `handleCommand()`.
 
+Use this only in an isolated host that owns startup and shutdown. The normal HTTP and CLI runtimes already own these steps.
+
+```python
+async def list_commands(app):
+    return await app.handleCommand(["list"])
+```
+
+```python
+async def inspect_cli(reactor):
+    return await reactor.call("list")
+```
+
 <a id="failures-and-ownership"></a>
 
 ## 7. Failures, concurrency and resource ownership
@@ -308,3 +359,11 @@ For resources you own:
 - A container singleton does not imply automatic invocation of its `close()`/`aclose()` method. Scope exit removes that context's references; resource cleanup remains explicit.
 
 Built-in startup/shutdown presentation is covered under [Entry points](/en/application/server-entrypoints#lifespan-presentation). Initial configuration is detailed in [Bootstrap options](/en/application/bootstrap), and inspection APIs in [Application reference](/en/application/api).
+
+```python
+def count_rows(stream):
+    try:
+        return sum(1 for row in stream if row.strip())
+    finally:
+        stream.close()
+```

@@ -40,12 +40,25 @@ Assigning `player.team_id` then saving changes the owner; assigning `None` unlin
 def hasOne[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str | None=None, local_key: str | None=None) -> HasOneRelation[TRelated]
 ```
 
+```python
+relation = team.hasOne(Profile, foreign_key="team_id")
+profile = await relation.getResults()
+if profile is not None:
+    print(profile.motto)
+```
+
 <a id="relationsmixin-hasmany"></a>
 
 ### `hasMany`
 
 ```text
 def hasMany[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str | None=None, local_key: str | None=None) -> HasManyRelation[TRelated]
+```
+
+```python
+relation = team.hasMany(Player, foreign_key="team_id")
+players = await relation.get()
+print([player.name for player in players])
 ```
 
 <a id="relationsmixin-belongsto"></a>
@@ -56,12 +69,28 @@ def hasMany[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str |
 def belongsTo[TRelated: 'Model'](self, related: type[TRelated], foreign_key: str | None=None, owner_key: str | None=None) -> BelongsToRelation[TRelated]
 ```
 
+```python
+relation = player.belongsTo(Team, foreign_key="team_id", owner_key="id")
+owner = await relation.getResults()
+if owner is not None:
+    print(owner.name)
+```
+
 <a id="relationsmixin-belongstomany"></a>
 
 ### `belongsToMany`
 
 ```text
 def belongsToMany[TRelated: 'Model'](self, related: type[TRelated], table: str | None=None, foreign_pivot_key: str | None=None, related_pivot_key: str | None=None, parent_key: str | None=None, related_key: str | None=None) -> BelongsToManyRelation[TRelated]
+```
+
+```python
+tags = team.belongsToMany(
+    Tag, table="demo_tag_team", foreign_pivot_key="team_id", related_pivot_key="tag_id",
+)
+print([item.name for item in await tags.get()])
+removed_links = await team.tags().detach([tag.id])
+print(removed_links)
 ```
 
 <a id="customizing-keys"></a>

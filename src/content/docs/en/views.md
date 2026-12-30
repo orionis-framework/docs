@@ -84,6 +84,16 @@ Open `/welcome-page` on your application's current origin, retaining its deploym
 
 `pages.welcome` is an Orionis identifier; `pages/welcome.html` is the template path. Dots become directories when the identifier has no `/`. Inside `extends`, `include`, and `import`, use template filenames. The [template guide](/en/views/template-language) explains these differences.
 
+Merge these settings into the existing bootstrap. Keep a single application creation step.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure(app: IApplication):
+    return app.withRouting(web="routes/web.py")
+```
+
 ## HTTP response or HTML text
 
 | Need | API | Result |
@@ -93,6 +103,15 @@ Open `/welcome-page` on your application's current origin, retaining its deploym
 | Obtain content for another use | `await engine.render("pages.welcome", data)` with an injected `IViewEngine` | A `str` containing HTML, without an HTTP response. |
 
 `View.make()` and `response.view()` are synchronous and prepare a `PendingView`: rendering happens when awaited. Its `render()` method also returns `HTMLResponse`. For a string, use `IViewEngine`, imported from `orionis.view.contracts.engine`. Each await renders again. Prepare one pending view per operation and keep each request's data in its context. See [Controllers and HTML](/en/views/rendering-templates) for complete examples of variables, controllers, headers, and HTML to save.
+
+```python
+from orionis.http import response
+
+
+async def welcome():
+    pending = response.view("pages.welcome", name="Ada")
+    return await pending.render()
+```
 
 ## Organize and extend templates
 

@@ -39,6 +39,13 @@ Use a static path. Startup rejects empty strings, parameters such as `/{tenant}/
 
 To enable documentation only in selected environments, determine the value of `docs` during startup using the project's deployment configuration. `APP_DEBUG` alone cannot enable these URLs. When moving the page, keep the contract accessible at the root of the same origin.
 
+In bootstrap/app.py keep the route files and the docs URL in one registration. Preserve other configured files.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py", docs="/docs")
+app.create()
+```
+
 ## Configure the contract with environment variables
 
 The `config/app.py` template sets the title and version. `config/openapi.py` handles the format and optional metadata. In your application's `.env`, update existing keys once and add the ones you need. Replace the contact and license with details you are authorized to publish.

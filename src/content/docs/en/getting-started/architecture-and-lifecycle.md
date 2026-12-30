@@ -51,6 +51,14 @@ flowchart TD
 
 Explore these contracts in [HTTP controllers](/en/http/controllers), [Middleware and security](/en/http/middleware), and [Scopes and concurrency](/en/application/container/scopes-and-concurrency). Specialized flows are covered in [WebSockets](/en/realtime/websocket), [Streaming and SSE](/en/realtime/streaming-and-sse), and [MCP](/en/mcp).
 
+```python
+from orionis.support.facades import Route
+
+
+def publish_status(controller):
+    return Route.get("/status", controller).public()
+```
+
 ## Project structure
 
 This abbreviated tree describes the **SSR stack**, the variant containing the `bootstrap/app.py` explained in this section. Blank is the installer's default stack and provides a smaller foundation with extension directories, route files and a registered `Scheduler` with an empty schedule. You supply the business handlers and migrations. See [Installation and stacks](/en/getting-started/installation) to choose your starting point.
@@ -154,6 +162,21 @@ It runs before component registration because a valid snapshot restores compiled
 **create().** Registers the application as `IApplication`, loads and validates configuration, directory paths, and component metadata, prepares providers, sets timezone/locale, and retains worker policies. It saves the configuration cache when rebuilding is required. It is idempotent: an already created application does not repeat this preparation.
 
 Make `with…` registrations before `create()`. A true `isCreated` does not mean the HTTP kernel is ready: `create()` does not open a port, run STARTUP/SHUTDOWN callbacks, or await asynchronous `boot()` methods. The server or console dispatcher owns those phases. For a worker or integration without either runtime, use `await app.boot()` and release its headless lifetime with `await app.aclose()` in `finally`. Boot completes eager provider startup and acquires outbound HTTP and failure-reporting ownership. HTTP and CLI hooks run in their corresponding runtimes. See [Application lifecycle and resources](/en/application/lifecycle).
+
+Adapt the existing bootstrap. Test the hooks separately with an isolated provider whose boot hook is asynchronous.
+
+```python
+def finish_registration(app, handler, middleware):
+    app.compile(path="storage/framework/bootstrap")
+    app.withExceptionHandler(handler)
+    app.withMiddleware(middleware)
+    return app.create()
+
+
+async def verify_provider(provider):
+    provider.register()
+    await provider.boot()
+```
 
 ### The bootstrap/lifespan.py file
 
@@ -280,6 +303,19 @@ flowchart TD
 Implement the corresponding callback when your application owns a resource that needs preparation or cleanup. The container invokes synchronous and asynchronous callbacks and resolves their annotated dependencies. Register callbacks before their event occurs. A first request without server lifespan support can prepare the HTTP kernel lazily, leaving startup callbacks unrun. Enable the server lifecycle when callbacks prepare resources.
 
 **Errors and shutdown.** A failing startup callback interrupts startup without rolling back resources already opened. Shutdown attempts all callbacks after ordinary failures and preserves the first error. ASGI reports startup failure with `lifespan.startup.failed`; RSGI propagates the initialization error. A shutdown failure is reported as `lifespan.shutdown.failed` in ASGI and propagates from the RSGI hook. CLI startup occurs outside the command's `try/finally`: a startup failure does not automatically run shutdown. After successful startup, the command does have shutdown in `finally`, even when execution fails. Abrupt process termination cannot guarantee callbacks either; each resource must account for its own cleanup.
+
+```python
+async def inspect_in_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+
+
+def release_owned_file(stream):
+    stream.close()
+```
 
 ### Recovering bootstrap/lifespan.py
 
@@ -430,11 +466,36 @@ Its four folders separate persistence responsibilities:
 
 These schemas describe relational storage; those in `app/http/schemas/` validate input. Continue with [Factories and testing](/en/orm/factories), [Database schemas](/en/database/schema) and [Migrations and seeders](/en/database/migrations).
 
+Run this round trip only on a disposable test database with an unapplied migration. Let the migrator manage history in the application.
+
+```python
+from database.factories.user_factory import UserFactory
+
+sample = UserFactory().definition()
+print(sorted(sample))
+
+
+async def verify_migration(migration, assert_schema):
+    await migration.up()
+    try:
+        await assert_schema()
+    finally:
+        await migration.down()
+```
+
 ## The resources directory
 
 `resources/lang/` includes `en.json` and `es.json`, translation dictionaries selected using the configured locale and fallback. The system also supports grouped files such as `es/messages.json`, although SSR does not create that structure. See [Localization](/en/localization).
 
 `resources/views/` contains Jinja templates: pages, layouts, partials and emails. With the initial settings, `response.view("home.index")` looks for `resources/views/home/index.html`. The engine renders asynchronously and supports layout inheritance and partial includes. See [Views](/en/views).
+
+```python
+from orionis.http import response
+
+
+async def render_home():
+    return await response.view("home.index")
+```
 
 ## The routes directory
 
@@ -492,6 +553,13 @@ When running `uv run orionis serve`, Orionis configures the public directory mou
 The first three entries are files without extensions inside the path selected by `compile()` in SSR. Provider metadata does not imply a separate `services/` directory. Bootstrap invalidation monitors Python files in registered directories and explicit files such as `.env`; including `resources` does not automatically monitor HTML/JSON changes. Views have their own cache. See [Directories and caching](/en/application/paths-and-caching).
 
 `storage/logs/` receives logs according to the configured channels. For example, the initial `stack` channel uses `storage/logs/stack.log`; other channels can rotate files or use another path. See [Logging](/en/logging).
+
+Here `asset` is the asynchronous template helper supplied by the active view environment.
+
+```python
+async def image_url(asset):
+    return await asset("images/logo.svg")
+```
 
 ## The tests directory
 

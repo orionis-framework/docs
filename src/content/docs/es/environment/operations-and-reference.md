@@ -31,6 +31,12 @@ El default se devuelve intacto solo cuando la clave está ausente del proceso. U
 
 `Any` refleja los distintos tipos de resultado. En `config/`, pasa el valor directamente al campo. Orionis convierte el valor de entorno y la entidad de configuración valida el campo al construirse.
 
+```python
+from orionis.environment import Env, env
+
+print(Env.get("REPORT_LIMIT", 25), env("REPORT_LIMIT", 25))
+```
+
 <a id="env-set"></a>
 ## Escribir: Env.set()
 
@@ -125,6 +131,18 @@ Env.unset(key: str, *, only_os: bool = False) -> bool
 
 Por defecto elimina la entrada del archivo, del snapshot y del proceso. Con `only_os=True`, elimina únicamente el valor del proceso; `all()` todavía puede mostrar la entrada del archivo, y una recarga puede publicarla de nuevo. Una clave válida ausente también devuelve `True`, por lo que el resultado no demuestra que existiera antes. Los nombres inválidos producen `TypeError` o `ValueError`; los fallos de archivo se propagan. El comando anterior demuestra la eliminación solo en el proceso y el test aislado siguiente comprueba la persistencia.
 
+```python
+from orionis.environment import Env
+
+key = "DOCS_REPORT_LIMIT"
+if Env.get(key) is None:
+    try:
+        Env.set(key, 50, "int", only_os=True)
+        print(Env.get(key), key in Env.all())
+    finally:
+        Env.unset(key, only_os=True)
+```
+
 <a id="env-all"></a>
 <a id="inspeccionar-el-archivo-envall"></a>
 ## Inspeccionar el snapshot del archivo: Env.all()
@@ -136,6 +154,12 @@ Env.all() -> dict[str, Any]
 Devuelve un diccionario nuevo con las **entradas del archivo en caché**, convertidas. No enumera `os.environ` ni relee el disco. Una mutación solo en el proceso puede cambiar `get()` y conservar `all()` intacto. Las colecciones anidadas se vuelven a convertir en objetos nuevos. Una clave del archivo sin `=` aparece como `None` en este diccionario y deja intacto un valor existente del proceso durante la carga.
 
 Un valor tipado inválido puede hacer fallar la conversión del diccionario completo. Evita imprimir o registrar `all()`: incluye las credenciales almacenadas en el archivo seleccionado. El comando compara snapshots y solo imprime un booleano.
+
+```python
+from orionis.environment import Env
+
+print("REPORT_LIMIT" in Env.all())
+```
 
 <a id="env-reload"></a>
 ## Recargar: Env.reload()
@@ -150,6 +174,15 @@ La recarga lee el **mismo archivo seleccionado** y reemplaza su snapshot. Las as
 
 La recarga no reconstruye dataclasses, instancias de servicios ni archivos de configuración compilada. Aplica el [flujo de invalidación de caché y reinicio](/es/environment/compiled-configuration#refresh-compiled-configuration) de la aplicación para modificar los ajustes usados por servicios existentes. El siguiente test nativo permite observar la recarga sin aplicarla a la fuente de la aplicación en ejecución.
 
+```python
+from orionis.environment import Env
+
+def reload_in_maintenance():
+    if Env.reload():
+        return Env.get("REPORT_LIMIT", 25)
+    return None
+```
+
 <a id="dotenv-service"></a>
 ## DotEnv y selección del archivo
 
@@ -162,6 +195,11 @@ Importa `DotEnv` desde `orionis.environment.core.dot_env`. Su primera inicializa
 Los constructores posteriores y todas las llamadas de la fachada comparten la instancia y ruta originales. Llamar a `DotEnv("another.env")` desde un comando ya iniciado no cambia de archivo. Selecciona una ruta explícita antes de cualquier llamada de la fachada en un proceso independiente. En una aplicación, conserva la selección realizada por su bootstrap. El test siguiente inicia un intérprete nuevo únicamente para ser propietario de un archivo desechable.
 
 `DotEnv` expone los métodos de instancia `get`, `set`, `unset`, `all` y `reload` con los mismos parámetros y efectos de la fachada. La anotación de `all()` es `dict`; `reload()` devuelve `True` o produce `RuntimeError`. Un `threading.Lock` de clase coordina el acceso dentro del proceso. La API es síncrona y no proporciona bloqueo distribuido ni reconfiguración automática de servicios en ejecución.
+
+```python
+def show_project_name(app):
+    return app.config("app.name")
+```
 
 ### Carga, referencias y desactivación
 
@@ -315,6 +353,14 @@ ValidateTypes(
 `ValidateKeyName` es un alias de función. Devuelve intacto un nombre válido, sin convertirlo a mayúsculas ni recortarlo. Una entrada distinta de string produce `TypeError`; un formato inválido produce `ValueError`.
 
 `ValidateTypes` es una instancia invocable que también admite `int` durante la ejecución. Devuelve un hint canónico, o el nombre del tipo base admitido cuando no se proporciona hint. Por ejemplo, `ValidateTypes(value="50", type_hint="INT")` devuelve `"int"`, y `ValidateTypes(value=["eu", "us"])` devuelve `"list"`. No convierte el valor ni comprueba si el texto numérico es válido. Los hints de texto desconocidos producen `RuntimeError`; los tipos de valor o hint no admitidos producen `TypeError`. Utiliza [EnvironmentCaster](/es/environment/typed-configuration#caster-construction) para convertir y `Env.get()` para lecturas habituales.
+
+```python
+from orionis.environment.validators import ValidateKeyName, ValidateTypes
+
+name = ValidateKeyName("REPORT_LIMIT")
+hint = ValidateTypes(value="50", type_hint="INT")
+print(name, hint)
+```
 
 <a id="environment-key-generator"></a>
 ## Generación de APP_KEY

@@ -136,6 +136,15 @@ Piden la URL del archivo al sistema de almacenamiento: `storage.disk(disk or "pu
 
 Estos ejemplos requieren que los archivos estén disponibles en el disco `public` y que su configuración permita URLs públicas. Los helpers no comprueban existencia, no suben archivos ni crean enlaces públicos. `secure_asset` reescribe el esquema de la URL cuando conoce su host. Consulta [Storage](/es/storage) para publicar y obtener archivos mediante la fachada `Storage`.
 
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+async def asset_url(storage: IStorageManager):
+    asset = storage.disk("public").file("images/logo.svg")
+    return await asset.url()
+```
+
 ### vite() y vite.asset()
 
 Usa `vite` para los archivos que gestiona Vite. Pasa la entrada de origen a `vite()` para generar etiquetas HTML y usa `vite.asset()` para obtener la URL de un recurso compilado. Conserva `asset()` para archivos públicos a los que accedes directamente en un disco.
@@ -244,6 +253,16 @@ Recupera entrada anterior guardada con `withInput()`. No lee los mensajes flash 
 <input id="email" name="email" type="email" value="{{ old('email', '') }}">
 ```
 
+En la acción web que procesa el formulario, redirige a la ruta existente del perfil.
+
+```python
+from orionis.http import response
+
+
+def return_to_form():
+    return response.redirect("/profile").withInput({"name": "Ada"})
+```
+
 ### flash(key, default=None)
 
 Lee un mensaje temporal escrito con `withFlash()`. Si no existe sesión o falta la clave, devuelve `default`. También puede leer un valor escrito durante la misma solicitud.
@@ -253,6 +272,16 @@ Lee un mensaje temporal escrito con `withFlash()`. Si no existe sesión o falta 
 {% if status is not none %}
   <p role="status">{{ status }}</p>
 {% endif %}
+```
+
+En la acción web que procesa el formulario, redirige a la ruta existente del perfil.
+
+```python
+from orionis.http import response
+
+
+def return_to_form():
+    return response.redirect("/profile").withFlash("status", "Saved")
 ```
 
 ### errors
@@ -283,6 +312,16 @@ Es una bolsa de errores guardados con `withErrors()`, no una función ni un dicc
 ```
 
 Sin sesión disponible, la bolsa se comporta como vacía: `all()` devuelve un `{}` nuevo, `get()` devuelve `[]`, `first()` devuelve `""` y los métodos booleanos devuelven `False`. `any()` y `has()` requieren listas con al menos un mensaje; una clave con `[]` no cuenta como error. Cuando existe sesión, `all()` entrega su diccionario actual, no una copia independiente: consúmelo sin modificarlo desde la plantilla.
+
+En la acción web que procesa el formulario, redirige a la ruta existente del perfil.
+
+```python
+from orionis.http import response
+
+
+def return_to_form():
+    return response.redirect("/profile").withErrors({"name": ["Required"]})
+```
 
 ### csrf_token() y csrf_field()
 
@@ -394,10 +433,18 @@ El segundo resultado es `report:7`. `decrypt` necesita un payload válido y la c
 
 ### dump(*values)
 
-Genera una representación HTML de diagnóstico con `VarDumper` y la devuelve como `Markup`; no necesita `|safe`. No imprime en consola ni detiene la ejecución. Utilízalo de manera temporal con datos que puedas exponer en esa página. Para inspeccionar desde Python en consola o detener la petición, consulta [`Debug.dump()` y `Debug.dd()`](/es/utilities/helpers/debug).
+Genera una representación HTML de diagnóstico con `VarDumper` y la devuelve como `Markup`; no necesita `|safe`. No imprime en consola ni detiene la ejecución. Utilízalo de manera temporal con datos que puedas exponer en esa página. Para inspeccionar desde Python en consola o detener la petición, consulta [`Debug.dump()` y `Debug.dd`](/es/utilities/helpers/debug).
 
 ```html
 {{ dump({"report_id": 7, "status": "ready"}, ["api", "web"]) }}
+```
+
+Inspecciona valores sin datos sensibles en un controlador local durante el desarrollo.
+
+```python
+from orionis.support.facades import Debug
+
+Debug.dump({"page": 1, "per_page": 15})
 ```
 
 ### framework_version() y python_version()
@@ -443,6 +490,15 @@ Alterna valores incluso entre varios bucles. El objeto expone `next()`, `current
 {% endfor %}
 ```
 
+Las dos llamadas muestran la primera clase.
+
+```jinja
+{% set rows = cycler("odd", "even") %}
+{{ rows.next() }}
+{% set _ = rows.reset() %}
+{{ rows.next() }}
+```
+
 ### joiner(sep=", ")
 
 Devuelve una cadena vacía en la primera llamada y el separador en las siguientes. Úsalo para separar fragmentos condicionales sin comas iniciales o finales.
@@ -475,6 +531,17 @@ Genera párrafos de texto aleatorio para maquetas. El ejemplo desactiva HTML par
 ## Crear globals propios
 
 Registra valores o callables en un provider mediante `IViewEnvironment.addGlobal()`. Un callable asíncrono también se espera automáticamente. Consulta [Providers y extensiones](/es/views/providers-and-extensions) para un ejemplo completo con registro en la aplicación; conserva el estado específico de una solicitud en sus servicios y contexto.
+
+```python
+from orionis.container.providers import ServiceProvider
+from orionis.view.contracts.environment import IViewEnvironment
+
+
+class BrandGlobalProvider(ServiceProvider):
+    async def boot(self) -> None:
+        environment = await self.app.make(IViewEnvironment)
+        environment.addGlobal("brand", "Orionis")
+```
 
 ---
 

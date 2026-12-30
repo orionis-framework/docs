@@ -99,6 +99,32 @@ class InspectMail:
 
 Inyecta `InspectMail` en un componente de la aplicación. Este ejemplo solo compone: no utiliza un transporte. `PreparedMail.mime` contiene bytes MIME; no es una respuesta HTTP ni un stream abierto.
 
+Pasa el objeto Path local del informe en el disco predeterminado.
+
+```python
+from orionis.aio import Loop
+from orionis.mail import Attachment
+
+
+async def prepare_attachment(path):
+    size = await Loop.execute(path.stat)
+    return Attachment.fromStorage("reports/42.pdf") if size.st_size else None
+```
+
+Para una prueba de integración aislada, pasa la aplicación y los servicios de la prueba. En un controlador usa el servicio inyectado.
+
+```python
+from orionis.mail.composer import MailComposer
+from orionis.mail import Content, Envelope
+
+
+async def compose_sample(view, storage):
+    composer = MailComposer(view, storage)
+    envelope = Envelope(from_address="team@example.com", to="reader@example.com", subject="Preview")
+    message = await composer.prepare(envelope, Content(text="Hello"), ())
+    return message.recipients
+```
+
 ### Comportamiento de la composición
 
 - Genera Date y Message-ID por operación. La dirección del remitente aporta el dominio del ID.
@@ -125,6 +151,38 @@ Los componentes file se importan de `orionis.mail.transports.file` y los SMTP de
 
 Ambos transportes cumplen la firma `async send(message: PreparedMail, *, mailer: str, driver: str) -> MailResult`. El argumento `message` es obligatorio, al igual que los nombres keyword-only `mailer` y `driver`. File devuelve almacenamiento confirmado; SMTP devuelve aceptación completa o parcial. Las diferencias de errores, cierre, cancelación y publicación se explican en [transportes](/es/mail/transports-and-extensions).
 
+Usa la configuración SMTP resuelta. Solo el transporte de archivos recibe el mensaje preparado.
+
+```python
+from orionis.mail.entities.prepared import PreparedMail
+from orionis.mail.transports.file import create_file_transport
+from orionis.mail.transports.smtp import create_smtp_transport
+from orionis.mail.entities.smtp_settings import SmtpSettings
+
+
+async def store_preview(app, message: PreparedMail, smtp_config: dict):
+    settings = SmtpSettings.fromConfig(smtp_config)
+    smtp = create_smtp_transport(app, smtp_config)
+    archive = create_file_transport(app, {"path": "storage/mail"})
+    result = await archive.send(message, mailer="file", driver="file")
+    return result, settings, smtp
+```
+
+Pasa un directorio de prueba y los ajustes SMTP resueltos. La construcción no envía mensajes.
+
+```python
+from pathlib import Path
+from orionis.mail.transports.file import FileTransport
+from orionis.mail.transports.smtp import SmtpTransport
+from orionis.mail.entities.smtp_settings import SmtpSettings
+
+
+def test_transports(folder: Path, smtp_config: dict):
+    archive = FileTransport(folder)
+    smtp = SmtpTransport(SmtpSettings.fromConfig(smtp_config))
+    return archive, smtp
+```
+
 <a id="mail-types"></a>
 
 ## Tipos públicos de integración
@@ -147,6 +205,15 @@ TransportFactory = Callable[
 `Recipients` define las formas aceptadas para buzones. `MessageCallback` recibe el configurador de una operación directa y retorna `None` o ese mismo objeto, directamente o mediante awaitable. `Delivery` describe el callback de entrega que recibe `PendingMail`: nombre opcional de mailer, sobre, contenido y adjuntos. `TransportFactory` es el contrato de factoría de `extend()`; debe devolver una instancia que cumpla `IMailTransport` por herencia.
 
 `orionis.mail.composer.LoadedAttachment` declara `tuple[Attachment, bytes, str | None]`: declaración, bytes completos y MIME opcional obtenido durante la lectura. El composer lo utiliza para preparar el MIME; los consumidores habituales declaran `Attachment` y dejan esa resolución al servicio.
+
+```python
+from orionis.mail.contracts import IMailManager
+from orionis.mail.transports.file import create_file_transport
+
+
+def install_archive(mail: IMailManager):
+    mail.extend("archive", create_file_transport)
+```
 
 ## Helpers de validación y snapshots
 
@@ -220,17 +287,52 @@ assert "\r" not in reason and "\n" not in reason
 
 Los helpers de direcciones `one_address()` y `addresses()` están documentados con sus firmas y ejemplos en [Address](/es/mail/composing-mail#address).
 
+```python
+from orionis.mail.entities.address import one_address, addresses
+
+owner = one_address("team@example.com", "Team")
+print(addresses([owner, "reader@example.com"]))
+```
+
 <a id="provider"></a>
 
 ## MailProvider
 
 `register() -> None` registra `MailComposer` e `IMailManager → MailManager` como singletons. `async boot() -> None` ejecuta `await Mail.pin()`. Es un provider nativo ordinario, no diferido. El registro de la aplicación estándar ya lo incluye; no agregues una segunda instancia por petición.
 
+En una prueba con una aplicación nueva, ejecuta el proveedor antes de resolver el servicio. Omite este paso en el arranque normal.
+
+```python
+from orionis.mail.provider import MailProvider
+
+
+async def install_for_test(app):
+    provider = MailProvider(app)
+    provider.register()
+    await provider.boot()
+```
+
+```python
+from orionis.support.facades import Mail
+
+
+async def configured_mailer():
+    await Mail.pin()
+    return Mail.mailer("file")
+```
+
 <a id="facade-accessor"></a>
 
 ## Mail.getFacadeAccessor() → type[IMailManager]
 
 Este método de clase retorna el contrato con el que la fachada resuelve el manager. No lee configuración ni envía un mensaje. Los métodos heredados de la fachada permiten resolver el servicio explícitamente; el [uso de Mail y DI](/es/mail/manager-and-injection) muestra los contextos adecuados.
+
+```python
+from orionis.support.facades import Mail
+from orionis.mail.contracts import IMailManager
+
+assert Mail.getFacadeAccessor() is IMailManager
+```
 
 <a id="exceptions"></a>
 

@@ -271,6 +271,17 @@ JavaScript puede leer `JSON.parse(document.getElementById("page-data").textConte
 
 Registra funciones mediante `IViewEnvironment.addFilter()` en el `boot()` de un provider. Consulta [Providers y extensiones](/es/views/providers-and-extensions) para el ejemplo completo de registro; modifica el entorno durante el arranque, antes de atender peticiones.
 
+```python
+from orionis.container.providers import ServiceProvider
+from orionis.view.contracts.environment import IViewEnvironment
+
+
+class LabelFilterProvider(ServiceProvider):
+    async def boot(self) -> None:
+        environment = await self.app.make(IViewEnvironment)
+        environment.addFilter("label", lambda text: str(text).strip().title())
+```
+
 ---
 
 [Vistas](/es/views) · [Globals y contexto](/es/views/globals) · [Layouts y herencia](/es/views/template-language)

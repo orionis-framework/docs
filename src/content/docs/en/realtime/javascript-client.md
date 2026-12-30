@@ -53,6 +53,14 @@ node check-echo.mjs ws://127.0.0.1:8000/realtime/echo
 
 Expect `Hello, Orionis!` and a clean exit. If the handshake fails, check the path. The starter also registers `/ws/echo` for native WebSocket clients. Only `/realtime/echo` speaks the Hub protocol.
 
+The corresponding Python registration in routes/websocket.py selects the JSON codec.
+
+```python
+from orionis.support.facades import Route
+
+Route.hub("/realtime/math", MathHub, protocol="json")
+```
+
 ### Serve the module from Orionis
 
 When the current frontend already bundles or serves this module, keep that integration and skip the copy. For a page without a bundler, publish the installed module through the application's existing static-file workflow. The example destination `storage/app/public/js/orionis-realtime.js` uses the default public disk; adapt it to the actual disk/path and preserve an existing managed asset.
@@ -409,6 +417,19 @@ For `invoke`, `stream`, `on` and `handle`, use the exact public Python identifie
 
 The server validates annotations and schemas before executing the method. `invalid_arguments` indicates binding problems; `validation_error` indicates data that does not satisfy types or rules.
 
+The server declares the keyword-only limit on the remote method. This example filters an in-memory list in the search hub.
+
+```python
+from orionis.realtime import Hub, remote
+
+class SearchHub(Hub):
+    @remote
+    async def search(self, term: str, *, limit: int = 10) -> list[str]:
+        titles = ["Orionis", "Orionis Realtime", "Python"]
+        matches = [t for t in titles if term.casefold() in t.casefold()]
+        return matches[:max(0, limit)]
+```
+
 ### Data you can send and receive
 
 The contract is JSON: `null`, booleans, strings, finite numbers, dense arrays, and plain objects. The client copies arguments when starting the operation; modifying them later does not change the prepared frame.
@@ -633,6 +654,22 @@ If the producer fails after sending items, the iterator delivers the buffered it
 
 Each stream limits the items and bytes waiting for the consumer. Exceeding a limit produces `LimitError` and requests cancellation of the producer. The protocol has no consumption credits: these limits bound the application queue without guaranteeing that data has not already reached the browser.
 
+Use independent streams for the two termination paths. Only one read runs at a time on each iterator.
+
+```javascript
+const first = client.stream("updates", [100]);
+await first.next();
+first.cancel("Screen closed");
+
+const second = client.stream("updates", [100]);
+try {
+    await second.next();
+    await second.throw(new Error("Cannot render item"));
+} catch (error) {
+    console.error(error.message);
+}
+```
+
 ## Handle operation and client errors
 
 Use `try/catch` for each invocation or stream consumption. `onError()` observes transport, protocol, and callback problems; it does not catch rejected promises for you or necessarily emit every individual business error.
@@ -744,6 +781,16 @@ async function refreshAfterReconnect() {
 In a real application, replace that query with a read operation for your domain. Establish server-side idempotency and reconciliation before repeating writes whose results were lost.
 
 A recovered connection receives another `connectionId`. Its groups belonged to the previous connection: in the chat, `onConnect()` rejoins the room from its URL. Other dynamic groups require your application's own procedure; the client does not provide a generic `join()` method.
+
+Rejoin a server-selected group in the Python hub after each authorized connection. The browser only needs to reconnect.
+
+```python
+from orionis.realtime import Hub
+
+class NewsHub(Hub):
+    async def onConnect(self):
+        await self.groups.join("news")
+```
 
 ## Stop, restart, and dispose
 

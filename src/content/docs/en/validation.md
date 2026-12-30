@@ -181,6 +181,16 @@ The adapter owns status codes, redirects or protocol errors. `Validator.validate
 
 There is no global `config/schemas.py` or `SCHEMA_*` environment switch for this module. Declare validation policy on fields and rules. Database, network and upload checks use the services and resources explicitly described by their examples. Keep validation separate from authorization, durable database constraints and persistence.
 
+When an action receives raw data, validate it before using the order.
+
+```python
+from orionis.schemas.validator import Schema as Validator
+
+payload = await request.data()
+order = await Validator.validate(payload, OrderInput)
+print(order.toDict().keys())
+```
+
 ## Run the first validation
 
 **Optional CLI verification.** This self-contained module compares accepted and rejected cases; it neither replaces nor precedes the controller above.

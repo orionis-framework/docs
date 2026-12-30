@@ -218,6 +218,11 @@ app.withMiddleware(ApplicationDocsMiddleware)
 
 [Middlewares](/es/http/middleware) explica cómo el kernel combina este registro con su capa nativa y los middleware de rutas.
 
+```python
+def middleware_names(app):
+    return [item.__name__ for item in app.getMiddleware()]
+```
+
 <a id="bootstrap-exceptions"></a>
 ## withExceptionHandler(): manejador global
 
@@ -239,6 +244,12 @@ app.withExceptionHandler(ExceptionHandler)
 
 `await app.getExceptionHandler()` lo construye mediante DI después de crear la aplicación. Consulta [Manejo de excepciones](/es/exceptions) para personalizarlo.
 
+```python
+async def selected_handler(app):
+    handler = await app.getExceptionHandler()
+    return type(handler).__name__
+```
+
 <a id="bootstrap-scheduler"></a>
 ## withScheduler(): clase de agenda
 
@@ -259,6 +270,18 @@ app.withScheduler(Scheduler)
 ```
 
 `await app.getScheduler()` construye su instancia. Registrarla o crear la aplicación no inicia un reloj: [Schedule y tareas](/es/console/task-scheduling) explica `tasks()`, `Schedule.command()` y `schedule:work`.
+
+```python
+async def preview_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule)
+    return await schedule.info()
+```
+
+```python
+def schedule_reports(schedule):
+    return schedule.command("list").dailyAt("08:00")
+```
 
 <a id="bootstrap-config-setters"></a>
 ## withConfig...(): valores por sección
@@ -297,6 +320,49 @@ app.withConfigApp(name="Application settings demo", debug=False)
 
 Un `config/app.py` descubierto puede reemplazar ambos campos; edita la fuente que controla la opción. `hashing`, `realtime`, `scheduler` y `view` no tienen setter dedicado: utiliza sus archivos de configuración. Tras restaurar una compilación válida, todos los setters conservan la instantánea, incluso después de crear la aplicación. Sin instantánea restaurada, un setter posterior a la creación produce `RuntimeError`. Los cambios en ejecución usan `app.config(...)` y no reescriben el artefacto compilado.
 
+Adapta las declaraciones de `bootstrap/app.py` antes de su paso final de creación. Conserva las rutas y opciones que ya usa el proyecto.
+
+```python
+def apply_sections(app, sections):
+    if "app" in sections:
+        app.withConfigApp(**sections["app"])
+    if "auth" in sections:
+        app.withConfigAuth(**sections["auth"])
+    if "mcp" in sections:
+        app.withConfigMcp(**sections["mcp"])
+    if "cache" in sections:
+        app.withConfigCache(**sections["cache"])
+    if "http" in sections:
+        app.withConfigHttp(**sections["http"])
+    if "inertia" in sections:
+        app.withConfigInertia(**sections["inertia"])
+    if "openapi" in sections:
+        app.withConfigOpenAPI(**sections["openapi"])
+    if "http_client" in sections:
+        app.withConfigHttpClient(**sections["http_client"])
+    if "database" in sections:
+        app.withConfigDatabase(**sections["database"])
+    if "filesystems" in sections:
+        app.withConfigFilesystems(**sections["filesystems"])
+    if "logging" in sections:
+        app.withConfigLogging(**sections["logging"])
+    if "mail" in sections:
+        app.withConfigMail(**sections["mail"])
+    if "queue" in sections:
+        app.withConfigQueue(**sections["queue"])
+    if "session" in sections:
+        app.withConfigSession(**sections["session"])
+    if "testing" in sections:
+        app.withConfigTesting(**sections["testing"])
+    if "vite" in sections:
+        app.withConfigVite(**sections["vite"])
+    return app
+
+
+def configure_application(app):
+    return apply_sections(app, {"app": {"name": "Report center"}})
+```
+
 <a id="bootstrap-paths"></a>
 ## withConfigPaths(): directorios
 
@@ -325,3 +391,18 @@ Reconstruye el registro entero: otra llamada parcial puede devolver otros paths 
 Conserva el `app.create()` final existente. Confirma la configuración y registra proveedores eager; ejecuta sus hooks síncronos y deja los asíncronos para el runtime propietario. La creación es idempotente. `isCreated` y el alias histórico `isBooted` describen creación; `areProvidersBooted` exige además terminar los hooks eager pendientes. `isHttpReady` también exige ambos handlers HTTP.
 
 Ejecuta comandos y pruebas conscientes de la aplicación mediante el CLI nativo del proyecto. Deja el arranque y cierre al servidor o al CLI. Consulta la propiedad del runtime en [Entradas de ejecución](/es/application/server-entrypoints) y [Ciclo de vida](/es/application/lifecycle). El servidor selecciona ASGI/RSGI; no existe un método de bootstrap `withKernel()`.
+
+Utiliza este flujo solo en un proceso aislado que controle el arranque y el cierre. Los entornos HTTP y de consola ya gestionan esos pasos.
+
+```python
+def finish_bootstrap(app):
+    return app.create()
+
+
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```

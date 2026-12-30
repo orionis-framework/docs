@@ -9,7 +9,7 @@ Use the configured Storage manager from the current application. The working-fil
 
 An operation can use an internal temporary file without creating a temporary file visible to your application. Storage also lets you save a working file at a logical path and remove it when finished. Their lifecycles differ: closing a stream releases its handle, but does not delete the file saved on the disk.
 
-There is no public `Storage.temporaryFile()`, `tempfile()`, or temporary context on `IFile`. `temporaryUrl()` produces an expiring access URL when supported by the driver; expiration does not delete the object. For working files, use the real `file()`, `write()`/`writeStream()`, `open()`, and `delete()` operations.
+There is no public `Storage.temporaryFile()`, `tempfile`, or temporary context on `IFile`. `temporaryUrl()` produces an expiring access URL when supported by the driver; expiration does not delete the object. For working files, use the real `file()`, `write()`/`writeStream()`, `open()`, and `delete()` operations.
 
 ## Where temporary content lives
 
@@ -23,6 +23,24 @@ There is no public `Storage.temporaryFile()`, `tempfile()`, or temporary context
 | HTTP multipart upload | `SpooledTemporaryFile` with a request-configured threshold. | Closes when the request finishes or earlier through `move()`; closing removes its physical temporary file if it spilled to disk. |
 
 Python/operating-system configuration determines where `tempfile` temporaries live; they need not be under `storage/app`. Storage does not expose their physical path or the cloud threshold as `open()`/`writeStream()` arguments.
+
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def finish_export(disk: IDisk):
+    staged = await disk.put("stage/42.csv", b"id,total\n42,80\n")
+    ready = await disk.move(staged.path(), "exports/42.csv")
+    return ready.path()
+```
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def share_for_review(cloud_file: IFile):
+    return await cloud_file.temporaryUrl(expires_in=300)
+```
 
 ### Local staging and publication
 
@@ -40,7 +58,7 @@ S3, Azure, and GCS first consume the complete `writeStream()` producer into a bu
 
 `open("rb")` and `open("rb+")` download the complete object before returning the handle. `ab` and `ab+` also download existing content and position at the end, tolerating a missing object. `wb` and `wb+` begin with an empty buffer. Every mode other than `rb` uploads the complete buffer again on close, even if you wrote no additional bytes. Use `readStream()` for incremental reading.
 
-These calls do not expose a remote transaction, a Storage `abort()` operation, or visibility changes through `open()`. To provide visibility on publication, use `write()`/`writeStream()` or the file operations described in the [API reference](/en/storage/api-reference).
+These calls do not expose a remote transaction, a Storage `abort` operation, or visibility changes through `open()`. To provide visibility on publication, use `write()`/`writeStream()` or the file operations described in the [API reference](/en/storage/api-reference).
 
 ## A context manages a handle
 
@@ -64,7 +82,7 @@ flowchart TD
 `async with` calls `close()` when leaving the block, both successfully and after an exception. With memory/cloud, that exit can **publish previously written bytes even when application logic failed**. Local already modified the actual file. The context does not interpret the exception as a rollback request.
 
 
-When managing a stream manually, surround operations with `try/finally`. `close()` is idempotent between closures, but a later read can reopen it. There is no public `closed` state or public `flush()` operation to publish a cloud buffer early.
+When managing a stream manually, surround operations with `try/finally`. `close()` is idempotent between closures, but a later read can reopen it. There is no public `closed` state or public `flush` operation to publish a cloud buffer early.
 
 ```python
 from orionis.support.facades import Storage
@@ -272,6 +290,34 @@ The parser separately limits received bytes, each part's size, and multipart mem
 After `FormData` is built, `Request.close()` closes its files through `FormData.close()`. The kernel runs it in `finally` after response delivery in ASGI and RSGI flows. The synchronous `with form:` context also closes them on exit; do not end it while another consumer still needs an upload.
 
 `Storage.uploaded(source)` references the same buffer without extending its lifetime. `store()`, `storeAs()`, and `copy()` keep it open; `move()` saves and then closes it. Persist within the request and pass subsequent jobs the saved file's logical path, rather than the HTTP object. See [Request and payloads](/en/http/requests) and the [upload adapter reference](/en/storage/streaming-and-uploads#upload-construction).
+
+```python
+from orionis.http import Request
+from orionis.http.payload.uploaded_file import UploadedFile
+from orionis.storage.contracts import IStorageManager
+
+
+async def keep_upload(request: Request, storage: IStorageManager):
+    form = await request.form()
+    source = form.get("document")
+    if not isinstance(source, UploadedFile):
+        return None
+    upload = storage.uploaded(source)
+    saved = await upload.store("inbox", disk="local")
+    backup = await upload.copy("backups", disk="local")
+    return saved.path(), backup.path()
+```
+
+Use a unique filename generated by the application.
+
+```python
+from orionis.storage.contracts import IUploadedFile
+
+
+async def save_review_copy(upload: IUploadedFile, filename: str):
+    file = await upload.storeAs("review", filename, disk="local")
+    return file.path()
+```
 
 ## Optional check: verify stream publication and cleanup
 

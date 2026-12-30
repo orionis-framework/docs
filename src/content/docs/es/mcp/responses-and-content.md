@@ -28,6 +28,16 @@ El componente determina la forma final:
 - Un **Resource** produce `result.contents`, con recursos de texto o blobs. No admite devolver directamente bloques de imagen/audio: utiliza un recurso binario con su MIME.
 - Un **Prompt** produce `result.messages`; cada bloque conserva el rol `user` o `assistant` de su respuesta.
 
+```python
+from orionis.mcp import McpResponse
+
+
+async def report_export():
+    yield McpResponse.progress(1, total=2, message="Reading rows")
+    yield McpResponse.progress(2, total=2, message="Export complete")
+    yield McpResponse.text("Ready")
+```
+
 ## Texto y varios bloques
 
 Esta herramienta devuelve una explicación y una referencia que el cliente puede leer posteriormente:
@@ -308,11 +318,52 @@ Un resultado de negocio normalizado con `isError=True` también se observa media
 
 La validación fallida de argumentos de una herramienta produce `isError=true` con `Invalid tool arguments`. Una excepción inesperada durante su ejecución se reporta al manejador de excepciones de la aplicación y se presenta como `Tool execution failed`. En recursos y prompts, una excepción inesperada produce el error JSON-RPC `-32603`. Los parámetros de protocolo inválidos, los métodos desconocidos y el acceso denegado siguen sus propias rutas de error.
 
+Pasa el contexto de fallo existente al manejador en una prueba de integración. El entorno de ejecución ya informa de los fallos reales.
+
+```python
+from orionis.failure.contracts.handler import IBaseExceptionHandler
+from orionis.failure.entities.context import FailureContext
+
+
+async def inspect_failure(handler: IBaseExceptionHandler, context: FailureContext):
+    return await handler.handleResult("tool_error", context)
+```
+
 ### Conservar los errores de acceso denegado
 
 Devuelve `False` desde `authorize()` de la primitiva para utilizar el flujo nativo de acceso denegado MCP: la invocación directa devuelve JSON-RPC `-32602` con HTTP `403`, mientras el listado omite la entrada. Las excepciones de `Auth.authorize()` son excepciones ordinarias de aplicación para el dispatcher MCP y pueden convertirse en error de herramienta. Para una policy evaluada después de validar la entrada, lanza explícitamente `McpAuthorizationException` desde `orionis.mcp.exceptions` cuando la consulta booleana deniegue.
 
 Una vez iniciado SSE, su estado HTTP no puede cambiar a `403`: ciertos fallos de herramientas pueden generar frames de error dentro del stream `200`, mientras fallos de suscripción, desconexión o transporte pueden cerrarlo sin frame final. Utiliza preferentemente el hook previo para el permiso general y comprueba la policy del registro antes de abrir el stream. Consulta [autenticación y su matriz de errores](/es/mcp/http-and-clients#mcp-authentication-results).
+
+Para una operación abierta a cualquier usuario autenticado, incorpora este método a la primitiva y pruébalo con una solicitud anónima. Comprueba aparte los permisos efectivos de las operaciones sensibles.
+
+```python
+from orionis.mcp import McpRequest
+
+
+class SignedInAccess:
+    def authorize(self, request: McpRequest) -> bool:
+        return request.identity is not None
+
+
+def check_anonymous_request(request: McpRequest) -> None:
+    assert request.identity is None
+    assert not SignedInAccess().authorize(request)
+```
+
+Usa la comprobación booleana en el hook MCP. La segunda función muestra la comprobación por excepción en una acción HTTP autenticada independiente.
+
+```python
+from orionis.mcp import McpRequest
+from orionis.support.facades import Auth
+
+async def authorize(self, request: McpRequest) -> bool:
+    return request.identity is not None and await Auth.can("reports.read")
+
+async def report_status():
+    await Auth.authorize("reports.read")
+    return {"available": True}
+```
 
 ## Metadata y anotaciones de contenido
 

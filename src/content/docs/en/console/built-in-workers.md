@@ -23,6 +23,15 @@ Read `IMcpManager.servers()` and display transport, endpoint/handle and server c
 uv run orionis mcp:list
 ```
 
+Pass an initialized MCP manager and the list command to this isolated test.
+
+```python
+async def list_servers(manager, command):
+    entries = manager.servers()
+    await command.handle(manager)
+    return entries
+```
+
 <a id="command-mcp-start"></a>
 
 ## mcp:start
@@ -37,6 +46,13 @@ Start a local MCP server over STDIO.
 
 ```shell
 uv run orionis mcp:start catalog
+```
+
+Inside a dedicated STDIO process with the Slim MCP example registration.
+
+```python
+async def serve_local(manager):
+    await manager.startLocal("example")
 ```
 
 <a id="command-queue-clear"></a>
@@ -104,6 +120,14 @@ The SQL user needs creation permissions, and the backend must enforce unique con
 uv run orionis queue:migrate
 ```
 
+```python
+from orionis.support.facades import Queue
+
+
+async def prepare_queue_storage():
+    await Queue.migrate()
+```
+
 <a id="command-queue-retry"></a>
 
 ## queue:retry
@@ -152,6 +176,16 @@ For SQL queues, run `uv run orionis queue:migrate` and restart the workers befor
 uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty
 ```
 
+```python
+from orionis.support.facades import Queue
+
+
+async def enqueue(job):
+    deadline = job.retryUntil()
+    message_id = await Queue.dispatch(job)
+    return message_id, deadline
+```
+
 <a id="command-schedule-list"></a>
 
 ## schedule:list
@@ -164,6 +198,13 @@ Resolve `app.getScheduler()` and `ISchedule`, then invoke `tasks(schedule=...)` 
 
 ```shell
 uv run orionis schedule:list
+```
+
+```python
+async def read_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule=schedule)
+    return await schedule.info()
 ```
 
 <a id="command-schedule-migrate"></a>
@@ -195,3 +236,15 @@ uv run orionis schedule:work
 ```
 
 See [Queue workers](/en/queues/workers), [Retries and failures](/en/queues/failures-and-retries), [Task scheduling](/en/console/task-scheduling) and [MCP](/en/mcp) to configure services and components.
+
+In an isolated scheduler test, shut down immediately after checking startup.
+
+```python
+async def check_clock(schedule):
+    await schedule.boot()
+    try:
+        return schedule.isRunning()
+    finally:
+        schedule.shutdown(wait=0)
+        await schedule.wait()
+```

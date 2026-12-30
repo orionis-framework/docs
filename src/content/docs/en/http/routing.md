@@ -28,6 +28,13 @@ Both identity resolvers allow guests. To require an identity, use the correspond
 
 The diagrams show the usual flow of an admitted HTTP request that continues to a route. Shared kernel checks run **before route resolution**, for both API and WEB. Context layers then run, followed by explicit middleware in this order: **application → groups → route**.
 
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ### Automatic API layers
 
 ```mermaid
@@ -120,6 +127,14 @@ Route.get("/products", list_products).name("products.index")
 `GET /products` returns `{"products": []}`. The declaration registers the handler; the function executes when a matching request arrives.
 
 HTTP registration methods accept `path` and `action`. An action can be a synchronous or asynchronous Python function, a class with `__call__`, or a `[ProductController, "show"]` pair referencing an imported controller. Keep functions and classes in importable modules. The parser accepts non-lambda Python functions, concrete invokable classes and two-element class/method lists or tuples. Callable instances, bound methods, builtins and locally defined handlers are unsupported. If you omit `action`, complete the route with `.action(ProductController, "show")` before exporting or compiling routes. Controller implementation is covered in [Controllers](/en/http/controllers).
+
+Register the controller action and publish a short summary in the API contract.
+
+```python
+Route.get("/products/{id}").action(ProductController, "show").document(
+    summary="Find a product",
+)
+```
 
 ### Routes to controller methods
 
@@ -229,6 +244,16 @@ These HTTP registration methods are available. Your handler defines the actual o
 
 It does not add URL parameters. A `GET /products?category=books` request still matches `Route.get("/products", ...)`. Declarations do not include the query string.
 
+In routes/api.py, map each operation to an existing controller method.
+
+```python
+Route.post("/products", [ProductController, "store"])
+Route.put("/products/{id}", [ProductController, "replace"])
+Route.patch("/products/{id}", [ProductController, "update"])
+Route.delete("/products/{id}", [ProductController, "destroy"])
+Route.query("/products", [ProductController, "search"])
+```
+
 ### Automatic HEAD
 
 A separate HEAD route is not registered. When a GET route exists, a HEAD request uses its resolution and executes its handler and middleware. The adapter omits the body when sending the response, retaining the applicable headers.
@@ -288,6 +313,13 @@ An input such as `/products/abc` does not match that route; it does not cause a 
 
 There are no native `float` or `path` converters or optional segments. An unknown type, or an invalid or repeated parameter name, causes a route compilation error.
 
+In a test of /products/{id}, compare one value with the full parameter mapping.
+
+```python
+def check_product(request):
+    assert request.routeParam("id") == request.routeParams()["id"]
+```
+
 ## Groups and nested groups
 
 `Route.group()` shares a prefix and middleware across several routes. A group inside another adds its prefix to its parent's and inherits its middleware.
@@ -340,6 +372,15 @@ These `group()` options are passed by name:
 For `routes`, use a list or tuple of results from `Route.get(...)`, other HTTP methods or `Route.group(...)`. It does not accept generators, sets, strings or functions that declare routes. Do not reuse the same route instance in different branches expecting copies: groups modify that route, and repeating a member within a group is rejected.
 
 `MiddlewareInput` accepts a class or a collection of classes, such as a list or tuple; it does not accept instances or text names. Sets are also supported and are sorted by import name. Use lists or tuples when order is part of your intent.
+
+Group two existing read actions under the same prefix.
+
+```python
+Route.group(
+    prefix="/catalog",
+    routes=[Route.get("/products", list_products), Route.get("/tags", list_tags)],
+)
+```
 
 ### Middleware inheritance
 
@@ -394,6 +435,15 @@ The selected guard applies to non-public HTTP API routes. Keep its explicit iden
 
 `Route.websocket(...)` and `Route.hub(...)` use their own dispatch table and connection middleware. Their signatures and lifecycle are covered by [WebSockets](/en/realtime/websocket) and [Realtime](/en/realtime).
 
+In routes/web.py, register the built-in auth routes once and use an existing template for the home page. The socket action and hub class come from your application.
+
+```python
+Route.view("/", "home")
+Route.auth()
+Route.websocket("/status", status_socket)
+Route.hub("/chat", ChatHub)
+```
+
 ## Fallback for missing routes
 
 The method is named `Route.fallback()`. It registers an alternative response for a path that does not match a route:
@@ -438,6 +488,13 @@ The `Middleware` column shows explicit application, group and route middleware. 
 :::
 
 To inspect declarations from Python while loading a route file, call `Route.export()` after registering its routes. The result is a `RouterExport` dictionary. Its `routes` list contains the declarations in registration order, including `method`, `path`, `name`, `protocol`, handlers and middleware classes. Its `fallback` is a `(controller, handler)` pair, initially `(None, None)`. An unfinished route without an action or view raises `ValueError`. The entries can contain Python classes and functions, so select individual fields before serializing them.
+
+Inspect the registered definitions after loading the route files in a test.
+
+```python
+definitions = Route.export()
+assert definitions
+```
 
 ## Resolution and conflicts
 

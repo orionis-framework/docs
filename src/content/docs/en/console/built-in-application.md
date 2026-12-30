@@ -126,6 +126,23 @@ Read `app.cipher` (falling back to `AES_256_GCM`), generate a valid key and save
 uv run orionis key:generate
 ```
 
+To check the setter in an isolated process, use a temporary flag and leave the application key untouched.
+
+```python
+from orionis.environment import Env
+
+
+def set_demo_flag():
+    key = "DOCS_KEY_CHECK"
+    if Env.get(key) is None:
+        try:
+            Env.set(key, True, "bool", only_os=True)
+            return Env.get(key)
+        finally:
+            Env.unset(key, only_os=True)
+    return None
+```
+
 <a id="command-list"></a>
 
 ## list
@@ -237,6 +254,11 @@ uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 The second command lets you inspect the invocation; the third keeps the server running. `--export` produces PowerShell syntax on Windows and POSIX shell syntax elsewhere. On Windows an attached debugger allows serving in-process when reload is disabled; the normal mode uses a separate worker. The launcher waits for shutdown before ending the console lifecycle. Stop the server with Ctrl+C.
 
 To bind all interfaces, select `--host 0.0.0.0` and connect through the server's IP address or domain. The bind address and [HTTP CORS](/en/http/middleware#http-cors) are independent settings. `serve` targets development; see [deployment](/en/deployment) for production operation.
+
+```python
+def watch_backend(app):
+    return app.compile(invalidation_paths=["app", "routes", "config"])
+```
 
 <a id="serve-debugger"></a>
 

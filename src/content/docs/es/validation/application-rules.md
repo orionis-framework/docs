@@ -484,6 +484,15 @@ Las dos comprobaciones de `race@example.com` pasan antes de insertar, reproducie
 
 Las reglas toman prestado el upload y no lo cierran. Los lectores de contenido adaptan las llamadas síncronas `read()` mediante workers; cancelar espera a que termine una lectura activa. El matching MIME usa el content type declarado y las reglas de imagen inspeccionan cabeceras reconocidas sin decodificar la imagen completa. Aplica límites de tamaño antes de leer y conserva propiedad/limpieza en el ciclo de vida del upload HTTP. La [referencia nativa](/es/validation/constraints-and-reference) documenta medidas exactas, formatos de imagen y parámetros.
 
+Lee un archivo pequeño cuyo tamaño ya se limitó durante la petición. La petición conserva la propiedad del archivo.
+
+```python
+import asyncio
+
+content = await asyncio.to_thread(lambda: upload.read())
+print(len(content))
+```
+
 ## Reutilizar y organizar reglas
 
 Los objetos de reglas en metadatos y sus planes compilados se reutilizan entre validaciones. Conserva solo configuración estable en una regla; usa variables locales de `enforce` para datos de petición, resultados de servicios y contadores mutables. Los constructores de reglas en declaraciones son llamadas Python normales: no reciben inyección automática del contenedor. Resuelve I/O mediante entradas de servicio soportadas o proporciona colaboradores estables deliberadamente, sin retener servicios de scope de petición en metadatos compartidos.

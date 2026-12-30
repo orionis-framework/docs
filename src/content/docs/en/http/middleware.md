@@ -351,6 +351,13 @@ Early kernel responses, automatic `OPTIONS` and unresolved routes with their pos
 
 When changing registrations in an application with compiled configuration, review [cache invalidation and process restart](/en/application/paths-and-caching).
 
+In `bootstrap/app.py`, keep the existing route files in the same registration. Finish configuration before creating the application.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
+
 ## HTTP CORS
 
 HTTP CORS uses these defaults:
@@ -553,6 +560,13 @@ Route.get("/client", client_profile).middleware(
 
 A class registered only on this route is not added to other routes. `.middleware()` accepts one or several classes; a list or tuple of classes is also supported.
 
+In `routes/api.py`, keep the status check public and select the token guard only for the private action. Both handlers belong to your application.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ### Route group middleware
 
 This alternative `routes/api.py` example has two routes sharing the same condition:
@@ -607,6 +621,19 @@ Route.group(
 ```
 
 Both routes, `/client/profile` and `/client/orders`, inherit the group's middleware in declaration order. This avoids repeating their configuration. Inner groups inherit their parents' layers first; see [Groups and nested groups](/en/http/routing#groups-and-nested-groups).
+
+Exclude the optional timing middleware for a single health check inside the group.
+
+```python
+Route.group(
+    prefix="/ops",
+    middleware=[MeasureTime],
+    routes=[
+        Route.get("/health", health).withOutMiddleware(MeasureTime),
+        Route.get("/summary", summary),
+    ],
+)
+```
 
 ### Choosing a scope
 

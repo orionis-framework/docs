@@ -11,6 +11,15 @@ Use dataclasses for results with known fields. `BaseEntity` adds serialization a
 
 ## Common workflows
 
+```python
+from orionis.support.types import DotDict
+
+preferences = DotDict({"delivery": {"format": "csv"}})
+draft = preferences.copy()
+draft.delivery.format = "json"
+print(preferences.export(), draft.export())
+```
+
 ### Define a serializable entity
 
 Add this complete module. The hook validates the name; other fields still need whatever rules your application requires. Annotations alone do not validate data.

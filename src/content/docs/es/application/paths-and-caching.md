@@ -134,6 +134,17 @@ uv run --no-sync orionis tests --start-dir tests/application_docs/test_applicati
 
 El comando imprime la ruta configurada del almacenamiento privado y confirma las comprobaciones; ambas pruebas pasan. Utiliza el mapa configurado y respeta las rutas sobrescritas por el bootstrap existente. No requiere registrar rutas ni construir una aplicación. Usa [Storage](/es/storage) para operaciones con archivos de negocio.
 
+En un servicio existente, pasa la aplicación inyectada y calcula una ruta sin crear archivos.
+
+```python
+from orionis.foundation.directory import Directory
+
+
+def report_directory(app):
+    directory = Directory(app)
+    return directory.storageApp() / "reports"
+```
+
 <a id="directory-methods"></a>
 ## Referencia completa de Directory
 
@@ -191,6 +202,65 @@ Todos los métodos siguientes tienen firma `nombre() -> Path`, sin argumentos ad
 `root()` siempre es `basePath`. Los métodos equivalentes de `IDirectory` expresan el mismo contrato. `app.path()` expone el registro de solo lectura completo; `app.path("clave")` devuelve la ruta o `None` si no existe.
 
 Configura cambios con `withConfigPaths()` antes de crear la aplicación, utilizando las claves de la tabla. Una cadena relativa usa la raíz del proyecto; un `Path` relativo usa el directorio de trabajo. Cada clave tiene su default independiente: cambiar `app` no relocaliza automáticamente `app_models`. Otros tipos en claves conocidas producen `TypeError` y conservan el mapa anterior; las claves desconocidas se ignoran. Cada llamada válida reconstruye el registro entero; consulta [Opciones de bootstrap](/es/application/bootstrap#bootstrap-paths).
+
+Comprueba qué directorios configurados faltan sin crearlos.
+
+```python
+from orionis.foundation.directory import Directory
+
+
+def missing_directories(app):
+    paths = Directory(app)
+    candidates = (
+        paths.root(),
+        paths.app(),
+        paths.appConsole(),
+        paths.appConsoleCommands(),
+        paths.appConsoleListeners(),
+        paths.appExceptions(),
+        paths.appHttp(),
+        paths.appHttpControllers(),
+        paths.appHttpMiddleware(),
+        paths.appHttpSchemas(),
+        paths.appHttpSchemasRules(),
+        paths.appModels(),
+        paths.appMcp(),
+        paths.appMcpServers(),
+        paths.appMcpTools(),
+        paths.appMcpResources(),
+        paths.appMcpPrompts(),
+        paths.appRealtime(),
+        paths.appRealtimeSockets(),
+        paths.appRealtimeHubs(),
+        paths.appProviders(),
+        paths.appNotifications(),
+        paths.appServices(),
+        paths.appFacades(),
+        paths.appJobs(),
+        paths.appContracts(),
+        paths.bootstrap(),
+        paths.config(),
+        paths.database(),
+        paths.databaseFactories(),
+        paths.databaseMigrations(),
+        paths.databaseSchemas(),
+        paths.databaseSeeders(),
+        paths.resources(),
+        paths.resourcesCss(),
+        paths.resourcesJs(),
+        paths.resourcesLang(),
+        paths.resourcesViews(),
+        paths.routes(),
+        paths.storage(),
+        paths.storageApp(),
+        paths.storageAppPrivate(),
+        paths.storageAppPublic(),
+        paths.storageFramework(),
+        paths.storageLogs(),
+        paths.tests(),
+    )
+    return [path for path in candidates if not path.is_dir()]
+```
 
 <a id="bootstrap-disk-cache"></a>
 ## Qué guarda la caché
@@ -285,3 +355,13 @@ Son alternativas. El comando elimina los artefactos compilados y también byteco
 `optimize` valida fuentes Python en memoria; no es un precalentamiento de toda la caché. Para entender la primera creación y los arranques con snapshot válido consulta [Ciclo de vida](/es/application/lifecycle).
 
 `orionis bootstrap:config [file]` restaura configuración ausente desde las plantillas de la release. Una recuperación exitosa invalida los artefactos compilados; su contexto omite la lectura y escritura de la instantánea del bootstrap. El nombre opcional omite `.py`. Consulta [comandos de bootstrap](/es/console/built-in-application).
+
+Adapta las declaraciones de `bootstrap/app.py` antes de su paso final de creación. Conserva las rutas y opciones que ya usa el proyecto.
+
+```python
+def configure_pages(app, inertia_options):
+    app.withConfigPaths(resources_views="resources/views")
+    app.withRouting(inertia="routes/pages.py")
+    app.withConfigInertia(**inertia_options)
+    return app.create()
+```

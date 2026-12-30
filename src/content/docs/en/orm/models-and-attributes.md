@@ -68,6 +68,19 @@ This is a separate mapping from `DemoArticle` in the overview: save it as `app/m
 
 Column defaults are SQL defaults: `Article({"title": "Guide"})` does not automatically populate `status` or `published`. Database-generated values other than the identity are not reloaded after INSERT; query again to retrieve them. Python annotations alone do not declare columns either.
 
+Run after migrating the article table.
+
+```python
+from orionis.support.facades import DB
+
+article = Article({"title": "Guide", "status": "draft", "published": False})
+if await article.save():
+    query = Article.query().select("id", "title")
+    stored = await query.findOrFail(article.id)
+    row = await DB.table("articles").where("id", stored.id).first()
+    print(stored.title, row["title"] if row else None)
+```
+
 ## Shared definitions and explicit tables
 
 ```python
@@ -251,6 +264,11 @@ For example, with `timezone` set to `America/Bogota`, the instant `2026-11-24T02
 An offset-less SQL column preserves only local wall time. In zones with a daylight saving transition, two instants can share that time. To distinguish them, use a type and backend that preserve the instant.
 
 Model filters such as `where`, `whereIn`, and `whereBetween` use the same rule for model columns, including qualified names and aliases. `DB.table(name)` looks up physical temporal types on the executing connection. `DB.table(definition)` uses the supplied column types for bindings and results. On SQLite, text and untyped result columns keep their native representation. Handwritten SQL follows the database engine’s rules. [`DB.table()` parameters and example](/en/database/db-facade#table).
+
+```python
+identifier = Article.newUniqueId()
+print(str(identifier))
+```
 
 <a id="native-casts-all-seven-supported-names"></a>
 

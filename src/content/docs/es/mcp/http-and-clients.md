@@ -30,6 +30,17 @@ Para integraciones de aplicación, `await Mcp.dispatchHttp(request)` recibe una 
 
 `server/discover` permite inspeccionar las capacidades, pero no inicializa una sesión ni es un requisito previo para cada operación. Orionis implementa únicamente [MCP `2026-07-28`](/es/mcp#revisión-del-protocolo-admitida).
 
+El adaptador llama a este método después de las comprobaciones de rutas y middleware.
+
+```python
+from orionis.support.facades import Mcp
+from orionis.http import Request
+
+
+async def dispatch_matched_request(request: Request):
+    return await Mcp.dispatchHttp(request)
+```
+
 ## Cabeceras y metadatos obligatorios
 
 | Elemento | Valor y finalidad |
@@ -368,6 +379,20 @@ class McpReportAccess:
 
 Esta fila `None` describe un PAT sin restricciones. JWT siempre aporta un conjunto explícito de scopes, que puede estar vacío. Una credencial sin restricción sigue necesitando el permiso de la identidad. Un conjunto vacío de abilities no permite ninguna. Un claim JWT llamado `roles` o una herramienta llamada `report-preview` no conceden automáticamente `reports.read`.
 
+Usa la comprobación booleana en el hook MCP. La segunda función muestra la comprobación por excepción en una acción HTTP autenticada independiente.
+
+```python
+from orionis.mcp import McpRequest
+from orionis.support.facades import Auth
+
+async def authorize(self, request: McpRequest) -> bool:
+    return request.identity is not None and await Auth.can("reports.read")
+
+async def report_status():
+    await Auth.authorize("reports.read")
+    return {"available": True}
+```
+
 <a id="mcp-component-authorization"></a>
 
 ### 2. Aplicar la política a herramientas, recursos y prompts
@@ -527,6 +552,17 @@ Para una policy de un registro concreto, carga ese registro mediante el servicio
 
 No uses `return await Auth.authorize(...)` como hook MCP: esa API devuelve `None` al permitir y lanza excepciones de autenticación/autorización al denegar. Una excepción Auth ordinaria dentro de una herramienta puede convertirse en `result.isError=true` en lugar del error MCP de acceso denegado; una excepción ordinaria del hook puede convertirse en error interno. Usa consultas booleanas en los hooks.
 
+```python
+from orionis.support.facades import Auth
+from orionis.mcp.exceptions import McpAuthorizationException
+
+
+async def require_view(record):
+    if not await Auth.allows("view", record):
+        raise McpAuthorizationException()
+    return record
+```
+
 ### 3. Exigir autenticación en el endpoint HTTP actual
 
 En el archivo AI que el bootstrap **ya carga**, normalmente `routes/ai.py`, utiliza esta variante PAT. Actualiza un registro equivalente existente en lugar de duplicar la ruta; conserva las demás rutas, middleware y prefijos de despliegue:
@@ -543,7 +579,7 @@ Mcp.web("/mcp/reports", PrivateReportsServer).authGuard("token").middleware(
 )
 ```
 
-El `.authGuard("token")` explícito conserva PAT para esta ruta aunque el valor predeterminado de la aplicación sea JWT. No añadas `.public()`: omite la resolución automática de identidad. Todas las operaciones MCP de este endpoint protegido, incluidos `server/discover` y los listados, requieren una credencial válida.
+El `.authGuard("token")` explícito conserva PAT para esta ruta aunque el valor predeterminado de la aplicación sea JWT. No añadas `.public`: omite la resolución automática de identidad. Todas las operaciones MCP de este endpoint protegido, incluidos `server/discover` y los listados, requieren una credencial válida.
 
 Si la aplicación ya utiliza [JWT](/es/authentication/jwt), selecciona esta **alternativa** en el mismo registro; utiliza solo una variante:
 
@@ -562,6 +598,15 @@ Mcp.web("/mcp/reports", PrivateReportsServer).authGuard("jwt").middleware(
 Cambiar una ruta no requiere reemplazar el `AUTH_API_GUARD` global, las claves, la configuración ni el bootstrap de la aplicación. Un perfil JWT desactivado/incompleto o una combinación incompatible de guard y middleware es un problema de configuración; corrige la integración seleccionada en lugar de tratarlo como un token incorrecto del usuario. Conserva el servidor actual y su mecanismo normal de recarga.
 
 No asumas que `Mcp.local()` hereda esta política HTTP. Un handle local privado necesita su propia política de proceso confiable y conserva los hooks de las primitivas.
+
+Para una demostración local independiente, registra una vez el servidor público de saludos. Los informes privados permanecen en el endpoint HTTP protegido.
+
+```python
+from app.mcp.servers.demo_server import DemoServer
+from orionis.support.facades import Mcp
+
+Mcp.local("demo", DemoServer)
+```
 
 <a id="mcp-client-credentials"></a>
 

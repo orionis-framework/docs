@@ -373,6 +373,13 @@ Returns the current aware datetime in the application timezone via `DateTime.now
 timestamp = Article.freshTimestamp()
 ```
 
+```python
+from datetime import datetime, timezone
+
+instant = datetime.now(timezone.utc)
+print(instant.isoformat(), Article.freshTimestamp().isoformat())
+```
+
 <a id="model-newuniqueid"></a>
 
 ### `newUniqueId`
@@ -490,6 +497,14 @@ Calls `json.dumps(toDict(), **kwargs)`, supplying `default=str` when omitted. Re
 
 ```python
 text = article.toJson(ensure_ascii=False, indent=2)
+```
+
+```python
+import json
+
+article = await Article.query().orderBy("id").firstOrFail()
+serialized = json.dumps(article.toDict(), default=str)
+print(json.loads(serialized)["id"])
 ```
 
 <a id="attributesmixin-only"></a>
@@ -946,7 +961,7 @@ finally:
 
 ## Persistence boundaries
 
-There are no instance `refresh()`/`fresh()` methods or public `exists` property here. Query again to check existence, or use the write boolean and identity. Partial projection does not populate the rest of an entity: do not persist values you merely assumed were loaded. Instance update/delete targets the original PK directly without reapplying global scopes or version checks. There is no implicit optimistic locking. Discard or retrieve an object again after errors or rollback when it must reflect database state.
+There are no instance `refresh`/`fresh` methods or public `exists` property here. Query again to check existence, or use the write boolean and identity. Partial projection does not populate the rest of an entity: do not persist values you merely assumed were loaded. Instance update/delete targets the original PK directly without reapplying global scopes or version checks. There is no implicit optimistic locking. Discard or retrieve an object again after errors or rollback when it must reflect database state.
 
 A no-change `save()` still runs `saving`, `updating`, `updated`, `saved`, but sends no UPDATE. When SQL affects zero rows, the boolean is `False` and successful after-events are not dispatched. See [events](/en/orm/events).
 

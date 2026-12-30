@@ -47,6 +47,16 @@ Importa `Hash` desde `orionis.support.facades`. El proveedor del core registra `
 
 `make()` y `check()` ejecutan los cálculos nativos en un ejecutor dedicado y limitado. Permiten que el event loop atienda otras tareas, pero siguen consumiendo CPU, memoria y capacidad de trabajo. No son helpers síncronos que puedas invocar sin `await`.
 
+```python
+from orionis.hashing.contracts import IHashManager
+
+
+def inspect_policy(manager: IHashManager):
+    name = manager.getDefaultDriver()
+    driver = manager.driver(name)
+    return name, driver.getAlgorithm()
+```
+
 ## Verificar credenciales desde un servicio existente
 
 Integra el hashing en el servicio de cuentas que ya usa tu aplicación. Para crear o cambiar una contraseña, valida tu política y persiste el resultado completo de `await Hash.make(password)` en su repositorio actual. Para comprobar una credencial, el siguiente servicio recibe el hash leído de ese repositorio; no crea otro modelo, login ni base de datos. Guarda `app/services/password_verifier.py` si no tienes un equivalente e inyéctalo en tu servicio o controlador actual.

@@ -230,6 +230,15 @@ This pattern does not replace dependencies already stored inside a singleton con
 
 Scope exit discards its references but does not automatically close files, connections or clients you store there. Keep cleanup explicit and finish child tasks before closing the scope. See [scopes and concurrency](/en/application/container/scopes-and-concurrency).
 
+Register these distinct concrete classes in the test provider before resolving them.
+
+```python
+def register_test_services(app, formatter, catalog, context):
+    app.transient(formatter, formatter)
+    app.singleton(catalog, catalog)
+    app.scoped(context, context)
+```
+
 ## Resolve dependencies from hooks and helpers
 
 `setUp`, `asyncSetUp`, `tearDown`, `asyncTearDown` and their class variants retain their `unittest` signatures: **they do not receive service parameters**. The loader also constructs the `TestCase` itself; do not add dependencies to its constructor.
@@ -354,3 +363,15 @@ If you retain compiled bootstrap cache between runs, review its [paths and inval
 The runner does not create an HTTP request or automatically provide a payload for case parameters. Pass data explicitly when testing rules or schemas. For MCP, use [the test client](/en/mcp/testing), whose requests do have the scope defined by that integration. Resolving an application service can perform real I/O: verify configuration before invoking it.
 
 Continue with [results and configuration](/en/testing/results-and-reference).
+
+Use this from a separate command running in the existing application. Calling it from a test in the selected suite would recursively launch that suite.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+async def run_unit_suite(app):
+    engine = TestingEngine(app)
+    engine.setStartDir("tests/unit")
+    return await engine.run()
+```

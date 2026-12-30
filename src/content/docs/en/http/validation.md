@@ -121,6 +121,20 @@ curl -X POST http://127.0.0.1:8000/profiles/json -H "Content-Type: application/v
 
 An uncaught `ValidationException` uses the HTTP handling described below. When catching it to construct a custom response, inspect `errors` and `failures` or call `error()`, and preserve a consistent response policy. See [validation errors](/en/validation/validation-and-errors).
 
+If your API handles field errors locally, return the validation details with status 422.
+
+```python
+from orionis.http import response
+from orionis.schemas.exceptions.validation import ValidationException
+
+async def update_profile(request):
+    try:
+        profile = await Validator.validate(await request.data(), ProfileInput)
+    except ValidationException as exc:
+        return response.json(exc.error(), status_code=422)
+    return response.schema(profile)
+```
+
 ## Returning a schema
 
 The kernel validates the types, constraints, and rules of a directly returned `Schema` instance before serializing it as JSON with status `200`. It also revalidates mutated instances and nested schemas. To customize the status while keeping these checks, use [`return response.schema(result, status_code=201)`](/en/http/responses#validated-response).
@@ -145,6 +159,13 @@ Reading errors differ from field failures. Malformed JSON produces `ValueError` 
 In WEB, the redirect destination comes from session history, a local or same-origin referrer, or the current URL. `withInput()` filters the standard sensitive field names. For multipart forms, select serializable text fields when constructing previous input in a custom error response. Uploaded files belong to the request and must be submitted again or recovered from an application-persisted copy. Use the errors and form helpers documented in [controller integration](/en/validation/controllers-and-http).
 
 Endpoint policies and the application's exception handler can customize these outcomes. See [HTTP errors](/en/http/exceptions) and [responses](/en/http/responses).
+
+In a WEB action with a session, preserve only the public display name for the next form.
+
+```python
+def edit_again(name):
+    return response.redirect("/profile/edit").withInput({"name": name})
+```
 
 ## Complete Validation guide
 

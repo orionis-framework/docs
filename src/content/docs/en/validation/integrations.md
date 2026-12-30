@@ -78,6 +78,15 @@ For an optional check, use the application’s current server, origin and creden
 
 For a controller use the same parameter annotation on an action, registered as `[ControllerClass, "method"]`. The [complete HTTP chapter](/en/validation/controllers-and-http) provides a standard-library client, controller modules, output checks and a browser form with CSRF.
 
+```python
+from app.http.schemas.contact_schema import ContactSchema
+from orionis.schemas.validator import Schema as Validator
+
+payload = await request.data()
+contact = await Validator.validate(payload, ContactSchema)
+print(contact.toDict().keys())
+```
+
 ## MCP: tool input and output
 
 Save this complete module as `app/mcp/servers/contact_server.py`:
@@ -157,6 +166,12 @@ Mcp.web("/mcp/validation", ContactServer)
 ```
 
 Keep `ai="routes/ai.py"` in the existing `app.withRouting(...)` call. MCP authorization/registration policy is separate from schema validation. Use a protected deployment policy for real data; this local sample only previews synthetic input. See [MCP transports](/en/mcp/stdio-and-configuration) before connecting an external client.
+
+In `bootstrap/app.py` retain the existing routing entries and include the AI route file before creating the application.
+
+```python
+app.withRouting(api="routes/api.py", ai="routes/ai.py")
+```
 
 ### Run a native MCP check without sockets
 

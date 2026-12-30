@@ -147,6 +147,32 @@ There is no uniform error fallback. The File value store can treat certain unrea
 
 Value stores use msgspec JSON. Favor simple data: tuples can become lists and other types can change or be unsupported. The enriched artifact serializer is a separate API and format.
 
+Only clear an isolated backend. This example creates its own in-memory store.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```
+
+```python
+from orionis.support.facades import Cache
+
+
+async def report_summary():
+    cache = await Cache.resolve()
+    async with cache.lock("report:42", timeout=5):
+        name = await cache.remember("report:42:name", 60, lambda: "Invoices")
+        unit = await cache.rememberForever("report:unit", lambda: "USD")
+        return name, unit, await cache.pull("report:42:notice")
+```
+
 ## Service architecture
 
 ```mermaid

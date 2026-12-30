@@ -229,6 +229,18 @@ El segundo comando permanece activo hasta que lo detengas; úsalo en un proceso 
 
 Las llamadas manuales a Reactor no activan los listeners de tareas. APScheduler considera una ejecución que retorna `1` como una ejecución terminada con ese valor: `onSuccess` debe inspeccionar `event.retval` para distinguir el fallo de negocio. Consulta [listeners](/es/console/scheduler-listeners) para excepciones, ejecuciones perdidas y límites de concurrencia.
 
+Combina estos ajustes con las declaraciones existentes del arranque. Conserva los demás archivos de rutas y el único paso final de creación.
+
+```python
+from app.console.scheduler import Scheduler
+
+
+def register_scheduler(app):
+    app.withRouting(console="routes/console.py")
+    app.withScheduler(Scheduler)
+    return app.create()
+```
+
 ## Recorrido de las guías
 
 | Necesidad | Documentación |

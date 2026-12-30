@@ -24,6 +24,12 @@ app.withRouting(api="routes/api.py", health="/up", docs="/docs")
 
 Omitir `docs` o asignarle `None` desactiva las dos rutas integradas. Si eliges `docs="/referencia"`, la interfaz se mueve a `/referencia` y el contrato permanece en `/openapi.json`. Elige una ruta estática libre para la interfaz. Consulta [configuración y conflictos de rutas](/es/openapi/configuration) si ya tienes una página en alguno de esos destinos.
 
+Con todos los registros listos, finaliza el arranque una sola vez.
+
+```python
+app.create()
+```
+
 ## 2. Registra una operación
 
 Añade el bloque a `routes/api.py`, o al módulo API registrado en tu proyecto. Usa nombres de módulo importables y declara los modelos fuera de la función. La ruta incluye su URL completa. El argumento `api=` selecciona el contexto HTTP y no añade un prefijo `/api`.

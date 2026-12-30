@@ -27,6 +27,18 @@ The required budget uses **GiB** (`1024 ** 3` bytes), although implementation do
 
 Zero, negative, nonfinite and sub-byte budgets raise `ValueError`. Strings are not converted; incompatible inputs can raise `TypeError` or lack the required numeric protocol. This is not the same strict count validation used by `BoundedExecutor`; pass an ordinary finite positive number.
 
+```python
+from orionis.support.system import Workers
+
+
+class ExportWorkers(Workers):
+    pass
+
+
+ExportWorkers.setRamPerWorker(1.5)
+print(ExportWorkers.calculate())
+```
+
 ## Calculation and limits
 
 <a id="workers-method-calculate"></a>
@@ -45,9 +57,25 @@ CPU and **total**, rather than currently free, RAM are captured when the module 
 
 It does not configure HTTP or queue workers automatically, and it does not admit thread-pool work. See [bounded concurrency](/en/utilities/helpers/concurrency).
 
+```python
+from orionis.support.system import Workers
+
+recommended = Workers.calculate()
+print(recommended)
+```
+
 ## Dependency injection
 
 The container can construct the concrete class without arguments. Its methods still use class state; direct class calls are usually enough. `IWorkers` from `orionis.support.system.contracts.workers` is **not automatically bound**. If an application chooses that contract, bind it to `Workers` in its existing provider, with `self.app.transient(IWorkers, Workers)`, and keep the provider registered in the existing bootstrap.
+
+```python
+from orionis.support.system import Workers
+from orionis.support.system.contracts.workers import IWorkers
+
+
+def register_workers(app):
+    app.transient(IWorkers, Workers)
+```
 
 ## Optional: inspect a synthetic case with a command
 

@@ -63,6 +63,14 @@ sudo -u orionis -H /var/lib/orionis/.local/bin/uv sync --locked --no-default-gro
 
 `--locked` exige que el lockfile entregado esté actualizado respecto a `pyproject.toml`; si necesita cambios, la instalación falla en lugar de modificarlo. `--no-default-groups` excluye los grupos de desarrollo y otros grupos predeterminados. Las dependencias de producción y extras que necesite tu aplicación deben estar declarados y seleccionados en esa entrega; si tu propio proyecto define extras necesarios, añade su `--extra` correspondiente al comando. Véanse [sincronización del proyecto](https://docs.astral.sh/uv/concepts/projects/sync/) y [opciones de uv sync](https://docs.astral.sh/uv/reference/cli/#uv-sync).
 
+Conserva los archivos de rutas en la llamada de arranque existente. El ejemplo supone que el proyecto tiene un archivo de rutas de API.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 ## 3. Proporcionar la configuración y los permisos
 
 Entrega el `.env` de producción por tu mecanismo de secretos. Por ejemplo, si se ha montado temporalmente como `/run/secrets/orionis-app.env`:

@@ -35,6 +35,17 @@ Usa el runtime WEB de la aplicación actual y su configuración de sesiones exis
 
 Añade el controlador, la plantilla y las rutas siguientes solo donde falten. Conserva el registro `web` existente en `app.withRouting(...)` y utiliza las rutas de vistas configuradas. El ejemplo no necesita cuentas ni nuevas tablas si el almacén actual ya funciona. Usa el origen del servidor en ejecución en las peticiones; no arranques otro servidor sobre un puerto ocupado.
 
+Integra estas opciones en el arranque existente. Conserva los demás registros y la única llamada final que crea la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+
+def configure(app: IApplication):
+    return app.withRouting(web="routes/web.py")
+```
+
 ## Cómo se integra con HTTP
 
 Define los endpoints con estado en `routes/web.py`. El pipeline WEB restaura la sesión antes de los middleware de ruta y el controlador, y la guarda al preparar la respuesta. El navegador devuelve su cookie en las siguientes llamadas al mismo host y dentro del ámbito configurado.
@@ -55,7 +66,18 @@ flowchart TD
 
 Una lectura aislada de una sesión nueva no genera un identificador. Sin embargo, CSRF y el seguimiento de navegación pueden escribir datos aunque tu controlador solo lea. Es normal que el primer GET del formulario ya cree una sesión y envíe una cookie.
 
-Las rutas API no restauran ni guardan una sesión automáticamente. Además, `.public()` omite el perfil automático de sesión, CSRF e identidad; una ruta que permite invitados puede conservar el perfil WEB, como este formulario. No marques estas rutas `.public()` ni las muevas a API para quitar un error CSRF. Consulta [rutas y perfiles HTTP](/es/http/routing).
+Las rutas API no restauran ni guardan una sesión automáticamente. Además, `.public` omite el perfil automático de sesión, CSRF e identidad; una ruta que permite invitados puede conservar el perfil WEB, como este formulario. No marques estas rutas `.public` ni las muevas a API para quitar un error CSRF. Consulta [rutas y perfiles HTTP](/es/http/routing).
+
+Este ejemplo corresponde al adaptador. El middleware web ya guarda la sesión de los controladores.
+
+```python
+from orionis.session.manager import SessionManager
+
+
+async def finish_request(manager: SessionManager, response, session):
+    await manager.save(response, session)
+    return response
+```
 
 ## Primer ejemplo: recordar una preferencia
 
@@ -204,6 +226,15 @@ La anotación `ISession`, la fachada `Session` de `orionis.support.facades` y `r
 
 No resuelvas `ISession` al arrancar un provider ni lo conserves en un singleton. Un comando, un job, un servidor MCP o una conexión WebSocket no reciben automáticamente este ciclo de sesión HTTP. Para una unidad de prueba puedes construir `orionis.session.session.Session`, pero eso por sí solo no carga una cookie ni persiste datos.
 
+```python
+from orionis.session.contracts import ISession
+
+
+def save_notice(session: ISession):
+    session.flash("notice", "Saved")
+    return "draft" in session.all()
+```
+
 ## Elegir dónde guardar cada dato
 
 | Necesidad | Mecanismo |
@@ -225,7 +256,7 @@ Guarda valores pequeños compatibles con el driver: strings, números, booleanos
 | POST 419 | La cookie y el CSRF pertenecen al mismo navegador; se envió el campo generado; el host no cambió. Una cookie Secure necesita el contexto HTTPS que exija el cliente. |
 | Siempre vuelve a `system` | El cliente conserva y reenvía la cookie y el proceso usa el mismo almacén y ruta. Revisa permisos del directorio, caducidad y selección de driver. |
 | El aviso desaparece antes de verlo | Otra petición WEB pudo cargar la sesión; el flash dura hasta el siguiente avance, no hasta una lectura específica. |
-| `ISession` no está disponible | La llamada está dentro de una ruta WEB normal y su scope; no es API, `.public()`, arranque o una tarea posterior. |
+| `ISession` no está disponible | La llamada está dentro de una ruta WEB normal y su scope; no es API, `.public`, arranque o una tarea posterior. |
 
 Continúa con estas guías:
 

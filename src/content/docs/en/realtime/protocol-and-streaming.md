@@ -46,6 +46,22 @@ An error instead of a result:
 
 Incoming envelopes reject unknown fields. IDs must contain 1–128 printable ASCII characters without spaces. At most 64 positional and 64 named arguments are allowed. An ID cannot be reused while its call remains active; use a new one for each operation.
 
+In a codec test, decode a client invocation and encode a server event. The two directions use different message types.
+
+```python
+from orionis.http.websocket_message import WebSocketMessage, WebSocketMessageType
+from orionis.realtime import HubProtocol
+
+codec = HubProtocol("json")
+message = WebSocketMessage(
+    type=WebSocketMessageType.TEXT,
+    data='{"type":"invoke","id":"1","target":"sum","args":[2,3]}',
+)
+assert codec.decode(message).target == "sum"
+event = codec.encode({"type": "send", "target": "message", "args": ["Ready"]})
+assert isinstance(event, str)
+```
+
 <a id="invoke-using-the-npm-package"></a>
 
 ## Invoke a Hub method
@@ -74,6 +90,13 @@ try {
 ```
 
 `args` contains call data only, without injected services. Use `kwargs` for named arguments, for example `client.invoke("search", ["Orionis"], { kwargs: { limit: 5 } })` with `SearchHub` from the previous chapter. Register events with `client.on("message", ([message]) => console.log(message))`. The callback receives the argument array.
+
+Subscribe on the client before the server sends its event. Remove the listener when the view closes.
+
+```javascript
+const unsubscribe = client.on("message", ([message]) => console.log(message));
+window.addEventListener("pagehide", unsubscribe, { once: true });
+```
 
 ## Streams: operation progress
 
@@ -185,6 +208,37 @@ When a producer fails, the client yields buffered items before reporting the rem
 
 `cancel` affects only an operation still active on that connection. Unknown IDs are ignored; cancellation does not roll back completed effects. Cooperative cancellation attempts to send a termination with code `cancelled` if the connection remains open.
 
+Close your own asynchronous source even when the consumer leaves the stream early.
+
+```python
+async def forward(source):
+    try:
+        async for item in source:
+            yield item
+    finally:
+        await source.aclose()
+```
+
+With a connected client, stop a sequence after its first item.
+
+```javascript
+const stream = client.stream("updates", [100]);
+const item = await stream.next();
+if (!item.done) stream.cancel("Preview complete");
+```
+
+For a clean preview, release the iterator in a finally block even when rendering fails.
+
+```javascript
+const preview = client.stream("updates", [100]);
+try {
+    const item = await preview.next();
+    if (!item.done) console.log(item.value);
+} finally {
+    await preview.return();
+}
+```
+
 ## Invoke a browser method
 
 To request a client decision, save `app/realtime/confirmation_hub.py`:
@@ -256,6 +310,14 @@ sequenceDiagram
 Only `self.clients.caller` and `self.clients.client(id)` support `invoke`. Its timeout covers sending and awaiting the result; the default is `REALTIME_CLIENT_RESULT_TIMEOUT`. The pending-result limit applies per connection. A timeout removes the pending server-side result and does not send a separate cancellation envelope to the browser.
 
 A browser error becomes `ClientInvocationError` with code `client_error` and a sanitized message, without propagating arbitrary client text into diagnostics. Because it extends `RPCError`, an unhandled instance in a hub method terminates the original call with `client_error` and the public message `"Invocation failed"`. Unknown, late, or duplicate completions are ignored.
+
+In a hub method, target one authorized connection with a registered confirm handler.
+
+```python
+async def request_confirmation(self, connection_id):
+    recipient = self.clients.client(connection_id)
+    return await recipient.invoke("confirm", "Continue?", timeout=5)
+```
 
 ## Errors and deadlines
 

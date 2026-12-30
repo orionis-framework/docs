@@ -121,6 +121,20 @@ curl -X POST http://127.0.0.1:8000/profiles/json -H "Content-Type: application/v
 
 Una `ValidationException` no capturada utiliza el tratamiento HTTP descrito a continuación. Si la capturas para construir una respuesta propia, consulta `errors` y `failures` o llama a `error()`, y conserva una política de respuesta consistente. Consulta [errores de validación](/es/validation/validation-and-errors).
 
+Si tu API gestiona los errores de campos de forma local, devuelve los detalles de validación con estado 422.
+
+```python
+from orionis.http import response
+from orionis.schemas.exceptions.validation import ValidationException
+
+async def update_profile(request):
+    try:
+        profile = await Validator.validate(await request.data(), ProfileInput)
+    except ValidationException as exc:
+        return response.json(exc.error(), status_code=422)
+    return response.schema(profile)
+```
+
 ## Devolver un schema
 
 El kernel valida los tipos, restricciones y reglas de una instancia de `Schema` devuelta directamente antes de serializarla como JSON con estado `200`. También revalida instancias mutadas y schemas anidados. Para personalizar el estado y conservar estas comprobaciones, usa [`return response.schema(result, status_code=201)`](/es/http/responses#validated-response).
@@ -145,6 +159,13 @@ Los errores de lectura son distintos de los fallos por campos. Un JSON mal forma
 En WEB, el destino de la redirección procede del historial de sesión, un referrer local o del mismo origen, o la URL actual. `withInput()` filtra los nombres sensibles estándar. En formularios multipart, selecciona campos de texto serializables al construir la entrada anterior en una respuesta de error propia. Los archivos pertenecen a la petición y deben enviarse otra vez o recuperarse de una copia persistida por la aplicación. Utiliza los errores y helpers de formulario documentados en [integración con controladores](/es/validation/controllers-and-http).
 
 Las políticas de endpoint y el manejador de excepciones de la aplicación pueden personalizar los resultados anteriores. Consulta [errores HTTP](/es/http/exceptions) y [respuestas](/es/http/responses).
+
+En una acción WEB con sesión, conserva solo el nombre público para el siguiente formulario.
+
+```python
+def edit_again(name):
+    return response.redirect("/profile/edit").withInput({"name": name})
+```
 
 ## Guía completa de Validación
 

@@ -28,6 +28,20 @@ Con este prefijo, `products:featured` se entrega al backend como `shop:products:
 
 El prefijo separa nombres de claves, pero **no limita `clear()`**. Esa operación no recibe el prefijo: limpia todos los datos del backend seleccionado. En Redis afecta a la base de datos configurada y en Memcached a la instancia. Revisa [alcance y aislamiento](/es/cache/stores-and-drivers#namespace) antes de compartir un backend.
 
+Vacía solo un backend aislado. Este ejemplo crea su propio almacén en memoria.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```
+
 <a id="config-drivers"></a>
 
 ### Nombres de almacén
@@ -37,6 +51,15 @@ El prefijo separa nombres de claves, pero **no limita `clear()`**. Esa operació
 El campo `default` acepta un miembro de ese enum o una cadena. La cadena se recorta y normaliza: `" REDIS "` se convierte en `"redis"`. Un nombre desconocido produce `ValueError`; un tipo distinto de cadena o `Drivers` produce `TypeError`.
 
 La selección explícita mediante `manager.store("redis")` no aplica esa normalización; utiliza los nombres canónicos. `store(None)` y `store("")` seleccionan el predeterminado. Un nombre desconocido produce `CacheStoreException`, sin cambiar al store `file`.
+
+```python
+from orionis.support.facades import Cache
+
+
+async def report_store():
+    cache = await Cache.resolve()
+    return cache.store("memory")
+```
 
 <a id="config-stores"></a>
 
@@ -193,6 +216,12 @@ settings = Cache(default='memory', prefix='shop', stores={'file': {'driver': 'fi
 Las entidades nativas `Cache`, `Stores` y las de cada almacén conservan los atributos públicos adicionales en `toDict()`. Las opciones declaradas siguen validándose. Usa enteros para los puertos y `db`. Un nombre adicional debe ser un identificador Python, no puede ser una palabra reservada, empezar por guion bajo ni ocultar un miembro como `toDict`. La subclase `BootstrapCache` de la plantilla genera su propio constructor y acepta sus campos declarados en el nivel superior.
 
 Consulta [drivers y almacenes](/es/cache/stores-and-drivers) para elegir su alcance y [fachada e inyección](/es/cache/manager-and-injection) para utilizarlos desde tus componentes.
+
+```python
+from orionis.foundation.config.cache import Cache
+
+print(Cache().toDict()["default"])
+```
 
 ## Variables y arranque
 

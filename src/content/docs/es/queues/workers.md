@@ -139,6 +139,18 @@ Los cuatro primeros argumentos son obligatorios. `app` proporciona scopes e invo
 
 El constructor conserva dependencias e inicia contadores; no abre conexiones con el backend. Normalmente se obtiene este objeto configurado con `await manager.worker(...)` en lugar de montar una segunda aplicación.
 
+Pasa un controlador aislado, un serializador con el trabajo de prueba registrado y un repositorio de fallos.
+
+```python
+from orionis.queues.worker import Worker, WorkerOptions
+
+
+async def test_worker(app, driver, serializer, failures):
+    settings = WorkerOptions(connection="queues_demo", queues=("queues_demo",))
+    worker = Worker(app, driver, serializer, settings, failed=failures)
+    return await worker.run(stop_when_empty=True, max_jobs=1)
+```
+
 <a id="worker-options"></a>
 
 ### WorkerOptions
@@ -167,6 +179,13 @@ Una configuración inválida genera `QueueConfigurationError`. Las duraciones ad
 
 Estos predeterminados pertenecen al constructor de bajo nivel. `QueueManager.worker` proporciona el `retry_after` configurado de la conexión y los valores de configuración del worker. Cambiar `WorkerOptions` no reescribe timeout, intentos, backoff o deadline ya guardados en un sobre.
 
+```python
+from orionis.queues.worker import WorkerOptions
+
+options = WorkerOptions(connection="queues_demo", queues=("queues_demo",), concurrency=1)
+print(options.queues)
+```
+
 <a id="worker-run"></a>
 
 ## run: consumir reservas
@@ -187,6 +206,14 @@ Iniciar `run` mientras ese mismo worker sigue ejecutándose, o pasar `max_jobs` 
 
 Un error de infraestructura durante la reserva termina ese consumidor. `run` solicita detenerse y drena los demás consumidores antes de propagarlo; esto difiere de las excepciones ordinarias de jobs gestionadas por `execute`.
 
+```python
+from orionis.queues.worker import Worker
+
+
+async def process_batch(worker: Worker):
+    return await worker.run(stop_when_empty=True, max_jobs=25)
+```
+
 <a id="worker-stop"></a>
 
 ## stop: solicitar una parada gradual
@@ -204,6 +231,14 @@ Un componente propietario conserva el runtime hasta completar el drenado:
 El CLI completo de arriba mantiene esa propiedad del runtime. Para una integración propia, conserva la tarea de `run()`, solicita `stop()` cuando ya haya comenzado y espera su terminación; no cierres servicios desde el handler de señal.
 
 Llama `stop()` cuando `run()` ya haya comenzado y espera esa tarea desde el ciclo de vida de tu aplicación. La parada no revierte operaciones de negocio ya completadas.
+
+```python
+from orionis.queues.worker import Worker
+
+
+def request_shutdown(worker: Worker):
+    worker.stop()
+```
 
 ### Señales del CLI
 
@@ -234,6 +269,21 @@ Con `raise_errors=True` se omite el reintento automático: el worker intenta reg
 La [prueba de transiciones](/es/queues/failures-and-retries#isolated-transitions) adquiere un claim con el driver temporal real, llama `worker.execute(reserved)` y verifica su recuperación al cancelar.
 
 Quien llama debe proporcionar una reserva que pertenezca al driver y conexión seleccionados. No inventes tokens ni invoques `execute` dos veces concurrentemente sobre el mismo claim.
+
+Usa el mismo controlador que reservó el trabajo.
+
+```python
+from orionis.queues.worker import Worker
+from orionis.queues.contracts.driver import IQueueDriver
+from orionis.queues.entities.reserved_job import ReservedJob
+
+
+async def process_reserved(worker: Worker, driver: IQueueDriver, reserved: ReservedJob, ready: bool):
+    if not ready:
+        return await driver.release(reserved, delay=10)
+    await worker.execute(reserved, raise_errors=True)
+    return True
+```
 
 ### Validación del lease y ejecución con scope
 
@@ -310,6 +360,24 @@ Todos los campos son obligatorios:
 | `reserved_until` | Segundos epoch absolutos en los que expira la reserva. |
 
 Trátalo como estado operativo producido por el driver. Conservar el objeto Python no extiende la propiedad; el backend debe seguir aceptando el token vigente y lease no expirado al eliminar o liberar.
+
+Usa datos simulados solo para comprobar la vigencia de la reserva. El trabajador necesita una reserva devuelta por su controlador.
+
+```python
+from orionis.queues.entities.reserved_job import ReservedJob
+from orionis.queues.functions import current_time
+
+now = current_time()
+reserved = ReservedJob(
+    id="export-42",
+    payload=b"{}",
+    queue="queues_demo",
+    attempts=1,
+    token="a" * 32,
+    reserved_until=now + 90,
+)
+assert reserved.reserved_until > now
+```
 
 ## Cancelación y propiedad de recursos
 

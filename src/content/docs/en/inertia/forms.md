@@ -72,6 +72,15 @@ When two forms contain `title`, assign a different error bag to each, for exampl
 
 For business rule failures, call `inertia.withErrors({"title": "Title already exists"}, bag="draft")` before returning `inertia.redirect("/reports")`. Do this in the request that handles the form. Use the same bag on the client to keep errors scoped to their form. Omit `bag` for an unnamed form. Its default is `"default"`. A bag separates messages within the visit and grants no access to resources.
 
+```python
+from orionis.inertia import Inertia
+
+
+def duplicate_title(inertia: Inertia):
+    inertia.withErrors({"title": "Title already exists"}, bag="draft")
+    return inertia.back(fallback="/reports")
+```
+
 ## Authentication and CSRF
 
 To require session identity at both endpoints, replace the two route declarations above with the following. Configure sign-in and check access to the resource and organization before returning data.
@@ -99,3 +108,15 @@ Uploads use `multipart/form-data`. Let the browser set the boundary and read rep
 Returned errors and notices are tied to the session and destination using the temporary `_orionis_visit` parameter. It may appear in `Location`. Exclude it from proxy logs, analytics and traces. Never add it to links manually. The final page should show a clean URL. An expired or consumed batch can return `410`. Only one request may claim a batch. A later disconnect can lose the notice. Store durable outcomes in your application.
 
 Transfers are limited to 16 KiB with a default lifetime of 120 seconds. Send short notices without sensitive data. See [testing and deployment](/en/inertia/testing) for simultaneous tabs, version changes and revoked sessions.
+
+Validate the files and permissions before saving any upload.
+
+```python
+from orionis.http import Request
+from orionis.http.payload.uploaded_file import UploadedFile
+
+
+async def uploaded_files(request: Request):
+    form = await request.form()
+    return [item for item in form.getAll("files") if isinstance(item, UploadedFile)]
+```

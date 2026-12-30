@@ -484,6 +484,15 @@ Both `race@example.com` prechecks succeed before either insert, reproducing the 
 
 File rules borrow the upload and do not close it. Content readers adapt synchronous `read()` calls through worker offloading; cancellation waits for an active read to finish. MIME matching uses the declared content type, while image rules inspect recognized headers rather than decoding the complete image. Enforce input-size limits before reading and keep ownership/cleanup with the HTTP upload lifecycle. The [native reference](/en/validation/constraints-and-reference) documents exact sizes, supported image formats and rule parameters.
 
+Read a small, size-limited upload inside the request. The request owns the file.
+
+```python
+import asyncio
+
+content = await asyncio.to_thread(lambda: upload.read())
+print(len(content))
+```
+
 ## Reuse and organize rules
 
 Metadata rule objects and compiled plans are reused between validations. Keep only stable configuration in a rule; keep request-specific values, service results and mutable counters local to `enforce`. Rule constructors in schema declarations are ordinary Python calls: they do not receive container dependency injection automatically. Resolve I/O through the application's supported service entry points or provide stable collaborators deliberately, without retaining request-scoped services in shared rule metadata.

@@ -152,6 +152,14 @@ columnNames() -> tuple[str, ...]
 
 columnNames returns an ordered name tuple; hasColumn checks membership and returns bool. Both read metadata and do not inspect the database.
 
+```python
+from orionis.orm import Integer, String
+from orionis.orm.schema import TableDefinition
+
+table = TableDefinition(name="notes", columns={"id": Integer(), "name": String(60)})
+print(table.columnNames())  # ("id", "name")
+```
+
 <a id="tabledefinition-hascolumn"></a>
 
 ### hasColumn
@@ -182,6 +190,13 @@ UniqueConstraint(columns: tuple[str, ...], name: str | None = None)
 
 columns identifies jointly unique columns; name leaves naming to the backend when None.
 
+```python
+from orionis.orm.schema.constraints import UniqueConstraint
+
+slug_key = UniqueConstraint(columns=("tenant_id", "slug"), name="uq_project_slug")
+print(slug_key.columns)  # ("tenant_id", "slug")
+```
+
 <a id="tableindex-init"></a>
 
 ### `TableIndex`
@@ -192,6 +207,13 @@ TableIndex(columns: tuple[str, ...], name: str | None = None, unique: bool = Fal
 
 columns preserves order; name=None produces `ix_<logical_table>_<columns>`; unique requests uniqueness.
 
+```python
+from orionis.orm.schema.constraints import TableIndex
+
+by_status = TableIndex(columns=("tenant_id", "status"), name="ix_project_status")
+print(by_status.columns, by_status.unique)  # ("tenant_id", "status") False
+```
+
 <a id="compositeforeignkey-init"></a>
 
 ### `CompositeForeignKey`
@@ -201,6 +223,19 @@ CompositeForeignKey(columns: tuple[str, ...], ref_table: str, ref_columns: tuple
 ```
 
 ref_table accepts schema.table. columns and ref_columns align by position. No ondelete, onupdate, or deferrable arguments exist.
+
+```python
+from orionis.orm.schema.constraints import CompositeForeignKey
+
+article = CompositeForeignKey(
+    columns=("tenant_id", "article_id"),
+    ref_table="articles",
+    ref_columns=("tenant_id", "id"),
+    name="fk_comment_article",
+)
+print(list(zip(article.columns, article.ref_columns, strict=True)))
+# [("tenant_id", "tenant_id"), ("article_id", "id")]
+```
 
 <a id="foreignreference-init"></a>
 
@@ -223,7 +258,8 @@ ForeignReference.qualified() -> str
 from orionis.orm.schema.constraints import ForeignReference
 
 
-reference = ForeignReference.parse("users.id")
+reference = ForeignReference("users", "id")
+assert reference == ForeignReference.parse("users.id")
 assert reference.table == "users"
 assert reference.column == "id"
 assert reference.qualified() == "users.id"
@@ -558,6 +594,14 @@ In addition to the options above, available properties are name (initially empty
 `default_value` holds the value or callable set by `default()` and initially contains a private sentinel. `default_sql` holds the SQL expression set by `defaultRaw()` and initially contains `None`. Use `hasDefault()` to check for either form. [Column modifiers](/en/database/schema-modifiers#columndefinition-defaultraw)
 
 Configure these properties through fluent methods. These metadata expose neither business data validation nor direct backend access.
+
+```python
+from orionis.orm import Integer, DateTime
+
+stock = Integer().default(0)
+created = DateTime().defaultRaw("CURRENT_TIMESTAMP")
+print(stock.hasDefault(), created.hasDefault())  # True True
+```
 
 ## `ColumnType`
 

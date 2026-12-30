@@ -35,6 +35,29 @@ async def product_by_url() -> object:
 
 Para una llamada puntual, pasa la URL HTTP o HTTPS completa autorizada. Usa HTTPS para credenciales remotas. Orionis comprueba que el origen figure en `allowed_origins` y usa los límites globales. Puedes usar ese destino con `Http.get(url)`, `Http.head(url)`, `Http.options(url)`, `Http.query(url, json=filtros)`, `Http.post(url)`, `Http.put(url)`, `Http.patch(url)` y `Http.delete(url)`. Usa `Http.send(method, url)` cuando elijas el verbo en tiempo de ejecución. `QUERY` requiere un cuerpo explícito. Espera el resultado de cada llamada con `await`.
 
+En una prueba del servicio, prepara una respuesta por método HTTP. Todas las peticiones quedan dentro de la simulación, incluida la eliminación.
+
+```python
+from orionis.support.facades import Http
+
+async def check_methods():
+    url = "https://catalog.example.com/products/42"
+    verbs = ("GET", "HEAD", "OPTIONS", "QUERY", "POST", "PUT", "PATCH", "DELETE")
+    fixtures = {(verb, url): Http.response(status=204) for verb in verbs}
+    fixtures["GET", url] = [Http.response(status=204), Http.response(status=204)]
+    async with Http.fake(fixtures) as fake:
+        await Http.get(url)
+        await Http.head(url)
+        await Http.options(url)
+        await Http.query(url, json={"fields": ["stock"]})
+        await Http.post(url, json={"stock": 5})
+        await Http.put(url, json={"stock": 8})
+        await Http.patch(url, json={"stock": 4})
+        await Http.delete(url)
+        await Http.send("GET", url)
+        fake.assertSentCount(9)
+```
+
 ### Fijar un origen para varias llamadas
 
 ```python

@@ -171,6 +171,14 @@ uv run orionis tests --start-dir tests/utilities_docs/test_utilities_inventory.p
 
 Cases extend `orionis.test.TestCase`; run the command from the same root. Selected methods receive injection; setup and cleanup hooks do not. If your application registers a command of its own named `tests`, use `uv run orionis test` with the same arguments.
 
+```python
+from orionis.support.types import Collection, Stringable
+
+rows = Collection([{"id": 1}, {"id": 2}]).forPage(1, 1)
+print(rows.serialize(), rows.toJson())
+print(Stringable("Report").toHtmlString())
+```
+
 ## Reference and next steps
 
 [Collection](/en/utilities/helpers/collection) · [Stringable](/en/utilities/helpers/stringable) · [collection.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/support/types/stringable.py)

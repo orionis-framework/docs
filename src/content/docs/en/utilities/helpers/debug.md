@@ -13,13 +13,21 @@ While diagnosing an existing local controller or service, call `Debug.dump({"rep
 
 ## Availability and synchronous calls
 
-The native `DumperProvider` binds `IDumper` as a singleton and pins `Debug` during its asynchronous boot. After that startup completes, `Debug.dump()` and `Debug.dd()` are **synchronous**, also inside async handlers: do not add `await`. Before pinning, service facades can dispatch awaitably; the existing application's native startup prepares that service. No custom provider or manual `Debug.pin()` is needed.
+The native `DumperProvider` binds `IDumper` as a singleton and pins `Debug` during its asynchronous boot. After that startup completes, `Debug.dump()` and `Debug.dd()` are **synchronous**, also inside async handlers: do not add `await`. Before pinning, service facades can dispatch awaitably; the existing application's native startup prepares that service. No custom provider or manual `Debug.pin` is needed.
 
 ## `dump()`: inspect and continue
 
 <a id="debug-method-dump"></a>
 
 `dump()` accepts multiple values and returns `None`. It does not return the supplied value or an HTTP response. In an HTTP controller, the normal response continues and the dump goes to the server console; it does not depend on `APP_DEBUG` to print.
+
+```python
+from orionis.support.facades import Debug
+
+rows = [{"status": "draft"}]
+Debug.dump(rows, show_types=True)
+print(len(rows))
+```
 
 ## `dd()`: inspect and stop
 
@@ -34,6 +42,12 @@ The optional `docs:utility-debug-stop` check at the end **deliberately exits wit
 | Console / outside HTTP scope | Print and terminate the process with status 1. |
 
 HTTP interruption must happen during request dispatch, before response transmission begins. Do not use it in a streaming generator after sending starts; outside the kernel's exception boundary the error propagates. Let the interruption reach the kernel rather than swallowing it in a broad exception handler. The diagnostic page includes file and line information and uses `Cache-Control: no-store`; do not expose this diagnostic route in production. The standard `APP_DEBUG` setting supplies creation-time `app.debug`.
+
+```python
+from orionis.support.facades import Debug
+
+Debug.dd({"item_count": 0}, show_types=True, redirect_output=False)
+```
 
 ## Shared options
 

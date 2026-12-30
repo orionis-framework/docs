@@ -25,6 +25,15 @@ En un servicio asíncrono que recibe `http: IHttpManager` de `orionis.http.clien
 
 Cuando [SSR de Inertia](/es/inertia/rendering) tiene una `ssr_url` configurada, Orionis ya espera esa precarga al preparar el renderizador. La primera petición real sigue siendo la que establece la conexión.
 
+Un hook de inicio puede precargar el gestor inyectado antes de la primera consulta.
+
+```python
+from orionis.http.client import IHttpManager
+
+async def warm_up(http: IHttpManager):
+    await http.preload()
+```
+
 <a id="ejecutar-un-script-desde-la-terminal"></a>
 ### Ejecutar un comando de la aplicación
 
@@ -135,6 +144,16 @@ Los tiempos se expresan en segundos. Cada envío realiza un intento. Con los lí
 
 Una cola de espera llena lanza `HttpCapacityException` de inmediato. La cancelación solicitada por el llamador se propaga como `asyncio.CancelledError`. Deja que se propague después de liberar los recursos. En el cierre final, Orionis deja de admitir trabajo para ese pool, despierta a quienes esperan y da cinco segundos a los envíos activos antes de cancelar las operaciones de E/S pendientes. Una tarea que intente otro envío con un ciclo de vida caducado recibe `HttpClosedException`.
 
+Define tiempos de espera cortos para una consulta al catálogo y limita la respuesta a un MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
+
 ## Leer el registro de cada intento
 
 Habilita el nivel INFO del logger Python `orionis.http.client` para ver un registro por intento que llega al lector de respuestas. Un mensaje típico tiene este formato.
@@ -147,11 +166,41 @@ El mensaje incluye el perfil, el método, el resultado (`response`, `error` o `c
 
 ## Comprobar la compatibilidad del transporte
 
+Verifica la cabecera Accept saliente y dos etiquetas de respuesta sin enviar una petición de red.
+
+```python
+from orionis.support.facades import Http
+
+async def check_tags():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    async with Http.fake({("GET", url): Http.response("ready", headers=tags)}) as fake:
+        result = await Http.acceptJson().get(url)
+        assert result.text() == "ready"
+        assert result.headerValues("X-Tag") == ("a", "b")
+        fake.assertSent(
+            lambda req: any(
+                k.lower() == "accept" and v == "application/json" for k, v in req.headers
+            )
+        )
+```
+
 ### El transporte de un intento
 
 `IHttpTransport`, exportado por `orionis.http.client.contracts`, define el ciclo de vida de cada intento saliente y el del propio transporte. Su método síncrono `open(request)` recibe un `PreparedRequest` y devuelve un gestor de contexto asíncrono. En `async with transport.open(request) as raw`, `raw` es un `TransportResponse`. Dentro del contexto puedes leer su estado entero `status`, los pares ordenados de `headers` (que admiten nombres repetidos) y el iterador asíncrono de bytes `chunks`. Al salir se libera la respuesta. Después, el runtime espera `transport.aclose()` en el bucle de eventos propietario.
 
 El gestor nativo crea el transporte HTTPX directamente. Registrar un binding de `IHttpTransport` en el contenedor por sí solo no lo sustituye. Las pruebas de aplicación pueden proporcionar respuestas con [`Http.fake()`](/es/http-client/testing).
+
+En una prueba de contrato, proporciona una petición preparada y un transporte exclusivo de la prueba. Deja los transportes compartidos a cargo de la aplicación.
+
+```python
+async def check_transport(transport, request):
+    try:
+        async with transport.open(request) as reply:
+            assert reply is not None
+    finally:
+        await transport.aclose()
+```
 
 ### Comportamiento de HTTPX
 

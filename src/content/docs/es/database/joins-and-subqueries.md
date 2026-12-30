@@ -9,6 +9,8 @@ Un join combina filas; una subconsulta aporta otra consulta como filtro, proyecc
 
 Usa estas operaciones en el [servicio o controlador de tu aplicación](/es/database#consultar-desde-el-servicio-y-controlador-actuales), con la conexión ya configurada. En los fragmentos de referencia, `db` representa ese gateway (`IQueryBuilder` o `DB.connection(nombre_existente)`), y `connection` una conexión resuelta por el `IConnectionManager` actual; elige el nivel cuyo contrato se describe. Adapta las tablas y columnas a tu dominio, conserva sus filtros y autorización. Los fixtures y comandos completos son comprobaciones opcionales para reproducir datos sintéticos exactos, no pasos previos para usar la API.
 
+Usa cada fragmento en un método asíncrono del servicio con su acceso a datos inyectado. Para reproducir los resultados, usa el [catálogo de cuatro productos](/es/database/db-facade#query-demo-data) dentro de `async with query_demo_database(manager) as db:`. Prueba cada escritura con datos temporales recién creados.
+
 ## Interpretar el resultado
 
 INNER omite el producto 4 porque no tiene categoría coincidente; LEFT lo conserva con datos NULL de categoría. Una categoría sin productos puede aparecer en RIGHT/FULL si el motor los soporta. CROSS multiplica conjuntos: cuatro productos y tres categorías producen doce pares. Asigna aliases explícitos a columnas con el mismo nombre para evitar claves de diccionario ambiguas o sobrescritas.
@@ -16,6 +18,14 @@ INNER omite el producto 4 porque no tiene categoría coincidente; LEFT lo conser
 `selectSub(query, alias)` espera una proyección escalar: asegúrate de que devuelve una columna y un conjunto compatible con un escalar. `whereExists` comprueba si existe una fila correlacionada; usa `whereColumn` para comparar identificadores externos e internos. `joinSub` asigna alias a una consulta derivada y une sus columnas seleccionadas. Las subconsultas deben poder ejecutarse en la conexión de la sentencia; elegir otra conexión en el builder interno no crea un join entre servidores.
 
 `union()` elimina filas proyectadas duplicadas; `unionAll()` las conserva. Las ramas necesitan cantidades/tipos de columnas compatibles y el mismo significado en sus proyecciones. Las subconsultas de modelos aplican scopes y soft deletes sobre una copia preparada; las de tablas raw no tienen esas políticas.
+
+```python
+from orionis.support.facades import DB
+
+db = DB.connection("docs_queries")
+preview = await db.table("products").orderBy("id").limit(2).get()
+print([row["id"] for row in preview])  # [1, 2]
+```
 
 <a id="schema-joins"></a>
 
@@ -25,7 +35,6 @@ Pasa nombres como `"sales.products"` y `"catalog.categories"` y utiliza aliases 
 
 RIGHT/FULL y los bloqueos de filas varían entre motores. El ejemplo ejecutable utiliza INNER/LEFT y subconsultas sobre SQLite real; no demuestra todas las variantes contra Oracle, SQL Server u otros servicios. Consulta [dialectos](/es/database/dialects-and-production) para generación SQL específica.
 
-Las expresiones siguientes utilizan `db` dentro del comando demostrado, después de preparar el fixture. Son expresiones de referencia de API, no archivos adicionales de aplicación.
 
 ## Referencia por operación
 
@@ -46,8 +55,13 @@ Añade una subconsulta escalar con alias. El motor exige una columna y cardinali
 
 **Resultado:** el mismo builder mutable (`Self`); no ejecuta SQL.
 
-Expresión dentro del comando preparado: `db.table("products").select("id").selectSub(db.table("products").selectRaw("MAX(price)").toPlan(), "highest_price")`
-
+```python
+highest = db.table("products").selectRaw("MAX(price)")
+query = db.table("products").select("id").selectSub(highest.toPlan(), "highest_price")
+row = await query.where("id", 2).first()
+if row is not None:
+    print(row["highest_price"])  # 100
+```
 
 <a id="api-whereexists"></a>
 
@@ -65,8 +79,14 @@ Añade EXISTS con AND. Úsalo para filtrar por la existencia de filas relacionad
 
 **Resultado:** el mismo builder mutable (`Self`); no ejecuta SQL.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").whereExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
-
+```python
+categories = db.table("categories", alias="c").select("c.id")
+categories.whereColumn("c.id", "=", "p.category_id")
+products = db.table("products", alias="p")
+products.whereExists(categories)
+ids = await products.orderBy("p.id").pluck("p.id")
+print(ids.all())
+```
 
 <a id="api-orwhereexists"></a>
 
@@ -84,8 +104,15 @@ Añade EXISTS con OR. Úsalo para filtrar por la existencia de filas relacionada
 
 **Resultado:** el mismo builder mutable (`Self`); no ejecuta SQL.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").orWhereExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
-
+```python
+categories = db.table("categories", alias="c").select("c.id")
+categories.whereColumn("c.id", "=", "p.category_id")
+products = db.table("products", alias="p")
+products.where("p.active", True)
+products.orWhereExists(categories)
+ids = await products.orderBy("p.id").pluck("p.id")
+print(ids.all())
+```
 
 <a id="api-wherenotexists"></a>
 
@@ -103,8 +130,14 @@ Añade NOT EXISTS con AND. Úsalo para filtrar por la existencia de filas relaci
 
 **Resultado:** el mismo builder mutable (`Self`); no ejecuta SQL.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").whereNotExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
-
+```python
+categories = db.table("categories", alias="c").select("c.id")
+categories.whereColumn("c.id", "=", "p.category_id")
+products = db.table("products", alias="p")
+products.whereNotExists(categories)
+ids = await products.orderBy("p.id").pluck("p.id")
+print(ids.all())
+```
 
 <a id="api-orwherenotexists"></a>
 
@@ -122,8 +155,15 @@ Añade NOT EXISTS con OR. Úsalo para filtrar por la existencia de filas relacio
 
 **Resultado:** el mismo builder mutable (`Self`); no ejecuta SQL.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").orWhereNotExists(db.table("categories", alias="c").select("c.id").whereColumn("c.id", "=", "p.category_id"))`
-
+```python
+categories = db.table("categories", alias="c").select("c.id")
+categories.whereColumn("c.id", "=", "p.category_id")
+products = db.table("products", alias="p")
+products.where("p.active", True)
+products.orWhereNotExists(categories)
+ids = await products.orderBy("p.id").pluck("p.id")
+print(ids.all())
+```
 
 <a id="api-join"></a>
 
@@ -147,8 +187,12 @@ Añade un JOIN INNER. Admite una condición de columnas o un callback JoinClause
 
 Una condición incompleta produce InvalidQueryException. Cada lado del ON debe ser una columna; el soporte del tipo de JOIN depende del motor.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").join("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+products.join("categories", "p.category_id", "=", "c.id", alias="c")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-leftjoin"></a>
 
@@ -172,8 +216,12 @@ Añade un JOIN LEFT OUTER. Admite una condición de columnas o un callback JoinC
 
 Una condición incompleta produce InvalidQueryException. Cada lado del ON debe ser una columna; el soporte del tipo de JOIN depende del motor.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").leftJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+products.leftJoin("categories", "p.category_id", "=", "c.id", alias="c")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-rightjoin"></a>
 
@@ -197,8 +245,12 @@ Añade un JOIN RIGHT OUTER. Admite una condición de columnas o un callback Join
 
 Una condición incompleta produce InvalidQueryException. Cada lado del ON debe ser una columna; el soporte del tipo de JOIN depende del motor.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").rightJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+products.rightJoin("categories", "p.category_id", "=", "c.id", alias="c")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-fulljoin"></a>
 
@@ -222,8 +274,12 @@ Añade un JOIN FULL OUTER. Admite una condición de columnas o un callback JoinC
 
 Una condición incompleta produce InvalidQueryException. Cada lado del ON debe ser una columna; el soporte del tipo de JOIN depende del motor.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").fullJoin("categories", "p.category_id", "=", "c.id", alias="c").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+products.fullJoin("categories", "p.category_id", "=", "c.id", alias="c")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-crossjoin"></a>
 
@@ -242,8 +298,12 @@ Añade un producto cartesiano sin condición ON. El número de combinaciones pue
 
 **Resultado:** el mismo builder mutable (`Self`); no ejecuta SQL.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").crossJoin("categories", alias="c").select("p.id", "c.id")`
-
+```python
+products = db.table("products", alias="p")
+products.crossJoin("categories", alias="c")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-joinsub"></a>
 
@@ -267,8 +327,13 @@ Añade una tabla derivada con JOIN INNER; alias es obligatorio y las columnas pr
 
 Acepta un builder, un SelectPlan o un callback síncrono. No existe fullJoinSub en esta API.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").joinSub(db.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+categories = db.table("categories").select("id", "name")
+products.joinSub(categories, "c", "p.category_id", "=", "c.id")
+rows = await products.select("p.id", "c.name").orderBy("p.id").get()
+print([row["name"] for row in rows])  # ["Books", "Books", "Accessories"]
+```
 
 <a id="api-leftjoinsub"></a>
 
@@ -292,8 +357,13 @@ Añade una tabla derivada con JOIN LEFT OUTER; alias es obligatorio y las column
 
 Acepta un builder, un SelectPlan o un callback síncrono. No existe fullJoinSub en esta API.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").leftJoinSub(db.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+categories = db.table("categories").select("id", "name")
+products.leftJoinSub(categories, "c", "p.category_id", "=", "c.id")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-rightjoinsub"></a>
 
@@ -317,8 +387,13 @@ Añade una tabla derivada con JOIN RIGHT OUTER; alias es obligatorio y las colum
 
 Acepta un builder, un SelectPlan o un callback síncrono. No existe fullJoinSub en esta API.
 
-Expresión dentro del comando preparado: `db.table("products", alias="p").rightJoinSub(db.table("categories").select("id", "name"), "c", "p.category_id", "=", "c.id").select("p.id", "c.name")`
-
+```python
+products = db.table("products", alias="p")
+categories = db.table("categories").select("id", "name")
+products.rightJoinSub(categories, "c", "p.category_id", "=", "c.id")
+rows = await products.select("p.id", "c.name").get()
+print([row["name"] for row in rows])
+```
 
 <a id="api-union"></a>
 
@@ -338,8 +413,12 @@ Combina resultados mediante UNION eliminando duplicados.
 
 Ambas consultas deben tener proyecciones compatibles en número y tipo; la validación final pertenece al motor.
 
-Expresión dentro del comando preparado: `db.table("products").select("name").union(db.table("categories").select("name"))`
-
+```python
+categories = db.table("categories").select("name")
+products = db.table("products").select("name")
+names = await products.union(categories).get()
+print([row["name"] for row in names])
+```
 
 <a id="api-unionall"></a>
 
@@ -359,8 +438,12 @@ Combina resultados mediante UNION ALL conservando duplicados.
 
 Ambas consultas deben tener proyecciones compatibles en número y tipo; la validación final pertenece al motor.
 
-Expresión dentro del comando preparado: `db.table("products").select("name").unionAll(db.table("categories").select("name"))`
-
+```python
+categories = db.table("categories").select("name")
+products = db.table("products").select("name")
+names = await products.unionAll(categories).get()
+print([row["name"] for row in names])
+```
 
 <a id="api-join-on"></a>
 
@@ -382,8 +465,13 @@ Añade una comparación de columnas unida con AND.
 
 Los argumentos first/second son referencias de columna. Para un valor enlazado usa un filtro fuera del ON; JoinClause no ofrece where().
 
-Expresión dentro del comando preparado: `JoinClause().on("p.category_id", "=", "c.id")`
+```python
+from orionis.orm.query.join_clause import JoinClause
 
+clause = JoinClause().on("p.category_id", "=", "c.id")
+conditions = clause.conditions()
+print(len(conditions))  # 1
+```
 
 <a id="api-join-oron"></a>
 
@@ -405,8 +493,14 @@ Añade una comparación de columnas unida con OR.
 
 Los argumentos first/second son referencias de columna. Para un valor enlazado usa un filtro fuera del ON; JoinClause no ofrece where().
 
-Expresión dentro del comando preparado: `JoinClause().on("p.category_id", "=", "c.id").orOn("p.category_id", "=", "c.parent_id")`
+```python
+from orionis.orm.query.join_clause import JoinClause
 
+clause = JoinClause().on("p.category_id", "=", "c.id")
+clause.orOn("p.category_id", "=", "c.parent_id")
+conditions = clause.conditions()
+print(len(conditions))  # 2
+```
 
 <a id="api-join-conditions"></a>
 
@@ -422,8 +516,13 @@ Devuelve la lista viva de condiciones ON en orden. No ejecuta SQL ni la copia.
 
 Los argumentos first/second son referencias de columna. Para un valor enlazado usa un filtro fuera del ON; JoinClause no ofrece where().
 
-Expresión dentro del comando preparado: `JoinClause().on("p.category_id", "=", "c.id").conditions()`
+```python
+from orionis.orm.query.join_clause import JoinClause
 
+clause = JoinClause().on("p.category_id", "=", "c.id")
+conditions = clause.conditions()
+print(len(conditions))  # 1
+```
 
 [Fachada DB](/es/database/db-facade) · [Consultas ORM](/es/orm/querying) · [Escenario de pruebas](/es/orm/testing)
 

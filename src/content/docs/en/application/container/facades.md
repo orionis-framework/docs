@@ -66,11 +66,21 @@ class DocsProviderCatalog(Facade):
 | --- | --- | --- | --- |
 | Ordinary unpinned `Facade` | `await MyFacade.names()` | `await MyFacade.summary()` | `await MyFacade.ready()` |
 | Pinned `Facade` | `MyFacade.names()` | `await MyFacade.summary()` | `MyFacade.ready` |
-| `ScopedFacade` | `MyFacade.method()` | `await MyFacade.asyncMethod()` | `MyFacade.value` |
+| `ScopedFacade` | `MyFacade.names()` | `await MyFacade.asyncMethod()` | `MyFacade.value` |
 
 ### Pinned facade: preserve the service API
 
 `await MyFacade.pin()` resolves and retains one instance on that facade class. Forwarded members then behave like direct instance access. Pin only a deliberately shared process service after its required initialization. Pinning a transient retains one resolution; pinning a scoped service lets it escape the scope. Keep scoped state on a `ScopedFacade` instead.
+
+In the application provider, use an asynchronous hook for pinning.
+
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def boot(self):
+    await DocsProviderCatalog.pin()
+```
 
 ### Unpinned facade: resolve when awaiting the call
 
@@ -82,7 +92,7 @@ The metaclass caches dispatch functions for up to 1,024 facade-class/member pair
 
 An unpinned plain attribute uses callable syntax, such as `await DocsProviderCatalog.ready()`. Once pinned, read it directly as `DocsProviderCatalog.ready`.
 
-For a method that **directly returns** an async context manager, the unpinned dispatcher supports `async with MyFacade.open(...) as resource:`. A factory decorated by `@asynccontextmanager` has that shape. This path enters the returned manager directly; it does not first await a coroutine that would return a manager. After pinning, follow the service's own context-manager API.
+For a method that **directly returns** an async context manager, the unpinned dispatcher supports `async with MyFacade.openReport() as resource:`. A factory decorated by `@asynccontextmanager` has that shape. This path enters the returned manager directly; it does not first await a coroutine that would return a manager. After pinning, follow the service's own context-manager API.
 
 <a id="facade-resolve"></a>
 
@@ -90,17 +100,44 @@ For a method that **directly returns** an async context manager, the unpinned di
 
 `await MyFacade.resolve(*args, **kwargs)` calls the current application's `make(accessor, *args, **kwargs)` **each time, even while pinned**. It returns the service, not the facade. Resolution requires a created application and raises `RuntimeError` otherwise. The creation guard does not await eager provider startup; rely on the CLI/HTTP lifecycle or the host's completed startup when initialization matters. Deferred resolution waits for its provider's initialization as described in [providers](/en/application/container/providers#provider-deferred).
 
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def catalog_names():
+    catalog = await DocsProviderCatalog.resolve()
+    return catalog.names()
+```
+
 <a id="facade-pin"></a>
 
 ## `pin()`: retain a process instance
 
 The command below temporarily pins only the custom catalog facade and restores it in `finally`. A provider can pin its own singleton during asynchronous `boot()` if all consumers need direct access; preparing that service remains the provider's responsibility.
 
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def start_catalog():
+    await DocsProviderCatalog.pin()
+    return DocsProviderCatalog.names()
+```
+
 <a id="facade-unpin"></a>
 
 ## `unpin()`: return to deferred dispatch
 
 `MyFacade.unpin()` is synchronous and clears the facade's retained reference. It does not remove the container binding, evict its singleton cache or close the service. Later forwarded calls use deferred resolution again. It is safe to repeat for an already unpinned ordinary facade.
+
+```python
+from app.facades.docs_provider_catalog import DocsProviderCatalog
+
+
+async def release_catalog():
+    DocsProviderCatalog.unpin()
+    return await DocsProviderCatalog.names()
+```
 
 <a id="scoped-facade"></a>
 <a id="scoped-facade-meta"></a>
@@ -195,6 +232,11 @@ uv run --no-sync orionis docs:provider-facades
 Expected output: `provider-command`, then `book, lamp`; exit status `0`. Command discovery runs this handler on the current application and opens its scope. The explicit `app.make(ProviderOperation)` populates that scope's cache. A declaration with `scoped()` alone would not publish a ready instance for the facade.
 
 After the scope closes, facade access raises `RuntimeError`. An asynchronous child may inherit that same scope reference, but closing its owner also makes it unavailable to the child. Finish child tasks before the scope ends; scope exit does not close arbitrary service resources or take ownership of externally supplied tasks.
+
+```python
+def register_scoped_service(app, contract, implementation):
+    app.scoped(contract, implementation)
+```
 
 <a id="scoped-facade-instance"></a>
 

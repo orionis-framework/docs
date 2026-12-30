@@ -34,6 +34,27 @@ The native provider registers `IReactor` as a singleton with alias `x-orionis-IR
 
 The facade and `IReactor` access the same manager; import the contract from `orionis.console.core.contracts.reactor`. All operations below assume a booted application.
 
+```python
+from orionis.console.core.loader import Loader
+
+
+async def lookup(loader: Loader):
+    commands = await loader.all()
+    return "list" in commands, await loader.get("list")
+```
+
+Use this constructor only in an isolated integration test. In regular application code, request the existing service through dependency injection.
+
+```python
+from orionis.console.core.reactor import Reactor
+from orionis.console.core.loader import Loader
+from orionis.support.performance import PerformanceCounter
+
+
+def build_reactor(app, executor, logger, catch):
+    return Reactor(app, Loader(app), executor, logger, catch, PerformanceCounter())
+```
+
 <a id="reactor-call"></a>
 
 ## call: execute a command
@@ -107,6 +128,11 @@ sequenceDiagram
 An integer returned by the handler is preserved, including nonzero values. Other successful return types normalize to `0`. A nonzero code selects `FAIL` feedback when timestamps are enabled and is delivered to `handleResult` as a failed result. It retains its original integer value and does not manufacture an exception. Successful zero outcomes select `DONE`. Check the returned value; the base failed-result hook does not add an ERROR log.
 
 A Reactor call opens its own console scope and isolated failure operation, without repeating CLI startup or shutdown. Scoped dependencies belong to that call; do not retain them in a process singleton. Use `await app.invoke(...)` or `await app.call(...)` for structured service results without CLI parsing, or `await app.handleCommand([...])` when the existing application must run its CLI lifecycle.
+
+```python
+async def host_main(app):
+    return await app.handleCommand(["list"])
+```
 
 <a id="reactor-hascommand"></a>
 
@@ -253,6 +279,14 @@ Reactor.command("docs:status", StatusHandler).description(
 
 Save this complete definition in the existing `routes/console.py` (or its configured equivalent), before loading the registry. Run `uv run orionis docs:status`; it exits with `0`. The builder supports `.description()`, `.arguments()`, `.timestamp()` and `.get()`; see [its reference and DI examples](/en/console/command-routing).
 
+```python
+from orionis.console import Argument
+
+
+def declare_limit(builder):
+    return builder.arguments([Argument(name_or_flags="--limit", type_=int, default=10)])
+```
+
 <a id="reactor-injection"></a>
 
 ## Inject IReactor through constructors or methods
@@ -368,6 +402,11 @@ uv run orionis docs:injected-greeting
 
 These examples call `docs:greet` from [the first command](/en/console#create-first-command). The nested call opens another scope and returns its code to the outer command. Avoid cycles of commands calling each other. Annotating services on a direct Python method call does not activate DI: the container or Reactor must invoke it.
 
+```python
+async def inspect_signature(app, handler):
+    return await app.invoke(handler)
+```
+
 <a id="reactor-exceptions"></a>
 
 ## Exceptions, help and cancellation
@@ -414,6 +453,13 @@ uv run orionis docs:greeting-help
 ```
 
 Async cancellation, `KeyboardInterrupt` and other exits outside `Exception` also bypass that handler. Errors while opening/closing the scope, starting measurements before the catch block, or inside the logger/catcher itself can propagate. The `int` return contract describes an execution that completes this flow; it does not guarantee converting every process error into a code.
+
+Only the CLI owner should request presentation in an active command scope. Do not report an exception already handled by Reactor.
+
+```python
+async def present_cli_error(catch, error):
+    await catch.exception(error)
+```
 
 <a id="command-events"></a>
 

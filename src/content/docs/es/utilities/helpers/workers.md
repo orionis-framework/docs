@@ -27,6 +27,18 @@ El presupuesto obligatorio usa **GiB** (`1024 ** 3` bytes), aunque la documentac
 
 Cero, negativos, valores no finitos y presupuestos inferiores a un byte producen `ValueError`. Las cadenas no se convierten; entradas incompatibles pueden producir `TypeError` o no ofrecer el protocolo numérico requerido. No es la validación estricta de contadores de `BoundedExecutor`: utiliza un número finito y positivo.
 
+```python
+from orionis.support.system import Workers
+
+
+class ExportWorkers(Workers):
+    pass
+
+
+ExportWorkers.setRamPerWorker(1.5)
+print(ExportWorkers.calculate())
+```
+
 ## Cálculo y límites
 
 <a id="workers-method-calculate"></a>
@@ -45,9 +57,25 @@ CPU y RAM **total**, no la memoria libre actual, se capturan al cargar el módul
 
 No configura automáticamente los workers HTTP o de colas ni admite trabajo en un pool de hilos. Consulta [concurrencia limitada](/es/utilities/helpers/concurrency).
 
+```python
+from orionis.support.system import Workers
+
+recommended = Workers.calculate()
+print(recommended)
+```
+
 ## Acceso mediante inyección
 
 El contenedor puede construir la clase concreta sin argumentos. Sus métodos siguen usando estado de clase; normalmente basta la llamada directa. `IWorkers`, de `orionis.support.system.contracts.workers`, **no tiene binding automático**. Si tu aplicación usa ese contrato, vincúlalo con `Workers` en su proveedor existente mediante `self.app.transient(IWorkers, Workers)` y conserva ese proveedor registrado en el bootstrap.
+
+```python
+from orionis.support.system import Workers
+from orionis.support.system.contracts.workers import IWorkers
+
+
+def register_workers(app):
+    app.transient(IWorkers, Workers)
+```
 
 ## Opcional: comprobar un caso sintético con un comando
 

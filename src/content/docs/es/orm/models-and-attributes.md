@@ -68,6 +68,19 @@ Este mapeo es distinto de `DemoArticle` del índice: guárdalo como `app/models/
 
 Los defaults de columna son defaults SQL: `Article({"title": "Guía"})` no añade automáticamente `status` o `published`. Los valores generados por la base, salvo la identidad, no se recargan tras INSERT; consulta de nuevo para obtenerlos. Las anotaciones Python solas tampoco declaran columnas.
 
+Ejecuta el ejemplo después de migrar la tabla de artículos.
+
+```python
+from orionis.support.facades import DB
+
+article = Article({"title": "Guide", "status": "draft", "published": False})
+if await article.save():
+    query = Article.query().select("id", "title")
+    stored = await query.findOrFail(article.id)
+    row = await DB.table("articles").where("id", stored.id).first()
+    print(stored.title, row["title"] if row else None)
+```
+
 ## Definición compartida y tabla explícita
 
 ```python
@@ -251,6 +264,11 @@ Por ejemplo, si `timezone` es `America/Bogota`, el instante `2026-11-24T02:00:00
 Una columna SQL sin desplazamiento solo conserva la hora local. En zonas con cambio de horario, dos instantes distintos pueden compartir esa hora. Para distinguirlos usa un tipo y un motor que conserven el instante.
 
 Los filtros `where`, `whereIn` y `whereBetween` usan la misma regla para columnas del modelo, incluso cuando se califican con la tabla o su alias. `DB.table(nombre)` consulta los tipos temporales físicos en la conexión que ejecuta el plan. `DB.table(definición)` usa los tipos proporcionados en los parámetros y los resultados. En SQLite, las columnas de texto y sin tipo conservan su representación nativa en los resultados. El SQL directo sigue las reglas del motor. [Parámetros y ejemplo de `DB.table()`](/es/database/db-facade#table).
+
+```python
+identifier = Article.newUniqueId()
+print(str(identifier))
+```
 
 <a id="casts-nativos-los-siete-nombres-admitidos"></a>
 

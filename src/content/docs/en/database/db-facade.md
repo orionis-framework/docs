@@ -25,6 +25,13 @@ Use these operations in the [application service or controller](/en/database#que
 
 For application code, inject `IQueryBuilder` from `orionis.orm.contracts.query_builder` or use `DB`; no custom provider is needed. Inject `IConnectionManager` when connection registry/lifecycle operations are genuinely required. Direct Python calls do not inject dependencies automatically.
 
+```python
+from orionis.support.facades import DB
+
+gateway = await DB.resolve()
+print(gateway.getDefaultName())
+```
+
 ## Connection precedence
 
 Raw `select(sql, bindings=None, name=None)`, `execute(...)` and `statement(...)` accept an explicit `name` that overrides the gateway. `table(name, *, alias=None, connection=None)` uses `connection`. Without it, a table builder captures the gateway name, active migration connection or manager default **when constructed**. Later changing the default does not retarget that existing builder.
@@ -32,6 +39,17 @@ Raw `select(sql, bindings=None, name=None)`, `execute(...)` and `statement(...)`
 Entering a named transaction does not change the connection of unrelated unnamed `DB` calls. Keep the named gateway for every participating query. `setDefaultName(name)` changes the manager's default for other consumers; do not use it for per-request tenant routing. `connection(name)` returns a scoped gateway instead.
 
 `DB.getDefaultName() -> str` reads the current default name. `DB.setDefaultName(name: str) -> None` changes it globally for the manager. `DB.connection("missing")` can construct a gateway before registration is checked; resolution by an operation then raises `ConnectionNotFoundException`. Query construction can raise `InvalidQueryException`; SQL failures can become sanitized `QueryException`, while transaction ownership/control failures use `TransactionException`. Do not expose SQL, bindings or credentials in public responses.
+
+Only change a shared default during isolated initialization, before serving requests.
+
+```python
+original = DB.getDefaultName()
+try:
+    DB.setDefaultName("docs_queries")
+    print(await DB.table("products").count())
+finally:
+    DB.setDefaultName(original)
+```
 
 ## Table names and typed columns
 
@@ -79,6 +97,22 @@ Catalog metadata is reused on a checked-out connection until catalog/search-path
 Keep the same connection and task. See the complete [transaction example](/en/database/transactions). Do not dispose the application singleton after a request; dispose only connections/resources you own.
 
 <!-- Preserve established links to this chapter. -->
+
+```python
+async with DB.transaction("docs_queries"):
+    count = await DB.connection("docs_queries").table("products").count()
+    print(count)
+
+await DB.beginTransaction("docs_queries")
+try:
+    await DB.connection("docs_queries").table("notes").insert({"body": "Draft"})
+except BaseException:
+    await DB.rollback("docs_queries")
+    raise
+else:
+    await DB.commit("docs_queries")
+```
+
 <a id="connection-and-table-selection"></a>
 <a id="connection"></a>
 <a id="table"></a>

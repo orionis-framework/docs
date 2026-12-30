@@ -70,6 +70,18 @@ The native provider registers `ILogger → Logger` as a **singleton**, with the 
 
 `app.create()` can leave asynchronous provider boot pending. Normal HTTP/CLI dispatch awaits readiness before invoking application components; keep that lifecycle under the native entry point. You can also resolve and call `ILogger` directly, as shown below. The service methods remain synchronous in both cases.
 
+Use only in a test that owns a fresh application and its shutdown.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+async def start_test_application(app: IApplication):
+    app.create()
+    await app.boot()
+    return app.config("logging.default")
+```
+
 <a id="logger-injection"></a>
 
 ## Constructor and method injection
@@ -486,6 +498,24 @@ class TestLoggingBinding(TestCase):
 
 Save that test and run `uv run orionis tests --start-dir tests/logging_docs/test_logging_binding.py --verbosity 1 --no-panel`. Keep producer shutdown and cleanup coordinated through the [existing application lifecycle](/en/application/lifecycle).
 
+Use a logger owned by the test. The application manages the shared logger.
+
+```python
+from orionis.logging.contracts.logger import ILogger
+
+
+async def finish_test(logger: ILogger):
+    await logger.aclose()
+```
+
+```python
+from orionis.logging.contracts.logger import ILogger
+
+
+def finish_sync_test(logger: ILogger):
+    logger.close()
+```
+
 <a id="logger-standard"></a>
 
 ## Access the standard logger and record tracebacks
@@ -573,6 +603,21 @@ The constructor captures `app.config("logging")`. It does not create files yet. 
 
 Service initialization does not guarantee every subsequent writing operation succeeds. Handlers follow their own emission and I/O error rules; the service does not provide a retry queue or per-message delivery acknowledgment.
 
+For an isolated integration test, supply the application and services owned by the fixture. In a controller, use the injected service.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from orionis.logging.logger import Logger
+
+
+async def test_channels(app: IApplication):
+    logger = Logger(app)
+    try:
+        return logger.getActiveChannels()
+    finally:
+        await logger.aclose()
+```
+
 <a id="logger-facade-api"></a>
 
 ## Facade API and infrastructure
@@ -591,6 +636,20 @@ Service initialization does not guarantee every subsequent writing operation suc
 Resolution before application creation raises `RuntimeError`; container construction and resolution errors can also propagate. General dispatch behavior is explained in [synchronous and asynchronous facades](/en/application/container/facades#facade-dispatch).
 
 Use `await logger.aclose()` when closing from async code. The application automatically drains configured queued logging after shutdown callbacks, even if a callback fails. Do not register an extra callback solely for that default behavior. Custom standalone loggers still require an owner to close them. See [queued logging shutdown](/en/logging/rotation-and-lifecycle#logging-async-close).
+
+Only change facade bindings in an isolated lifecycle test.
+
+```python
+from orionis.support.facades import Log
+
+
+async def check_binding():
+    await Log.pin()
+    try:
+        return Log.getFacadeAccessor()
+    finally:
+        Log.unpin()
+```
 
 ## Run the complete examples
 

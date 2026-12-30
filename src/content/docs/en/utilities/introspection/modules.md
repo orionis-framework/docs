@@ -28,6 +28,12 @@ def __init__(self, module: str) -> None: ...
 
 `module` is a required string containing an importable name, not a file path or module object. An empty string, whitespace-only string or another type raises `TypeError`. Any exception raised during import is wrapped in `TypeError`, preserving its original cause. This does not reload a module already present in `sys.modules`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(type(reflected).__name__)
+```
 
 <a id="reflectionmodule-method-getmodule"></a>
 
@@ -39,6 +45,12 @@ def getModule(self) -> object: ...
 
 Take no arguments. Return the imported module object (`object` in the signature), shared with other consumers of that module.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getModule())
+```
 
 ## Classes and class aliases
 
@@ -54,6 +66,12 @@ def getClasses(self) -> dict: ...
 
 With no arguments, return a `dict` of all classes and aliases, including names beginning with `_`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getClasses())
+```
 
 <a id="reflectionmodule-method-getpublicclasses"></a>
 
@@ -65,6 +83,12 @@ def getPublicClasses(self) -> dict: ...
 
 With no arguments, return a `dict` whose names do not start with `_`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPublicClasses())
+```
 
 <a id="reflectionmodule-method-getprotectedclasses"></a>
 
@@ -76,6 +100,12 @@ def getProtectedClasses(self) -> dict: ...
 
 With no arguments, return a `dict` whose names start with `_`, but not `__`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getProtectedClasses())
+```
 
 <a id="reflectionmodule-method-getprivateclasses"></a>
 
@@ -87,6 +117,12 @@ def getPrivateClasses(self) -> dict: ...
 
 With no arguments, return a `dict` whose names start with `__` and do not end with `__`. These are module names, without class name mangling.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPrivateClasses())
+```
 
 <a id="reflectionmodule-method-hasclass"></a>
 
@@ -98,6 +134,12 @@ def hasClass(self, class_name: str) -> bool: ...
 
 `class_name` is required. Return `bool` indicating whether that name is in `getClasses()`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.hasClass("ReportService"))
+```
 
 <a id="reflectionmodule-method-getclass"></a>
 
@@ -109,6 +151,12 @@ def getClass(self, class_name: str) -> type | None: ...
 
 `class_name` is required. Return the class object, or `None` when absent. This does not construct an instance.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getClass("ReportService"))
+```
 
 ## Constants
 
@@ -124,6 +172,12 @@ def getConstant(self, constant_name: str) -> object | None: ...
 
 `constant_name` is required. Return its value (`object`), or `None` when absent; a constant set to `None` yields the same result.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getConstant("PUBLIC_LIMIT"))
+```
 
 <a id="reflectionmodule-method-getconstants"></a>
 
@@ -135,6 +189,12 @@ def getConstants(self) -> dict: ...
 
 With no arguments, return a `dict` of all recognized constants, including names beginning with underscores.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getConstants())
+```
 
 <a id="reflectionmodule-method-getpublicconstants"></a>
 
@@ -146,6 +206,12 @@ def getPublicConstants(self) -> dict: ...
 
 With no arguments, return a `dict` of constants without an `_` prefix.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPublicConstants())
+```
 
 <a id="reflectionmodule-method-getprotectedconstants"></a>
 
@@ -157,6 +223,12 @@ def getProtectedConstants(self) -> dict: ...
 
 With no arguments, return a `dict` of constants starting with `_`, but not `__`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getProtectedConstants())
+```
 
 <a id="reflectionmodule-method-getprivateconstants"></a>
 
@@ -168,6 +240,12 @@ def getPrivateConstants(self) -> dict: ...
 
 With no arguments, return a `dict` of constants starting with `__` but not ending with `__`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPrivateConstants())
+```
 
 ## Sync and async functions
 
@@ -185,51 +263,111 @@ def getFunctions(self) -> dict: ...
 
 Return all Python functions, of every visibility.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getFunctions())
+```
 
 <a id="reflectionmodule-method-getpublicfunctions"></a>
 
 `getPublicFunctions(self) -> dict` — Return public functions, both sync and async.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPublicFunctions())
+```
 
 <a id="reflectionmodule-method-getpublicsyncfunctions"></a>
 
 `getPublicSyncFunctions(self) -> dict` — Return public functions that are synchronous.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPublicSyncFunctions())
+```
 
 <a id="reflectionmodule-method-getpublicasyncfunctions"></a>
 
 `getPublicAsyncFunctions(self) -> dict` — Return public functions that are asynchronous.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPublicAsyncFunctions())
+```
 
 <a id="reflectionmodule-method-getprotectedfunctions"></a>
 
 `getProtectedFunctions(self) -> dict` — Return protected functions, both sync and async.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getProtectedFunctions())
+```
 
 <a id="reflectionmodule-method-getprotectedsyncfunctions"></a>
 
 `getProtectedSyncFunctions(self) -> dict` — Return protected functions that are synchronous.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getProtectedSyncFunctions())
+```
 
 <a id="reflectionmodule-method-getprotectedasyncfunctions"></a>
 
 `getProtectedAsyncFunctions(self) -> dict` — Return protected functions that are asynchronous.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getProtectedAsyncFunctions())
+```
 
 <a id="reflectionmodule-method-getprivatefunctions"></a>
 
 `getPrivateFunctions(self) -> dict` — Return private functions, both sync and async.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPrivateFunctions())
+```
 
 <a id="reflectionmodule-method-getprivatesyncfunctions"></a>
 
 `getPrivateSyncFunctions(self) -> dict` — Return private functions that are synchronous.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPrivateSyncFunctions())
+```
 
 <a id="reflectionmodule-method-getprivateasyncfunctions"></a>
 
 `getPrivateAsyncFunctions(self) -> dict` — Return private functions that are asynchronous.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getPrivateAsyncFunctions())
+```
 
 ## Imports and source code
 
@@ -243,6 +381,12 @@ def getImports(self) -> dict: ...
 
 With no arguments, return a `dict` of names whose values are `ModuleType` objects. `import math` appears as `math`; `from pathlib import Path` is not a module-object import, although `Path` appears among classes. This does not analyze file statements.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getImports())
+```
 
 <a id="reflectionmodule-method-getfile"></a>
 
@@ -254,6 +398,12 @@ def getFile(self) -> str: ...
 
 With no arguments, return `str` using `inspect.getfile` and memoize the path. `TypeError` propagates for modules without an inspectable file, such as some built-in or dynamically created modules.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getFile())
+```
 
 <a id="reflectionmodule-method-getsourcecode"></a>
 
@@ -265,6 +415,12 @@ def getSourceCode(self) -> str: ...
 
 With no arguments, open `getFile()` as UTF-8, return the complete contents (`str`) and memoize them. File, decoding and inspection errors are wrapped in `ValueError`, preserving the cause.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+print(reflected.getSourceCode().splitlines()[0])
+```
 
 ## Change the namespace
 
@@ -280,6 +436,17 @@ def setClass(self, class_name: str, cls: type) -> bool: ...
 
 Requires a class (`TypeError` otherwise) and a valid non-keyword identifier (`ValueError` otherwise). Assigns or replaces the module alias, clears all local cached categories and returns `True`.
 
+```python
+from orionis.introspection import ReflectionModule
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected.setClass("PreviewReport", ReportService)
+try:
+    print(reflected.getClass("PreviewReport"))
+finally:
+    reflected.removeClass("PreviewReport")
+```
 
 <a id="reflectionmodule-method-removeclass"></a>
 
@@ -291,6 +458,17 @@ def removeClass(self, class_name: str) -> bool: ...
 
 Deletes an existing class alias, clears all local cached categories and returns `True`. Names absent from `getClasses()` raise `ValueError`.
 
+```python
+from orionis.introspection import ReflectionModule
+from app.services.introspection_examples import ReportService
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected.setClass("PreviewReport", ReportService)
+try:
+    print(reflected.getClass("PreviewReport"))
+finally:
+    reflected.removeClass("PreviewReport")
+```
 
 ## Wrapper cache
 
@@ -306,6 +484,14 @@ def clearCache(self) -> None: ...
 
 Removes all local cached results and returns `None`. This does not reload the module or clear Python's import cache.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected["report.count"] = 3
+reflected.clearCache()
+print("report.count" in reflected)
+```
 
 <a id="reflectionmodule-method-setitem"></a>
 
@@ -317,6 +503,13 @@ def __setitem__(self, key: str, value: object) -> None: ...
 
 Store `value` under `key: str` and return `None`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected["report.count"] = 3
+print(reflected["report.count"])
+```
 
 <a id="reflectionmodule-method-getitem"></a>
 
@@ -328,6 +521,13 @@ def __getitem__(self, key: str) -> object | None: ...
 
 Look up `key: str` and return the value or `None`; this does not raise `KeyError`.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected["report.count"] = 3
+print(reflected["report.count"])
+```
 
 <a id="reflectionmodule-method-contains"></a>
 
@@ -339,6 +539,13 @@ def __contains__(self, key: str) -> bool: ...
 
 Return whether `key: str` is present in the cache.
 
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected["report.count"] = 3
+print("report.count" in reflected)
+```
 
 <a id="reflectionmodule-method-delitem"></a>
 
@@ -352,6 +559,15 @@ Remove `key: str` if present; return `None` and do not fail for an absent key.
 
 
 Avoid writing internal keys such as `classes` or `functions`: they directly control wrapper reads.
+
+```python
+from orionis.introspection import ReflectionModule
+
+reflected = ReflectionModule("app.services.introspection_examples")
+reflected["report.count"] = 3
+del reflected["report.count"]
+print("report.count" in reflected)
+```
 
 ## Use from injected components
 

@@ -54,6 +54,16 @@ El componente funciona sin iniciar una aplicación y no tiene archivo de configu
 
 `getSignature()` devuelve un `inspect.Signature` de Python. `getDependencies()` produce la entidad `Signature` de Orionis con descriptores `Argument`. El segundo resultado clasifica argumentos para su posterior resolución; **no invoca el handler ni construye sus servicios**. Los valores builtin requeridos, como `label` en la función compartida, necesitan datos del llamador.
 
+```python
+from orionis.introspection import Reflection
+from app.services.introspection_examples import describe_report
+
+handler = Reflection.callable(describe_report)
+print(handler.getSignature(), handler.getDependencies().getUnresolved())
+print(handler.getSourceCode().splitlines()[0])
+handler.clearCache()
+```
+
 ## Flujo de lectura y resolución
 
 ```mermaid

@@ -169,6 +169,14 @@ The pipeline decodes the body before schema conversion. URL parameters, query va
 
 File rules belong on upload-aware fields; they do not turn a filename string into a file. Use the [file/image reference](/en/validation/constraints-and-reference) for complete declarations and multipart examples. The HTTP request owns temporary uploads; await a durable copy before request cleanup and do not retain the borrowed upload in a persistent job.
 
+For a JSON object sent with a vendor MIME type, validate the decoded payload in the action.
+
+```python
+data = await request.json()
+profile = await Validator.validate(data, CreateProfileSchema)
+print(profile.name)
+```
+
 <a id="register-and-try-the-route"></a>
 
 ## Run the API from start to finish
@@ -367,6 +375,12 @@ Create `resources/views/validation/profile.html`:
 5. Sending POST without the CSRF token/cookie pair fails with `419` before schema validation. Requesting JSON with a valid pair changes invalid WEB input to `422` instead of redirecting.
 
 The HTML intentionally leaves browser-level validation minimal so you can observe the server checks. Default old-input filtering removes only a small set of top-level credential/CSRF names; it is not a recursive secret scrubber or an allowlist. Use a purpose-built allowlist when retaining other sensitive fields. An AJAX call on a session-backed WEB route can also consume flash; see [session form handling](/en/sessions/state-and-flash).
+
+The route below explicitly keeps public access disabled. Apply this option when declaring the route, without registering another copy.
+
+```python
+Route.get("/profile-form", [ProfileValidationController, "form"]).public(enabled=False)
+```
 
 ## Returning schemas and validating output
 

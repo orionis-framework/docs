@@ -59,6 +59,32 @@ Con esos datos, al pasar el identificador 42 obtienes el diccionario del product
 
 Un punto en la ruta separa claves. Para una clave literal como `"build.id"`, decodifica el objeto completo y lee `result.json()["build.id"]`. Omitir la ruta o pasar `None` devuelve el documento completo. Pasar `""` busca una clave vacía.
 
+Compara una respuesta normal con dos errores sin llamar al proveedor. Una cabecera repetida puede contener varios valores.
+
+```python
+from orionis.support.facades import Http
+
+async def check_responses():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    replies = [
+        Http.response("ready", headers=tags),
+        Http.response(status=404),
+        Http.response(status=503),
+    ]
+    async with Http.fake({("GET", url): replies}):
+        result = await Http.get(url)
+        assert result.ok() and result.successful()
+        assert result.status() == 200
+        assert result.text() == "ready" and result.body() == b"ready"
+        assert result.headers() and result.header("X-Tag") is not None
+        assert result.headerValues("X-Tag") == ("a", "b")
+        missing = await Http.get(url)
+        assert missing.failed() and missing.clientError()
+        busy = await Http.get(url)
+        assert busy.serverError()
+```
+
 ## Leer cabeceras y conservar valores repetidos
 
 `headers()` devuelve una tupla ordenada con todos los pares nombre/valor. `header(name, default=None)` devuelve la primera coincidencia y `headerValues(name)` todas las coincidencias en orden, o una tupla vacía. Ambas búsquedas ignoran mayúsculas y minúsculas. Para varias cookies usa `headerValues("Set-Cookie")`; un diccionario perdería las repeticiones. El cliente no guarda esas cookies para futuros envíos.

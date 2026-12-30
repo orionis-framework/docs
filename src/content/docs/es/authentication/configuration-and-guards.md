@@ -64,6 +64,13 @@ Al recibir una petición, lee esta tabla de arriba abajo según el archivo de la
 
 Por ejemplo, cambiar `AUTH_GUARD` a `jwt` no hace que `/login` acepte un JWT ni cambia el guard API. No elijas el guard a partir de un campo enviado por el cliente. Un PAT y un JWT viajan en una cabecera de aspecto similar, pero sus comprobaciones son diferentes y no se prueban sucesivamente.
 
+En `routes/api.py`, deja pública la comprobación de estado y selecciona el guard de token solo para la acción privada. Ambos controladores pertenecen a tu aplicación.
+
+```python
+Route.get("/api/status", status).public()
+Route.get("/api/me", profile).authGuard("token")
+```
+
 ## El archivo config/auth.py
 
 El archivo es opcional: sin él se utilizan las entidades del core y sus variables de entorno. Si necesitas declararlo, ejecuta `uv run orionis bootstrap:config auth`. La clase `BootstrapAppAuth` reúne las opciones; modifica sus campos existentes:
@@ -156,6 +163,14 @@ class BootstrapAppAuth(Auth):
 ```
 
 El `Auth` importado de `orionis.foundation.config.auth` es la entidad de configuración; la fachada de ejecución pertenece a `orionis.support.facades`. Los campos son entidades tipadas e inmutables. También aceptan diccionarios con los nombres de sus opciones, que se normalizan a esas entidades. La configuración se prepara durante el arranque; cambiar una instancia aislada no reconfigura los servicios de una aplicación que ya está funcionando. Reinicia los workers tras cambiar configuración o claves. Si configuras mediante `Application.withConfigAuth()`, evita una clase descubierta para la misma sección: la configuración local de `config/` tiene prioridad.
+
+Si configuras la aplicación por código, define el guard antes de crearla. En el arranque consulta solo la opción elegida.
+
+```python
+app.withConfigAuth(default="session", api_guard="token")
+app.create()
+api_guard = app.config("auth.api_guard")
+```
 
 ### default: guard predeterminado
 
@@ -258,6 +273,19 @@ Para limitar los nuevos tokens a una hora, cambia únicamente `AUTH_TOKEN_EXPIRA
 
 `Auth.guard(name=None)` devuelve un `IGuard` de `orionis.auth.contracts`. El guard seleccionado expone la propiedad `name`. `await guard.resolve(request)` devuelve `None` para un invitado o un `GuardResult` con `identity`, `guard` y los valores opcionales `abilities` y `credential_id`. El gestor registra sesión y `TokenGuard`, y añade `JwtGuard` únicamente cuando JWT está habilitado. Añadir un nombre a la configuración no registra otro guard.
 
+En una acción HTTP resuelve el guard de esta petición. Usa la acción de sesión por separado para datos validados del formulario.
+
+```python
+from orionis.support.facades import Auth
+
+async def resolve_request(request):
+    guard = Auth.guard("token")
+    return await guard.resolve(request)
+
+async def sign_in(credentials):
+    return await Auth.attempt(credentials)
+```
+
 ### Comprobar qué valor se está utilizando
 
 `AUTH_TOKEN_EXPIRATION=int:60` significa una duración PAT de **60 minutos**; `AUTH_JWT_ACCESS_TTL=int:300`, una duración access JWT de **300 segundos**. El prefijo expresa el tipo, no la unidad. `bool:false` produce un booleano falso y `null` produce `None`; una cadena como `str:false` sigue siendo texto y no sustituye una opción booleana.
@@ -278,6 +306,19 @@ Los tres guards resuelven `IIdentityProvider` desde el contenedor. El framework 
 | `updateRememberToken(identity, expected, token)` | Para el acceso persistente, reemplaza el token almacenado de forma condicional e indica si se aplicó el cambio. `None` como reemplazo lo revoca. La implementación heredada devuelve `False`. |
 
 En el proveedor predeterminado, un `auth.identity.model` incompatible o que no puede importarse produce `IdentityProviderException`. Pedir un nombre sin registrar a `Auth.guard(name)` produce `GuardNotFoundException`. Un nombre de token, capacidades o fechas no válidos pueden producir `TokenException`. Estas excepciones se exportan desde `orionis.auth`.
+
+En una prueba del proveedor compara la búsqueda por credenciales con la búsqueda por identificador. Borra el token de sesión persistente solo si coincide con el valor almacenado anterior.
+
+```python
+async def check_provider(provider, credentials, previous_token):
+    user = await provider.retrieveByCredentials(credentials)
+    if user is None or not await provider.validateCredentials(user, credentials):
+        return False
+    stored = await provider.retrieveById(user.getAuthIdentifier())
+    if stored is None:
+        return False
+    return await provider.updateRememberToken(stored, previous_token, None)
+```
 
 ## Elegir el flujo de tu aplicación
 

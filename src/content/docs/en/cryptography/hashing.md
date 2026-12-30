@@ -47,6 +47,16 @@ Import `Hash` from `orionis.support.facades`. The core provider binds `IHashMana
 
 `make()` and `check()` run their native calculations in a dedicated bounded executor. They free the event loop to do other work, while still consuming CPU, memory and worker capacity. They are not synchronous helpers to call without `await`.
 
+```python
+from orionis.hashing.contracts import IHashManager
+
+
+def inspect_policy(manager: IHashManager):
+    name = manager.getDefaultDriver()
+    driver = manager.driver(name)
+    return name, driver.getAlgorithm()
+```
+
 ## Verify credentials from an existing service
 
 Integrate hashing into the account service your application already uses. To create or change a password, validate its policy and persist the complete result of `await Hash.make(password)` through the current repository. To check a credential, the following service receives the hash read from that repository; it creates no replacement model, login or database. Save `app/services/password_verifier.py` if no equivalent exists, and inject it into your current service or controller.

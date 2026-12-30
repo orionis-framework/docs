@@ -9,6 +9,8 @@ Las escrituras persisten cambios al ejecutarse. Un builder no es un modelo indiv
 
 Usa estas operaciones en el [servicio o controlador de tu aplicación](/es/database#consultar-desde-el-servicio-y-controlador-actuales), con la conexión ya configurada. En los fragmentos de referencia, `db` representa ese gateway (`IQueryBuilder` o `DB.connection(nombre_existente)`), y `connection` una conexión resuelta por el `IConnectionManager` actual; elige el nivel cuyo contrato se describe. Adapta las tablas y columnas a tu dominio, conserva sus filtros y autorización. Los fixtures y comandos completos son comprobaciones opcionales para reproducir datos sintéticos exactos, no pasos previos para usar la API.
 
+Usa cada fragmento en un método asíncrono del servicio con su acceso a datos inyectado. Para reproducir los resultados, usa el [catálogo de cuatro productos](/es/database/db-facade#query-demo-data) dentro de `async with query_demo_database(manager) as db:`. Prueba cada escritura con datos temporales recién creados.
+
 ## Comprender el resultado y alcance
 
 `insert(dict_o_lista)` devuelve `InsertResult` con atributos `.row_count` y `.last_insert_id`. Lee esos atributos; el resultado no es una fila ni una tupla. Un ID generado puede no estar disponible y un lote no devuelve un ID por fila. Una lista vacía es inválida.
@@ -19,6 +21,14 @@ Las filas de un lote pueden omitir columnas diferentes. Una columna omitida reci
 
 Los builders de modelos serializan valores de almacenamiento y pueden añadir el timestamp de actualización configurado, pero las escrituras masivas no ejecutan casts de asignación, mutators, fillable ni eventos individuales de save. Las tablas raw no tienen scopes, timestamps automáticos ni soft deletes de modelo. Consulta [persistencia ORM](/es/orm/model-api) para operaciones individuales.
 
+```python
+from orionis.support.facades import DB
+
+db = DB.connection("docs_queries")
+preview = await db.table("products").orderBy("id").limit(2).get()
+print([row["id"] for row in preview])  # [1, 2]
+```
+
 ## Coordinar carreras y bloqueos
 
 Para reservar stock concurrentemente, utiliza una condición SQL como `where("stock", ">=", amount)` junto con una actualización atómica adecuada y comprueba el conteo. Leer el stock primero no lo reserva. Esta API no ofrece métodos genéricos `upsert`, `increment`, `decrement` ni devolución de filas modificadas; no inventes esos métodos fluent. Utiliza una sentencia raw compatible y parametrizada o el flujo de persistencia documentado cuando corresponda.
@@ -27,7 +37,6 @@ Para reservar stock concurrentemente, utiliza una condición SQL como `where("st
 
 Agrupa escrituras dependientes con [transacciones](/es/database/transactions). Los conteos pueden representar filas coincidentes y un fallo posterior al envío de COMMIT puede dejar datos persistidos; los reintentos necesitan una política de idempotencia de aplicación.
 
-Las expresiones siguientes utilizan `db` dentro del comando demostrado, después de preparar el fixture. Son expresiones de referencia de API, no archivos adicionales de aplicación.
 
 ## Referencia por operación
 
@@ -45,8 +54,13 @@ Solicita el modo de bloqueo UPDATE para un SELECT. No comienza una transacción.
 
 Redshift rechaza estos row locks con QueryException. SQLite omite FOR UPDATE y no aporta un bloqueo de fila. En motores compatibles, úsalo dentro de una transacción del mismo task.
 
-Expresión dentro del comando preparado: `db.table("products").where("id", 1).lockForUpdate()`
-
+```python
+async with db.transaction():
+    query = db.table("products").where("id", 1).lockForUpdate()
+    item = await query.first()
+    if item is not None:
+        print(item["stock"])  # 5
+```
 
 <a id="api-sharedlock"></a>
 
@@ -62,8 +76,13 @@ Solicita el modo de bloqueo SHARE para un SELECT. No comienza una transacción.
 
 Redshift rechaza estos row locks con QueryException. SQLite omite FOR UPDATE y no aporta un bloqueo de fila. En motores compatibles, úsalo dentro de una transacción del mismo task.
 
-Expresión dentro del comando preparado: `db.table("products").where("id", 1).sharedLock()`
-
+```python
+async with db.transaction():
+    query = db.table("products").where("id", 1).sharedLock()
+    item = await query.first()
+    if item is not None:
+        print(item["stock"])  # 5
+```
 
 <a id="api-insert"></a>
 
@@ -85,8 +104,12 @@ Las filas de una llamada a `insert()` pueden proporcionar columnas distintas. Ca
 
 Una lista vacía produce InvalidQueryException. La clave generada depende del driver; una inserción múltiple no devuelve una lista de IDs. Model.query().insert() serializa dict/list/UUID según el tipo de columna, sin ejecutar Model.casts, save(), eventos, fillable o mutadores.
 
-Expresión dentro del comando preparado: `await db.table("products").insert({"name": "Orionis kit", "price": 20, "stock": 5, "reserved": 0, "active": True, "category_id": 1})`
-
+```python
+result = await db.table("products").insert(
+    {"name": "Pocket guide", "price": 20, "stock": 5, "category_id": 1},
+)
+print(result.row_count)  # 1
+```
 
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 
@@ -108,8 +131,11 @@ Actualiza el conjunto de filas coincidentes y devuelve su recuento. Un dict vac�
 
 Sin where puede actualizar toda la tabla. El plan de escritura conserva los WHERE, no JOIN/ORDER/LIMIT/OFFSET. En modelos aplica scopes, visibilidad de eliminados y serialización de almacenamiento, sin Model.casts, fillable, mutadores ni eventos por instancia. Añade updated_at si corresponde y no está en values; un valor explícito, incluso None, se conserva.
 
-Expresión dentro del comando preparado: `await db.table("products").where("id", 1).update({"price": 25})`
-
+```python
+product = db.table("products").where("id", 1).where("price", 20)
+changed = await product.update({"price": 25})
+print(changed)  # 1
+```
 
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 
@@ -127,8 +153,11 @@ Elimina físicamente las filas coincidentes de una tabla cruda y devuelve el rec
 
 Sin where puede borrar toda la tabla; limit/offset no limitan el plan DELETE. El builder de modelos con SoftDeletes tiene su implementación específica; consulta eliminación lógica.
 
-Expresión dentro del comando preparado: `await db.table("products").where("id", 1).delete()`
-
+```python
+draft = db.table("products").where("id", 4).where("active", False)
+deleted = await draft.delete()
+print(deleted)  # 1
+```
 
 **Errores:** `QueryException` si la compilación o ejecución falla; la capa de conexión sanea el mensaje y suprime la causa encadenada del driver.
 

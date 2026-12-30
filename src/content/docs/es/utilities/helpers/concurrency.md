@@ -13,6 +13,19 @@ Delega la lectura bloqueante de un reporte desde el servicio o handler async exi
 
 Utiliza `orionis.support.concurrency` para **I/O síncrono bloqueante**. `@threaded` devuelve un wrapper asíncrono que conserva la firma original para reflexión e inyección; debes esperarlo. La aplicación resuelve las dependencias antes de entrar al hilo y deben ser seguras para utilizarse allí. No se pueden decorar corutinas (`TypeError`). Un hilo no hace thread-safe a un cliente ni garantiza paralelismo de CPU bajo el GIL.
 
+```python
+from orionis.support.concurrency import threaded
+
+
+@threaded
+def read_report(path):
+    return path.read_text(encoding="utf-8")
+
+
+async def preview(path):
+    return (await read_report(path))[:100]
+```
+
 ## Administrar un límite de workers
 
 ```text
@@ -28,6 +41,22 @@ Los hilos se crean de forma diferida. `max_workers` debe ser un entero positivo 
 La admisión no espera un cupo: una instancia llena produce `WorkQueueFullError`, subclase de `RuntimeError`. Elige explícitamente rechazar o reintentar. El resultado o excepción del callback se propaga; `run()` no adapta clientes asíncronos. Comparte un pool entre las operaciones que deban competir por capacidad. Un pool por operación, como el del diagnóstico opcional, no establece un presupuesto global de la aplicación.
 
 `close()` bloquea, rechaza nuevas entradas, cancela trabajo en cola cuando es posible y espera al trabajo en ejecución. `await aclose()` lleva el cierre fuera del loop y lo drena antes de propagar cancelación. El cierre es terminal; nuevas entradas producen `RuntimeError`. Cierra solo pools propios, no el pool privado compartido por `@threaded`.
+
+```python
+from orionis.support.concurrency import BoundedExecutor
+
+
+async def calculate_total(prices):
+    pool = BoundedExecutor(max_workers=2, max_pending=8, name="totals")
+    try:
+        return await pool.run(sum, prices)
+    finally:
+        await pool.aclose()
+
+
+def finish_in_sync_host(pool: BoundedExecutor):
+    pool.close()
+```
 
 ## Cancelación y propiedad de recursos
 
@@ -57,6 +86,15 @@ Estos valores predeterminados son **por proceso**, no compartidos entre workers 
 | SMTP `sendMany()` | 4 | 16 |
 
 Las llamadas SMTP por lote admiten hasta 100 mensajes preparados. `send()` ordinario conserva su ruta de executor separada. El logging en cola utiliza su listener y `queue_capacity`, no estos pools. Multiplica los presupuestos por los procesos desplegados. La capacidad no acota la memoria retenida por argumentos, resultados o buffers de SDK. Consulta [hashing](/es/cryptography/hashing/password-storage#hashing-worker-budget), [vistas](/es/views/configuration-and-cache#view-warmup), [correo](/es/mail/transports-and-extensions#smtp-batches) y [logs](/es/logging/configuration#logging-queue-capacity).
+
+Para el transporte SMTP, pasa mensajes ya preparados por el servicio de correo. Usa solo un destino de pruebas configurado.
+
+```python
+async def send_prepared(transport, messages):
+    if len(messages) == 1:
+        return (await transport.send(messages[0], mailer="smtp", driver="smtp"),)
+    return await transport.sendMany(messages, mailer="smtp", driver="smtp")
+```
 
 ## Opcional: comprobar un caso sintético con un comando
 

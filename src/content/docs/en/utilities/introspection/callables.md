@@ -21,6 +21,23 @@ Accepts Python functions, lambdas and bound methods. It also accepts a callable 
 
 `Reflection.callable(fn)` constructs the same wrapper type. The component has no global configuration or provider of its own.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(type(reflected).__name__)
+```
+
+```python
+from orionis.introspection import Reflection, ReflectDependencies
+from app.services.introspection_examples import describe_report
+
+wrapped = Reflection.callable(describe_report)
+signature = ReflectDependencies(describe_report).callableSignature()
+print(wrapped.getName(), signature.getUnresolved())
+```
+
 ## Identity and documentation
 
 The constructor captures the callable name, module and docstring. `clearCache()` refreshes all three from the target together with clearing its metadata cache.
@@ -29,22 +46,61 @@ The constructor captures the callable name, module and docstring. `clearCache()`
 
 **`getCallable(self) -> Callable`** returns the exact original target, retaining identity and the binding of a bound method.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getCallable())
+```
+
 <a id="reflectioncallable-method-getname"></a>
 
 **`getName(self) -> str`** returns the captured `__name__`, not `__qualname__`.
+
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getName())
+```
 
 <a id="reflectioncallable-method-getmodulename"></a>
 
 **`getModuleName(self) -> str`** returns `__module__` captured at construction.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getModuleName())
+```
+
 <a id="reflectioncallable-method-getmodulewithcallablename"></a>
 
 **`getModuleWithCallableName(self) -> str`** concatenates `module + "." + name`. For methods it does not include the class name or reconstruct a complete import path; do not treat it as a globally unique identifier for every handler.
+
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getModuleWithCallableName())
+```
 
 <a id="reflectioncallable-method-getdocstring"></a>
 
 **`getDocstring(self) -> str`** returns the original `__doc__` without normalizing indentation, or `""` if there was no docstring.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getDocstring().strip().splitlines()[0])
+```
 
 ## File and source code
 
@@ -52,12 +108,27 @@ The constructor captures the callable name, module and docstring. `clearCache()`
 
 **`getSourceCode(self) -> str`** reads `inspect.getsource(fn)` and caches the text, including indentation. Converts a retrieval `OSError` into `AttributeError`, preserving the cause. Other inspection errors can propagate.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getSourceCode().splitlines()[0])
+```
+
 <a id="reflectioncallable-method-getfile"></a>
 
 **`getFile(self) -> str`** returns and caches `inspect.getfile(fn)`. This is the path Python associates with the code; the method does not normalize it further or guarantee a synthetic file exists. It propagates inspection errors, such as `TypeError` when a file cannot be determined.
 
 Keep inspected functions in an importable `.py` file, as the shared application module does. Interactive sessions or dynamically generated code may have readable signatures without retrievable source.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getFile())
+```
 
 ## Python signature and Orionis dependencies
 
@@ -65,12 +136,28 @@ Keep inspected functions in an importable `.py` file, as the shared application 
 
 **`getSignature(self) -> inspect.Signature`** returns and caches `inspect.signature(fn)`: parameters, types, defaults and return annotation. It does not manually remove parameters from an unbound function; Python applies binding when the target is a bound method. On Python 3.14, an unavailable native deferred annotation causing `NameError` triggers another inspection with `FORWARDREF` format; unknown names remain `ForwardRef` values. Other inspection or annotation evaluation failures can propagate.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getSignature())
+```
+
 <a id="reflectioncallable-method-getdependencies"></a>
 
 **`getDependencies(self) -> Signature`** delegates to `ReflectDependencies(fn).callableSignature()` and caches the result. `Signature` here is the Orionis entity, not `inspect.Signature`. It classifies resolved/unresolved arguments and their order; it does not construct services, validate payloads or invoke the target.
 
 
 Forward references, defaults, schemas, variadic parameters and errors are detailed in [Dependencies and signatures](/en/utilities/introspection/dependencies-and-discovery). Use the [container](/en/application/container/bindings-and-invocation) to execute a service with those arguments.
+
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+print(reflected.getDependencies())
+```
 
 ## Cache protocol and clearing
 
@@ -80,17 +167,54 @@ The wrapper has a cache shared by its calculations and values stored through bra
 
 **`__getitem__(self, key: str) -> object | None`** returns the stored value or `None` for an absent key; absence does not raise `KeyError`.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+reflected["report.count"] = 3
+print(reflected["report.count"])
+```
+
 <a id="reflectioncallable-method-setitem"></a>
 
 **`__setitem__(self, key: str, value: object) -> None`** stores any value in the wrapper cache. Does not modify the function.
+
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+reflected["report.count"] = 3
+print(reflected["report.count"])
+```
 
 <a id="reflectioncallable-method-contains"></a>
 
 **`__contains__(self, key: str) -> bool`** checks key existence even when its stored value is `None`.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+reflected["report.count"] = 3
+print("report.count" in reflected)
+```
+
 <a id="reflectioncallable-method-delitem"></a>
 
 **`__delitem__(self, key: str) -> None`** removes an entry if present; deleting an absent key is harmless.
+
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+reflected["report.count"] = 3
+del reflected["report.count"]
+print("report.count" in reflected)
+```
 
 <a id="reflectioncallable-method-clearcache"></a>
 
@@ -99,6 +223,16 @@ The wrapper has a cache shared by its calculations and values stored through bra
 
 Use application keys such as `app.note`. The `source_code`, `file`, `signature` and `dependencies` keys belong to internal calculations: overwriting them can replace a result with an incompatible value. Maps and entities returned by dependency analysis can share references; check their cache rules before modifying them.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+reflected = ReflectionCallable(describe_report)
+reflected["report.count"] = 3
+reflected.clearCache()
+print("report.count" in reflected)
+```
+
 ## Integration and dependency injection
 
 There is no implicit target for the container to inspect. Construct `ReflectionCallable(handler)` where the handler is known, or inject an application service that receives it explicitly.
@@ -106,6 +240,15 @@ There is no implicit target for the container to inspect. Construct `ReflectionC
 
 A concrete application service can construct a wrapper for a known handler, as the complete case below does explicitly. To deliberately inject a prepared wrapper, bind that instance with `app.instance(ReflectionCallable, wrapper)`; this binds a particular target and shares its cache according to the binding. `IReflectionCallable` requires an explicit binding if you choose that contract. No native registration determines which function to wrap.
 
+```python
+from orionis.introspection import ReflectionCallable
+from app.services.introspection_examples import describe_report
+
+
+def register_report_wrapper(app):
+    wrapper = ReflectionCallable(describe_report)
+    return app.instance(ReflectionCallable, wrapper)
+```
 
 ## Complete example inside the existing application
 

@@ -43,6 +43,24 @@ QueueManager(app: IApplication, serializer: IJobSerializer) -> None
 
 El contenedor proporciona `orionis.queues.manager.QueueManager`. Su constructor valida el diccionario de `app.config("queue")` mediante la entidad nativa `Queue`. Los atributos públicos adicionales válidos se conservan durante la normalización. El worker y los drivers leen sus opciones declaradas. Un nombre adicional inválido o un tipo incorrecto puede generar `TypeError`, y una opción o combinación inválida, `ValueError`. Los clientes de backend se resuelven al usarlos.
 
+Para una prueba de integración aislada, pasa la aplicación y los servicios de la prueba. En un controlador usa el servicio inyectado.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from orionis.queues.manager import QueueManager
+from orionis.queues.serializer import JobSerializer
+
+
+async def test_manager(app: IApplication):
+    manager = QueueManager(app, JobSerializer())
+    try:
+        await manager.boot()
+        driver = await manager.connection("queues_demo")
+        return await driver.size("queues_demo")
+    finally:
+        await manager.close()
+```
+
 <a id="manager-boot"></a>
 
 ## Descubrir jobs: boot()
@@ -56,6 +74,16 @@ Importa los módulos de la ruta de aplicación `app_jobs`, identifica clases con
 El proveedor llama a este método automáticamente; el código de aplicación normalmente le delega el descubrimiento.
 
 No vuelve a leer la configuración ni arranca consumidores. Evita importar módulos de jobs con efectos secundarios: el descubrimiento los importa durante el inicio de cada proceso.
+
+Gestiona únicamente el ciclo de vida del administrador creado por la prueba.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def prepare_manager(queue: IQueueManager):
+    await queue.boot()
+```
 
 <a id="manager-dispatch"></a>
 
@@ -94,6 +122,29 @@ Mientras la clave siga activa para la misma conexión, cola, clase e identificad
 
 `onConnection()` selecciona una conexión configurada, `onQueue()` un canal lógico y `delay()` los segundos antes de estar disponible. El driver `sync` rechaza una demora distinta de cero. Los errores de configuración, serialización o almacenamiento se producen al preparar o esperar la operación, según la validación. Con `sync` también puede propagarse la excepción de `handle()`; con un driver persistente se gestiona después en el worker.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    pending = queue.dispatch(job).onConnection("queues_demo").onQueue("queues_demo")
+    return await pending.delay(10).timeout(15).retryAfter(90).backoff([5, 15])
+```
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_once(queue: IQueueManager, job: BaseJob, until_processing: bool):
+    key = job.uniqueId()
+    pending = queue.dispatch(job).onConnection("queues_demo")
+    if until_processing:
+        return await pending.uniqueUntilProcessing(key)
+    return await pending.unique(key)
+```
+
 <a id="manager-connection"></a>
 
 ## Obtener un driver: connection()
@@ -104,7 +155,27 @@ async def connection(self, name: str | None = None) -> IQueueDriver: ...
 
 `None` selecciona `queue.default`; una cadena vacía es inválida. Los nombres válidos tienen entre 1 y 128 caracteres ASCII: comienzan con letra o dígito y continúan con letras, dígitos, `_`, `.` o `-`. Una conexión inexistente produce `QueueConfigurationError`. La creación está protegida por un lock async y el driver se reutiliza dentro del administrador. Resolver Redis construye un cliente, sin comprobar conectividad.
 
-`size()` incluye mensajes listos, demorados y reservados; no cuenta únicamente los que un worker puede tomar ahora. `clear()` elimina todos esos estados y debe usarse con la [semántica de cada driver](/es/queues/api-reference#driver-clear). No existe un método nativo `extend()` para registrar drivers adicionales.
+`size()` incluye mensajes listos, demorados y reservados; no cuenta únicamente los que un worker puede tomar ahora. `clear()` elimina todos esos estados y debe usarse con la [semántica de cada driver](/es/queues/api-reference#driver-clear). No existe un método nativo `extend` para registrar drivers adicionales.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def count_reports(queue: IQueueManager):
+    driver = await queue.connection("queues_demo")
+    return await driver.size("queues_demo")
+```
+
+Usa una conexión y un canal exclusivos de prueba. Confirma las reservas solo tras procesarlas con éxito. Vaciar el canal elimina todos los trabajos pendientes.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def clear_test_channel(queue: IQueueManager):
+    driver = await queue.connection("queues_demo")
+    return await driver.clear("queues_demo")
+```
 
 <a id="manager-worker"></a>
 
@@ -123,6 +194,15 @@ En `IQueueManager`, el retorno está anotado como `IWorker`; la implementación 
 
 Crear el worker no lo ejecuta. `run()` devuelve el número de reservas procesadas, incluidos intentos fallidos o liberados; no certifica el éxito de negocio. La configuración inválida puede producir `QueueConfigurationError` o los errores de validación de `WorkerOptions`. Consulta [workers y sus límites](/es/queues/workers).
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def run_demo(queue: IQueueManager):
+    worker = await queue.worker(connection="queues_demo", queues=("queues_demo",))
+    return await worker.run(stop_when_empty=True, max_jobs=1)
+```
+
 <a id="manager-failed"></a>
 
 ## Obtener los fallos: failed()
@@ -134,6 +214,15 @@ async def failed(self) -> IFailedJobRepository: ...
 Resuelve y conserva el repositorio SQL definido por `queue.failed`. Puede utilizar una conexión de base de datos diferente de la de los mensajes. También se necesita cuando el backend principal es Redis o `sync`. La resolución no convierte un fallo de SQL en un registro en memoria.
 
 El ID del registro fallido y el del job son diferentes. El [repositorio de fallos](/es/queues/failures-and-retries#failed-repository) documenta los métodos de consulta y eliminación, sus errores y los datos del traceback.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def failure_ids(queue: IQueueManager):
+    repository = await queue.failed()
+    return [row.id for row in await repository.all()]
+```
 
 <a id="manager-migrate"></a>
 
@@ -149,6 +238,14 @@ Una implementación propia de `IQueueManager` debe implementar el método asínc
 
 La aplicación debe estar inicializada. No recibe selección de conexión ni devuelve un conteo; termina con `None`. No crea drivers ni abre clientes Redis ni inicia consumidores. Exige restricciones únicas y propaga los errores de Database o almacenamiento. El comando [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) permite ejecutar esta misma preparación antes de iniciar los workers. La creación perezosa en el primer uso sigue disponible.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def prepare_tables(queue: IQueueManager):
+    await queue.migrate()
+```
+
 <a id="manager-retryfailed"></a>
 
 ## Reencolar un fallo: retryFailed()
@@ -163,6 +260,14 @@ Si otro job tiene la clave de unicidad, `retryFailed()` lanza `QueueRetryError` 
 
 El envío y el borrado del fallo no forman una transacción común. Si el envío funciona y el borrado falla, el job ya puede estar en cola aunque el registro siga visible. Conserva operaciones de negocio repetibles y revisa el estado antes de volver a reintentar manualmente.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def retry_one(queue: IQueueManager, failed_id: str):
+    return await queue.retryFailed(failed_id)
+```
+
 <a id="manager-close"></a>
 
 ## Liberar recursos: close()
@@ -176,6 +281,16 @@ Espera la inicialización admitida, separa las referencias almacenadas y trata d
 El proveedor registra `close()` en el apagado de la aplicación. **No lo llames al terminar cada petición**. Tampoco detiene ni espera automáticamente todos los workers creados: solicita su parada y espera su tarea antes de cerrar servicios que aún utiliza `handle()`.
 
 Cerrar no detiene ni espera workers, no borra mensajes y no deshabilita permanentemente el manager: una resolución posterior puede crear otro driver. Detén los consumidores y espera sus tareas antes del cierre. Los comandos de aplicación no necesitan `boot()`, `close()` manual ni una segunda `Application`.
+
+Gestiona únicamente el ciclo de vida del administrador creado por la prueba.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+
+
+async def shutdown_fixture(queue: IQueueManager):
+    await queue.close()
+```
 
 ## Comprobación opcional: inspeccionar servicios de colas
 

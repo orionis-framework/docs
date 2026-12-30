@@ -291,6 +291,21 @@ Check `GET /index.csv`. Expect `200`, the `text/csv` media type, a download head
 
 Contract generation never consumes the stream or reads the file. Test the download and client disconnection. Close any resources the generator owns. See [responses, cookies and downloads](/en/http/responses).
 
+For an existing physical report, choose inline delivery or a download. Use a separate event stream for progress and declare its text/event-stream content type.
+
+```python
+from pathlib import Path
+from orionis.http import response
+
+def report(path: Path, *, download: bool):
+    if download:
+        return response.download(path, filename="report.pdf")
+    return response.file(path, media_type="application/pdf")
+
+def progress():
+    return response.eventStream(["started", "ready"])
+```
+
 ## Include validation and error policies
 
 - **API with an injected `Schema` and native policy.** Orionis adds `422` with a reference to `#/components/schemas/OrionisValidationError`. The body contains `message` and `errors` with lists of violations by field. Each violation includes `rule` and `message`. You can change the description with `422: ResponseSpec("Invalid document")`. Avoid replacing the schema or media type.

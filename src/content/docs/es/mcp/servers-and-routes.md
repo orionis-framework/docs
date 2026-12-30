@@ -163,7 +163,7 @@ app.withRouting(
 )
 ```
 
-`Mcp.web()` crea una ruta **POST** con semántica API y devuelve una ruta fluida. `Mcp.local()` registra un handle STDIO y no crea una URL. Importa siempre `Mcp` desde `orionis.support.facades`. El mecanismo de registro MCP es `Mcp.web()`, no un método `Route.mcp()`.
+`Mcp.web()` crea una ruta **POST** con semántica API y devuelve una ruta fluida. `Mcp.local()` registra un handle STDIO y no crea una URL. Importa siempre `Mcp` desde `orionis.support.facades`. El mecanismo de registro MCP es `Mcp.web()`, no un método `Route.mcp`.
 
 Durante el arranque, el proveedor MCP ejecuta `Mcp.finalizeRoutes()` a través del gestor para indexar las rutas finales con los prefijos de grupo aplicados. Cada endpoint HTTP normalizado debe ser fijo y único. Si dos declaraciones acaban en la misma ruta, corrige el registro antes de servir peticiones. Esta operación corresponde a la configuración de rutas. Los handlers habituales pueden usar el [despacho integrado](/es/mcp/http-and-clients#mcp-dispatch).
 
@@ -173,9 +173,41 @@ En HTTP, el proceso existente de la aplicación atiende la ruta MCP registrada t
 
 Para STDIO, utiliza `uv run orionis mcp:start demo`. El cliente debe lanzar el proceso desde la raíz de la aplicación y comunicarse por su entrada y salida estándar; consulta [STDIO y configuración](/es/mcp/stdio-and-configuration).
 
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(ai="routes/ai.py")
+    return app.create()
+```
+
+En una prueba de rutas aislada, finaliza las rutas tras registrar todos los grupos. El arranque normal lo hace automáticamente.
+
+```python
+from orionis.support.facades import Mcp
+
+
+def finalize_test_routes():
+    Mcp.finalizeRoutes()
+    return Mcp.servers()
+```
+
 ### Proteger un servidor HTTP registrado
 
 `Mcp.web()` no exige credenciales automáticamente. En el registro actual, selecciona `.authGuard("token")` y `AuthenticateTokenMiddleware` para PAT, o `.authGuard("jwt")` y `AuthenticateJwtMiddleware` para un perfil JWT habilitado. No dupliques la ruta ni reemplaces el guard global de la aplicación. El [ejemplo completo de servidor privado](/es/mcp/http-and-clients#mcp-authentication) también comprueba permisos dentro de los tres tipos de primitivas. La política del middleware HTTP no se transfiere a `Mcp.local()`.
+
+Sustituye el registro web anterior si el endpoint requiere un token.
+
+```python
+from app.mcp.servers.demo_server import DemoServer
+from orionis.support.facades import Mcp
+from orionis.auth.middleware import AuthenticateTokenMiddleware
+
+Mcp.web("/mcp/demo", DemoServer).authGuard("token").middleware(AuthenticateTokenMiddleware)
+```
 
 ## Varios servidores en la misma aplicación
 
@@ -256,6 +288,14 @@ class DemoServer(Server):
 
 Para integraciones que necesitan el inventario, `Mcp.servers()` devuelve de forma síncrona una tupla de entradas `(transporte, dirección, clase_del_servidor)`. `Mcp.getWebServer(path)` y `Mcp.getLocalServer(name)` devuelven metadatos compilados y producen `KeyError` si el registro no existe. El framework gestiona el dispatch, el transporte y su apagado mediante el ciclo de vida de la aplicación.
 
+```python
+from orionis.support.facades import Mcp
+
+
+def server_inventory():
+    return Mcp.servers(), Mcp.getWebServer("/mcp/demo"), Mcp.getLocalServer("demo")
+```
+
 ## Ciclo de vida del servidor y de cada llamada
 
 ```mermaid
@@ -277,6 +317,22 @@ El manager compila una vez por clase de servidor y por instancia de aplicación.
 
 También se construyen componentes al evaluar su visibilidad en los listados. Por ello, los constructores deben preparar colaboradores y evitar efectos de negocio como enviar correos o escribir registros de dominio.
 
+Para una operación abierta a cualquier usuario autenticado, incorpora este método a la primitiva y pruébalo con una solicitud anónima. Comprueba aparte los permisos efectivos de las operaciones sensibles.
+
+```python
+from orionis.mcp import McpRequest
+
+
+class SignedInAccess:
+    def authorize(self, request: McpRequest) -> bool:
+        return request.identity is not None
+
+
+def check_anonymous_request(request: McpRequest) -> None:
+    assert request.identity is None
+    assert not SignedInAccess().authorize(request)
+```
+
 ### Servicios en el constructor y en el método
 
 La inyección corresponde a las clases `Tool`, `Resource` y `Prompt`, tanto en `handle()` como en sus hooks tipados. `Server` es la declaración estática que los agrupa. Consulta el [ejemplo completo de inyección](/es/mcp/tools#servicios-en-el-constructor-y-en-el-método); también muestra la variante para recursos y prompts. `McpRequest` representa la llamada MCP; una dependencia HTTP `Request` solo está disponible en el transporte HTTP.
@@ -295,3 +351,14 @@ La inyección corresponde a las clases `Tool`, `Resource` y `Prompt`, tanto en `
 | `extensions` | Declaraciones explícitas `McpExtension`; no se habilitan extensiones arbitrarias por recibir sus nombres del cliente. |
 
 Solo se anuncian capacidades respaldadas por los componentes registrados. Un método `complete()` en un recurso o prompt habilita completions. Las notificaciones, extensiones y catálogos agrupados se explican en [flujos avanzados](/es/mcp/advanced-workflows).
+
+Usa una solicitud de autocompletado con el recurso de la guía de recursos.
+
+```python
+from orionis.mcp import McpRequest
+from app.mcp.resources.greeting_resource import GreetingResource
+
+
+def suggest_names(request: McpRequest):
+    return GreetingResource().complete(request)
+```

@@ -25,11 +25,21 @@ El scheduler mantiene definiciones de tareas y sus próximas ejecuciones. Config
 
 Los booleanos deben ser booleanos reales en configuración Python; los campos enteros generales rechazan `bool`. Un driver desconocido, un store seleccionado con valor `None`, un máximo menor que uno o una tolerancia no positiva producen `ValueError`; los tipos incompatibles producen `TypeError`.
 
+```python
+def inspect_settings(app):
+    return app.config("scheduler")
+```
+
 ### Alcance real de jitter
 
 Al cargar las entidades, el servicio aplica `TASKS_JITTER` a los triggers compatibles si la tarea no define `.randomDelay(...)`. `randomDelay(0)` desactiva explícitamente el jitter heredado. El método de tarea primero elige un límite entre cero y su argumento; después el trigger elige un retraso hasta ese límite en cada ejecución.
 
 Los selectores exactos (`onceAt`, `everySeconds` y sus atajos, `everyMinuteAt`, `everyMinutesAt` y sus atajos, `hourlyAt`, `everyHoursAt` y sus atajos) ignoran el jitter global y rechazan un límite positivo muestreado por tarea. Usa `every(seconds=...)` si necesitas un intervalo de segundos con jitter. Configura los modificadores antes del selector terminal. [La referencia de frecuencias](/es/console/scheduler-frequencies#task-randomdelay) explica las opciones.
+
+```python
+def schedule_report(schedule):
+    return schedule.command("list").randomDelay(5).every(seconds=60)
+```
 
 ### Stores y enumeración de drivers
 
@@ -67,6 +77,13 @@ settings = Scheduler(
 ```
 
 Este ejemplo construye una entidad de configuración completa para mostrar su estructura. En la aplicación, modifica los campos correspondientes de `BootstrapScheduler` en `config/scheduler.py`, conservando los demás valores del archivo. La configuración se carga desde ese módulo; construir `settings` en otro archivo no reemplaza automáticamente la configuración de la aplicación. Para seleccionar el store mediante `.env` no necesitas reemplazar el archivo.
+
+```python
+async def preview_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule)
+    return await schedule.info()
+```
 
 ## Memory
 
@@ -200,6 +217,14 @@ Propiedad de solo lectura con la entidad `Scheduler` ya validada. Permite consul
 
 Devuelve el objeto de almacenamiento SQL que utiliza el scheduler, con la conexión seleccionada, tabla y opciones de motor. No reutiliza un store de una llamada anterior. Una sección `database=None` produce `RuntimeError`; una conexión inexistente o mal configurada falla al resolver su configuración. Redshift produce `RuntimeError` y un cliente opcional ausente se traduce al error de dependencia de Database.
 
+```python
+from orionis.console.tasks.store import ScheduleStore
+
+
+def create_sql_store(store: ScheduleStore):
+    return store.database()
+```
+
 <a id="store-redis"></a>
 
 ### `redis()`: crear el almacén Redis
@@ -242,6 +267,23 @@ class SchedulerSettingsCommand(BaseCommand):
 
 Deja normalmente la creación y el cierre de los objetos de almacenamiento al servicio `Schedule`; llamar directamente a `database()` o `redis()` es una API de integración, no un requisito para usar la agenda.
 
+```python
+from orionis.console.tasks.store import ScheduleStore
+
+
+def create_redis_store(store: ScheduleStore):
+    return store.redis()
+```
+
 ### `async migrate() -> None`
 
 Crea la tabla SQL configurada y sus índices si faltan, en un hilo de trabajo, y cierra el motor temporal. Conserva los registros existentes. El comando público `uv run orionis schedule:migrate` utiliza este método y devuelve `0` al terminar correctamente o `1` ante errores de configuración o base de datos notificados. Prepara el esquema; no traslada agendas entre stores.
+
+```python
+from orionis.console.tasks.store import ScheduleStore
+
+
+async def prepare_tables(store: ScheduleStore):
+    if store.store == "database":
+        await store.migrate()
+```

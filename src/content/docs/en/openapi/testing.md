@@ -130,3 +130,11 @@ Each worker builds the JSON on the first request and reuses the result for the s
 When changing routes, models, middleware, configuration or `.env`, refresh bootstrap and route caches according to your deployment strategy. If you use `app.compile(...)`, include the relevant sources in the invalidation paths. Restart all workers so that they capture the same guards and session cookie name. Check the result from the authorized external origin and from an unauthorized session, including the JSON URL.
 
 During a rolling deployment, workers running different releases may respond differently. Compare `info.version` and a representative operation in each version before retiring the old workers.
+
+In bootstrap/app.py keep the route files and the docs URL in one registration. Preserve other configured files.
+
+```python
+app.compile(invalidation_paths=["routes", "app", "config"])
+app.withRouting(web="routes/web.py", api="routes/api.py", docs="/docs")
+app.create()
+```

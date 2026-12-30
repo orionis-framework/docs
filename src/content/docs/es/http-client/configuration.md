@@ -69,6 +69,19 @@ clients: dict[str, HttpClientProfile | dict[str, object]] = field(
 
 `HttpClientProfile` solo requiere `base_url`. Pasa los campos por nombre. También puedes indicar `headers`, `connect_timeout`, `read_timeout`, `write_timeout`, `pool_timeout`, `deadline`, `max_request_bytes` y `max_response_bytes`. Omite un tiempo o tamaño para heredar el valor de la aplicación. Cada ajuste puede igualar o reducir ese límite. El número de conexiones, el tiempo de conservación de conexiones inactivas y los límites de admisión se definen para toda la aplicación. Elige un identificador como `catalog_search` y pasa ese nombre exacto a `client()`.
 
+En un servicio, lee las credenciales de la configuración y úsalas solo con el proveedor de confianza.
+
+```python
+from orionis.support.facades import Http
+
+async def submit(user, password):
+    provider = Http.baseUrl("https://catalog.example.com")
+    form = provider.withBasicAuth(user, password).asForm()
+    return await form.withHeaders({"X-Source": "web"}).post(
+        "/search", data={"sku": "NB-42"},
+    )
+```
+
 ## Configurar perfiles en .env
 
 Los valores del core y el archivo de plantilla `config/http_client.py` leen `allowed_origins` y `clients` del entorno. Conserva esos campos para gestionar los perfiles de esta forma. La referencia mínima siguiente contiene los perfiles del catálogo y la búsqueda: al aplicarla a una aplicación existente, incorpora sus entradas sin sobrescribir los demás orígenes o clientes.
@@ -105,6 +118,16 @@ Los dos límites de bytes, `max_connections` y `max_in_flight` deben ser al meno
 
 Para reducir el límite de respuesta en una petición concreta, llama a [`maxResponseBytes(limit)`](/es/http-client/reference#response-byte-limit) en el builder. Siguen vigentes los límites de aplicación y de perfil.
 
+Define tiempos de espera cortos para una consulta al catálogo y limita la respuesta a un MiB.
+
+```python
+from orionis.support.facades import Http
+
+async def lookup():
+    client = Http.client("catalog").connectTimeout(2).timeout(5)
+    return await client.deadline(8).maxResponseBytes(1_048_576).get("/products/42")
+```
+
 ## Configurar desde el código de arranque
 
 Si el proyecto ya define esta política en `bootstrap/app.py`, puedes pasar los mismos campos a su instancia de aplicación existente **antes** de `app.create()`. Es una alternativa a la configuración de entorno, no otro paso de preparación para un controlador o servicio. Conserva las demás entradas de la política:
@@ -123,3 +146,9 @@ Cuando Orionis carga la configuración desde los archivos, los campos descubiert
 Si omites `base_url` o escribes mal el nombre de un argumento al crear un `HttpClientProfile`, Python lanza `TypeError`. Si el perfil usa un origen no autorizado o supera un límite global, Orionis lanza `HttpConfigurationException` al validar la configuración. Si el error ocurre mientras Orionis carga `config/http_client.py`, puede aparecer como `RuntimeError`. La causa original en el traceback indica qué debes corregir.
 
 Si `Http.client("catalog")` lanza `HttpConfigurationException`, comprueba que `catalog` figure en `clients`. Si una petición lanza `HttpDestinationException`, comprueba el destino de esa llamada. [Enviar peticiones](/es/http-client/requests)
+
+Finaliza el arranque después de definir todas las opciones en el constructor existente.
+
+```python
+app.create()
+```

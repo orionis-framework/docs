@@ -237,6 +237,16 @@ Los registros tienen valores repetidos deliberadamente y la tabla no declara UNI
 
 ## API de `SeederRunner`
 
+En una prueba de integración que controla los seeders descubiertos y la base de datos, construye el ejecutor con la aplicación y el gestor inyectado.
+
+```python
+from orionis.database import SeederRunner
+
+runner = SeederRunner(app, manager)
+completed = await runner.seed(connection="docs_database")
+print(completed)
+```
+
 <a id="seederrunner-init"></a>
 
 ```text
@@ -319,3 +329,24 @@ class InsertDefaultFlags(BaseCommand):
 Los seeders no tienen down ni un comando independiente de rollback. Cuando migrate:rollback/reset revierte todas las migraciones aplicadas de una conexión, elimina también el historial seeders. Una reversión parcial lo conserva. migrate:fresh reconstruye ambos historiales y luego requiere seed o migrate --seed para poblar. Conserva datos que deban sobrevivir mediante migraciones cuidadosamente diseñadas, no editando el historial manualmente.
 
 Los errores de descubrimiento del sistema de archivos se propagan en vez de producir una lista pendiente vacía. Si falla la reserva de un seeder, el runner comprueba si otra ejecución lo registró. Si también falla esa lectura de recuperación, el error de reserva permanece como principal y el de lectura se reporta centralmente.
+
+El seeder carece de reversión automática. En este ejemplo `down` pertenece a una migración de la tabla temporal.
+
+```python
+from orionis.database import Migration
+from orionis.support.facades import DB, Schema
+
+
+class CreateSeedNotes(Migration):
+    async def up(self) -> None:
+        async with Schema.create("seed_notes") as table:
+            table.id()
+            table.string("body", 100)
+
+    async def down(self) -> None:
+        await Schema.drop("seed_notes")
+
+
+async def count_notes() -> int:
+    return await DB.connection("docs_database").table("seed_notes").count()
+```

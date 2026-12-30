@@ -225,6 +225,13 @@ REPORT_TYPES_FACTOR=float:1e-3
 
 Produce `2.5` y `0.001` mediante `float(texto)`. El separador decimal es `.`; `float:2,5` lanza `ValueError`.
 
+```python
+from orionis.environment import Env
+
+value = Env.all().get("REPORT_RATE", 1.5)
+print(float(value))
+```
+
 <a id="env-type-bool"></a>
 ### `bool:`: activadores booleanos
 
@@ -369,6 +376,12 @@ Una línea que contiene solo un nombre, sin `=`, figura con `None` en la instant
 
 El default no actúa como validación ni corrige un prefijo inválido. Proporciona el valor Python que necesita la configuración, por ejemplo `100`, `False` o `[]`, en lugar de una cadena con prefijo.
 
+```python
+from orionis.environment import Env, env
+
+print(Env.get("REPORT_LIMIT", 25), env("REPORT_LIMIT", 25))
+```
+
 ## Conversión explícita en la configuración
 
 `EnvironmentCaster` interpreta o serializa valores sin acceder a dotenv ni al entorno del proceso. Implementa el contrato `IEnvironmentCaster`, ubicado en `orionis.environment.contracts.caster`, que define `get()` y `to()`. Úsalo en la configuración cuando un ajuste necesite conversión explícita, o en comandos operativos y pruebas que preparen o examinen valores propios. Las lecturas habituales con `Env.get()` no requieren importarlo. El comando completo anterior demuestra los diez ciclos de serialización y lectura.
@@ -382,11 +395,24 @@ EnvironmentCaster(raw: object) -> None
 
 Acepta cualquier objeto. Para una cadena elimina los espacios iniciales, reconoce un prefijo admitido sin distinguir mayúsculas ni espacios alrededor y conserva su contenido para `get()`. Sin un prefijo reconocido conserva la cadena sin la inferencia de `Env.get()`: `EnvironmentCaster("100").get()` devuelve `"100"`. Los valores que no son cadenas permanecen sin cambios hasta solicitar una conversión.
 
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+limit = EnvironmentCaster("int:25")
+print(limit.get() + 5)  # 30
+```
+
 <a id="caster-options"></a>
 <a id="caster-supported-types"></a>
 ### `OPTIONS` y `supportedTypes()`
 
 `OPTIONS` y `supportedTypes() -> frozenset[str]` exponen los mismos diez nombres de tipo de la tabla anterior. `EnvironmentValueType` contiene los miembros `STR`, `INT`, `FLOAT`, `BOOL`, `LIST`, `DICT`, `TUPLE`, `SET`, `PATH` y `BASE64`, cuyos valores son esos nombres en minúsculas. La función `verify_caster_round_trips()` del comando comprueba `OPTIONS`, `supportedTypes()`, el enum y un ciclo de serialización y lectura por tipo.
+
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(sorted(EnvironmentCaster.supportedTypes()))
+```
 
 <a id="caster-get"></a>
 ### `get() -> object`
@@ -395,12 +421,24 @@ Interpreta el tipo reconocido o devuelve el valor sin tipo. La lectura habitual 
 
 `get()` conserva los errores de conversión como `ValueError` o `TypeError`, según el caso. La sintaxis inválida de colecciones se expone como `ValueError`. Un literal válido con una forma incompatible lanza `TypeError` para `list:` y `ValueError` para `dict:`, `tuple:` y `set:`. Se admiten contenidos de cadena vacíos: `EnvironmentCaster("str:").get()` devuelve `""`.
 
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(EnvironmentCaster("bool:off").get())
+```
+
 <a id="caster-parse-typed"></a>
 ### `parseTyped(value_str: str) -> object`
 
 Interpreta directamente una cadena con formato `tipo:contenido`. Normaliza el prefijo y utiliza una conversión rápida para `str`, `int`, `float` y `bool`; los demás tipos pasan por una instancia del conversor.
 
 `EnvironmentCaster.parseTyped("int:100")` devuelve `100`; `EnvironmentCaster.parseTyped("dict:{'retries': 3}")` devuelve `{"retries": 3}`. Una cadena sin `:` lanza `ValueError`. Proporciona un prefijo admitido: un prefijo desconocido delega en el conversor y permanece como texto, sin añadir inferencia. Las representaciones booleanas se validan con la misma regla que en `Env.get()`.
+
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(EnvironmentCaster.parseTyped("int:100"))
+```
 
 <a id="caster-to"></a>
 ### `to(type_hint: str | EnvironmentValueType) -> str`
@@ -424,6 +462,12 @@ Por ejemplo, `EnvironmentCaster("12").to("int")` produce `"int:12"`, y `Environm
 La construcción consume un prefijo reconocido existente antes de serializar. Por tanto, `EnvironmentCaster("int:7").to("str")` produce `"str:7"`. Para conservar el token completo, utiliza un `str:` exterior: `EnvironmentCaster("str:int:7").to("str")` produce `"str:int:7"`.
 
 Para Base64 se conserva una entrada codificada válida, aunque pretendieras usar texto literal. Por ejemplo, `"test"` es Base64 válido: `EnvironmentCaster("test").to("base64")` produce `"base64:test"`; decodificarlo no devuelve la palabra original. Si necesitas codificar texto literal, hazlo explícitamente con `base64.b64encode()`, como en la prueba siguiente. Se admiten bytes binarios arbitrarios como `b"\xff\x00"` sin conversión UTF-8.
+
+```python
+from orionis.environment.dynamic.caster import EnvironmentCaster
+
+print(EnvironmentCaster(100).to("int"))
+```
 
 ## Verifica los límites en la aplicación
 

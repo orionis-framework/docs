@@ -170,6 +170,18 @@ app.withScheduler(Scheduler)
 
 `Application.withScheduler(scheduler: type[IBaseScheduler]) -> Self` stores a class, not an instance. It requires an `IBaseScheduler` subclass and mutable application configuration; another declaration replaces the previous one. When the bootstrap is already compiled, its compiled configuration takes precedence. After application boot, `await app.getScheduler()` builds an instance through the container; before boot it raises `RuntimeError`. Registration **does not start the scheduler process**.
 
+Merge these settings into the existing bootstrap declarations. Keep the other route files and the single final creation step.
+
+```python
+from app.console.scheduler import Scheduler
+
+
+def register_scheduler(app):
+    app.withRouting(console="routes/console.py")
+    app.withScheduler(Scheduler)
+    return app.create()
+```
+
 ## 3. Inspect and run the agenda
 
 ```shell
@@ -189,6 +201,13 @@ uv run orionis schedule:work
 The daily report waits until its next 02:30; seeing no output immediately is expected. For a short, automatically stopped run with a result listener, use [the bounded command](/en/console/scheduler-execution#bounded-command-integration). Test the report command before leaving a recurring worker active.
 
 When changing a compiled bootstrap registration or configuration, rebuild it through your application's normal process. `uv run orionis optimize:clear` clears compiled metadata so normal bootstrap can read the new sources; `uv run orionis optimize` validates and compiles it again. Neither command starts scheduling.
+
+```python
+async def preview_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule)
+    return await schedule.info()
+```
 
 ## Dependencies in the agenda and each execution
 

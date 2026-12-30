@@ -294,6 +294,13 @@ Distingue estos mecanismos:
 - `-> ProductOutput` describe el retorno, pero no valida ni convierte un diccionario.
 - `await Validator.validate(datos, ProductOutput)` sí comprueba tipos, restricciones y reglas de forma asíncrona antes de devolver la instancia.
 
+Para añadir un nivel al JSON después de validar, serializa el esquema de forma explícita.
+
+```python
+def product_envelope(product):
+    return response.json({"data": product.toDict()})
+```
+
 ### Opciones HTTP de un resultado validado
 
 - Llama a `response.schema()` de forma síncrona durante la petición y devuelve el resultado directamente. Si lo envuelves en `response.json()`, omites la validación automática. Si devuelves otra instancia, pierdes las opciones.
@@ -498,6 +505,14 @@ Las clases especializadas conservan el Content-Type suministrado. `RedirectRespo
 
 Cada respuesta mantiene sus propias cabeceras mutables. Las redirecciones y los archivos establecen sus metadatos durante la construcción. JSON se serializa durante la construcción; los streams se consumen durante la entrega.
 
+Comprueba las dos representaciones en una prueba de respuesta antes de elegir el formato que espera tu adaptador.
+
+```python
+result = response.text("Ready", headers={"X-Region": "eu"})
+raw = result.getRawHeaders()
+readable = result.getStringHeaders()
+assert raw and readable
+```
 
 ### Configuración fluida de respuestas
 
@@ -582,6 +597,24 @@ curl -i -X POST http://127.0.0.1:8000/responses/preferences
 `withCookies(mapping)` acepta un valor de texto por nombre o un mapping con las opciones de `setCookie`. Cada cookie produce una cabecera independiente.
 
 `deleteCookie(key, *, path="/", domain=None)` y su variante fluida `withoutCookie(...)` emiten expiración pasada y `Max-Age=0`. Usa el path y domain con los que se creó la cookie. Configura `Secure` para las cookies entregadas por HTTPS y `HttpOnly` cuando el cliente JavaScript no deba leerlas. `Partitioned` requiere `Secure` en navegadores compatibles. Las reglas de aceptación dependen del navegador. Consulta [Set-Cookie en MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) y [sesiones](/es/sessions).
+
+Actualiza una preferencia y elimina otra en la misma respuesta.
+
+```python
+result = response.noContent()
+result.setCookie("language", "es", path="/")
+result.deleteCookie("old_language", path="/")
+```
+
+Para una preferencia temporal, establece una fecha de caducidad explícita en UTC.
+
+```python
+from datetime import UTC, datetime, timedelta
+
+result = response.noContent()
+expires = datetime.now(UTC) + timedelta(days=7)
+result.setCookie("theme", "dark", expires=expires)
+```
 
 ## Archivos y descargas
 
@@ -697,6 +730,20 @@ async def physical_report(app: IApplication) -> FileResponse:
 
 
 Route.get("/responses/physical-report", physical_report)
+```
+
+Usa un archivo físico creado por la prueba para conocer de antemano su tamaño.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "info.txt"
+    path.write_bytes(b"Ready")
+    result = response.file(path)
+    assert Path(result.getPath()) == path
+    assert result.getFileSize() == 5
 ```
 
 ### Rangos y entrega ASGI/RSGI
@@ -877,6 +924,20 @@ El trabajo sigue dentro del ciclo de la petición y retrasa su finalización. No
 
 El adaptador llama a `await result.runBackground()`; no lo invoques de nuevo dentro del controlador si quieres conservar ese momento de ejecución.
 
+Simula la entrega en una prueba aislada. En un controlador, devuelve la respuesta y deja la ejecución al adaptador.
+
+```python
+from orionis.background import BackgroundTask
+
+async def check_delivery():
+    events = []
+    task = BackgroundTask(events.append, "sent")
+    result = response.text("Ready").withBackground(task)
+    assert events == []
+    await result.runBackground()
+    assert events == ["sent"]
+```
+
 ## Reutilizar contenido con ResponseTemplate
 
 `ResponseTemplate` conserva texto o bytes codificados una sola vez y una instantánea de cabeceras. No renderiza HTML de plantillas ni valida schemas.
@@ -915,6 +976,19 @@ Los métodos de lectura permiten comprobar el resultado antes de entregarlo, por
 | `runBackground()` | Método asíncrono que ejecuta la tarea asociada cuando el adaptador lo espera. |
 
 Las operaciones de cabeceras y cookies se heredan en las clases concretas. En FileResponse, `getBody()` no lee el archivo; utiliza sus metadatos o el mecanismo de streaming. Evita consumir el stream para inspeccionarlo y después intentar entregarlo otra vez.
+
+Comprueba cada función en el tipo de respuesta adecuado antes de probar el transporte.
+
+```python
+plain = response.text("Ready")
+assert plain.render("New") == b"New"
+stream = response.stream([b"one", b"two"], media_type="text/plain")
+assert stream.hasStream()
+assert stream.getStream() is not None
+assert stream.getMediaType() == "text/plain"
+redirect = response.redirect("/edit").withInput({"name": "Ada"})
+assert redirect.getFlashData()
+```
 
 ## Del controlador a la entrega HTTP
 

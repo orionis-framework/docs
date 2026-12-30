@@ -48,7 +48,7 @@ The observer's async `saving` method trims the title before checking it. Registe
 
 There is no `saveQuietly()`, `deleteQuietly()` or request-local `withoutEvents()` API in this release. Bulk operations skip instance listeners by design. `flushEvents()` changes class-wide registration and must not be used as temporary suppression during concurrent requests. The fixture clears listeners only because its model/database belong exclusively to this demonstration.
 
-Create `app/console/commands/orm_event_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run()` is needed.
+Create `app/console/commands/orm_event_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run` is needed.
 
 ```python
 """Exercise lifecycle order, observers, vetoes and bulk event boundaries."""
@@ -187,6 +187,16 @@ manual_dispatch=True
 
 ## Registration, observers and dispatch
 
+Register the observer once in the service provider in the isolated event exercise.
+
+```python
+from orionis.container.providers import ServiceProvider
+
+
+class RecordsProvider(ServiceProvider):
+    async def boot(self) -> None:
+        DemoRecord.observe(RecordObserver([]))
+```
 
 <a id="eventsmixin-registerevent"></a>
 
@@ -198,6 +208,13 @@ def registerEvent(cls, event: str, listener: Callable[..., Any]) -> type
 
 Appends a listener to the event and returns the class; accepts a sync or async function receiving the model. Unknown names raise `OrmException`. Registering the same callable twice creates two registrations; no deduplication occurs.
 
+```python
+titles = []
+DemoRecord.registerEvent("saved", lambda record: titles.append(record.title))
+record = await DemoRecord.findOrFail(1)
+await record.update({"title": "Updated guide"})
+print(titles)
+```
 
 <a id="eventsmixin-observe"></a>
 
@@ -209,6 +226,13 @@ def observe(cls, observer: Any) -> type
 
 Registers event-named methods from an observer and returns the class. A supplied class is instantiated without arguments; no DI constructs it. Create/resolve an instance yourself when dependencies are required. Missing methods are skipped.
 
+```python
+events = []
+DemoRecord.observe(RecordObserver(events))
+record = await DemoRecord.findOrFail(1)
+await record.update({"title": "Updated guide"})
+print(events)
+```
 
 <a id="eventsmixin-flushevents"></a>
 
@@ -220,7 +244,10 @@ def flushEvents(cls, event: str | None=None) -> None
 
 Removes listeners for `event`, or all when `None`; returns `None`. Unknown names are ignored. Useful for test isolation; it changes the whole class registry.
 
-Reference expressions: `DemoRecord.flushEvents("saving")`; `DemoRecord.flushEvents()`.
+```python
+DemoRecord.flushEvents("saving")
+DemoRecord.flushEvents()
+```
 
 <a id="eventsmixin-fireevent"></a>
 
@@ -235,6 +262,12 @@ Dispatches listeners sequentially in registration order, awaiting awaitable resu
 
 Register listeners once during startup, for example in a provider's `boot()`. Do not re-register them in every HTTP action. Subclasses copy listeners at creation; later parent changes do not rebuild the child registry. Registration identities prevent inherited diamond duplication, but explicitly registering the same callback twice runs it twice.
 
+```python
+record = await DemoRecord.findOrFail(1)
+allowed = await record.fireEvent("saving")
+print(allowed)
+```
+
 ## Persistence, errors and transactions
 
 Saving an unchanged existing instance emits `saving → updating → updated → saved` without UPDATE. An executed UPDATE matching no row returns `False` and does not emit `updated` or `saved`; a failed DELETE likewise omits `deleted`. A clean `restore()` can succeed and emit `restored` without SQL when the deletion stamp is already null, without verifying row existence. In-memory attributes may still contain the attempted changes: inspect the boolean and retrieve fresh data when needed.
@@ -244,3 +277,9 @@ Listeners run within the call, with no automatic queue or `afterCommit` phase. `
 Decide when to publish email, notifications and external effects after commit and how to retry them. Mass writes (`query().update/delete/restore/forceDelete`, `destroy`) and pivot mutations do not run per-entity events. `hasOne/hasMany.create` does reach model `create`. No separate transactional observer API is implemented here.
 
 Test success, veto, listener exceptions and rollback independently; see [ORM testing](/en/orm/testing).
+
+```python
+record = await DemoRecord.query().findOrFail(1)
+print(await record.delete())
+print(await record.restore())
+```

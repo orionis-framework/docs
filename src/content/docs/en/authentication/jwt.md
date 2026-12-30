@@ -880,6 +880,17 @@ Do not expose an endpoint that accepts an arbitrary user and invokes these opera
 
 A **verification-only** deployment can retain `AUTH_JWT_ENABLED=true`, the same trust identifiers and public keys, and omit `AUTH_JWT_PRIVATE_KEY` and `AUTH_JWT_ACTIVE_KID`. It cannot sign or refresh: those operations require an issuer with a private key. `auth:migrate` does not create JWT tables on the verifier; it still needs its identity provider and the authorization storage used by the application.
 
+Use separate service methods for an authorized account revocation and a scheduled cleanup. The service receives the JWT service from the container.
+
+```python
+async def revoke_sessions(jwt_service, owner):
+    affected = await jwt_service.revokeAllFor(owner)
+    return owner.getAuthIdentifier(), affected
+
+async def clean_expired(jwt_service):
+    return await jwt_service.purgeExpired(limit=50)
+```
+
 ## Verification profile and operational limits
 
 Access requires exactly `iss`, `aud`, `sub`, `ori_type`, `iat`, `nbf`, `exp`,
@@ -970,3 +981,21 @@ Explicit constructor arguments take precedence for their fields. Unknown JWT
 configuration fields are rejected. Coordinate configuration changes
 with bootstrap-cache invalidation and process restarts. A previously created
 codec does not reload settings or keys when `app.config()` changes.
+
+Read the effective guard after bootstrap. `Auth.createToken()` and `Auth.revokeCurrentToken()` work with personal access tokens. `Auth.logout()` ends a web session. Keep these actions separate from JWT refresh.
+
+```python
+from orionis.support.facades import Auth
+
+guard_name = app.config("auth.api_guard")
+
+async def issue_personal_token():
+    await Auth.authorize("tokens.manage")
+    return await Auth.createToken("audit", abilities=("reports.read",))
+
+async def revoke_personal_token():
+    return await Auth.revokeCurrentToken()
+
+async def end_web_session():
+    await Auth.logout()
+```

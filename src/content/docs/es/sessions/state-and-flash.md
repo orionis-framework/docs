@@ -12,7 +12,7 @@ Una sesión conserva pequeñas preferencias o estado temporal entre peticiones d
 
 Empieza con [la aplicación local de sesiones](/es/sessions#session-demo). Utiliza sus dependencias, clave, driver de sesiones, política de cookie y registro WEB existentes. Los ejemplos permiten visitantes anónimos: no necesitan modelo `User`, login, `auth:migrate` ni tablas de negocio. Conserva la cookie del navegador durante el ejercicio. El almacenamiento de sesiones en base de datos requiere su propia preparación, explicada en [almacenamiento](/es/sessions/stores-and-concurrency).
 
-Integra los archivos y añade las rutas al archivo WEB ya registrado, conservando sus demás rutas. Las operaciones requieren el perfil automático de sesión y CSRF: no las declares `.public()` ni las muevas a API. Usa el servidor, origen y política de cookies actuales; recarga ese proceso por su flujo habitual solo si los cambios lo requieren.
+Integra los archivos y añade las rutas al archivo WEB ya registrado, conservando sus demás rutas. Las operaciones requieren el perfil automático de sesión y CSRF: no las declares `.public` ni las muevas a API. Usa el servidor, origen y política de cookies actuales; recarga ese proceso por su flujo habitual solo si los cambios lo requieren.
 
 Los formularios y avisos renderizados utilizan `Cache-Control: no-store, private` porque su HTML contiene campos, errores o CSRF de cada navegador. Esa política de caché de respuesta no cifra ni protege por sí sola los payloads guardados por el driver de sesión en el servidor.
 
@@ -123,6 +123,17 @@ La anotación `session: ISession` de `readAction()` solicita inyección en méto
 
 `Session` desde `orionis.support.facades` resuelve la sesión del scope. `get()`, `put()` y las demás operaciones de estado son síncronas; no escribas `await Session.get(...)`. `Session.scopedInstance()` también es síncrono. `await Session.resolve()` es otra forma de obtener ese objeto; importar la fachada o arrancar la aplicación no crea una sesión utilizable fuera del scope de petición.
 
+```python
+from orionis.session.contracts import ISession
+from orionis.support.facades import Session
+
+
+async def current_draft(app):
+    session = await Session.resolve()
+    assert session is await app.make(ISession)
+    return session.get("draft")
+```
+
 ### Desde Request
 
 `StartSessionMiddleware` adjunta la sesión a `request.state.session` antes del controlador. En estas rutas WEB es el mismo `ISession`; esa propiedad no activa sesiones en una ruta API ordinaria.
@@ -186,7 +197,19 @@ assert not state.invalidated
 
 Las claves son literales: `get("draft.subject")` no recorre el diccionario guardado bajo `draft`. `all()` es superficial y su diccionario anidado sigue compartido. Para actualizar una colección, cópiala, cambia sus valores y entrega el reemplazo a `put()`. Escribir un valor igual no marca un cambio nuevo; los valores mutables pueden requerir persistencia conservadora. No devuelvas `all()` desde un endpoint: puede contener CSRF, autenticación, navegación y bolsas flash.
 
-Orionis **no tiene `pull()` nativo**. Para una clave de aplicación, `get()` seguido de `forget()` expresa leer y eliminar dentro de la petición, como arriba. No es una operación atómica entre peticiones concurrentes ni sirve como prueba de seguridad de un solo uso. `clear()` elimina también datos CSRF y de autenticación, pero no expira la cookie. Utiliza `Auth.logout()` para un logout autenticado y consulta [rotación e invalidación](/es/sessions/configuration-and-security) antes de manipular el ciclo de sesión.
+Orionis **no tiene `pull` nativo**. Para una clave de aplicación, `get()` seguido de `forget()` expresa leer y eliminar dentro de la petición, como arriba. No es una operación atómica entre peticiones concurrentes ni sirve como prueba de seguridad de un solo uso. `clear()` elimina también datos CSRF y de autenticación, pero no expira la cookie. Utiliza `Auth.logout()` para un logout autenticado y consulta [rotación e invalidación](/es/sessions/configuration-and-security) antes de manipular el ciclo de sesión.
+
+Llama a esta función desde una acción web autenticada.
+
+```python
+from orionis.session.contracts import ISession
+from orionis.support.facades import Auth
+
+
+async def sign_out(session: ISession):
+    session.forget("draft")
+    await Auth.logout()
+```
 
 ## Datos flash: esta petición y la siguiente
 
@@ -332,8 +355,8 @@ Abre primero `/sessions/notices` para obtener la cookie y el CSRF del formulario
 | Operación conocida | Comportamiento nativo de Orionis |
 | --- | --- |
 | `flash()` | Disponible ahora y en la siguiente petición de sesión. Un valor nuevo de la misma clave tiene prioridad sobre el heredado. |
-| `now()` | No está implementado. Pasa `current_notice` como contexto de vista para un mensaje de esa renderización, como hace `/sessions/notices/current`. |
-| `keep()` / `reflash()` | No están implementados. Vuelve a flashear valores conocidos seleccionados en la petición intermedia; no leas ni alteres bolsas flash privadas. |
+| `now` | No está implementado. Pasa `current_notice` como contexto de vista para un mensaje de esa renderización, como hace `/sessions/notices/current`. |
+| `keep` / `reflash` | No están implementados. Vuelve a flashear valores conocidos seleccionados en la petición intermedia; no leas ni alteres bolsas flash privadas. |
 
 `withFlash("notice", message)` en una redirección es la comodidad equivalente de respuesta: el middleware lo escribe antes de persistir. No llames además a `session.flash()` para la misma respuesta. Flash es estado temporal de presentación, no una cola duradera ni almacenamiento permanente de dominio.
 
@@ -717,9 +740,19 @@ Route.post("/sessions/draft/preview", [SessionDraftPreviewController, "show"])
 
 Pulsa **Preview an error** en el formulario. Recibirás `422` con los valores seguros enviados, el error de revisión y `The draft has not been saved.` en **esa misma respuesta**. El borrador persistente no cambia.
 
-`response.view(...)` y `View.make(...)` devuelven un `PendingView`. Adjunta los datos **antes de esperarlo**: estos métodos escriben flash antes de renderizar y `old`, `errors` y `flash` pueden leerlo ya. Esos valores también permanecen durante la siguiente petición de sesión; no equivale a `now()`. Para un mensaje exclusivo de esa renderización, pasa contexto normal de vista como `current_notice` del ejemplo anterior.
+`response.view(...)` y `View.make(...)` devuelven un `PendingView`. Adjunta los datos **antes de esperarlo**: estos métodos escriben flash antes de renderizar y `old`, `errors` y `flash` pueden leerlo ya. Esos valores también permanecen durante la siguiente petición de sesión; no equivale a `now`. Para un mensaje exclusivo de esa renderización, pasa contexto normal de vista como `current_notice` del ejemplo anterior.
 
 En cambio, los datos adjuntos a una redirección/respuesta ya construida quedan encolados para el middleware después de la acción. Añadir `withErrors()` a HTML ya renderizado no regenera ese HTML. Consulta [vistas y respuestas HTML](/es/views/rendering-templates).
+
+Pasa el nombre público validado a una vista existente antes de esperarla.
+
+```python
+from orionis.support.facades import View
+
+async def preview(display_name):
+    pending = View.make("profile.edit", name=display_name)
+    return await pending.withInput({"name": display_name})
+```
 
 ## Página anterior
 

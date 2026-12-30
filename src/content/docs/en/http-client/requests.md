@@ -162,6 +162,14 @@ async def product_etag() -> str | None:
 
 `HEAD /products/42` sends no body. A `200` with `ETag: "v3"` returns the tag, including its quotes. `header("ETag")` returns `None` if the header is missing. Read the headers and status for HEAD. Its `body()` is `b""`.
 
+A HEAD response lets a service inspect metadata without reading content.
+
+```python
+async def check_head():
+    result = await Http.client("catalog").head("/products/42")
+    assert result.body() == b""
+```
+
 ## OPTIONS
 
 Ask which operations the server allows on a product. For example, an administration tool can inspect `Allow` to find out whether the resource supports updates.
@@ -185,6 +193,14 @@ async def product_capabilities() -> str | None:
 ```
 
 If `OPTIONS /products/42` returns `204` and `Allow: GET, HEAD, PUT, PATCH, DELETE, OPTIONS`, the function returns that list of methods as a string. If the server omits the header, the result is `None`. Consult the provider’s contract to find out which operations are available.
+
+Read all advertised QUERY formats in the service.
+
+```python
+async def query_formats():
+    result = await Http.client("catalog").options("/products")
+    return result.headerValues("Accept-Query")
+```
 
 ## QUERY
 

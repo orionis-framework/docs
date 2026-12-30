@@ -19,6 +19,26 @@ Orionis observes failures after the corresponding runtime starts successfully an
 
 Construction, configuration, and bootstrap failures before activation remain outside automatic observation. Arbitrary external tasks, threads, processes, and code that consumes errors without notifying an owner are not automatically covered.
 
+Keep a single registration and creation step in the existing bootstrap. Only a standalone host manages its own startup and shutdown.
+
+```python
+from app.exceptions.handler import ExceptionHandler
+
+
+def configure_handler(app):
+    app.withExceptionHandler(ExceptionHandler)
+    return app.create()
+
+
+async def inspect_in_host(app):
+    await app.boot()
+    try:
+        handler = await app.getExceptionHandler()
+        return type(handler).__name__
+    finally:
+        await app.aclose()
+```
+
 ## One observation, owner-controlled outcomes
 
 The execution owner supplies the original exception to `capture` or declares a failed value through `capture_result`. The coordinator invokes `handleFailure(exception, context)` or `handleResult(value, context)` once for the incident. A returned `FailureHandling` selects deferred effects: the coordinator completes logging, and an HTTP or CLI owner may request presentation from that same plan through `Catch.exception()`.
@@ -36,6 +56,27 @@ The execution owner supplies the original exception to `capture` or declares a f
 | Shutdown | Observation remains active through callbacks, supervised work, and resource closure. All independent shutdown callbacks are attempted after ordinary failures. Closing logging resources disables ordinary logging while retaining bounded emergency diagnostics. |
 
 These integrations do not require one catch in every method. Errors that propagate intact are observed by the owning boundary. A recovery or failed result that consumes the error must notify before discarding it. An incident already observed must be transferred explicitly when a task or callback hands it to another owner.
+
+In a policy test, pass the plan selected by the handler. The runtime runs these steps in production.
+
+```python
+from orionis.failure.entities import FailureContext
+
+
+async def test_handler(app):
+    handler = await app.getExceptionHandler()
+    error = ValueError("Invalid report")
+    context = FailureContext(flow="http", expected=True)
+    plan = await handler.handleFailure(error, context)
+    result = await handler.handleResult(1, FailureContext(flow="cli", expected=True))
+    return plan, result
+
+
+async def test_presentation(plan, request):
+    await plan.complete()
+    response = await plan.present(flow="http", request=request)
+    return plan.reported, response
+```
 
 ## Explicit headless observation
 
@@ -102,3 +143,20 @@ Original exception identity, tracebacks, causes, and exception groups remain ava
 Do not invoke either application hook directly as an emergency reporter, and do not call `complete()` or `present()` inside a hook. Return the selected plan to the coordinator. Reentry, duplicate notification, or retrying a partially completed effect cannot serve as a fallback strategy.
 
 See [handler customization](/en/exceptions/handling-exceptions), [policies and reference](/en/exceptions/policies-and-reference), and [HTTP exceptions](/en/http/exceptions).
+
+Use the first function for a recovered failure. The second belongs only to the owner of an active HTTP scope that needs a response.
+
+```python
+from orionis.failure.entities import FailureContext
+from orionis.support.facades import Catch
+
+
+async def observe_retry(error):
+    context = FailureContext(flow="runtime", expected=True)
+    receipt = await Catch.capture(error, context=context)
+    return receipt is not None and receipt.delivered
+
+
+async def render_http_error(error, request):
+    return await Catch.exception(error, request=request)
+```

@@ -23,6 +23,15 @@ Consulta `IMcpManager.servers()` y muestra transporte, endpoint o handle y clase
 uv run orionis mcp:list
 ```
 
+Pasa un administrador MCP inicializado y el comando de listado a esta prueba aislada.
+
+```python
+async def list_servers(manager, command):
+    entries = manager.servers()
+    await command.handle(manager)
+    return entries
+```
+
 <a id="command-mcp-start"></a>
 
 ## mcp:start
@@ -37,6 +46,13 @@ Inicia un servidor MCP local mediante STDIO.
 
 ```shell
 uv run orionis mcp:start catalog
+```
+
+Dentro de un proceso STDIO dedicado con el registro de ejemplo de Slim MCP.
+
+```python
+async def serve_local(manager):
+    await manager.startLocal("example")
 ```
 
 <a id="command-queue-clear"></a>
@@ -104,6 +120,14 @@ El usuario SQL necesita permisos de creación y el motor debe imponer restriccio
 uv run orionis queue:migrate
 ```
 
+```python
+from orionis.support.facades import Queue
+
+
+async def prepare_queue_storage():
+    await Queue.migrate()
+```
+
 <a id="command-queue-retry"></a>
 
 ## queue:retry
@@ -152,6 +176,16 @@ Para colas SQL, ejecuta `uv run orionis queue:migrate` y reinicia los workers an
 uv run orionis queue:work database --queue critical,default --concurrency 2 --max-jobs 100 --stop-when-empty
 ```
 
+```python
+from orionis.support.facades import Queue
+
+
+async def enqueue(job):
+    deadline = job.retryUntil()
+    message_id = await Queue.dispatch(job)
+    return message_id, deadline
+```
+
 <a id="command-schedule-list"></a>
 
 ## schedule:list
@@ -164,6 +198,13 @@ Obtiene `app.getScheduler()`, resuelve `ISchedule` e invoca `tasks(schedule=...)
 
 ```shell
 uv run orionis schedule:list
+```
+
+```python
+async def read_agenda(app, schedule):
+    scheduler = await app.getScheduler()
+    await scheduler.tasks(schedule=schedule)
+    return await schedule.info()
 ```
 
 <a id="command-schedule-migrate"></a>
@@ -195,3 +236,15 @@ uv run orionis schedule:work
 ```
 
 Consulta [Workers de colas](/es/queues/workers), [Reintentos y fallos](/es/queues/failures-and-retries), [Programación de tareas](/es/console/task-scheduling) y [MCP](/es/mcp) para configurar los servicios y sus componentes.
+
+En una prueba aislada del programador, apágalo justo después de comprobar el inicio.
+
+```python
+async def check_clock(schedule):
+    await schedule.boot()
+    try:
+        return schedule.isRunning()
+    finally:
+        schedule.shutdown(wait=0)
+        await schedule.wait()
+```

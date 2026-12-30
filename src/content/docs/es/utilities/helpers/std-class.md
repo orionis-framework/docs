@@ -149,7 +149,7 @@ except AttributeError as error:
 
 ## `fromDict(cls, dictionary: dict) -> StdClass`
 
-Este método de clase reserva una nueva instancia de `cls` y copia las entradas del diccionario a sus atributos, aplicando las mismas comprobaciones de nombres reservados de `update()`. Devuelve la nueva instancia y deja intacto el origen. Guarda los valores por referencia y no llama a `__init__`, ni siquiera a una implementación de una subclase. Los nombres reservados producen `ValueError`. Se esperan claves de texto: una clave entera produce `AttributeError` al acceder a sus métodos de cadena. Los objetos sin `.items()` también producen `AttributeError`.
+Este método de clase reserva una nueva instancia de `cls` y copia las entradas del diccionario a sus atributos, aplicando las mismas comprobaciones de nombres reservados de `update()`. Devuelve la nueva instancia y deja intacto el origen. Guarda los valores por referencia y no llama a `__init__`, ni siquiera a una implementación de una subclase. Los nombres reservados producen `ValueError`. Se esperan claves de texto: una clave entera produce `AttributeError` al acceder a sus métodos de cadena. Los objetos sin `items` también producen `AttributeError`.
 
 ```python
 # ruff: noqa: S101

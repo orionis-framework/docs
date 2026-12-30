@@ -266,6 +266,15 @@ El proveedor registra un singleton por aplicación. Su método de arranque asín
 
 Una vez resueltos, `encrypt(plaintext: str) -> str` y `decrypt(payload: str) -> str` son **síncronos**, también dentro de `async def`. No llevan `await`. Aceptan texto UTF-8 no vacío, procesan el valor completo en memoria y no cifran archivos en streaming.
 
+```python
+from orionis.encrypter.contracts import IEncrypter
+
+
+async def protect_note(app, note: str):
+    encrypter = await app.make(IEncrypter)
+    return encrypter.encrypt(note)
+```
+
 ## Variantes disponibles
 
 | Cipher | Bytes de clave necesarios | Nonce por operación | Tag de autenticación |

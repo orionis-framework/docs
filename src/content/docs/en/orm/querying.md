@@ -13,11 +13,21 @@ Apply this API to the model already declared by the application, from its [curre
 
 The following CLI demonstrations are optional and independent of the introduction’s migration. If chosen, each invocation prepares four records in a temporary database under the reserved `orm_query_demo` alias and disconnects before deleting its file; it never replaces the default connection. Application code uses its existing model and connection.
 
+To compare with a model query, read two rows directly from an existing products table. The collection contains raw rows.
+
+```python
+from orionis.support.facades import DB
+
+async def latest_rows():
+    records = await DB.table("products").latest("id").limit(2).get()
+    return records.all()
+```
+
 ## Querying directly from the model
 
 This command can be copied in full after the helper. Its filters, branching, aggregation and final bulk update all use the temporary table.
 
-Create `app/console/commands/orm_query_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run()` is needed.
+Create `app/console/commands/orm_query_demo_command.py`. Orionis discovers the command and resolves `IConnectionManager` from the container; no HTTP route or `asyncio.run` is needed.
 
 ```python
 """Exercise model queries against isolated SQLite records."""
@@ -159,6 +169,18 @@ bulk_changed=1
 
 Use `IModelQueryBuilder[DemoRecord]` from `orionis.orm.contracts` for reusable model-query functions, as the helper does. Raw builders implement `IRawQueryBuilder` from `orionis.orm.contracts.raw_builder`; their shared clauses implement `IQueryBuilderBase` from `orionis.orm.contracts.base_builder`. See [Model API](/en/orm/model-api). Not every builder method is a class shortcut: use `DemoRecord.query().adoptPlan(plan)`. There is no `DemoRecord.factory()` API.
 
+Use the four records in the optional exercise. Each example starts from the original data.
+
+```python
+record = await DemoRecord.where("tenant_id", 1).orderBy("id").firstOrFail()
+print(record.toDict()["title"])  # Python Guide
+record.score = 3
+print(await record.save())
+print(await record.update({"score": 4}))
+changed = await DemoRecord.query().where("id", record.id).update({"score": 5})
+print(changed)  # 1
+```
+
 ## Shared query language
 
 | Topic | Reference |
@@ -175,6 +197,15 @@ Values are bound separately. Validate/allowlist identifiers, operators and sort 
 
 Qualify joined column names. A partial model projection only hydrates selected attributes: include its primary key before saving it, and the relevant foreign/local keys before [eager loading](/en/orm/eager-loading). Casts/accessors apply to loaded attributes; omitted columns are not automatically fetched. Use table builders for report rows that should not be saved as model instances. Model subqueries prepare global scopes and deletion visibility on a clone and preserve explicit exclusions.
 
+```python
+query = DemoRecord.query().select("id", "title").where("tenant_id", 1)
+matches = await query.whereStartsWith("title", "Python").orderBy("id").limit(5).get()
+print([item.title for item in matches])  # ["Python Guide"]
+guides = await DemoRecord.query().whereEndsWith("title", "Guide").count()
+statuses = await DemoRecord.query().select("status").distinct().get()
+print(guides, len(statuses))  # 2 2
+```
+
 <a id="query-to-sql"></a>
 
 ## Inspect model SQL
@@ -183,11 +214,23 @@ Qualify joined column names. A partial model projection only hydrates selected a
 
 Scopes and soft-delete predicates are prepared on a clone. The preview does not include subsequent changes by `first()` or aggregates, write statements, eager queries or the count/read pair used by pagination. Default output keeps parameter placeholders. `literal_binds=True` embeds values for diagnostics, can expose secrets and may raise `QueryException` for unsupported literals; it does not replace bound execution. See [SQL inspection](/en/database/query-builder#api-tosql).
 
+```python
+preview = DemoRecord.query().where("active", True)
+print(preview.toSql())
+```
+
 ## Reuse a query
 
 Every fluent clause changes its builder. In the command, `base.clone().where(...)` retains two active rows in `base` while narrowing `high` to one. Clone copies plan lists, not all nested objects recursively; treat existing clauses/nested plans as shared. `toPlan()` exposes the live plan and `adoptPlan(plan)` stores that same plan: the command's `adopted.where(...)` therefore adds a predicate visible through `query`. Use `adoptPlan(source.toPlan().clone())` to isolate the plan lists when adopting.
 
 Keep builders local to one operation/task. Global scopes and deletion visibility are applied once before execution; changing an exemption afterwards does not remove an incorporated filter. Start a fresh builder for a different policy, even when its SQL preview previously left the plan untouched.
+
+```python
+tenant = DemoRecord.query().where("tenant_id", 1)
+drafts = tenant.clone().where("status", "draft")
+copy = DemoRecord.query().adoptPlan(tenant.toPlan().clone())
+print(await drafts.count(), await copy.count())  # 1 2
+```
 
 ## Results, scalars and pagination
 
@@ -203,9 +246,30 @@ Keep builders local to one operation/task. Global scopes and deletion visibility
 | `min(column)`, `max(column)`, `avg(column)` | SQL result or `None` for no rows |
 | `paginate(page=1, per_page=15)` | Paginator with items and metadata |
 
-`value` and `pluck` hydrate selected attributes, so casts and accessors apply. `first()` respects the offset and returns `None` for `limit(0)` without changing the builder. Aggregates run in SQL without per-row retrieval events. They and `exists()` ignore the outer ordering and bounds. A grouped, distinct or union query aggregates its [projected rows](/en/database/query-builder#aggregate-rows). Each appended union branch keeps its own ordering and bounds.
+`value` and `pluck` hydrate selected attributes, so casts and accessors apply. `first()` respects the offset and returns `None` for `limit(0)` without changing the builder. Aggregates run in SQL without per-row retrieval events. They and `exists()` ignore the outer ordering and bounds. A query with grouping, `distinct()` or a union aggregates its [projected rows](/en/database/query-builder#aggregate-rows). Each appended union branch keeps its own ordering and bounds.
 
 Model pagination runs its count and read concurrently outside a transaction and sequentially on the owning connection inside one. Raw pagination runs sequentially. Neither ordering nor concurrency gives an atomic snapshot: use the intended connection and appropriate [transaction isolation](/en/database/transactions) when needed. See the complete [page and batch command](/en/orm/collections-and-pagination), including exact metadata, invalid inputs and deterministic ordering.
+
+```python
+active = DemoRecord.where("active", True)
+first = await active.clone().orderBy("id").first()
+if first is not None:
+    print(first.title)  # Python Guide
+print(await DemoRecord.find(999))  # None
+print((await DemoRecord.findOrFail(2)).title)  # Orionis Guide
+print((await active.clone().orderBy("id").firstOrFail()).id)  # 1
+print(await active.clone().orderBy("id").value("score"))  # 1
+print((await active.clone().orderBy("id").pluck("score")).all())  # [1, 4]
+print(await active.clone().count(), await active.clone().exists())  # 2 True
+print(await active.clone().doesntExist())  # False
+print(await active.clone().sum("score"))  # 5
+print(await active.clone().min("score"), await active.clone().max("score"))  # 1 4
+print(await active.clone().avg("score"))  # 2.5
+page = await DemoRecord.orderBy("id").paginate(page=2, per_page=2)
+print([record.id for record in page.items])  # [3, 4]
+async for batch in DemoRecord.orderBy("id").chunks(size=2):
+    print([row.id for row in batch])  # [1, 2], [3, 4]
+```
 
 ## Individual persistence versus bulk writing
 
@@ -215,12 +279,39 @@ Builder `insert(dict_or_list)` returns `InsertResult` (`row_count`, optional `la
 
 Use an explicit transaction on `orm_query_demo` for several writes to this demo model; a transaction on another default connection does not wrap them. Execute transactional work in its owning task. Locks such as `lockForUpdate()` and `sharedLock()` require a suitable backend and transaction; SQLite does not prove production locking behavior.
 
+Use only the disposable fixture. SQLite omits row locks. On supported servers the transaction holds them until it finishes.
+
+```python
+from orionis.support.facades import DB
+
+async with DB.transaction("orm_query_demo"):
+    row = await DemoRecord.where("id", 1).lockForUpdate().firstOrFail()
+    peer = await DemoRecord.where("id", 2).sharedLock().firstOrFail()
+    inserted = await DemoRecord.query().insert({
+        "title": "Temporary", "status": "draft", "tenant_id": row.tenant_id,
+        "score": peer.score, "active": False,
+    })
+    print(inserted.row_count)  # 1
+    print(await DemoRecord.destroy(row.id))  # 1
+```
+
 ## Loading, errors and next steps
 
 `withRelations(*names)`/`load(*names)` schedule direct model relations. Relations are not selected columns or automatically part of `toDict()`; read them with `getRelation(name)`. See [relationships](/en/orm/relationships), [eager loading](/en/orm/eager-loading), [scopes](/en/orm/scopes), [soft deletes](/en/orm/soft-deletes) and [events](/en/orm/events).
 
 Composition errors raise `InvalidQueryException`; explicitly missing scopes raise `ScopeNotFoundException`; missing relations raise `RelationNotFoundException`; SQL failures propagate as database exceptions. A global scope is not authorization and raw queries bypass it. [ORM testing](/en/orm/testing) shows isolated assertions. For large reads, consume [`chunks()`](/en/orm/collections-and-pagination#query-chunks) with deterministic ordering and close the iterator when leaving early.
 
+For a model with relations, use the saved teams in the relationship fixture.
+
+```python
+from app.services.orm_relationship_demo import Team
+
+teams = await Team.withRelations("players").get()
+for team in teams:
+    print(team.name, [person.name for person in team.getRelation("players")])
+profiles = await Team.query().load("profile").get()
+print([team.relationLoaded("profile") for team in profiles])
+```
 
 ## Optional verification with the DemoRecord fixture
 

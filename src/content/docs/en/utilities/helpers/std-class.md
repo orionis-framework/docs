@@ -149,7 +149,7 @@ except AttributeError as error:
 
 ## `fromDict(cls, dictionary: dict) -> StdClass`
 
-This class method allocates a new instance of `cls` and copies dictionary entries into its attributes, applying the same reserved-name checks as `update()`. It returns the new instance and leaves the input unchanged. It stores values by reference and does not call `__init__`, including a subclass override. Reserved names raise `ValueError`. String keys are expected: an integer key raises `AttributeError` when its string methods are accessed. Objects without `.items()` also raise `AttributeError`.
+This class method allocates a new instance of `cls` and copies dictionary entries into its attributes, applying the same reserved-name checks as `update()`. It returns the new instance and leaves the input unchanged. It stores values by reference and does not call `__init__`, including a subclass override. Reserved names raise `ValueError`. String keys are expected: an integer key raises `AttributeError` when its string methods are accessed. Objects without `items` also raise `AttributeError`.
 
 ```python
 # ruff: noqa: S101

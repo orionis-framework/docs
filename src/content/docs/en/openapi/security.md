@@ -25,6 +25,14 @@ Selection happens before resolving actions. The contract includes only the model
 
 The public contract applies stricter checks. For example, an operation with unclear credential requirements can appear in the internal inventory and prevent public publication. Check both profiles in separate tests in a controlled environment.
 
+In routes/api.py, use a public status action only if it exposes no private data. Declare visibility separately.
+
+```python
+Route.get("/status", status).public().document(
+    summary="Service availability", visibility="public",
+)
+```
+
 ## Protect a visible operation
 
 Add this example to `routes/api.py`. It returns the path identifier and lets you check access with a personal access token. An operation reading actual documents would also need to authorize access to the requested document.

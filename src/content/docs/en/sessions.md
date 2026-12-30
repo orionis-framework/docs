@@ -35,6 +35,17 @@ Use the current application's WEB runtime and existing session configuration. Ke
 
 Add the controller, template and routes below only where they are missing. Retain the existing `web` registration in `app.withRouting(...)`; use the application's configured view paths. The example needs no account or new database tables when its current store is already operational. Use the running server's origin in browser/client requests; do not start another server on an occupied port.
 
+Merge these options into the existing bootstrap before startup. Preserve the other registrations and the single final call that creates the application.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+
+def configure(app: IApplication):
+    return app.withRouting(web="routes/web.py")
+```
+
 ## How sessions integrate with HTTP
 
 Define stateful endpoints in `routes/web.py`. The WEB pipeline restores the session before route middleware and the controller, and saves it while preparing the response. The browser returns its cookie on later calls to the same host within the configured scope.
@@ -55,7 +66,18 @@ flowchart TD
 
 An isolated read from a new session does not generate an identifier. However, CSRF and navigation tracking can write state even when your controller only reads. The form's first GET can therefore create a session and send a cookie.
 
-API routes do not automatically restore or save sessions. Also, `.public()` skips automatic session, CSRF, and identity setup; a route allowing guests can retain the WEB profile, as this form does. Do not mark these routes `.public()` or move them to API to remove a CSRF error. See [HTTP routes and profiles](/en/http/routing).
+API routes do not automatically restore or save sessions. Also, `.public` skips automatic session, CSRF, and identity setup; a route allowing guests can retain the WEB profile, as this form does. Do not mark these routes `.public` or move them to API to remove a CSRF error. See [HTTP routes and profiles](/en/http/routing).
+
+This is an adapter example. The web middleware already persists sessions for controllers.
+
+```python
+from orionis.session.manager import SessionManager
+
+
+async def finish_request(manager: SessionManager, response, session):
+    await manager.save(response, session)
+    return response
+```
 
 ## First example: remember a preference
 
@@ -204,6 +226,15 @@ The `ISession` annotation, the `Session` facade from `orionis.support.facades`, 
 
 Do not resolve `ISession` at provider boot or keep it in a singleton. Commands, jobs, MCP servers, and WebSocket connections do not automatically receive this HTTP session lifecycle. A unit test can construct `orionis.session.session.Session`, but that alone neither loads a cookie nor persists data.
 
+```python
+from orionis.session.contracts import ISession
+
+
+def save_notice(session: ISession):
+    session.flash("notice", "Saved")
+    return "draft" in session.all()
+```
+
 ## Choose where each value belongs
 
 | Need | Mechanism |
@@ -225,7 +256,7 @@ Store small values supported by the driver: strings, numbers, booleans, lists, a
 | POST 419 | The cookie and CSRF belong to the same browser, the generated field was submitted, and the host did not change. A Secure cookie needs the HTTPS context required by its client. |
 | Always returns to `system` | The client retains and resends its cookie, and the process uses the same store and path. Check directory permissions, expiration, and driver selection. |
 | Notice disappears before being displayed | Another WEB request could have loaded the session; flash lasts until the next lifecycle advance, not a particular read. |
-| `ISession` is unavailable | The call runs within an ordinary WEB route and scope, not API, `.public()`, boot, or later background work. |
+| `ISession` is unavailable | The call runs within an ordinary WEB route and scope, not API, `.public`, boot, or later background work. |
 
 Continue with these guides:
 

@@ -37,6 +37,12 @@ SQL fragments below come from a separate probe declaration: sample, with length=
 | as_uuid / native_uuid | UUID objects and native representation where available. |
 | none_as_null | Distinguishes JSON null from SQL NULL for None values. |
 
+Inside the migration blueprint, let the database supply the timestamp.
+
+```python
+table.dateTime("created_at").defaultRaw("CURRENT_TIMESTAMP")
+```
+
 <a id="column-id"></a>
 
 ## id: Generated identifier

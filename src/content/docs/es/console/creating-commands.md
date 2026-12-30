@@ -246,6 +246,15 @@ La firma de clase se recorta y debe coincidir por completo con `(?:[a-z][a-z0-9]
 
 El constructor base es síncrono, `__init__(self) -> None`, e inicializa el estado de argumentos. Si lo sobrescribes, llama a `super().__init__()`. El `async handle(self) -> None` base lanza `NotImplementedError`. Una subclase puede implementar un handler síncrono o asíncrono y devolver un entero. Utiliza `async def` y `await` para operaciones asíncronas.
 
+En una prueba aislada, pasa explícitamente el comando de inventario y su presentador.
+
+```python
+async def test_report(command, presenter):
+    command.setArguments({})
+    print(command.getArguments())
+    return await command.handle(presenter)
+```
+
 <a id="dependency-injection"></a>
 
 ## Inyección por constructor y por método
@@ -257,6 +266,11 @@ Estos servicios concretos no requieren un proveedor personalizado. Una dependenc
 **Los comandos de clase leen los valores CLI mediante `getArgument()` o `getArguments()`.** Agregar `warehouse: str` a `InventoryReportCommand.handle()` no inyecta el token warehouse. Sus parámetros reciben servicios. Una clase normal registrada como [ruta fluida](/es/console/command-routing) sí recibe los valores CLI por nombre de parámetro. Llamar directamente a `handle()` desde Python omite el parsing, la asignación de argumentos y la inyección automática.
 
 Si HTTP, jobs u otro comando necesitan datos de inventario, inyecta `InventoryCatalog` y llama a `rowsFor()` para recibir filas estructuradas. El [dispatch programático con Reactor](/es/console/reactor-and-injection) devuelve un código de salida, no esos datos de negocio.
+
+```python
+async def inventory_location(app, reactor):
+    return app.path("app_console_commands"), await reactor.info()
+```
 
 <a id="command-exceptions"></a>
 

@@ -38,6 +38,15 @@ Los providers eager ejecutan `register()` durante `create()`. Si su `boot()` es 
 
 Las siguientes llamadas a `create()` devuelven la instancia sin repetir una creación completada. No convierten una configuración modificada en una nueva inicialización. `Application.current() -> Self | None` permite obtener la instancia existente sin construirla ni arrancarla; puede devolver una aplicación todavía sin crear, o `None` si no existe.
 
+Adapta las declaraciones de `bootstrap/app.py` antes de su paso final de creación. Conserva las rutas y opciones que ya usa el proyecto.
+
+```python
+def configure_bootstrap(app):
+    app.compile(path="storage/framework/bootstrap", invalidation_paths=["config", "routes"])
+    app.withRouting(api="routes/api.py", health="/up")
+    return app.create()
+```
+
 <a id="readiness"></a>
 
 ## 2. Creación, providers y preparación HTTP
@@ -60,6 +69,20 @@ Usa `AppInfoController` y la ruta del [ejemplo completo](/es/application#applica
 
 Regístralo como cualquier [controlador HTTP](/es/http/controllers). Este ejemplo muestra los estados internos; la ruta de health configurada mediante `withRouting(health=...)` tiene su propio tratamiento en el kernel.
 
+```python
+from orionis import Application
+
+app = Application.current()
+if app is not None:
+    print(app.isCreated, app.areProvidersBooted)
+```
+
+```python
+def test_registration(provider):
+    provider.register()
+    return provider.app.isCreated
+```
+
 <a id="headless-boot"></a>
 
 ## 3. Arrancar servicios sin servidor HTTP
@@ -78,6 +101,17 @@ async aclose() -> None
 `aclose()` libera la propiedad headless y, si es el último propietario, espera el trabajo supervisado y cierra recursos compartidos de observación. Otros runtimes conservan lo que aún poseen. No recorre todos los servicios para llamar a `close()`/`aclose()`, no ejecuta callbacks HTTP/CLI y no deshace la creación. Los recursos propios necesitan cierre explícito en su componente propietario.
 
 El arranque eager asíncrono se coordina mediante un lock y respeta el orden de registro. Un proveedor fallido o cancelado permanece pendiente para un posible reintento: su inicialización debe tolerar una ejecución parcial. Consulta [proveedores](/es/application/container/providers) para un ejemplo completo dentro del bootstrap existente.
+
+Utiliza este flujo solo en un proceso aislado que controle el arranque y el cierre. Los entornos HTTP y de consola ya gestionan esos pasos.
+
+```python
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```
 
 <a id="lifespan-events"></a>
 
@@ -222,6 +256,11 @@ El registro no ejecuta la función. La dependencia `app` se resuelve cuando ocur
 
 Puedes registrar callbacks después de `create()`; ese método no bloquea `on()`. Deben estar registrados antes del evento que quieres observar. Agregar uno después del startup no reproduce el evento anterior.
 
+```python
+async def run_callback(app, callback):
+    return await app.invoke(callback)
+```
+
 <a id="callback-order"></a>
 
 ### Orden y deduplicación
@@ -290,6 +329,18 @@ El `finally` de cierre comienza después de que el startup CLI terminó correcta
 
 Para invocar un comando desde otro componente, normalmente utiliza [Reactor](/es/console/reactor-and-injection). `Reactor.call()` ejecuta el comando con su scope; no reproduce los callbacks de aplicación de `handleCommand()`.
 
+Utiliza este flujo solo en un proceso aislado que controle el arranque y el cierre. Los entornos HTTP y de consola ya gestionan esos pasos.
+
+```python
+async def list_commands(app):
+    return await app.handleCommand(["list"])
+```
+
+```python
+async def inspect_cli(reactor):
+    return await reactor.call("list")
+```
+
 <a id="failures-and-ownership"></a>
 
 ## 7. Fallos, concurrencia y propiedad de los recursos
@@ -308,3 +359,11 @@ Para recursos propios:
 - Un singleton del contenedor no implica cierre automático de su método `close()`/`aclose()`. El final del scope elimina sus referencias de ese contexto; el cierre de recursos es una responsabilidad explícita.
 
 La presentación incorporada del startup/shutdown se explica en [Puntos de entrada](/es/application/server-entrypoints#lifespan-presentation). La configuración inicial se detalla en [Opciones de bootstrap](/es/application/bootstrap) y la API de consulta en [Referencia de aplicación](/es/application/api).
+
+```python
+def count_rows(stream):
+    try:
+        return sum(1 for row in stream if row.strip())
+    finally:
+        stream.close()
+```

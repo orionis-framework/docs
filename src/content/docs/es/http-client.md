@@ -60,6 +60,29 @@ merge_patch = {"Content-Type": "application/merge-patch+json"}
 
 Si tu aplicación elige el verbo en tiempo de ejecución, pásalo explícitamente. Por ejemplo, `await catalog.send("GET", "/products/42")`. [Usar el envío genérico](/es/http-client/requests#send)
 
+En una prueba del servicio, prepara una respuesta por método HTTP. Todas las peticiones quedan dentro de la simulación, incluida la eliminación.
+
+```python
+from orionis.support.facades import Http
+
+async def check_methods():
+    url = "https://catalog.example.com/products/42"
+    verbs = ("GET", "HEAD", "OPTIONS", "QUERY", "POST", "PUT", "PATCH", "DELETE")
+    fixtures = {(verb, url): Http.response(status=204) for verb in verbs}
+    fixtures["GET", url] = [Http.response(status=204), Http.response(status=204)]
+    async with Http.fake(fixtures) as fake:
+        await Http.get(url)
+        await Http.head(url)
+        await Http.options(url)
+        await Http.query(url, json={"fields": ["stock"]})
+        await Http.post(url, json={"stock": 5})
+        await Http.put(url, json={"stock": 8})
+        await Http.patch(url, json={"stock": 4})
+        await Http.delete(url)
+        await Http.send("GET", url)
+        fake.assertSentCount(9)
+```
+
 ## Elegir cómo enviar los datos
 
 Usa `params=` para los valores de la URL, como filtros o números de página. Para el cuerpo, elige el formato que recibe la API: `json=` para JSON, `data=` para formularios o `content=` para bytes. En una llamada puedes combinar parámetros de URL con un formato de cuerpo. [Ejemplos de cada formato, cabeceras y autenticación](/es/http-client/request-data)

@@ -15,6 +15,23 @@ Use these operations in the [application service or controller](/en/database#que
 
 After boot, `await DB.select(sql, bindings, name=...)`, `execute` and `statement` expose the same three result shapes through the application's manager. A scoped gateway can omit `name`; it retains its own name. A direct `Connection` uses `begin()` rather than the gateway's `beginTransaction()` for manual control. See [transactions](/en/database/transactions).
 
+```python
+from orionis.support.facades import DB
+
+connection = manager.connection("docs_queries")
+await connection.begin()
+try:
+    print(await connection.select("SELECT 1 AS ready"))
+finally:
+    await connection.rollback()
+
+await DB.beginTransaction("docs_queries")
+try:
+    print(await DB.select("SELECT 1 AS ready", name="docs_queries"))
+finally:
+    await DB.rollback("docs_queries")
+```
+
 ## Bind values, control SQL structure
 
 The text containing `DROP TABLE` remains a literal value in the example because it is supplied separately in `bindings`. Do not interpolate data with f-strings, concatenation or `%` formatting. Native examples use `:name` placeholders; do not add quotes around placeholders. Provide `None` for SQL NULL.

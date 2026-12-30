@@ -178,6 +178,15 @@ La implementación predeterminada de `IAuthorizer` expone `registry()`. Su `Poli
 
 El registro relaciona una clase de recurso con una clase que implemente `IPolicy`; `Policy` ya implementa ese contrato. Al buscar una policy también se recorren las clases base del recurso, por lo que una subclase puede utilizar la policy de su antecesor. Registrar una nueva asociación reemplaza la anterior para ese tipo.
 
+Inspecciona el registro del autorizador predeterminado después de registrar la política del modelo User.
+
+```python
+registry = authorizer.registry()
+registered = registry.bindings()
+user_policy = registry.policyFor(User)
+assert user_policy is UserPolicy
+```
+
 ## Autorizar un recurso en un controlador
 
 Guarda `app/http/controllers/member_controller.py`:
@@ -367,6 +376,18 @@ La [emisión PAT](/es/authentication/personal-access-tokens) del otro tutorial n
 `allows` devuelve `False` para invitados. `authorizeResource` distingue la ausencia de identidad de la denegación de acceso. No confundas `authorize("users.update")`, que exige un permiso, con `authorizeResource("update", member)`, que ejecuta la policy de `member`.
 
 Para modificar datos, autoriza antes de escribirlos. Por ejemplo, una acción que llame a `await member.update(...)` debe ejecutar primero `await Auth.authorizeResource("update", member)`.
+
+En el controlador de sesión exige permiso para emitir el token y comprueba por separado el acceso al miembro seleccionado.
+
+```python
+from orionis.support.facades import Auth
+
+async def issue_member_reader(user_id: int):
+    member = await User.findOrFail(user_id)
+    await Auth.authorize("tokens.manage")
+    await Auth.authorizeResource("view", member)
+    return await Auth.createToken("member-reader", abilities=("view", "users.view"))
+```
 
 ## Middleware para habilidades de clase
 

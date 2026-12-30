@@ -13,13 +13,21 @@ Al diagnosticar un controlador o servicio local existente, llama a `Debug.dump({
 
 ## Disponibilidad y llamadas síncronas
 
-El `DumperProvider` nativo registra `IDumper` como singleton y fija `Debug` durante su boot asíncrono. Tras completar ese arranque, `Debug.dump()` y `Debug.dd()` son **síncronos**, también dentro de handlers async: no añadas `await`. Antes de fijarse, las fachadas de servicios pueden despachar de forma awaitable; el arranque nativo de la aplicación existente prepara ese servicio. No necesitas un proveedor propio ni `Debug.pin()` manual.
+El `DumperProvider` nativo registra `IDumper` como singleton y fija `Debug` durante su boot asíncrono. Tras completar ese arranque, `Debug.dump()` y `Debug.dd()` son **síncronos**, también dentro de handlers async: no añadas `await`. Antes de fijarse, las fachadas de servicios pueden despachar de forma awaitable; el arranque nativo de la aplicación existente prepara ese servicio. No necesitas un proveedor propio ni `Debug.pin` manual.
 
 ## `dump()`: inspeccionar y continuar
 
 <a id="debug-method-dump"></a>
 
 `dump()` admite varios valores y devuelve `None`. No devuelve el dato suministrado ni una respuesta HTTP. En un controlador HTTP continúa la respuesta normal y el volcado aparece en la consola del servidor; no depende de `APP_DEBUG` para imprimir.
+
+```python
+from orionis.support.facades import Debug
+
+rows = [{"status": "draft"}]
+Debug.dump(rows, show_types=True)
+print(len(rows))
+```
 
 ## `dd()`: inspeccionar y detener
 
@@ -34,6 +42,12 @@ La comprobación opcional `docs:utility-debug-stop` del final **termina delibera
 | Consola / fuera del scope HTTP | Imprime y termina el proceso con código 1. |
 
 La interrupción HTTP debe ocurrir durante el despacho, antes de comenzar a enviar la respuesta. No la utilices en un generador de streaming una vez iniciado el envío; fuera del límite de excepciones del kernel, el error se propaga. Deja que llegue al kernel en lugar de ocultarla con un handler genérico. La página incluye archivo y línea y utiliza `Cache-Control: no-store`; no expongas esta ruta diagnóstica en producción. El ajuste estándar `APP_DEBUG` suministra `app.debug` al crear la aplicación.
+
+```python
+from orionis.support.facades import Debug
+
+Debug.dd({"item_count": 0}, show_types=True, redirect_output=False)
+```
 
 ## Opciones compartidas
 

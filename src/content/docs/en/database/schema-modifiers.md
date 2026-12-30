@@ -17,6 +17,19 @@ DDL and initial data belong to the application’s controlled evolution process,
 
 `ColumnDefinition`(column_type: `ColumnType`, options: `ColumnOptions` | None = None) initializes name="" with no key, index, uniqueness, autoincrement, comment, or default. nullable also starts False. Every modifier returns **the same instance** of `ColumnDefinition` for chaining; hasDefault returns bool. Annotations do not create a copy.
 
+For PostgreSQL, compare the application instant and a server-generated identifier.
+
+```python
+from orionis.support.facades import Schema
+from datetime import datetime, timezone
+
+started = datetime.now(timezone.utc)
+async with Schema.create("sample_keys") as table:
+    table.id()
+    table.uuid("public_id").defaultRaw("gen_random_uuid()")
+print(started.isoformat())
+```
+
 <a id="columndefinition-primary"></a>
 
 ### primary
@@ -371,6 +384,22 @@ Both foreign keys are declared explicitly, with matching generated parent key ty
 ## Equivalent definition objects
 
 The public wrappers retain the same data used by `Blueprint`. Their constructors are synchronous and execute no SQL:
+
+```python
+from orionis.database.schema import (
+    Comment, ForeignKey, Index, PrimaryKey, Timestamps, Unique,
+)
+
+note = Comment("Team memberships")
+parent = ForeignKey("team_id", "teams", "id", name="fk_membership_team")
+lookup = Index("user_id", name="idx_membership_user")
+identity = PrimaryKey("team_id", "user_id")
+invite = Unique("invite_code", name="uq_membership_invite")
+audit = Timestamps(timezone=True)
+
+print(note.text, identity.columns, audit.timezone)
+print(parent.foreign, lookup.constraint, invite.constraint)
+```
 
 <a id="comment-init"></a>
 

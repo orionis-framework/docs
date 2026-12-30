@@ -236,6 +236,18 @@ Añade `QueuesDocumentationProvider` a la lista **existente** de `app.withProvid
 
 La conexión `queues_demo_db` utiliza `framework/queues-demo/queue.sqlite` respecto a `app.path("storage")`: en la estructura estándar resulta `storage/framework/queues-demo/queue.sqlite`. El directorio necesita permisos de escritura. Reserva esa ruta para estos ejemplos; si ya contiene datos ajenos, elige otra. El provider mantiene intacta la conexión SQL predeterminada y no aplica migraciones de tu aplicación.
 
+Integra estas opciones en el arranque existente. Conserva los demás registros y la única llamada final que crea la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+from app.providers.queues_documentation_provider import QueuesDocumentationProvider
+
+
+def configure(app: IApplication):
+    app.withProviders(QueuesDocumentationProvider)
+    return app.create()
+```
+
 ### Añadir un backend sin reemplazar los actuales
 
 En `config/queue.py`, integra los imports y el helper siguientes **a nivel de módulo**. El helper copia el resultado de tu fábrica actual y añade solo una entrada:

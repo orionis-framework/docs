@@ -150,6 +150,25 @@ class TestDestination(TestCase):
 
 El lector habitual de respuestas también procesa los datos simulados. Por ejemplo, `Http.response(b"ab", headers={"Content-Length": "4"})` en un GET produce `HttpTransportException` con categoría `protocol`. Si el cuerpo supera el límite de bytes también se rechaza. La simulación permite probar tu lógica de integración. Para comprobar DNS, TLS, reutilización de sockets o tiempos reales de red necesitas un endpoint controlado.
 
+Verifica la cabecera Accept saliente y dos etiquetas de respuesta sin enviar una petición de red.
+
+```python
+from orionis.support.facades import Http
+
+async def check_tags():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    async with Http.fake({("GET", url): Http.response("ready", headers=tags)}) as fake:
+        result = await Http.acceptJson().get(url)
+        assert result.text() == "ready"
+        assert result.headerValues("X-Tag") == ("a", "b")
+        fake.assertSent(
+            lambda req: any(
+                k.lower() == "accept" and v == "application/json" for k, v in req.headers
+            )
+        )
+```
+
 ## Simular una secuencia y comprobar los fallos
 
 Un resultado único se puede reutilizar en cada envío con esa clave. Una lista o tupla proporciona un resultado por intento, en orden. Si se agota, se lanza `HttpFakeException`. Estas tres llamadas **explícitas** representan un timeout, una recuperación y un envío extra inesperado. Usa un estado HTTP si el servicio respondió y una excepción si necesitas que el llamador no reciba respuesta.

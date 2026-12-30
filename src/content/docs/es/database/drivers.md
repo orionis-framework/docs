@@ -167,6 +167,22 @@ Una construcción de `Connection` valida el identificador sin abrir sockets. La 
 
 Las [opciones de configuración](/es/database/configuration) incluyen todos los tipos y valores; la [guía de conexiones](/es/database/connections) muestra una comprobación desde controlador e inyección.
 
+Consulta el motor configurado desde un comando de la aplicación actual.
+
+```python
+from orionis.console.base import BaseCommand
+from orionis.database.contracts import IConnectionManager
+
+
+class DriverInfoCommand(BaseCommand):
+    signature = "db:driver-info"
+    description = "Print the selected database driver."
+
+    async def handle(self, manager: IConnectionManager) -> int:
+        self.writeLine(manager.configFor()["driver"])
+        return 0
+```
+
 ## Empezar con un motor
 
 Conserva el motor ya utilizado por la aplicación. Un extra instala conectores Python; no crea servidor, base, cuenta, esquema ni certificado. Si falta un conector realmente necesario, añade su extra a la declaración existente conservando la restricción de versión del framework, y actualiza el lockfile mediante el flujo de dependencias del proyecto. No ejecutes una instalación fijada a otra versión para seguir esta guía. `uv run orionis packages --list` solo inspecciona el catálogo; la instalación mediante `packages` modifica el entorno sin actualizar las declaraciones.

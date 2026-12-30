@@ -84,6 +84,16 @@ Abre `/welcome-page` en el origen actual de tu aplicación, conservando el prefi
 
 `pages.welcome` es un identificador de Orionis; `pages/welcome.html` es la ruta de la plantilla. Los puntos se convierten en directorios cuando el identificador no contiene `/`. Dentro de `extends`, `include` e `import` se usan los nombres de archivo de las plantillas. La [guía de plantillas](/es/views/template-language) explica esas diferencias.
 
+Integra los ajustes en el arranque existente. Conserva una única creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure(app: IApplication):
+    return app.withRouting(web="routes/web.py")
+```
+
 ## Respuesta HTTP o HTML como texto
 
 | Necesidad | API | Resultado |
@@ -93,6 +103,15 @@ Abre `/welcome-page` en el origen actual de tu aplicación, conservando el prefi
 | Obtener el contenido para otro uso | `await engine.render("pages.welcome", data)` con `IViewEngine` inyectado | `str` con el HTML, sin crear una respuesta HTTP. |
 
 `View.make()` y `response.view()` son síncronos y preparan un `PendingView`: el trabajo de renderizado ocurre al esperarlo. Su método `render()` también devuelve `HTMLResponse`; para obtener un string utiliza `IViewEngine`, importado desde `orionis.view.contracts.engine`. Cada espera vuelve a renderizar: prepara una vista pendiente por operación y conserva los datos de cada petición en su contexto. Los ejemplos completos de variables, controladores, cabeceras y HTML para guardar están en [Controladores y HTML](/es/views/rendering-templates).
+
+```python
+from orionis.http import response
+
+
+async def welcome():
+    pending = response.view("pages.welcome", name="Ada")
+    return await pending.render()
+```
 
 ## Organizar y extender las plantillas
 

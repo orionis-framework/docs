@@ -86,6 +86,17 @@ Route.get("/archive", archive)
 
 En las rutas de `inertia=`, el despachador inyecta `IInertia` para la petición activa. La anotación con la clase concreta `orionis.inertia.Inertia` y la fachada `from orionis.support.facades import Inertia` resuelven la misma visita. En un controlador que usa esa fachada puedes escribir `return await Inertia.render("Catalog", {"title": "Catalog"})`. Usa `await` con `render`. Los métodos `flash` y `redirect` son síncronos. No guardes la instancia para reutilizarla entre peticiones.
 
+Integra el ejemplo en los pasos correspondientes del arranque existente. Conserva los demás ajustes y una sola llamada de creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure_bootstrap(app: IApplication):
+    app.withRouting(web="routes/web.py", inertia="routes/pages.py")
+    return app.create()
+```
+
 <a id="vite-plugin-install"></a>
 
 ## 2. Prepara Vue y Vite

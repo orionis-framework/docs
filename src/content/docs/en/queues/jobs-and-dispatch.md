@@ -44,6 +44,19 @@ This is the required entry point. The base contract declares `async handle(self)
 
 The worker waits for `handle()` to finish. Its return value is not a retrievable queue result: successful completion acknowledges and removes the job unless `JobContext` already performed another transition. Raise an exception to apply the worker's error policy, or use the explicit [`JobContext` controls](/en/queues/workers).
 
+After adding the class below, test its handler directly in a temporary application workspace.
+
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.foundation.contracts.application import IApplication
+from uuid import uuid4
+
+
+async def test_export(app: IApplication):
+    job = QueuesDemoJob(str(uuid4()))
+    await job.handle(app)
+```
+
 <a id="job-retryuntil"></a>
 
 ### `retryUntil() -> float | None`
@@ -51,6 +64,14 @@ The worker waits for `handle()` to finish. Its return value is not a retrievable
 Return an absolute Unix timestamp in seconds, or `None` for no additional deadline. The manager calls this method during submission and persists its result. The worker checks the deadline before execution and before scheduling a retry.
 
 The deadline and `tries` both apply. An expired deadline may prevent even the first attempt. If you set the deadline when creating the job, store it as a finite number of seconds since the Unix epoch.
+
+```python
+from orionis.queues import BaseJob
+
+
+def submission_deadline(job: BaseJob):
+    return job.retryUntil()
+```
 
 ### Timeout, backoff, and reservation
 
@@ -272,6 +293,15 @@ With `unique=True` and `unique_until_processing=False`, the key is released when
 
 With `database` or `redis`, producers share the key through the backend. With `sync`, only overlapping executions on the same driver instance can share an ID. Two sequential awaited calls both run. With `sync` and `unique_until_processing=True`, every call runs immediately, even when calls overlap. A worker's lease can expire and the same message can run again, so keep the effects of `handle()` idempotent.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def until_reserved(queue: IQueueManager, job: BaseJob, key: str):
+    return await queue.dispatch(job).onConnection("queues_demo").uniqueUntilProcessing(key)
+```
+
 <a id="dispatch-from-a-controller"></a>
 
 ## Optional check: dispatch from the current CLI
@@ -372,6 +402,15 @@ Normally use `dispatch()`. If you construct `PendingDispatch(submit, job, *, uni
 
 Select a **configured connection**, rather than a driver directly. Returns the same object for chaining. When omitted, submission uses `queue.default`. Connection existence is checked during submission; syntactically invalid names are rejected when setting the option.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo")
+```
+
 <a id="pending-onqueue"></a>
 
 ### `onQueue(name: str) -> PendingDispatch`
@@ -380,6 +419,15 @@ Select a logical channel within the connection. No advance queue registration is
 
 Connection and queue names contain 1–128 characters, start with an ASCII letter or digit, and allow ASCII letters, digits, `.`, `_`, and `-` afterward. Names are neither trimmed nor lowercased. For example, `reports.high` is valid; `reports:high`, `../reports`, and `monthly reports` are not.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").onQueue("queues_demo")
+```
+
 <a id="pending-delay"></a>
 
 ### `delay(seconds: float) -> PendingDispatch`
@@ -387,6 +435,15 @@ Connection and queue names contain 1–128 characters, start with an ASCII lette
 Set a finite, nonnegative delay relative to submission time. Accepts `int` or `float`, but not booleans. The initial value is `0.0`; subsequent calls replace it.
 
 Try the complete command with `uv run --no-sync orionis queues:demo dispatch --delay 2`. For `database` and `redis` this controls when a message becomes available; it does not guarantee execution at that exact instant. `sync` rejects nonzero delays with `QueueDispatchError`. Zero means immediately available; only `sync` executes it during that submission.
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").delay(30)
+```
 
 <a id="pending-timing"></a>
 
@@ -404,6 +461,23 @@ Each setting is independent. An omitted keyword or `None` inherits the class set
 
 Each supplied value is validated immediately. Booleans are invalid. The manager checks `timeout < retry_after` when you await the operation, once it knows both effective values. Invalid settings raise `QueueConfigurationError`.
 
+```python
+from orionis.queues import JobContext
+
+
+async def defer_attempt(context: JobContext):
+    await context.release(delay=60)
+```
+
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob):
+    return await queue.dispatch(job).onConnection("queues_demo").timeout(10).retryAfter(90).backoff([5, 20])
+```
+
 <a id="pending-unique"></a>
 
 ### Per-dispatch uniqueness
@@ -416,11 +490,20 @@ In `Queue.dispatch()`, `unique_id` enables uniqueness and overrides `job.uniqueI
 
 Combining `unique=False` with an explicit identifier or `unique_until_processing=True` raises `QueueConfigurationError`. Flags must be booleans. Identifiers reject booleans, floats, empty strings and whitespace-only strings. Explicit options are validated when set and the result of `uniqueId()` is checked when awaited.
 
+```python
+from orionis.queues.contracts.manager import IQueueManager
+from orionis.queues import BaseJob
+
+
+async def submit_report(queue: IQueueManager, job: BaseJob, key: str):
+    return await queue.dispatch(job).onConnection("queues_demo").unique(key)
+```
+
 <a id="pending-__await__"></a>
 
 ### `__await__() -> Generator[object, None, str]`
 
-Use `await pending`: the protocol calls the callback once and returns the `str` identifier. There is no terminal `send()` method or automatic dispatch destructor.
+Use `await pending`: the protocol calls the callback once and returns the `str` identifier. There is no terminal `send` method or automatic dispatch destructor.
 
 The command above awaits the same object twice and checks that its ID is unchanged. This test checks concurrent waits and cancellation without accessing a backend. Save it as `tests/test_queue_pending.py`:
 
@@ -613,17 +696,45 @@ The native service binds `IJobSerializer` to a singleton `JobSerializer`. The ma
 
 Creates reusable codecs and an empty registry. Does not automatically import application jobs or open connections.
 
+```python
+from orionis.queues.serializer import JobSerializer
+
+serializer = JobSerializer()
+print(type(serializer).__name__)
+```
+
 <a id="serializer-register"></a>
 
 ### `register(job_type: type[BaseJob]) -> None`
 
 Registers a concrete class with `async handle()` and inspects its fields. Re-registering the same class is valid. Abstract classes, types defined in local functions, synchronous handlers, unsupported annotations, and identities occupied by another class raise `QueueConfigurationError`.
 
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.serializer import JobSerializer
+from uuid import uuid4
+
+serializer = JobSerializer()
+serializer.register(QueuesDemoJob)
+print(QueuesDemoJob.__name__)
+```
+
 <a id="serializer-encode"></a>
 
 ### `encode(job: BaseJob) -> tuple[str, bytes]`
 
 Registers the type when necessary and returns `(identity, MessagePack_state)`. Checks every field and the size limit. Invalid state raises `QueuePayloadError`.
+
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.serializer import JobSerializer
+from uuid import uuid4
+
+serializer = JobSerializer()
+serializer.register(QueuesDemoJob)
+identity, payload = serializer.encode(QueuesDemoJob(str(uuid4())))
+print(identity, len(payload))
+```
 
 <a id="serializer-decode"></a>
 
@@ -635,17 +746,51 @@ Serializer inspection neither submits nor executes the job:
 
 The `testSerializer` case in `tests/test_queue_pending.py` registers, encodes and restores a job without executing it. A local `JobSerializer` isolates the registry; the application binds `IJobSerializer` to the singleton serializer used by its manager.
 
+```python
+from app.jobs.queues_demo_job import QueuesDemoJob
+from orionis.queues.serializer import JobSerializer
+from uuid import uuid4
+
+serializer = JobSerializer()
+serializer.register(QueuesDemoJob)
+identity, payload = serializer.encode(QueuesDemoJob(str(uuid4())))
+restored = serializer.decode(identity, payload)
+print(restored.record_id)
+```
+
 <a id="serializer-encodeenvelope"></a>
 
 ### `encodeEnvelope(envelope: JobEnvelope) -> bytes`
 
 Encodes the immutable envelope as JSON and checks the 1 MiB limit. Does not submit or reserve work.
 
+```python
+from orionis.queues.serializer import JobSerializer
+from orionis.queues import JobEnvelope
+
+
+def check_envelope(envelope: JobEnvelope):
+    serializer = JobSerializer()
+    wire = serializer.encodeEnvelope(envelope)
+    return len(wire)
+```
+
 <a id="serializer-decodeenvelope"></a>
 
 ### `decodeEnvelope(payload: bytes) -> JobEnvelope`
 
 Validates JSON bytes and envelope fields without resolving the job class. Unknown fields, malformed data, or an unsupported format version raise `QueuePayloadError`.
+
+```python
+from orionis.queues.serializer import JobSerializer
+from orionis.queues import JobEnvelope
+
+
+def check_envelope(envelope: JobEnvelope):
+    serializer = JobSerializer()
+    wire = serializer.encodeEnvelope(envelope)
+    return serializer.decodeEnvelope(wire).id == envelope.id
+```
 
 <a id="job-envelope"></a>
 

@@ -71,6 +71,27 @@ Un insert de una fila puede informar su primera clave primaria según el driver.
 
 No confundas el entero de `DB.execute("INSERT...")` con el `InsertResult` que devuelve `DB.table(...).insert(...)` o `Connection.insert(plan)`. Obtén la identidad disponible desde `result.last_insert_id`; no existe `insertGetId()` en esta API. No infieras éxito de cada entrada sólo por la longitud enviada.
 
+Usa un catálogo temporal en un motor compatible con ambos bloqueos. Mantén el mismo destino registrado durante todo el ejemplo.
+
+```python
+from orionis.support.facades import DB
+
+connection = manager.connection("reporting")
+catalog = DB.connection("reporting")
+print(connection.supportsUniqueConstraints())
+async with connection.transaction():
+    result = await catalog.table("notes").insert({"body": "Review"})
+    print(result.row_count)
+    item = await catalog.table("products").where("id", 1).lockForUpdate().first()
+    categories = await catalog.table("categories").sharedLock().get()
+    if item is not None and categories:
+        changed = await connection.execute(
+            "UPDATE products SET stock = :stock WHERE id = :id",
+            {"stock": 2, "id": item["id"]},
+        )
+        print(changed)
+```
+
 ## Recursos, cancelación y diagnóstico
 
 Los engines son perezosos. Las operaciones temporales liberan su checkout después de materializar resultados y completar control transaccional; una transacción explícita lo retiene hasta cerrar su último nivel. No desconectes servicios compartidos en mitad de peticiones.

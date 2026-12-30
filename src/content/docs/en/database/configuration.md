@@ -176,6 +176,15 @@ The example's `PRIMARY_DB_*` variables are customizations of that file, not addi
 
 Entities are frozen and accept keyword arguments. `toDict()` provides settings consumed by the manager and dialect helpers. Do not log the full dictionary: it contains passwords. Validation can raise `TypeError`/`ValueError` during startup; fixing types, names and enums differs from installing a driver or repairing connectivity.
 
+Apply the settings before creating the application in `bootstrap/app.py`.
+
+```python
+from config.database import BootstrapDatabase
+
+settings = BootstrapDatabase().toDict()
+app.withConfigDatabase(default=settings["default"], connections=settings["connections"])
+```
+
 ## Complete enumeration catalog
 
 Import these classes from `orionis.foundation.config.database`. Entities normalize supported options; arbitrary server-recognized strings are not necessarily accepted. Entries show `MEMBER = value`. `PGSQLCollation` is public, but `PGSQL` has no `collation` field.

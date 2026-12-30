@@ -51,6 +51,11 @@ compile(
 
 Include `.env` **explicitly** and ensure it exists when `compile()` runs. Paths are classified then: missing paths are not registered. Monitored directories contribute recursive `*.py` files, so watching the project root alone does not include `.env`. Add any other existing dotenv file or non-Python bootstrap input explicitly.
 
+```python
+def finish_bootstrap(app):
+    return app.create()
+```
+
 ## What is stored
 
 With the bootstrap above, the files are:
@@ -75,6 +80,15 @@ The serializer tags supported types such as `Path`, bytes, tuples, sets and enum
 The `config` artifact stores **values that became part of configuration**, including those read from `.env`. It does not export every entry from `Env.all()` or all of `os.environ`. A variable unused by configuration is not included merely because it exists in `.env`.
 
 Sensitive values that do participate can be present, including credentials and the application key. JSON and Base64 do not encrypt or authenticate them. Restrict read and write access, exclude artifacts from version control and public directories, and create them separately for each deployment environment. Diagnose with selected non-sensitive keys; do not print the full snapshot or environment.
+
+```python
+from orionis.support.structures.freezer import FreezeThaw
+
+
+def copy_settings(section):
+    frozen = FreezeThaw.freeze(section.toDict())
+    return FreezeThaw.thaw(frozen)
+```
 
 ## Loading lifecycle
 
@@ -105,6 +119,23 @@ This **does not guarantee that no environment API runs anywhere during startup**
 
 The `bootstrap:*` repair commands use a recovery context that skips reading and writing the configuration snapshot, preventing transient repair settings from becoming persisted normal configuration.
 
+```python
+from orionis.environment import Env
+
+def reload_in_maintenance():
+    if Env.reload():
+        return Env.get("REPORT_LIMIT", 25)
+    return None
+```
+
+```python
+from orionis.environment import env
+
+
+def compare_name(app):
+    return env("APP_NAME", "Reports"), app.config("app.name")
+```
+
 <a id="runtime-configuration"></a>
 
 ## Read configuration while the application runs
@@ -122,6 +153,12 @@ The command uses the existing bootstrap and normal CLI lifecycle. With neither r
 JSON type restoration is separate from runtime preparation. `FreezeThaw.freeze()` freezes bootstrap containers and `FreezeThaw.thaw()` creates the runtime copy: frozen sequences become lists. A tuple read through `Env` in configuration is exposed as a `list` through `app.config()`, **even without compiled caching**. Sets and bytes retain their types in this step; sets do not become `frozenset`.
 
 Changing values through `app.config(...)` does not rewrite `.env` or the compiled snapshot. `app.resetRuntimeConfig()` restores a copy of the already loaded bootstrap values; it does not reread the environment. Services that captured earlier settings may need reconstruction or a new process.
+
+```python
+def restore_test_configuration(app):
+    changed = app.resetRuntimeConfig()
+    return changed, app.config("app.name")
+```
 
 <a id="refresh-compiled-configuration"></a>
 
@@ -148,6 +185,18 @@ uv run --no-sync orionis optimize:clear
 ```
 
 `optimize:clear` removes `config`, `commands` and `routes` from the effective compiled directory and also cleans Python bytecode and build artifacts. Review its [complete scope](/en/console/built-in-application) before that broader operation. The next startup or loader access regenerates the relevant files. `optimize` validates Python sources; it is not a dedicated dotenv compilation command.
+
+```python
+from orionis.environment import Env
+
+key = "DOCS_REPORT_LIMIT"
+if Env.get(key) is None:
+    try:
+        Env.set(key, 50, "int", only_os=True)
+        print(Env.get(key), key in Env.all())
+    finally:
+        Env.unset(key, only_os=True)
+```
 
 ## Verify configuration and invalidation
 

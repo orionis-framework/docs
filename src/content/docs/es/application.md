@@ -34,6 +34,21 @@ Un flujo habitual tiene cuatro etapas:
 
 `isCreated`, `areProvidersBooted` e `isHttpReady` describen etapas distintas. No equivalen a comprobar un socket o una base de datos; consulta [ciclo de vida](/es/application/lifecycle#readiness).
 
+Utiliza este flujo solo en un proceso aislado que controle el arranque y el cierre. Los entornos HTTP y de consola ya gestionan esos pasos.
+
+```python
+def finish_bootstrap(app):
+    return app.create()
+
+
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+```
+
 ## Recorrido recomendado
 
 | Necesidad | Guía |

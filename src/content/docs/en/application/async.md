@@ -182,6 +182,20 @@ An async callable object's `__call__` may go through the executor before its ret
 
 With no open registration, the context creates and owns a loop through `asyncio.Runner`. Owned cleanup cancels and drains pending tasks, finalizes async generators, shuts down the default executor and closes the loop, then restores a previous open registration or clears it. Leave an owned loop open and stopped at context exit; premature closure or a still-running loop raises `RuntimeError`.
 
+Only in a fresh synchronous thread with no registered loop. Never close a loop borrowed from a host.
+
+```python
+from orionis.aio import Loop
+
+
+def use_owned_loop():
+    loop = Loop.getEventLoop()
+    try:
+        return loop.is_running()
+    finally:
+        loop.close()
+```
+
 ## Common workflows
 
 ### Start a CLI or script
@@ -318,29 +332,95 @@ Import with `from orionis.aio import Loop`; call methods on the class. These sev
 
 `Loop.getEventLoop() -> asyncio.AbstractEventLoop` returns the running loop, then an open registered loop, or creates and registers one. The caller owns cleanup of a newly created loop.
 
+```python
+from orionis.aio import Loop
+
+
+async def inspect_loop():
+    loop = Loop.getEventLoop()
+    return loop.is_running()
+```
+
 #### `run(coro)`
 
 `Loop.run(coro: Coroutine[Any, Any, T]) -> T` runs a native coroutine on a fresh owned loop in the calling thread. It rejects an already running loop. Runner cleanup restores an earlier open registration. This is for synchronous host entry points.
+
+```python
+from orionis.aio import Loop
+
+
+async def total():
+    return sum([5, 8])
+
+
+if __name__ == "__main__":
+    print(Loop.run(total()))
+```
 
 #### `execute(func, /, *args, **kwargs)`
 
 `await Loop.execute(func, /, *args, **kwargs)` dispatches the positional-only callable and forwards arguments. Coroutine functions are awaited directly; other callables use the default executor and an awaitable result is then awaited on the caller's loop. Each route unwraps one level.
 
+```python
+from orionis.aio import Loop
+
+
+async def read_report(path):
+    return await Loop.execute(path.read_text, encoding="utf-8")
+```
+
 #### `eventLoopContext()`
 
 `with Loop.eventLoopContext() as loop:` borrows an open loop or creates a Runner-owned one. Only the owned case performs task draining, executor shutdown and loop closure. The quick-start command exercises the borrowed case.
+
+```python
+from orionis.aio import Loop
+
+
+with Loop.eventLoopContext() as loop:
+    print(loop.is_running(), loop.is_closed())
+```
 
 #### `isLoopRunning()`
 
 `Loop.isLoopRunning() -> bool` reports whether a loop runs in the calling thread. A registered idle loop or a loop running in another thread does not count.
 
+```python
+from orionis.aio import Loop
+
+
+def host_can_start_loop():
+    return not Loop.isLoopRunning()
+```
+
 #### `createTask(coro, *, name=None)`
 
 `Loop.createTask(coro, *, name=None) -> asyncio.Task[T]` schedules a coroutine on the current running loop and returns immediately. `name` is optional and keyword-only. Keep and await the task. Without a running loop, scheduling raises `RuntimeError`.
 
+```python
+import asyncio
+from orionis.aio import Loop
+
+
+async def read_status():
+    task = Loop.createTask(asyncio.sleep(0, result="ready"), name="status")
+    return await task
+```
+
 #### `runSync(coro)`
 
 `Loop.runSync(coro: Coroutine[Any, Any, T]) -> T` delegates to `run()` with the same validation, calling thread, cleanup and errors. Async callers use `await` directly.
+
+```python
+import asyncio
+from orionis.aio import Loop
+
+
+def check_from_sync_host():
+    if Loop.isLoopRunning():
+        raise RuntimeError("Use await inside an active loop")
+    return Loop.runSync(asyncio.sleep(0, result="ready"))
+```
 
 ## Implementation reference for extensions
 

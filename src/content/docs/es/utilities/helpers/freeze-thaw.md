@@ -25,6 +25,13 @@ Los diccionarios admitidos pasan a `MappingProxyType`; listas y tuplas pasan a t
 
 Un mapping proxy existente se devuelve **sin cambios**, sin inspeccionar su contenido. Los sets y objetos arbitrarios también conservan su identidad. Es congelación de contenedores, no una garantía universal de inmutabilidad profunda: un set, objeto propio o valor mutable detrás de un proxy existente puede seguir compartido y mutable. Asignar sobre el proxy o tupla nuevos produce el `TypeError` de Python.
 
+```python
+from orionis.support.structures.freezer import FreezeThaw
+
+limits = FreezeThaw.freeze({"reports": [10, 25]})
+print(limits["reports"])
+```
+
 <a id="freezethaw-method-thaw"></a>
 
 ## `thaw(obj: object) -> object`
@@ -32,6 +39,15 @@ Un mapping proxy existente se devuelve **sin cambios**, sin inspeccionar su cont
 Los diccionarios y proxies pasan a diccionarios nuevos; listas y tuplas pasan a listas nuevas. Los descendientes admitidos se copian y sus referencias se reconectan. Las claves no cambian y los objetos no admitidos conservan identidad. Los mappings vacíos pasan a `{}`; las secuencias vacías a `[]`. Una tupla original no vuelve como tupla: la descongelación la convierte en lista.
 
 <a id="freezethaw-boundaries"></a>
+
+```python
+from orionis.support.structures.freezer import FreezeThaw
+
+limits = FreezeThaw.freeze({"reports": [10, 25]})
+editable = FreezeThaw.thaw(limits)
+editable["reports"].append(50)
+print(editable, limits)
+```
 
 ## Grafos compartidos y ciclos al congelar
 
@@ -44,6 +60,15 @@ Ambas conversiones conservan referencias repetidas de contenedores admitidos. `f
 El helper no define protocolos propios de igualdad, hash, construcción, copia o serialización. Los resultados utilizan los protocolos nativos de sus contenedores. Un mapping proxy no se serializa directamente con JSON o pickle; `copy.copy()` y `copy.deepcopy()` también lo rechazan. Descongela primero y codifica solo si las claves y valores restantes son compatibles con el formato. No deserialices pickle de entradas no confiables.
 
 Convertir no es serializar: objetos propios, sets o referencias cíclicas restantes pueden impedir JSON. Sus arrays no conservan identidad de objetos Python.
+
+```python
+import copy
+from orionis.support.structures.freezer import FreezeThaw
+
+snapshot = FreezeThaw.freeze({"limits": [10, 50]})
+editable = FreezeThaw.thaw(snapshot)
+print(copy.copy(editable), copy.deepcopy(editable))
+```
 
 ## Opcional: comprobar un caso sintético con un comando
 

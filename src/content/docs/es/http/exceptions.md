@@ -23,6 +23,12 @@ Los fallos esperados, como una entrada inválida, también pueden llegar a `hand
 
 Una respuesta de error no siempre es un `500` ni muestra un traceback. Un fallo de autorización puede producir `403`; una ruta inexistente, `404`; y un schema inválido, `422` o una redirección según su contexto.
 
+Selecciona el manejador de tu aplicación en bootstrap/app.py antes de crear la aplicación.
+
+```python
+app.withExceptionHandler(ExceptionHandler)
+```
+
 ## Cuándo aparece la página de excepción
 
 El manejador nativo conserva los estados de las excepciones conocidas. Para las **excepciones no reconocidas**, consulta `app.debug`:
@@ -45,6 +51,15 @@ APP_DEBUG=bool:true
 Solo si cambias deliberadamente ese ajuste de arranque, aplica el procedimiento de recarga/reinicio de la aplicación. Para configuración compilada, consulta las [consideraciones de registro y configuración](/es/exceptions#configuración-compilada-y-procesos-activos).
 
 El nombre de entorno `APP_ENV` no sustituye este ajuste: un entorno llamado producción con debug activo sigue exponiendo el diagnóstico.
+
+En una prueba del manejador, pasa el contexto del fallo preparado por la prueba e inspecciona el resultado de la política.
+
+```python
+async def evaluate_failure(handler, context, request):
+    failure = ValueError("Invalid category")
+    decision = await handler.handleFailure(failure, context)
+    return request.wantsJson(), decision
+```
 
 ## Provocar y reconocer un fallo de ejemplo
 
@@ -220,6 +235,15 @@ Las plantillas de error escapan el HTML y las respuestas nativas incluyen `Cache
 El parser utiliza `capture_locals=False` y no incorpora automáticamente variables locales, cuerpo, cookies o cabeceras de la petición. Aun así, la página muestra rutas de archivos y código fuente, por lo que corresponde a un contexto de diagnóstico controlado.
 
 `DefaultResponses.exception()` es un renderer y no aplica por sí mismo el filtro de debug. Una llamada directa desde código propio puede mostrar el diagnóstico aunque debug esté desactivado; conserva la decisión de exposición en la política de manejo.
+
+Ejercita el renderizador solo en una prueba de desarrollo aislada con una excepción simulada. Nunca expongas su diagnóstico mediante una acción pública.
+
+```python
+async def check_diagnostic(default_responses):
+    error = RuntimeError("Example failure")
+    result = await default_responses.exception("/demo", "GET", error)
+    assert result.getStatusCode() == 500
+```
 
 ## Si la respuesta ya comenzó a enviarse
 

@@ -182,6 +182,20 @@ El `__call__` asíncrono de un objeto puede pasar por el executor antes de esper
 
 Sin un registro abierto, el contexto crea y administra un bucle mediante `asyncio.Runner`. La limpieza propia cancela y espera las tareas pendientes, finaliza generadores asíncronos, apaga el executor predeterminado y cierra el bucle; después restaura el registro abierto anterior o lo borra. Deja el bucle propio abierto y detenido al salir del contexto; cerrarlo prematuramente o dejarlo en ejecución produce `RuntimeError`.
 
+Solo en un hilo síncrono nuevo sin bucle registrado. Nunca cierres un bucle prestado por otro proceso.
+
+```python
+from orionis.aio import Loop
+
+
+def use_owned_loop():
+    loop = Loop.getEventLoop()
+    try:
+        return loop.is_running()
+    finally:
+        loop.close()
+```
+
 ## Flujos de trabajo comunes
 
 ### Iniciar una CLI o un script
@@ -318,29 +332,95 @@ Importa con `from orionis.aio import Loop`; llama los métodos sobre la clase. E
 
 `Loop.getEventLoop() -> asyncio.AbstractEventLoop` devuelve el bucle en ejecución, después uno abierto registrado o crea y registra uno. Quien llama administra la limpieza de un bucle recién creado.
 
+```python
+from orionis.aio import Loop
+
+
+async def inspect_loop():
+    loop = Loop.getEventLoop()
+    return loop.is_running()
+```
+
 #### `run(coro)`
 
 `Loop.run(coro: Coroutine[Any, Any, T]) -> T` ejecuta una corrutina nativa en un bucle nuevo propio en el hilo que llama. Rechaza un bucle ya en ejecución. La limpieza del Runner restaura el registro abierto anterior. Sirve para entradas síncronas del host.
+
+```python
+from orionis.aio import Loop
+
+
+async def total():
+    return sum([5, 8])
+
+
+if __name__ == "__main__":
+    print(Loop.run(total()))
+```
 
 #### `execute(func, /, *args, **kwargs)`
 
 `await Loop.execute(func, /, *args, **kwargs)` despacha el callable posicional y reenvía argumentos. Espera directamente funciones de corrutina; otros callables usan el executor predeterminado y después espera un resultado awaitable en el bucle del consumidor. Cada vía resuelve un nivel.
 
+```python
+from orionis.aio import Loop
+
+
+async def read_report(path):
+    return await Loop.execute(path.read_text, encoding="utf-8")
+```
+
 #### `eventLoopContext()`
 
 `with Loop.eventLoopContext() as loop:` toma prestado un bucle abierto o crea uno administrado por Runner. Solo el caso propio espera tareas, apaga el executor y cierra el bucle. El comando inicial comprueba el caso prestado.
+
+```python
+from orionis.aio import Loop
+
+
+with Loop.eventLoopContext() as loop:
+    print(loop.is_running(), loop.is_closed())
+```
 
 #### `isLoopRunning()`
 
 `Loop.isLoopRunning() -> bool` indica si se ejecuta un bucle en el hilo que llama. Un bucle registrado inactivo o en ejecución en otro hilo no cuenta.
 
+```python
+from orionis.aio import Loop
+
+
+def host_can_start_loop():
+    return not Loop.isLoopRunning()
+```
+
 #### `createTask(coro, *, name=None)`
 
 `Loop.createTask(coro, *, name=None) -> asyncio.Task[T]` programa una corrutina en el bucle actual en ejecución y vuelve inmediatamente. `name` es opcional y solo por palabra clave. Conserva y espera la tarea. Sin bucle en ejecución, programar produce `RuntimeError`.
 
+```python
+import asyncio
+from orionis.aio import Loop
+
+
+async def read_status():
+    task = Loop.createTask(asyncio.sleep(0, result="ready"), name="status")
+    return await task
+```
+
 #### `runSync(coro)`
 
 `Loop.runSync(coro: Coroutine[Any, Any, T]) -> T` delega en `run()` con la misma validación, hilo, limpieza y errores. Los consumidores asíncronos usan `await` directamente.
+
+```python
+import asyncio
+from orionis.aio import Loop
+
+
+def check_from_sync_host():
+    if Loop.isLoopRunning():
+        raise RuntimeError("Use await inside an active loop")
+    return Loop.runSync(asyncio.sleep(0, result="ready"))
+```
 
 ## Referencia de implementación para extensiones
 

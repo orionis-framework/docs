@@ -126,6 +126,23 @@ Lee `app.cipher` (fallback `AES_256_GCM`), genera una clave válida y la guarda 
 uv run orionis key:generate
 ```
 
+Para probar el método en un proceso aislado, usa una variable temporal y conserva intacta la clave de la aplicación.
+
+```python
+from orionis.environment import Env
+
+
+def set_demo_flag():
+    key = "DOCS_KEY_CHECK"
+    if Env.get(key) is None:
+        try:
+            Env.set(key, True, "bool", only_os=True)
+            return Env.get(key)
+        finally:
+            Env.unset(key, only_os=True)
+    return None
+```
+
 <a id="command-list"></a>
 
 ## list
@@ -237,6 +254,11 @@ uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 El segundo comando permite revisar la invocación; el tercero mantiene el servidor activo. `--export` genera sintaxis para PowerShell en Windows o para un shell POSIX en otros sistemas. En Windows, un depurador adjunto permite servir dentro del proceso cuando la recarga está desactivada; el modo habitual usa un worker separado. El launcher espera su cierre antes de terminar el ciclo de consola. Detén el servidor con Ctrl+C.
 
 Para escuchar en todas las interfaces, elige `--host 0.0.0.0` y accede mediante la IP o dominio del servidor. La dirección de escucha y [CORS HTTP](/es/http/middleware#cors-http) son configuraciones independientes. `serve` está orientado al desarrollo; revisa [despliegue](/es/deployment) para operar en producción.
+
+```python
+def watch_backend(app):
+    return app.compile(invalidation_paths=["app", "routes", "config"])
+```
 
 <a id="serve-debugger"></a>
 

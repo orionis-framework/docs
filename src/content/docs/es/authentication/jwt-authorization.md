@@ -35,6 +35,15 @@ Los predicados `can` y `hasRole` **no detienen un controlador** cuando devuelven
 
 Proporciona listas no vacías al exigir permisos: con una identidad autenticada, `canAny(())` devuelve `False` y `canAll(())` devuelve `True`, incluso si el JWT no permite capacidades. Un invitado obtiene `False` en ambos casos. Una lista vacía no constituye un control de acceso útil.
 
+En la acción protegida comprueba que el guard resolvió una identidad antes de aplicar la política.
+
+```python
+from orionis.support.facades import Auth
+
+if Auth.check():
+    await Auth.authorizeResource("update", member)
+```
+
 <a id="1-crear-acciones-que-muestren-y-exijan-permisos"></a>
 
 <a id="jwt-authorization-controller"></a>
@@ -292,6 +301,13 @@ Route.group(prefix="/jwt/authorization", middleware=AuthenticateJwtMiddleware, r
 El grupo comparte el prefijo y el middleware que exige identidad. Cada **ruta** selecciona `.authGuard("jwt")`; `Route.group()` no es un constructor de middleware ni un objeto con esos métodos encadenables. Los controles de permiso y propiedad adicionales están al principio de cada acción protegida.
 
 Recarga los procesos de la misma aplicación según el flujo habitual del proyecto tras integrar las acciones y el registro de la policy. Estas acciones reutilizan su modelo y almacenamiento de autorización; no requieren crear tablas ni ejecutar seeders. Para el ejemplo de propiedad, `User` representa tu modelo ORM actual con ID entero y campo `name`: adapta el import y, si usa otro tipo de ID, cambia juntos la anotación del controlador y el convertidor de ruta.
+
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py", api="routes/api.py")
+app.create()
+```
 
 <a id="4-comprobar-resultados-sin-asumir-identificadores"></a>
 

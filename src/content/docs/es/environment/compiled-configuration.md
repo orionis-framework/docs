@@ -51,6 +51,11 @@ compile(
 
 Incluye `.env` **explícitamente** y comprueba que exista cuando se ejecute `compile()`. Las rutas se clasifican entonces: las inexistentes no quedan registradas. Los directorios monitorizados aportan sus archivos `*.py` recursivamente, por lo que monitorizar solo la raíz no incluye `.env`. Añade expresamente cualquier otro archivo dotenv existente o entrada de bootstrap que no sea Python.
 
+```python
+def finish_bootstrap(app):
+    return app.create()
+```
+
 ## Qué se almacena
 
 Con el bootstrap anterior, los archivos son:
@@ -75,6 +80,15 @@ El serializador etiqueta tipos admitidos como `Path`, bytes, tuplas, conjuntos y
 El artefacto `config` guarda **los valores que llegaron a la configuración**, incluidos los leídos desde `.env`. No exporta todas las entradas de `Env.all()` ni todo `os.environ`. Una variable no utilizada por la configuración no se incorpora por el simple hecho de existir en `.env`.
 
 Los valores sensibles que sí participan pueden estar presentes, incluidas las credenciales y la clave de aplicación. JSON y Base64 no los cifran ni autentican. Restringe el acceso de lectura y escritura, excluye los artefactos del control de versiones y de los directorios públicos, y créalos por separado para cada entorno de despliegue. Diagnostica con claves seleccionadas sin datos sensibles; no imprimas la instantánea completa ni todo el entorno.
+
+```python
+from orionis.support.structures.freezer import FreezeThaw
+
+
+def copy_settings(section):
+    frozen = FreezeThaw.freeze(section.toDict())
+    return FreezeThaw.thaw(frozen)
+```
 
 ## Ciclo de carga
 
@@ -105,6 +119,23 @@ Esto **no garantiza que ninguna API de entorno se ejecute durante todo el arranq
 
 Las órdenes de reparación `bootstrap:*` utilizan un contexto de recuperación que evita leer y escribir la instantánea de configuración, para no persistir como normales los ajustes transitorios de una reparación.
 
+```python
+from orionis.environment import Env
+
+def reload_in_maintenance():
+    if Env.reload():
+        return Env.get("REPORT_LIMIT", 25)
+    return None
+```
+
+```python
+from orionis.environment import env
+
+
+def compare_name(app):
+    return env("APP_NAME", "Reports"), app.config("app.name")
+```
+
 <a id="runtime-configuration"></a>
 
 ## Leer la configuración durante la ejecución
@@ -122,6 +153,12 @@ El comando utiliza el bootstrap existente y el ciclo de vida normal de consola. 
 La restauración de tipos del JSON es distinta de la preparación para ejecución. `FreezeThaw.freeze()` congela los contenedores del bootstrap y `FreezeThaw.thaw()` crea la copia de ejecución: las secuencias congeladas se convierten en listas. Una tupla leída mediante `Env` en configuración se consulta como `list` mediante `app.config()`, **también sin caché compilada**. Los conjuntos y los bytes conservan sus tipos en este paso; los conjuntos no se convierten en `frozenset`.
 
 Modificar valores mediante `app.config(...)` no reescribe `.env` ni la instantánea compilada. `app.resetRuntimeConfig()` restaura una copia de los valores del bootstrap ya cargado; no vuelve a leer el entorno. Los servicios que capturaron ajustes anteriores pueden necesitar una nueva construcción o un nuevo proceso.
+
+```python
+def restore_test_configuration(app):
+    changed = app.resetRuntimeConfig()
+    return changed, app.config("app.name")
+```
 
 <a id="refresh-compiled-configuration"></a>
 
@@ -148,6 +185,18 @@ uv run --no-sync orionis optimize:clear
 ```
 
 `optimize:clear` elimina `config`, `commands` y `routes` del directorio compilado efectivo y también limpia bytecode Python y artefactos de construcción. Revisa su [alcance completo](/es/console/built-in-application) antes de esa operación más amplia. El siguiente arranque o acceso a los loaders regenera los archivos correspondientes. `optimize` valida fuentes Python; no es un comando específico para compilar dotenv.
+
+```python
+from orionis.environment import Env
+
+key = "DOCS_REPORT_LIMIT"
+if Env.get(key) is None:
+    try:
+        Env.set(key, 50, "int", only_os=True)
+        print(Env.get(key), key in Env.all())
+    finally:
+        Env.unset(key, only_os=True)
+```
 
 ## Verificar la configuración y la invalidación
 

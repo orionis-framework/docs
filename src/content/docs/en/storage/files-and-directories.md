@@ -63,6 +63,13 @@ class ReportReferences:
 
 Normalization itself is lexical. The native local driver also resolves the candidate beneath its configured root inside filesystem operations and rejects escapes through symbolic links or Windows junctions. Recursive listings do not descend into junctions or follow directory symlinks. A link entry itself can still appear as a file reference in a recursive listing; this does not guarantee it is a readable regular file. This is not a replacement for application authorization or protection against a hostile process concurrently modifying the filesystem: keep the root and its links under application control.
 
+```python
+from orionis.storage.paths import normalize_path, normalize_file_path
+
+assert normalize_path("/reports//") == "reports"
+assert normalize_file_path("reports/./a.csv") == "reports/a.csv"
+```
+
 ## Disk reference
 
 <a id="disk-construction"></a>
@@ -79,11 +86,27 @@ All path parameters below are strings. Invalid logical paths raise `StoragePathE
 
 Returns the configured disk name without I/O. Example: `disk_name = Storage.disk("local").name()`.
 
+```python
+from orionis.storage.contracts import IDisk
+
+
+def disk_label(disk: IDisk):
+    return disk.name()
+```
+
 <a id="disk-file"></a>
 
 ### `file(path: str) -> IFile`
 
 Creates a normalized file reference. The required path cannot resolve to the root. Example: `report = disk.file("reports/annual.txt")`. An absent target does not raise merely because this reference was created.
+
+```python
+from orionis.storage.contracts import IDisk
+
+
+def report_path(disk: IDisk):
+    return disk.file("reports/42.csv").path()
+```
 
 <a id="disk-directory"></a>
 
@@ -91,11 +114,28 @@ Creates a normalized file reference. The required path cannot resolve to the roo
 
 Creates a directory reference; omit the path for the root. Example: `reports = disk.directory("reports")`; `root = disk.directory()`. Neither call creates directories.
 
+```python
+from orionis.storage.contracts import IDisk
+
+
+def report_folder(disk: IDisk):
+    return disk.directory("reports").path()
+```
+
 <a id="disk-put"></a>
 
 ### `async put(path: str, contents: bytes | str, visibility: str | None = None) -> IFile`
 
 Creates or replaces contents through `file(path).write(contents, visibility)` and returns the written reference. Strings use UTF-8; `None` delegates visibility to the backend. Example: `report = await disk.put("reports/annual.txt", "Annual report", "private")`.
+
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def write_export(disk: IDisk):
+    report = await disk.put("reports/42.csv", "id,total\n42,80\n")
+    return report.path()
+```
 
 <a id="disk-exists"></a>
 
@@ -103,17 +143,42 @@ Creates or replaces contents through `file(path).write(contents, visibility)` an
 
 Checks for a **file**, returning `False` when absent. Example: `available = await disk.exists("reports/annual.txt")`. For a directory, use its `exists()` method.
 
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def report_ready(disk: IDisk):
+    return await disk.exists("reports/42.csv")
+```
+
 <a id="disk-delete"></a>
 
 ### `async delete(path: str) -> bool`
 
 Deletes one file: `True` if removed, `False` if absent. Example: `removed = await disk.delete("reports/obsolete.txt")`. This is not recursive directory deletion.
 
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def drop_preview(disk: IDisk):
+    return await disk.delete("previews/42.csv")
+```
+
 <a id="disk-copy"></a>
 
 ### `async copy(source: str, target: str) -> IFile`
 
 Copies within this disk and returns the target reference, retaining the source. Example: `backup = await disk.copy("reports/annual.txt", "backups/annual.txt")`. A missing source raises `StorageFileNotFoundException`; both paths are normalized.
+
+```python
+from orionis.storage.contracts import IDisk
+
+
+async def snapshot_report(disk: IDisk):
+    saved = await disk.copy("reports/42.csv", "snapshots/42.csv")
+    return saved.path()
+```
 
 <a id="disk-move"></a>
 
@@ -179,6 +244,14 @@ class ReportArchive:
 
 Returns the canonical relative key without I/O. Example: `key = report.path()`. Persist the disk name with the key when a specific disk must be resolved later.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+def report_key(report: IFile):
+    return report.path()
+```
+
 <a id="file-filesystem-paths"></a>
 
 ### `absolutePath() -> str` and `relativePath() -> str`
@@ -221,6 +294,14 @@ Memory, S3, Azure and GCS raise `UnsupportedStorageOperationException` for both 
 
 Reads the complete contents into memory. Example: `contents = await report.read()`; decode text explicitly with `contents.decode("utf-8")`. A missing file raises `StorageFileNotFoundException`.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+async def csv_text(report: IFile):
+    return (await report.read()).decode("utf-8")
+```
+
 <a id="file-write"></a>
 
 ### `async write(contents: bytes | str, visibility: str | None = None) -> IFile`
@@ -260,6 +341,16 @@ class ReportText:
 ### `readStream(chunk_size: int = 65536) -> AsyncIterator[bytes]`
 
 Consume its result with `async for`, without awaiting the factory. Example: `async for chunk in report.readStream(131072): ...`. Missing-file errors can occur during iteration. Supply a positive chunk size: zero/negative values have no shared validation or uniform driver behavior.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def first_bytes(report: IFile):
+    from contextlib import aclosing
+    async with aclosing(report.readStream(chunk_size=256)) as chunks:
+        return await anext(chunks, b"")
+```
 
 <a id="file-writestream"></a>
 
@@ -338,6 +429,14 @@ The [stream guide](/en/storage/streaming-and-uploads) explains cursors, flushing
 
 Checks the current stored state. Example: `available = await report.exists()`. Absence returns `False`; permission/connectivity errors do not mean absence. Another operation can remove the file after the check.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+async def download_available(report: IFile):
+    return await report.exists()
+```
+
 <a id="file-delete"></a>
 
 ### `async delete() -> bool`
@@ -397,11 +496,29 @@ class StoredReportReader:
 
 Copies to a normalized file target on the **same disk**, returning a new reference and keeping the source. Example: `backup = await report.copyTo("backups/annual.txt")`. Invalid targets raise `StoragePathException`; missing sources raise `StorageFileNotFoundException`.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+async def make_copy(report: IFile):
+    backup = await report.copyTo("backups/42.csv")
+    return backup.path()
+```
+
 <a id="file-moveto"></a>
 
 ### `async moveTo(target: str) -> IFile`
 
 Moves within the same disk. Example: `archived = await report.moveTo("archive/annual.txt")`. Returns a new reference; the original still points to its old path. Use the returned object afterwards. Invalid paths and missing sources have the same errors as copying.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def publish_report(report: IFile):
+    final = await report.moveTo("final/42.csv")
+    return final.path()
+```
 
 <a id="file-rename"></a>
 
@@ -448,11 +565,27 @@ Cloud moves copy then delete, so they are not atomic renames. If deletion fails,
 
 Returns bytes, not text characters. Example: `byte_count = await report.size()`. A missing file raises `StorageFileNotFoundException`.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+async def attachment_fits(report: IFile):
+    return await report.size() <= 1_000_000
+```
+
 <a id="file-mimetype"></a>
 
 ### `async mimeType() -> str | None`
 
 Returns a MIME type or `None` when unknown. Example: `content_type = await report.mimeType()`. Local/memory guess from the extension without checking existence; cloud drivers consult metadata and can raise `StorageFileNotFoundException`. This is not content inspection or upload validation.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def response_type(report: IFile):
+    return await report.mimeType() or "application/octet-stream"
+```
 
 <a id="file-lastmodified"></a>
 
@@ -460,11 +593,27 @@ Returns a MIME type or `None` when unknown. Example: `content_type = await repor
 
 Returns the modification time in the timezone from `config/app.py`. For example, with `America/Bogota`, a file modified at `2026-11-24T02:00:00Z` returns `2026-11-23T21:00:00-05:00` from `(await report.lastModified()).isoformat()`. A missing file raises `StorageFileNotFoundException`.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+async def last_change(report: IFile):
+    return (await report.lastModified()).isoformat()
+```
+
 <a id="file-hash"></a>
 
 ### `async hash(algorithm: str = "sha256") -> str`
 
 Reads contents and returns a hexadecimal digest. Example: `digest = await report.hash("sha512")`; omission selects SHA-256. Unknown algorithms raise `UnsupportedStorageOperationException`; missing files raise `StorageFileNotFoundException`. Use fixed-output algorithms accepted by `hashlib.new`: no output-length argument exists for SHAKE digests. Hashing a cloud file transfers its contents to the application.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def export_checksum(report: IFile):
+    return await report.hash(algorithm="sha256")
+```
 
 <a id="visibility"></a>
 
@@ -477,6 +626,14 @@ Reads contents and returns a hexadecimal digest. Example: `digest = await report
 ### `async visibility() -> str`
 
 Returns the backend's interpretation of public/private access. Example: `level = await report.visibility()`. Requires an existing file and otherwise raises `StorageFileNotFoundException`; SDK errors can also propagate.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def is_public(report: IFile):
+    return await report.visibility() == "public"
+```
 
 <a id="file-setvisibility"></a>
 
@@ -493,6 +650,15 @@ Changes visibility and returns the same reference. Example: `await report.setVis
 | Azure | Writes ignore visibility. Reads use the container's public access policy; changing one blob is unsupported. |
 
 Use public/private deliberately. There is no shared validator enforcing identical treatment of other values across all write implementations. An operation that fails does not guarantee that its content write was rolled back.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def make_private(report: IFile):
+    updated = await report.setVisibility("private")
+    return await updated.visibility()
+```
 
 <a id="file-info"></a>
 
@@ -561,6 +727,14 @@ class ReportMetadata:
 Builds an unsigned URL. Example: `url = await report.url()`. Local/memory require a base URL, otherwise raising `UnsupportedStorageOperationException`; cloud drivers use provider configuration. Reserved characters are URL-encoded while slashes remain separators.
 
 It does not check existence, grant public access, upload a file or configure static serving. A memory disk's base URL does not serve its contents through HTTP. A private cloud object can have an unsigned URL that denies anonymous access.
+
+```python
+from orionis.storage.contracts import IFile
+
+
+async def asset_link(report: IFile):
+    return await report.url()
+```
 
 <a id="file-temporaryurl"></a>
 
@@ -658,17 +832,42 @@ The temporary directory is removed when the context exits. See [streams and uplo
 
 Returns the canonical key without I/O. Example: `key = reports.path()`. The root is `""`, not a slash.
 
+```python
+from orionis.storage.contracts import IDirectory
+
+
+def directory_key(folder: IDirectory):
+    return folder.path()
+```
+
 <a id="directory-create"></a>
 
 ### `async create() -> IDirectory`
 
 Creates the directory and applicable parents, returning the same reference. Example: `reports = await disk.directory("reports/2026").create()`. Local creates physical directories; cloud writes empty prefix markers; memory keeps explicit entries. A colliding local file can cause a native filesystem error.
 
+```python
+from orionis.storage.contracts import IDirectory
+
+
+async def prepare_folder(folder: IDirectory):
+    created = await folder.create()
+    return created.path()
+```
+
 <a id="directory-exists"></a>
 
 ### `async exists() -> bool`
 
 Checks backend-specific existence. Example: `available = await reports.exists()`. Cloud prefixes exist through markers or descendant objects. Memory/cloud report the root as present; local checks its physical root, which can become absent after deletion.
+
+```python
+from orionis.storage.contracts import IDirectory
+
+
+async def folder_ready(folder: IDirectory):
+    return await folder.exists()
+```
 
 <a id="directory-files"></a>
 
@@ -682,17 +881,41 @@ Local listings exclude only internal staging names ending in `.<16 lowercase hex
 
 For S3, Azure and Google Cloud, listing `reports` requests keys under `reports/`. A sibling such as `reports-old/archive.txt` is outside that prefix. Listing the root uses an empty prefix. On cancellation Orionis waits for the blocking SDK call to finish, so a timeout can take longer than the configured deadline.
 
+```python
+from orionis.storage.contracts import IDirectory
+
+
+async def direct_files(folder: IDirectory):
+    return [entry.path() for entry in await folder.files()]
+```
+
 <a id="directory-allfiles"></a>
 
 ### `async allFiles() -> list[IFile]`
 
 Lists sorted file references throughout the subtree. Example: `keys = [item.path() for item in await reports.allFiles()]`. The complete list is materialized: no public pagination/cursor parameter exists. Backend list failures propagate.
 
+```python
+from orionis.storage.contracts import IDirectory
+
+
+async def all_exports(folder: IDirectory):
+    return [entry.path() for entry in await folder.allFiles()]
+```
+
 <a id="directory-directories"></a>
 
 ### `async directories() -> list[IDirectory]`
 
 Lists sorted direct-child directory references. Example: `folders = [item.path() for item in await reports.directories()]`. Object stores derive them from markers and key prefixes.
+
+```python
+from orionis.storage.contracts import IDirectory
+
+
+async def direct_children(folder: IDirectory):
+    return [child.path() for child in await folder.directories()]
+```
 
 <a id="directory-alldirectories"></a>
 

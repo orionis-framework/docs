@@ -148,6 +148,25 @@ class TestDestination(TestCase):
 
 The usual body reader also processes fixture data. For example, `Http.response(b"ab", headers={"Content-Length": "4"})` on GET produces `HttpTransportException` with category `protocol`. A body above the configured size limit still fails. A simulation exercises application behavior; real DNS, TLS negotiation, socket reuse and network timing require a controlled endpoint.
 
+Verify the outgoing Accept header and two incoming tags without sending a network request.
+
+```python
+from orionis.support.facades import Http
+
+async def check_tags():
+    url = "https://catalog.example.com/status"
+    tags = [("X-Tag", "a"), ("X-Tag", "b")]
+    async with Http.fake({("GET", url): Http.response("ready", headers=tags)}) as fake:
+        result = await Http.acceptJson().get(url)
+        assert result.text() == "ready"
+        assert result.headerValues("X-Tag") == ("a", "b")
+        fake.assertSent(
+            lambda req: any(
+                k.lower() == "accept" and v == "application/json" for k, v in req.headers
+            )
+        )
+```
+
 ## Return a sequence and exercise failure paths
 
 A single outcome is reusable for that key. A list or tuple provides one outcome per attempt in order. Exhausting it raises `HttpFakeException`. Here three **explicit** calls simulate a timeout, a recovery and an unexpected extra send. Configure a response status when the remote server replies; configure an exception when the caller should receive no response.

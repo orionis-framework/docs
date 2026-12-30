@@ -232,6 +232,12 @@ Import `DocumentationDatabaseProvider` from that module in `bootstrap/app.py` an
 
 The provider creates only an owned resource directory under `app.path("storage")` and declares lazy connections with an empty table prefix and foreign keys enabled. The `docs_database.sqlite` database persists so CLI and HTTP can see the same data; this flow does not use `:memory:`. Startup applies no business migrations and replaces no existing settings. The next example creates only its table through an explicit connection.
 
+```python
+from app.providers.documentation_database_provider import DocumentationDatabaseProvider
+
+app.withProviders(DocumentationDatabaseProvider)
+```
+
 ### Create the table with a migration
 
 Save this complete module as `app/console/commands/database_prepare_demo_command.py`. Preserve existing migrations. The `Migration` class declares `up()` and `down()`; the command executes **only its `up()`**, explicitly selecting `docs_database`, without discovering or applying other migrations:

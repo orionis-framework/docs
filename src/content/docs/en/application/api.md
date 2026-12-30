@@ -90,6 +90,26 @@ Application.current() -> Self | None
 
 The container retains one instance per class in each process. Constructing the same class again does not create an independent application or change its root. `current()` returns that class's existing instance, or `None`, without creating or booting it; it can return an instance without configuration yet. Prefer injected `IApplication` in components.
 
+```python
+from orionis import Application
+
+current = Application.current()
+if current is not None:
+    print(current.basePath)
+```
+
+This is the construction step inside the existing bootstrap, where the caller passes `__file__`. Keep a single application instance.
+
+```python
+from pathlib import Path
+from orionis import Application
+
+
+def bootstrap_root(file: str):
+    root = Path(file).resolve().parent.parent
+    return Application(base_path=root)
+```
+
 <a id="application-properties"></a>
 ## State and identity properties
 
@@ -193,6 +213,12 @@ The container must invoke `limit()` to inject `app`. If you already have the app
 
 After `create()`, use `app.config("app.timezone", "America/Bogota")` to change the worker's timezone. Orionis validates the IANA name before storing it, updates `DateTime` and sets the process variable `TZ`. It calls `time.tzset()` on platforms that provide it. Invalid names and writes below `app.timezone` raise `ValueError`. Replacing the whole `app` section applies its timezone, defaulting to UTC if omitted. `resetRuntimeConfig()` restores the bootstrap timezone. For formatting one user's dates, pass `tz` to the date operation to keep the worker setting intact.
 
+```python
+def reset_after_test(app):
+    restored = app.resetRuntimeConfig()
+    return restored, app.config("app.name")
+```
+
 <a id="application-path"></a>
 ## path() and routingPaths()
 
@@ -204,6 +230,11 @@ routingPaths(key: str | None = None) -> list[Path] | dict | None
 Both require initialized configuration and reject non-`str` keys with `TypeError` when not omitted. `path()` returns the frozen directory map; `path("resources_views")` returns a path, and an unknown key returns `None`. It does not create or write files.
 
 `routingPaths()` returns a thawed copy of the file registry. Without a key it includes the contexts; for `api`, `web`, `console`, `ai` or `websocket`, it returns the corresponding `Path` list. Access health through `routeHealthCheck`, not `routingPaths("health")`. Changing the returned list does not register new routes. [Directories](/en/application/paths-and-caching) lists every key and `Directory` method.
+
+```python
+def inspect_paths(app):
+    return app.path("app_services"), app.routingPaths("api")
+```
 
 <a id="application-runtime-flags"></a>
 ## Environment, debug and maintenance
@@ -221,6 +252,11 @@ These methods require completed `create()`; otherwise they raise `RuntimeError`.
 - `underMaintenance()` reads `app.path("storage_framework") / "maintenance"` (`storage/framework/maintenance` with stock paths), with `app.maintenance` as fallback. `down` enables it and `up` disables it; unknown text uses the fallback. The result is cached for up to 100 ms in each worker. Read or decoding errors enable maintenance; this is not a distributed lock.
 
 Use [up/down commands](/en/console/built-in-application) to manage the marker; cross-process scope depends on sharing that file.
+
+```python
+def runtime_flags(app):
+    return app.isProduction(), app.isDebug(), app.underMaintenance()
+```
 
 <a id="application-components"></a>
 ## Retrieve middleware, handler and scheduler
@@ -306,6 +342,37 @@ class ApplicationComponentsCommand(BaseCommand):
 | `instance`, `transient`, `singleton`, `scoped`, `bound`, `make`, `build`, `invoke`, `call` | [Registration and invocation](/en/application/container/bindings-and-invocation): inherited from Container. |
 | `beginScope`, `getCurrentScope` | [Scopes](/en/application/container/scopes-and-concurrency). |
 
+Use this only in an isolated host that owns startup and shutdown. The normal HTTP and CLI runtimes already own these steps.
+
+```python
+from orionis.foundation.enums import Lifespan, Runtime
+
+
+def configure_bootstrap(app):
+    app.compile(path="storage/framework/bootstrap", invalidation_paths=["config", "routes"])
+    app.withRouting(api="routes/api.py", health="/up")
+    return app.create()
+
+
+def register_startup(app):
+    def check_routes():
+        print(app.routingPaths("api"))
+
+    app.on(Lifespan.STARTUP, check_routes, runtime=Runtime.HTTP)
+
+
+async def read_from_host(app):
+    await app.boot()
+    try:
+        return app.config("app.name")
+    finally:
+        await app.aclose()
+
+
+async def list_commands(app):
+    return await app.handleCommand(["list"])
+```
+
 <a id="foundation-core-metadata"></a>
 ## Native component maps
 
@@ -323,3 +390,17 @@ These modules describe bootstrap defaults; normally you do not need to call or m
 Read-only maps protect their outer level; do not infer deep immutability of every nested structure. A disk snapshot retains compatible metadata, not live services.
 
 Configuration entities for each subsystem are linked from [configuration](/en/application/configuration), keeping their options with the component using them.
+
+```python
+from orionis.foundation.core_config import get_core_config_mapping
+from orionis.foundation.core_exception_handler import get_core_exception_handler_mapping
+from orionis.foundation.core_kernels import get_core_kernels_mapping
+from orionis.foundation.core_providers import get_core_providers_mapping
+from orionis.foundation.core_scheduler import get_core_scheduler_mapping
+
+print(sorted(get_core_config_mapping()))
+print(sorted(get_core_kernels_mapping()))
+print(len(get_core_providers_mapping()))
+print(sorted(get_core_exception_handler_mapping()))
+print(sorted(get_core_scheduler_mapping()))
+```

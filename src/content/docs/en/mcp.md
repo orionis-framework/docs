@@ -73,6 +73,22 @@ For a private MCP endpoint, select the application's existing PAT or JWT guard a
 
 Follow [the complete authentication walkthrough](/en/mcp/http-and-clients#mcp-authentication): an application service, protected tool/resource/prompt, route variants, permission/role/scope matrix, Bearer clients and expected errors. [Native guest tests](/en/mcp/testing#mcp-private-server-tests) cover hook rejection; HTTP credentials need an endpoint test. STDIO requires its own trusted process policy.
 
+For an operation open to any signed-in user, put this hook on the primitive and test it with an anonymous request. Check effective permissions separately for sensitive operations.
+
+```python
+from orionis.mcp import McpRequest
+
+
+class SignedInAccess:
+    def authorize(self, request: McpRequest) -> bool:
+        return request.identity is not None
+
+
+def check_anonymous_request(request: McpRequest) -> None:
+    assert request.identity is None
+    assert not SignedInAccess().authorize(request)
+```
+
 ## Access and isolation
 
 Each request has an independent context. Values in `params._meta`, including client capabilities, are client declarations and do not establish identity. An API MCP route does not require credentials by itself: add authentication middleware for private endpoints and use authorization hooks to control operations. An annotation such as `readOnlyHint` describes the tool; it does not grant or restrict permissions.

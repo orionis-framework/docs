@@ -87,6 +87,15 @@ El ejemplo acepta únicamente `en` y `es`, definidos como idiomas admitidos por 
 
 El argumento `locale=` selecciona el idioma de cada llamada. La validación sintáctica del framework impide códigos malformados, pero no exige que el idioma tenga archivos ni que tu aplicación lo admita. Por eso el endpoint comprueba su propia lista.
 
+```python
+from orionis.support.facades import Lang
+
+
+async def resolved_locale():
+    translator = await Lang.resolve()
+    return translator.getLocale()
+```
+
 ## Inyección por constructor y por método
 
 El contrato completo se importa desde `orionis.localization.contracts.translator`. El provider ya lo enlaza a la instancia compartida: no necesitas registrar otro binding para usar la configuración estándar.
@@ -290,6 +299,21 @@ En los ejemplos, la acción valida `language` y lo pasa como `locale=` a cada tr
 
 Ni el nombre del parámetro de ruta ni un encabezado del cliente seleccionan por sí solos el idioma de este código. Además, pasar un locale explícito no cambia el fallback configurado ni crea una cadena automática entre idiomas regionales.
 
+Usa un traductor aislado en un comando. En solicitudes concurrentes pasa el idioma a cada consulta.
+
+```python
+from orionis.localization.contracts.translator import ITranslator
+
+
+def spanish_preview(translator: ITranslator):
+    previous = translator.getLocale()
+    try:
+        translator.setLocale("es")
+        return translator.get("quickstart.greeting", name="Ada")
+    finally:
+        translator.setLocale(previous)
+```
+
 ### Fechas, idioma y zona horaria
 
 El idioma de un catálogo, el locale usado para nombres de meses y la zona horaria son decisiones distintas. `app.locale` inicializa tanto el traductor como el locale de fechas durante el arranque; por eso debe ser admitido también por Pendulum. Un catálogo regional propio puede utilizarse con `locale=` sin convertirlo en el valor global de la aplicación.
@@ -309,6 +333,15 @@ assert local.format(pattern, locale="en") == "1 January 2026 21:00"
 ```
 
 El offset de entrada identifica un instante; convertirlo a Bogotá cambia aquí la fecha al día anterior. Una fecha sin offset representa una hora local en la zona seleccionada. Pasar `locale=` a `.format()` no modifica el traductor ni los valores compartidos. Los globals `now()` y `today()` usan la zona de la aplicación, no `page_language`. Consulta la [API de fechas y horas](/es/utilities/extensions/runtime-utilities#api-de-fechas-y-horas) para otras operaciones de `DateTime`.
+
+```python
+from orionis.support.facades import DateTime
+
+
+def local_dates(app):
+    now = DateTime.now()
+    return app.config("app.locale"), DateTime.formatLocal(now), DateTime.today()
+```
 
 ## Servicios y otros puntos de entrada
 
@@ -416,6 +449,20 @@ uv run orionis docs:translate-subject
 ```
 
 El comando imprime `3 informes` con los catálogos declarados antes. El servidor HTTP y el CLI son procesos independientes, pero cargan la configuración del mismo proyecto. El dispatcher controla el arranque y cierre de providers; un comando o controlador no debe llamar `app.boot()`, `app.aclose()` ni `asyncio.run()`.
+
+Solo una prueba de integración que controle su propia aplicación recién creada debe dirigir este ciclo de vida.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+async def test_locale(app: IApplication):
+    await app.boot()
+    try:
+        return app.config("app.locale")
+    finally:
+        await app.aclose()
+```
 
 ## Alcance de la configuración
 

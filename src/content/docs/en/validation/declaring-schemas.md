@@ -227,29 +227,97 @@ Required fields precede defaulted fields in these declarations. Use `msgspec.fie
 
 Use `name: Field[str, MinLength(2)]`; it is not `Field(default=...)`. Put a default after the annotation using normal Python syntax.
 
+```python
+class ExampleInput(Schema):
+    name: Field[str, MinLength(2)]
+
+
+record = await Validator.validate({"name": "Ada"}, ExampleInput)
+print(record.name)
+```
+
 #### Choice
 
 `Choice["low", "normal", "high"]` restricts values. A default of `"normal"` separately permits omission.
+
+```python
+class ExampleInput(Schema):
+    priority: Choice["low", "normal", "high"] = "normal"
+
+
+record = await Validator.validate({}, ExampleInput)
+print(record.priority)
+```
 
 #### Nullable
 
 `Nullable[str]` and `str | None` express the same accepted types. Add `= None` when omission is allowed.
 
+```python
+class ExampleInput(Schema):
+    nickname: Nullable[str] = None
+
+
+record = await Validator.validate({}, ExampleInput)
+print(record.nickname)
+```
+
 #### AnyOf
 
 `AnyOf[int, str]` preserves either supported type. Union combinations must be supported by `msgspec`; combinations such as `AnyOf[str, bytes]` are ambiguous and unsupported.
+
+```python
+class ExampleInput(Schema):
+    identifier: AnyOf[int, str]
+
+
+record = await Validator.validate({"identifier": "SN-8"}, ExampleInput)
+print(record.identifier)
+```
 
 #### Constant
 
 `MAX_NAME: Constant[int] = 80` is a module constant declaration, not a literal-value constraint or a runtime assignment guard. Use `Choice` to restrict input values.
 
+```python
+MAX_NAME: Constant[int] = 80
+
+class ExampleInput(Schema):
+    name: Field[str, MaxLength(MAX_NAME)]
+
+
+record = await Validator.validate({"name": "Ada"}, ExampleInput)
+print(record.name)
+```
+
 #### Alias
 
 `Identifier: Alias = AnyOf[int, str]` names a reusable annotation. It does not create another conversion phase.
 
+```python
+Identifier: Alias = AnyOf[int, str]
+
+class ExampleInput(Schema):
+    identifier: Identifier
+
+
+record = await Validator.validate({"identifier": 23}, ExampleInput)
+print(record.identifier)
+```
+
 #### Static
 
 `version: Static[int] = 1` is class configuration, so it is absent from `Aliases.toDict()` and from accepted payload fields.
+
+```python
+class ExampleInput(Schema):
+    version: Static[int] = 1
+    name: str
+
+
+record = await Validator.validate({"name": "Ada"}, ExampleInput)
+print(record.toDict())
+```
 
 ### Structural constraints
 

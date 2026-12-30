@@ -19,6 +19,18 @@ For application operations, use the [facade or ICacheManager](/en/cache/manager-
 
 `ICacheManager` and `ICacheRepository` expose the synchronous `lock(key, timeout=None) -> CacheLock` factory. `ICacheManager.lock()` delegates to the default store. A custom repository must implement `lock()` to support it, because the base method raises `NotImplementedError`. The native provider registers `ICacheManager` for injection.
 
+```python
+from orionis.cache import FileBasedCache
+
+
+def read_index(index: FileBasedCache):
+    data = index.get()
+    if data is None:
+        data = {"routes": ["orders"]}
+        index.save(data)
+    return data
+```
+
 ## Repository and lock construction
 
 ```text
@@ -37,6 +49,30 @@ async CacheLock.__aexit__(
 
 `CacheRepository` wraps the supplied backend without configuring or cloning it. It adds `prefix:` only when the prefix is nonempty. `CacheLock` takes a raw backend and complete key; normal applications call `repository.lock(...)` so the repository applies its prefix. Enter it with `async with`: construction does not acquire it. Context exit releases its implementation and preserves a protected block failure when secondary cleanup also fails. Backend-specific timeouts and lease limits are described in [locks](/en/cache/locks).
 
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def guarded_update():
+    repository = CacheRepository(build(), prefix="reports")
+    async with repository.lock("summary", timeout=5):
+        await repository.set("ready", False)
+        return await repository.replace("ready", True)
+```
+
+```python
+from orionis.cache.locks.lock import CacheLock
+from orionis.cache.stores.memory import build
+
+
+async def test_lock():
+    backend = build()
+    async with CacheLock(backend, key="test:counter", timeout=5):
+        await backend.set("test:counter", 1)
+        return await backend.get("test:counter")
+```
+
 <a id="backend-file"></a>
 
 ## FileCacheBackend
@@ -51,6 +87,18 @@ Resolves `path`, creates its directories and prepares internal file locks. Its a
 <a id="backend-locknamespace"></a>
 
 `lockNamespace` is a read-only **property** returning the absolute directory as a `Path`. `CacheLock` uses it to distinguish stores. Do not call it as a method. Internal file locks coordinate entry operations across processes; the business context `repository.lock()` has a [different scope](/en/cache/locks).
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from orionis.cache.stores.file import FileCacheBackend
+
+
+def test_directory():
+    with TemporaryDirectory() as root:
+        store = FileCacheBackend(Path(root))
+        return store.lockNamespace == Path(root).resolve()
+```
 
 <a id="backend-database"></a>
 
@@ -68,6 +116,30 @@ The public `async migrate() -> None` eagerly prepares both tables through the sa
 
 Normally use `cache.store("database")`, which resolves the ORM connection and applies the prefix. See [Database configuration](/en/cache/configuration#config-database).
 
+Pass the ORM connection reserved for this cache.
+
+```python
+from orionis.cache.stores.database import build
+
+
+async def prepare_tables(connection):
+    backend = build(connection, "report_cache", lock_table="report_locks")
+    await backend.migrate()
+    return backend
+```
+
+Use a disposable database connection with permission to create these tables.
+
+```python
+from orionis.cache.stores.database import DatabaseCacheBackend
+
+
+async def make_test_store(connection):
+    backend = DatabaseCacheBackend(connection, "demo_entries", lock_table="demo_locks")
+    await backend.migrate()
+    return backend
+```
+
 ## Common File and Database backend API
 
 The following signatures exist on both implementations. Methods are asynchronous and accept `str` keys. `value`, `default` and batch elements are `Any`; content must be encodable by msgspec JSON. The return values of `delete()` and batch reads differ from repository methods.
@@ -78,11 +150,27 @@ The following signatures exist on both implementations. Methods are asynchronous
 
 Returns the value or `default` when absent or expired. A stored `None` remains a present value. Expiration is cleaned on read; File and Database use Unix epoch wall-clock time. An ordinary File read treats I/O or decoding errors as a miss. `add` uses stricter I/O checks. Database propagates SQL errors and converts invalid stored JSON to `None`.
 
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def read_total(backend: FileCacheBackend):
+    return await backend.get("report:42:total", default=0)
+```
+
 <a id="backend-set"></a>
 
 ### set(key: str, value: Any, ttl: float | None = None) → bool
 
 Stores or replaces a value and its expiration, returning `True` on completion. `None` removes the TTL; zero expires immediately. File publishes through a temporary file and rename under its file lock. Database attempts an update, then an insert when no rows were affected; on insertion conflict it attempts another update. This is not a transaction covering multiple operations.
+
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def store_total(backend: FileCacheBackend):
+    return await backend.set("report:42:total", 80, ttl=300)
+```
 
 <a id="backend-replace"></a>
 
@@ -90,11 +178,27 @@ Stores or replaces a value and its expiration, returning `True` on completion. `
 
 Replaces only a live entry and returns whether it was updated. File checks and publishes under the same file lock. Database performs an `UPDATE` conditioned on key and expiration. It does not recreate a missing or expired entry. Available through `CacheRepository`, without a manager proxy.
 
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def update_total(backend: FileCacheBackend):
+    return await backend.replace("report:42:total", 81, ttl=300)
+```
+
 <a id="backend-exists"></a>
 
 ### exists(key: str) → bool
 
 Reads using a sentinel, distinguishing a stored `None` from a miss. May remove an expired entry during the check.
+
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def is_cached(backend: FileCacheBackend):
+    return await backend.exists("report:42:total")
+```
 
 <a id="backend-delete"></a>
 
@@ -102,11 +206,33 @@ Reads using a sentinel, distinguishing a stored `None` from a miss. May remove a
 
 File returns `1` when removing a file, or `0` when absent; Database returns affected rows. Deletion does not first check whether the value is still live. The repository converts the count to `bool`.
 
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def remove_total(backend: FileCacheBackend):
+    return await backend.delete("report:42:total") == 1
+```
+
 <a id="backend-clear"></a>
 
 ### clear() → bool
 
 File removes `*.json` entries and `*.tmp` staging files in its directory, keeping internal lock files. Database deletes every row in the entry table, retaining the lock table. Both return `True` on completion. They do not filter by prefix or globally coordinate all writers.
+
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def reset_fixture():
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
+    with TemporaryDirectory() as folder:
+        backend = FileCacheBackend(Path(folder))
+        await backend.set("sample", 80)
+        await backend.clear()
+        return await backend.exists("sample")
+```
 
 <a id="backend-multiget"></a>
 
@@ -116,11 +242,27 @@ File removes `*.json` entries and `*.tmp` staging files in its directory, keepin
 
 Both backends return a list in input order, including duplicates. Missing and expired entries use `default`. A stored `None` remains `None`. The repository calls the `multi_get` alias and returns a dictionary from `getMany()`, so repeated keys have a single entry.
 
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def read_batch(backend: FileCacheBackend):
+    return await backend.multiGet(["report:42", "report:43"], default=0)
+```
+
 <a id="backend-multiset"></a>
 
 ### multiSet(pairs: list[tuple[str, Any]], ttl: float | None = None) → bool
 
 Applies a common TTL and returns `True` on success. File writes one pair at a time inside a single worker invocation. Database uses batches of up to 300 pairs on SQLite and PostgreSQL outside a caller-managed transaction. It falls back to ordered individual writes for other drivers, inside an explicit transaction or after a recoverable batch rejection. For repeated keys the last value wins. Earlier writes can remain after a later error. `multi_set = multiSet` is the repository alias.
+
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def write_batch(backend: FileCacheBackend):
+    return await backend.multiSet([("report:42", 80), ("report:43", 95)], ttl=60)
+```
 
 <a id="backend-add"></a>
 
@@ -128,21 +270,62 @@ Applies a common TTL and returns `True` on success. File writes one pair at a ti
 
 Returns `True` on creation. A live entry raises `ValueError`, which the repository converts to `False`. File checks the entry and publishes its replacement under the same cross-process lock. An expired entry or malformed JSON can be replaced. A read failure such as `PermissionError` propagates and leaves the original file intact. Database removes an expired row first and inserts under a unique constraint. If the SQL operation fails and the key is absent, the error propagates.
 
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def claim_export(backend: FileCacheBackend):
+    return await backend.add("export:42", "queued", ttl=120)
+```
+
 <a id="backend-increment"></a>
 
 ### increment(key: str, delta: int = 1) → int
 
 Adds `delta` to the stored integer; creates the counter at `delta` when absent. Negative deltas are allowed. Preserves the expiration of an existing entry. File protects reading, `int()` conversion and writing under its file lock; Database attempts up to 25 compare-and-swap updates against the previous payload. Exhausting contention raises `QueryException`. Non-convertible values raise conversion errors. Repository subtraction calls this method with `-amount`.
 
+```python
+from orionis.cache.stores.file import FileCacheBackend
+
+
+async def count_batch(backend: FileCacheBackend):
+    return await backend.increment("report:rows", delta=50)
+```
+
 ## acquireLock(key: str, owner: str, lease: float) → bool
 
 An asynchronous `DatabaseCacheBackend` method performing **one attempt**, without waiting. Inserts a row expiring at `time.time() + lease`; on conflict it attempts an update only if the row expired or already belongs to the same `owner`. Returns whether it acquired the row. Use a unique owner token per logical acquisition. Update errors may propagate; not every insertion failure represents legitimate contention.
+
+```python
+from orionis.cache.stores.database import DatabaseCacheBackend
+
+
+async def claim_rebuild(backend: DatabaseCacheBackend):
+    from uuid import uuid4
+    owner = uuid4().hex
+    if not await backend.acquireLock("reports", owner, lease=15):
+        return False
+    try:
+        return await backend.set("reports:ready", True, ttl=60)
+    finally:
+        await backend.releaseLock("reports", owner)
+```
 
 <a id="backend-releaselock"></a>
 
 ## releaseLock(key: str, owner: str) → None
 
 Asynchronously deletes the row only when key and owner match. Does not return a status or renew the lease. `CacheLock` manages tokens, waiting, retries and release; use its [context](/en/cache/locks) instead of repeating those details in every consumer.
+
+Pass the owner token returned by your acquisition code.
+
+```python
+from orionis.cache.stores.database import DatabaseCacheBackend
+
+
+async def finish_rebuild(backend: DatabaseCacheBackend, owner: str):
+    await backend.releaseLock("reports", owner)
+```
 
 <a id="backend-memory"></a>
 
@@ -155,6 +338,18 @@ build() -> SimpleMemoryCache
 
 Constructs `aiocache.SimpleMemoryCache(serializer=MsgspecSerializer())`. Each call creates an independent backend; the manager provides reuse by name. Its `clear()` only clears that instance. Its methods belong to aiocache; the application API documented here is the Orionis repository.
 
+```python
+from orionis.cache.stores.memory import build
+
+
+async def read_memory():
+    backend = build()
+    try:
+        return await backend.get("report:42")
+    finally:
+        await backend.close()
+```
+
 <a id="backend-redis"></a>
 
 ## redis factory
@@ -165,6 +360,18 @@ build(endpoint: str = "127.0.0.1", port: int = 6379, db: int = 0, password: str 
 ```
 
 Constructs `aiocache.RedisCache` with `MsgspecSerializer`, converts `port` and `db` through `int()`, normalizes an empty password to `None` and forces Redis protocol 2 through `connection_pool_kwargs`. No Orionis parameters expose TLS, cluster, username or Unix sockets. `clear()` reaches `FLUSHDB`, without restricting to a prefix.
+
+```python
+from orionis.cache.stores.redis import build
+
+
+async def read_redis():
+    backend = build(endpoint="127.0.0.1", port=6379, db=0)
+    try:
+        return await backend.get("report:42")
+    finally:
+        await backend.close()
+```
 
 <a id="backend-memcached"></a>
 
@@ -177,6 +384,18 @@ build(endpoint: str = "127.0.0.1", port: int = 11211) -> MemcachedCache
 
 Constructs `aiocache.MemcachedCache` with `MsgspecSerializer`, converting `port` to an integer. Adds no authentication or TLS options. `clear()` runs `flush_all` on the shared service. TTL is passed as `exptime`: use integers and consider the [specific limits](/en/cache/stores-and-drivers#driver-memcached).
 
+```python
+from orionis.cache.stores.memcached import build
+
+
+async def read_memcached():
+    backend = build(endpoint="127.0.0.1", port=11211)
+    try:
+        return await backend.get("report:42")
+    finally:
+        await backend.close()
+```
+
 <a id="msgspec-serializer"></a>
 
 ## MsgspecSerializer
@@ -188,6 +407,13 @@ Extends `aiocache.serializers.BaseSerializer`. `DEFAULT_ENCODING = None` retains
 ### dumps(value: Any) → bytes
 
 Calls `msgspec.json.encode(value)`. Accepts types supported by that encoder, without guaranteeing reconstruction of their original Python type identity. Unsupported objects raise encoding errors.
+
+```python
+from orionis.cache.serializers.json import MsgspecSerializer
+
+encoded = MsgspecSerializer().dumps({"count": 3})
+print(len(encoded))
+```
 
 <a id="msgspec-loads"></a>
 
@@ -213,11 +439,41 @@ assert serializer.loads(None) is None
 
 The class method `provides() -> list[type]` returns `[ICacheManager]`. `register() -> None` binds that contract as a singleton to `CacheManager`. `async boot() -> None` runs `await CacheFacade.pin()` to pin the facade to the resolved service. The provider is included in native registration and is deferred; its lifecycle does not open every store or test external servers.
 
+In a test that owns a fresh application, run the provider before any consumer resolves the service. Skip this step during normal startup.
+
+```python
+from orionis.cache.provider import CacheProvider
+
+
+async def install_for_test(app):
+    provider = CacheProvider(app)
+    provider.register()
+    await provider.boot()
+    return provider.provides()
+```
+
 <a id="facade-accessor"></a>
 
 ## Cache.getFacadeAccessor() → type
 
 This class method returns `ICacheManager`. It links the facade to the container, rather than reading cache values, and requires no manual invocation. Its base class provides `resolve()` and call resolution; see [facade usage](/en/cache/manager-and-injection#facade).
+
+```python
+from orionis.support.facades import Cache
+from orionis.cache.contracts import ICacheManager
+
+assert Cache.getFacadeAccessor() is ICacheManager
+```
+
+```python
+from orionis.support.facades import Cache
+
+
+async def check_facade():
+    await Cache.pin()
+    manager = await Cache.resolve()
+    return manager.store()
+```
 
 <a id="exceptions"></a>
 

@@ -43,6 +43,20 @@ En un horario de calendario como `dailyAt(2, 30)`, si el reloj se adelanta y se 
 
 ## Construcción y configuración
 
+```python
+from orionis.support.facades import DateTime
+
+
+async def check_clock(schedule):
+    print(DateTime.getZoneInfo())
+    await schedule.boot()
+    try:
+        return schedule.state()
+    finally:
+        schedule.shutdown(wait=0)
+        await schedule.wait()
+```
+
 <a id="task-construction"></a>
 
 ### `Task(signature: str, args: list[str] | None, kwargs: dict | None = None, purpose: str | None = None) -> None`

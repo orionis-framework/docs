@@ -28,6 +28,18 @@ Conserva los demás argumentos de tu aplicación. El contexto API selecciona el 
 
 El runtime HTTP actual atiende el controlador tras la recarga habitual del código. El navegador consume SSE desde el origen de esa aplicación; no se necesita otro servidor ni event loop. Los clientes de terminal posteriores son comprobaciones opcionales del formato.
 
+Mantén el flujo HTTP en routes/api.py. Registra las dos alternativas bidireccionales en routes/websocket.py con los manejadores de tu aplicación.
+
+```python
+from orionis.support.facades import Route
+
+# routes/api.py
+Route.get("/progress", progress)
+
+# routes/websocket.py
+Route.websocket("/live", live_socket)
+Route.hub("/updates", UpdatesHub)
+```
 
 ## Inyección por constructor y por acción
 
@@ -494,6 +506,17 @@ La cola debe corresponder a una suscripción individual: compartir una cola repa
 - `HTTP_MONITOR_DISCONNECTS` añade monitoreo durante la ejecución HTTP. SSE ya observa la desconexión durante su entrega; no requiere habilitar esa opción para cerrar un productor inactivo.
 - Los iterables síncronos se recorren directamente en el event loop. Evita lecturas bloqueantes o `time.sleep()`; utiliza I/O asíncrono o delega explícitamente el trabajo.
 - Cada SSE ocupa una plaza de `http.body_limits.max_concurrent_requests` hasta finalizar. El valor predeterminado es `128` por kernel. El exceso recibe `503` y `Retry-After: 1`; dimensiona el límite junto con las demás peticiones.
+
+Cierra tu propia fuente asíncrona aunque el consumidor abandone el flujo antes de tiempo.
+
+```python
+async def forward(source):
+    try:
+        async for item in source:
+            yield item
+    finally:
+        await source.aclose()
+```
 
 ## Streaming de bytes: exportar CSV
 

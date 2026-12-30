@@ -137,6 +137,12 @@ withRelations(*names: str) -> Self
 
 Registers unique direct relationship method names in order and returns the same builder synchronously. SQL executes at a terminal such as `get`, `first` or `findOrFail`. The batch loader builds each relation without its individual parent constraint, adds all matching keys, fetches and assigns results. Missing methods or methods returning another type raise `RelationNotFoundException` when parent rows exist; an empty parent result does not validate names.
 
+```python
+teams = await Team.withRelations("players", "profile").orderBy("id").get()
+for team in teams:
+    print(team.name, len(team.getRelation("players")))
+```
+
 <a id="modelquerybuilder-load"></a>
 
 ### `load`
@@ -146,6 +152,12 @@ load(*names: str) -> Self
 ```
 
 Synchronous builder alias of `withRelations`, demonstrated by `Team.query().load("players")`. An already fetched `team` has no instance `load()` API.
+
+```python
+query = Team.query().load("players")
+parent = await query.findOrFail(team.id)
+print([player.name for player in parent.getRelation("players")])
+```
 
 ## Projections, filters and deeper levels
 

@@ -49,6 +49,14 @@ Named registration replaces filters, globals, or tests that already exist. Choos
 
 `getJinjaEnvironment()` returns the shared environment for inspection. Make changes through the methods above and avoid modifying it during concurrent requests.
 
+```python
+from orionis.view.contracts.environment import IViewEnvironment
+
+
+def list_filters(environment: IViewEnvironment):
+    return sorted(environment.getJinjaEnvironment().filters)
+```
+
 ## Create a custom tag
 
 This example adds `{% support_link %}`. Save the extension as `app/views/extensions/support_link.py`:
@@ -194,6 +202,18 @@ class ViewHelpersProvider(ServiceProvider):
 
 The base class provides an empty `register()` when no application services need registration. If additional bindings are needed, define them in synchronous `register()`; resolve dependencies and configure views in asynchronous `boot()`. `boot(self)` does not automatically receive services as parameters: resolve them using `self.app.make(...)`.
 
+Only run the hooks directly in an isolated provider test.
+
+```python
+from app.providers.view_helpers_provider import ViewHelpersProvider
+
+
+async def test_registration(app):
+    provider = ViewHelpersProvider(app)
+    provider.register()
+    await provider.boot()
+```
+
 ### Integrate it in bootstrap/app.py
 
 Prefer extending the `boot()` method of the application's existing view/helper provider with these registrations. If you choose the separate `ViewHelpersProvider` shown here, ensure it is registered once through the project's existing discovery or provider list. The fragment illustrates that registration before startup; do not replace bootstrap or discard current providers.
@@ -300,3 +320,11 @@ Globals and filters are called as template functions, without automatic injectio
 To replace the engine, implement asynchronous `IViewEngine.render(template, context) -> str` and replace its binding before constructing the factory. Changing registration after resolving singletons or pinning the facade does not rebuild their references. The usual application extension adds helpers to the existing environment, as shown above.
 
 Caching and cleanup are explained in [configuration and cache](/en/views/configuration-and-cache). When changing an extension's syntax or semantics, deploy it together with worker restarts and the appropriate bytecode cleanup.
+
+```python
+from orionis.view.contracts.engine import IViewEngine
+
+
+async def preview(engine: IViewEngine):
+    return await engine.render("pages.welcome", {"name": "Ada"})
+```

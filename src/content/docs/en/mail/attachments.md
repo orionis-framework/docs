@@ -133,6 +133,15 @@ Managers are resolved before calling synchronous selection methods. The example 
 
 `attach()` takes an `Attachment` instance; `bytes`, `File`, `Path`, and stream objects are not automatically converted. There are no `fromBytes()`, `fromPath()`, `fromStream()`, or `fromUrl()` methods in this API.
 
+```python
+from orionis.storage.contracts import IFile
+
+
+async def save_preview(report: IFile):
+    saved = await report.write(b"id,total\n42,80\n", visibility="private")
+    return saved.path()
+```
+
 ### Injection and temporary working files
 
 This component receives both services through its constructor, generates CSV chunks, and removes its working file when the operation finishes:
@@ -279,6 +288,17 @@ The composer opens the file with `open("rb")`, reads every byte, and closes the 
 Mail creates and closes its own stream rather than taking ownership of a handle you opened. Reading does not delete or move the source. If the caller is canceled, Mail waits for its owned reading task to finish and release the stream before propagating cancellation.
 
 Even if generated or stored in chunks, composition **materializes every attachment and the final MIME in memory**. It is not a chunked SMTP transfer from Storage. Apply attachment-count and combined-size limits in the application before preparation, allowing for MIME encoding overhead and server limits. For large documents, consider an authorized download link with suitable access control and validity.
+
+```python
+from orionis.storage.contracts import IStorageManager
+
+
+async def inspect_attachment(storage: IStorageManager):
+    report = storage.disk("local").file("reports/42.pdf")
+    async with report.open("rb") as stream:
+        signature = await stream.read(4)
+    return await report.mimeType(), signature
+```
 
 ### Safe metadata
 

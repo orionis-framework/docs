@@ -21,9 +21,38 @@ Most facades are process-wide. `Session` follows the current request or executio
 
 `Collection` provides fluent transformations around a list. Most query operations return a new collection; explicitly mutating methods such as `push`, `put`, `forget`, `merge`, and `transform` update the current object. `DotDict` enables recursive attribute access, `StdClass` stores validated dynamic attributes, `Stringable` is an immutable `str` subclass with fluent text operations, and `MISSING` distinguishes an omitted value from `None`.
 
+```python
+from orionis.support.types import Collection
+
+jobs = Collection(["daily", "weekly", "monthly"])
+print(jobs.forPage(1, 2).all())
+for batch in jobs.chunk(2):
+    print(batch)
+```
+
 ### Entities and structures
 
 `BaseEntity` is meant to be combined with `@dataclass`. It serializes nested dataclasses and enum fields through `toDict()` and describes field types, defaults, and metadata through `getFields()`. `FreezeThaw` converts dictionaries to read-only mapping proxies and sequences to tuples, with the cycle and shared-reference limits described in its reference.
+
+```python
+from dataclasses import dataclass
+from orionis.support.entities import BaseEntity
+from orionis.support.structures.freezer import FreezeThaw
+from orionis.support.types import DotDict
+
+
+@dataclass(kw_only=True)
+class ExportOptions(BaseEntity):
+    limit: int = 20
+
+
+options = ExportOptions()
+print(options.getFields())
+locked = FreezeThaw.freeze(options.toDict())
+draft = DotDict(FreezeThaw.thaw(locked)).copy()
+draft.limit = 50
+print(draft.export(), locked["limit"])
+```
 
 ### Cross-cutting helpers
 
@@ -65,6 +94,19 @@ Import facades from `orionis.support.facades`:
 
 Except for `DateTime`, these classes obtain their target from the container. Consult the owning module documentation for the complete proxied contract.
 
+Only inspect synthetic data locally. The stop branch intentionally interrupts execution.
+
+```python
+from orionis.support.facades import Debug
+
+
+def inspect_draft(draft, *, stop=False):
+    if stop:
+        Debug.dd(draft, show_types=True)
+    else:
+        Debug.dump(draft, show_types=True)
+```
+
 ### Types and helpers
 
 `ternary(condition, if_true, if_false)` from `orionis.support.helpers` returns the selected object unchanged. Python evaluates both arguments before the call. Use `build_preview() if preview else load_report()` when only the chosen operation should run.
@@ -103,6 +145,14 @@ Use [PerformanceCounter](/en/utilities/helpers/performance-counter) sync or asyn
 ### Call a container-backed facade
 
 Resolve the target with `await SomeFacade.resolve()` before using synchronous selectors whose deferred provider might not have started yet. The complete example resolves `Application` and `Log` without calling `pin()` to replace shared services. A session additionally needs its binding in an active scope; starting another application does not supply one.
+
+Reserve this for a process-wide service in an asynchronous provider hook.
+
+```python
+async def pin_shared_facade(facade):
+    await facade.pin()
+    return await facade.resolve()
+```
 
 ## Date and time API
 
@@ -170,12 +220,81 @@ If a report groups events by local calendar day, parse its source timestamps bef
 
 `DateTime.local()` and calendar operations use `app.timezone`. In `America/New_York`, the local time `2024-03-10 02:30` falls in the spring gap. When converting a Python `datetime` through `DateTime.fromDatetime()`, `fold=0` becomes `01:30-05:00` and `fold=1` becomes `03:30-04:00`. `DateTime.local()` has no `fold` argument. An input with an explicit offset retains its instant when converted.
 
+Read the configured clock and normalize imports.
+
+```python
+from orionis.support.facades import DateTime
+from orionis.support.types import Stringable
+
+print(DateTime.getTimezone(), DateTime.getLocale(), DateTime.getZoneInfo())
+print(DateTime.now(), DateTime.yesterday(), DateTime.today(), DateTime.tomorrow())
+imported = Stringable("29/02/2024").toDate("%d/%m/%Y")
+print(DateTime.fromDatetime(imported, tz="UTC"))
+print(DateTime.fromFormat("2024-02-29", "YYYY-MM-DD", tz="UTC"))
+print(DateTime.fromTimestamp(1_700_000_000, tz="UTC"))
+print(DateTime.local(2024, 2, 29), DateTime.naive(2024, 2, 29))
+instant = DateTime.parse("2024-02-29T14:30:00Z")
+print(DateTime.convertToLocal(instant), DateTime.formatLocal(instant))
+```
+
+Choose boundaries for a report.
+
+```python
+from orionis.support.facades import DateTime
+
+start = DateTime.datetime(2024, 2, 29, 9, tz="UTC")
+finish = DateTime.addHours(start, 6)
+print(DateTime.duration(hours=6), DateTime.interval(start, finish))
+print(DateTime.startOf("hour", start), DateTime.endOf("hour", finish))
+print(DateTime.startOfDay(start), DateTime.endOfDay(start))
+print(DateTime.startOfWeek(start), DateTime.endOfWeek(start))
+print(DateTime.startOfMonth(start), DateTime.endOfMonth(start))
+print(DateTime.startOfYear(start), DateTime.endOfYear(start))
+```
+
+Compare a deadline with its reminder.
+
+```python
+from orionis.support.facades import DateTime
+
+start = DateTime.today()
+due = DateTime.addDays(start, 7)
+notice = DateTime.subtract(due, hours=12)
+print(DateTime.addMinutes(notice, 15), DateTime.add(start, weeks=1))
+print(DateTime.diffInDays(start, due), DateTime.diffInHours(notice, due))
+print(DateTime.diff(start, due), DateTime.diffForHumans(due, start))
+print(DateTime.closest(start, notice, due), DateTime.farthest(start, notice, due))
+print(DateTime.average(start, due))
+print(DateTime.isToday(start), DateTime.isWeekend(due))
+print(DateTime.isPast(notice), DateTime.isFuture(due))
+```
+
+Find the second Monday of the month.
+
+```python
+from orionis.support.facades import DateTime
+
+start = DateTime.datetime(2024, 2, 1)
+print(DateTime.isLeapYear(start), DateTime.isBirthday(start, DateTime.today()))
+print(DateTime.next(start, 0), DateTime.previous(start, 0))
+print(DateTime.firstOf(start, "month"), DateTime.lastOf(start, "month"))
+print(DateTime.nthOf(start, "month", 2, 0))
+```
+
 ## Console quotes
 
 For a command that can accept different sources of quotations, annotate its dependency as `IInspire` from `orionis.support.inspirational.contracts`. An implementation supplies the synchronous `random() -> dict` method. Register your implementation in your application provider if you resolve it by that contract.
 
 `Inspire(quotes=None)` uses the built-in catalog. A custom nonempty list is retained by reference and its entries must provide `quote` and `author`. `random()` returns a quote mapping; `printQuote(console)` prints it through the supplied `Console` and returns `None`. If the retained list later becomes empty, selection uses the fallback quote.
 
+```python
+from orionis.support.inspirational import Inspire
+
+
+def show_quote(console):
+    source = Inspire()
+    source.printQuote(console)
+```
 
 ## Configuration
 
@@ -183,11 +302,32 @@ A timezone passed as `tz` applies to that operation. To change the application t
 
 `Workers` defaults to 0.5 GiB per worker. `setRamPerWorker()` changes a class-level process-wide budget. `Inspire` accepts a custom list of mappings with mandatory `quote` and `author` keys. The other helper types require no global configuration.
 
+```python
+from orionis.support.system import Workers
+
+
+class ExportPool(Workers):
+    pass
+
+
+ExportPool.setRamPerWorker(1.0)
+print(ExportPool.calculate())
+```
+
 ## Integration with Orionis
 
 Use facades at application boundaries—controllers, commands, jobs, listeners, and providers—where concise access to a configured service is useful. Prefer constructor injection inside reusable domain services when explicit dependencies and isolated tests matter.
 
 The lazy facade package avoids importing all subsystems at startup. Service type stubs keep static completion aligned with the actual manager contracts. `BaseEntity`, `Collection`, and `Stringable` are also used throughout Orionis to provide consistent serialization and fluent value operations.
+
+```python
+def register_service(app, contract, implementation):
+    app.singleton(contract, implementation)
+
+
+def finish_bootstrap(app):
+    return app.create()
+```
 
 ## Errors and edge cases
 

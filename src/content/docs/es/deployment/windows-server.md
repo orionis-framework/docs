@@ -68,6 +68,14 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo sincronizar el entorno.' }
 
 `--locked` rechaza un lockfile desactualizado; `--no-default-groups` excluye los grupos predeterminados de desarrollo. Los drivers que necesita la aplicación deben formar parte de sus dependencias bloqueadas. Consulta la [sincronización de proyectos de uv](https://docs.astral.sh/uv/concepts/projects/sync/).
 
+Conserva los archivos de rutas en la llamada de arranque existente. El ejemplo supone que el proyecto tiene un archivo de rutas de API.
+
+```python
+def register_health(app):
+    app.withRouting(api="routes/api.py", health="/up")
+    return app
+```
+
 <a id="windows-environment"></a>
 
 ## 3. Configurar la aplicación y su almacenamiento

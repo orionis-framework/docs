@@ -277,6 +277,17 @@ app.withConfigVite(
 
 Actualiza la caché de configuración de la aplicación si corresponde, comprueba las rutas de nuevo y reinicia Vite o vuelve a compilar. El ejemplo genera `storage/app/public/frontend/.vite/assets.json`.
 
+Integra los ajustes en el arranque existente. Conserva una única creación de la aplicación.
+
+```python
+from orionis.foundation.contracts.application import IApplication
+
+
+def configure(app: IApplication):
+    app.withConfigVite(build_directory="frontend", manifest_filename=".vite/assets.json")
+    return app.create()
+```
+
 ## Servidor de desarrollo y orígenes de confianza
 
 Al arrancar el servidor de Vite, el plugin escribe un marcador JSON privado. El campo `schema` vale `1`, `instance` identifica al servidor, `baseUrl` termina en `/` y `entries` contiene las rutas de origen. Orionis solo lee este marcador con `APP_ENV=development` y `APP_DEBUG=True`. El plugin actualiza la marca de tiempo cada cinco segundos. Jinja puede seleccionar un marcador válido hasta veinte segundos después de la última actualización. Comprueba el archivo sin abrir una conexión de red. Si el proceso termina de forma abrupta, el navegador podría solicitar recursos al servidor detenido durante ese intervalo.
@@ -318,6 +329,20 @@ async def stylesheet(vite: IVite) -> str:
 | `await vite.reactRefresh()` | Inicialización de React Refresh o HTML vacío. |
 | `await vite.version()` | Hash SHA-256 del manifiesto o `None` si se usa el servidor de desarrollo. |
 
+Usa la entrada de React configurada en el proyecto.
+
+```python
+from orionis.vite import IVite
+
+
+async def frontend_assets(vite: IVite):
+    return {
+        "tags": await vite.tags("resources/js/app.js"),
+        "refresh": await vite.reactRefresh(),
+        "version": await vite.version(),
+    }
+```
+
 ## Despliega y verifica
 
 1. Ejecuta `npm ci --include=dev` en la máquina de compilación. Si usas TypeScript, ejecuta `npx --package=typescript@latest tsc --noEmit`. Compila con `npm run build` y la URL pública de destino configurada.
@@ -339,3 +364,12 @@ El lector de proyectos de Vite admite hasta 32 MiB por archivo para `package.jso
 2. Sustituye las importaciones de `orionis_vite` por los nombres correspondientes de `orionis.vite`, incluidos `IVite`, `Vite`, `ViteConfig`, `VitePaths` y `ViteError`. Actualiza las llamadas directas de Python de `react_refresh()` a `reactRefresh()`. Conserva `vite.react_refresh()` en Jinja. Si usabas `VitePaths.from_app(app)`, inyecta `VitePaths` o resuélvelo con `await app.make(VitePaths)`. Usa `asDict()` para obtener el diccionario de rutas.
 3. [Instala el plugin más reciente desde npm](#instalar-desde-npm). Mantén la importación predeterminada de npm para Jinja. La variante opcional `/inertia-vue` admite el arranque anterior de Vue. Para migrar a Inertia nativo, sigue la [guía del cliente de Inertia](/es/inertia/rendering).
 4. Detén el servidor de desarrollo anterior. Actualiza la caché de configuración, comprueba las rutas resueltas y vuelve a compilar. Prueba el funcionamiento en desarrollo y producción antes de desplegar.
+
+```python
+from orionis.vite import VitePaths
+
+
+async def inspect_paths(app):
+    paths = await app.make(VitePaths)
+    return paths.asDict()
+```

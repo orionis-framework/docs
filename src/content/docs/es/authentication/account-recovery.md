@@ -218,6 +218,18 @@ Sustituye `token` por el secreto del enlace; el texto del ejemplo es un marcador
 
 Esta alternativa devuelve JSON y utiliza el mismo broker; no incluye por sí misma el correo de confirmación posterior al cambio que envía el controlador predeterminado.
 
+En el servicio de recuperación, normaliza el correo y calcula el hash de la nueva contraseña solo después de validar el restablecimiento. Un inicio de sesión posterior es una acción aparte.
+
+```python
+from orionis.support.facades import Auth, Hash
+
+async def reset_fields(user, email: str, new_password: str):
+    return user.getAuthIdentifier(), email.strip().lower(), await Hash.make(new_password)
+
+async def sign_in_verified_user(user):
+    await Auth.login(user)
+```
+
 ### Llamar a la alternativa JSON desde una página invitada
 
 Conserva `Route.auth()` para las páginas HTML y añade el controlador y rutas propios anteriores. Abre `/forgot-password` como invitado y utiliza su consola de desarrollo en el origen de la aplicación. El formulario aporta la sesión y el CSRF necesarios para estos endpoints POST de tipo WEB:
@@ -364,6 +376,13 @@ resources/views/
 ```
 
 Conserva o adapta estas plantillas para usar los controladores incluidos. `Route.auth()` registra las rutas; no genera archivos de vistas. Los formularios POST deben incluir `{% csrf %}`.
+
+En `bootstrap/app.py`, conserva los archivos de rutas existentes en el mismo registro. Completa la configuración antes de crear la aplicación.
+
+```python
+app.withRouting(web="routes/web.py")
+app.create()
+```
 
 ## Recorrido de recuperación de contraseña
 

@@ -130,3 +130,11 @@ Cada proceso genera el JSON en la primera consulta y reutiliza el resultado para
 Al cambiar rutas, modelos, middleware, configuración o `.env`, actualiza las cachés de arranque y de rutas según tu estrategia de despliegue. Si usas `app.compile(...)`, incluye las fuentes pertinentes en las rutas de invalidación. Reinicia todos los procesos para que capturen los mismos guards y el nombre de la cookie de sesión. Comprueba el resultado desde el origen externo autorizado y desde una sesión sin permisos, incluyendo la URL del JSON.
 
 En un despliegue gradual, dos procesos de versiones distintas pueden contestar de forma diferente. Compara `info.version` y una operación representativa en cada versión antes de retirar los procesos anteriores.
+
+En bootstrap/app.py conserva los archivos de rutas y la URL de documentación en un solo registro. Mantén los demás archivos configurados.
+
+```python
+app.compile(invalidation_paths=["routes", "app", "config"])
+app.withRouting(web="routes/web.py", api="routes/api.py", docs="/docs")
+app.create()
+```

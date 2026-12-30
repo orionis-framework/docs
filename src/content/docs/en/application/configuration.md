@@ -31,6 +31,15 @@ On a cold startup:
 
 For example, stock `config/app.py` can override `withConfigApp(debug=False)` with its own `APP_DEBUG` value. Edit the source that owns the field. A valid warm snapshot restores the effective settings without rediscovering configuration modules or rerunning native validation. Process-environment changes alone do not invalidate it. See [compiled configuration](/en/environment/compiled-configuration).
 
+```python
+from orionis.environment import env
+from orionis.foundation.core_config import get_core_config_mapping
+
+name = env("APP_NAME", "Reports")
+sections = get_core_config_mapping({"app": {"name": name}})
+print(sections["app"]["name"])
+```
+
 <a id="configuration-validation"></a>
 
 ## What entities validate and what setters do
@@ -109,6 +118,11 @@ Given a dictionary, it constructs `Entity(**options)` and runs that entity's val
 
 Entity defaults can read the environment and `App` can generate and persist a missing key. Keep the project's existing key and configure the existing application's files; no aggregate needs to be constructed by a command or service.
 
+```python
+def describe_section(section):
+    return sorted(section.toDict())
+```
+
 <a id="configuration-app"></a>
 
 ## Application options: `App`
@@ -129,6 +143,16 @@ Import `App`, `Cipher` and `Environments` from `orionis.foundation.config.app`. 
 | `maintenance` | `bool`, `False` | `APP_MAINTENANCE` supplies the initial setting. The `down` and `up` markers override it. See [effective state](/en/application/api). |
 
 `Environments` contains `DEVELOPMENT`, `TESTING` and `PRODUCTION`. Application encryption accepts `AES-128-GCM` and `AES-256-GCM`. Choosing a CBC enum member here raises `ValueError`. Normalization accepts a member, its name or its textual value according to `normalize_enum()`.
+
+Adapt the existing declarations in `bootstrap/app.py` before its final creation step. Keep the routes and options already used by the project.
+
+```python
+def configure_reports(app):
+    app.withConfigApp(name="Reports")
+    app.withRouting(api="routes/api.py")
+    app.create()
+    return app.isDebug(), app.isProduction()
+```
 
 <a id="configuration-own"></a>
 ## Create a custom section
@@ -422,6 +446,18 @@ validate_http_origin("https://app.example.test:8443")
 ```
 
 Invalid types produce `TypeError`; durations, drivers or origins outside the accepted rules produce `ValueError`.
+
+```python
+from orionis.foundation.config.validation import (
+    validate_store_db,
+    validate_store_port,
+    validate_store_table,
+)
+
+validate_store_table("report_entries")
+validate_store_port(6379)
+validate_store_db(0)
+```
 
 <a id="configuration-logging-validators"></a>
 

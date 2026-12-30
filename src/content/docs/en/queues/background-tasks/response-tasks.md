@@ -382,6 +382,20 @@ The command's `failures` collection catches the original `RuntimeError` around `
 
 Successful work attempts `Log.info()`. If that success log fails, its exception propagates after the work already ran. Keep the normal logger available during manual runs and do not interpret every propagated error as proof that the side effect did not happen.
 
+```python
+from orionis.support.facades import Log
+from orionis.background import BackgroundTask
+
+
+async def check_delivery(task: BackgroundTask):
+    try:
+        await task.run()
+    except Exception:
+        Log.error("Receipt callback failed")
+        raise
+    Log.info("Receipt callback finished")
+```
+
 ## Configuration
 
 This module consumes no configuration keys or environment variables and defines no provider or container binding. It uses the application's normal logging and failure policies. Executor sizing and shutdown belong to the active event loop. The existing application CLI and server own those resources.
@@ -401,12 +415,27 @@ The adapter awaits `runBackground()` at the end of an eligible successful respon
 
 For an admitted route, the kernel keeps its request scope and request-capacity slot until the adapter finishes awaiting background work. Request cleanup follows that wait. A long callback can therefore exhaust per-worker request capacity even when the body has already been accepted by the transport. See [HTTP](/en/http) for admission and streaming policies. None of these boundaries promises callback execution after a disconnect or process termination.
 
+Test this boundary in isolation. HTTP adapters normally run it automatically.
+
+```python
+from orionis.background import BackgroundTask
+from orionis.http import JSONResponse
+
+
+async def test_adapter():
+    events = []
+    response = JSONResponse({"ok": True})
+    response.withBackground(BackgroundTask(events.append, "sent"))
+    await response.runBackground()
+    assert events == ["sent"]
+```
+
 ## Errors and edge cases
 
 - Callability and callback argument errors are generally deferred until execution. An invalid callable can construct successfully and then raise `TypeError` when awaited.
 - The first error or cancellation stops a collection. No automatic retry, persistence or rollback is provided.
 - `asyncio.CancelledError` propagates as control flow. Async callbacks and awaitable results follow normal cancellation while being awaited.
-- Cancellation while awaiting synchronous executor work waits for the submitted worker to finish, including work still queued, before propagating. It does not forcibly stop the thread. An awaitable returned after cancellation is released where possible rather than executed: native coroutines are closed, futures receive cancellation on their owning loop when possible, and custom awaitables need synchronous `close()` for this cleanup.
+- Cancellation while awaiting synchronous executor work waits for the submitted worker to finish, including work still queued, before propagating. It does not forcibly stop the thread. An awaitable returned after cancellation is released where possible rather than executed: native coroutines are closed, futures receive cancellation on their owning loop when possible, and custom awaitables need synchronous `close` for this cleanup.
 - With an active failure runtime, late worker errors can be observed as `cancelled_work` and result cleanup errors as `cancelled_cleanup`. This cleanup does not provide durable execution or recovery.
 - Send failures, stream failures, failed cleanup and observed SSE disconnects can prevent the task from starting. Do not use the task as proof of HTTP delivery.
 
@@ -428,6 +457,17 @@ await task.run() -> None
 
 Import from `orionis.background`. Store a callable and explicit arguments without executing them. Each invocation performs the work again. `run()` dispatches to `self()`. A callable keyword named `func` conflicts with the constructor parameter; bind such a callback argument with `functools.partial` first.
 
+```python
+from orionis.background import BackgroundTask
+
+
+async def test_task():
+    events = []
+    task = BackgroundTask(events.append, "saved")
+    await task.run()
+    assert events == ["saved"]
+```
+
 ### `BackgroundTasks`
 
 ```text
@@ -437,13 +477,50 @@ tasks: list[BackgroundTask]
 
 The constructor copies the supplied sequence; `None` and an empty sequence create an empty collection. It inherits `run()` and overrides `__call__()` for ordered execution.
 
+```python
+from orionis.background import BackgroundTask, BackgroundTasks
+
+
+async def test_order():
+    events = []
+    tasks = BackgroundTasks([BackgroundTask(events.append, "first")])
+    tasks.addTask(events.append, "second")
+    await tasks()
+    assert events == ["first", "second"]
+```
+
 #### `addTask(func, *args, **kwargs)`
 
 Wrap the callable in `BackgroundTask`, append it and return `None`.
 
+```python
+from orionis.background import BackgroundTask, BackgroundTasks
+
+
+async def collect_events():
+    events = []
+    tasks = BackgroundTasks()
+    tasks.addTask(events.append, "sent")
+    await tasks.run()
+    return events
+```
+
 #### `run()` and `__call__()`
 
 Await the current items sequentially and return `None`. The first exception or cancellation propagates, leaving subsequent items unexecuted and the collection intact.
+
+```python
+from orionis.background import BackgroundTask, BackgroundTasks
+
+
+async def run_callbacks():
+    events = []
+    first = BackgroundTask(events.append, "created")
+    await first.run()
+    second = BackgroundTasks([BackgroundTask(events.append, "sent")])
+    await second()
+    return events
+```
 
 ### `IBackgroundTask`
 

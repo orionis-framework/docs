@@ -46,6 +46,22 @@ Un error en lugar del resultado:
 
 Los envelopes de entrada rechazan campos desconocidos. Los IDs deben tener entre 1 y 128 caracteres ASCII imprimibles sin espacios. Hay un máximo de 64 argumentos posicionales y 64 argumentos por nombre. Un ID no puede reutilizarse mientras su llamada siga activa; usa uno nuevo por operación.
 
+En una prueba del códec, decodifica una invocación del cliente y codifica un evento del servidor. Cada dirección usa tipos de mensaje distintos.
+
+```python
+from orionis.http.websocket_message import WebSocketMessage, WebSocketMessageType
+from orionis.realtime import HubProtocol
+
+codec = HubProtocol("json")
+message = WebSocketMessage(
+    type=WebSocketMessageType.TEXT,
+    data='{"type":"invoke","id":"1","target":"sum","args":[2,3]}',
+)
+assert codec.decode(message).target == "sum"
+event = codec.encode({"type": "send", "target": "message", "args": ["Ready"]})
+assert isinstance(event, str)
+```
+
 <a id="invocar-desde-el-paquete-npm"></a>
 
 ## Invocar un método del Hub
@@ -74,6 +90,13 @@ try {
 ```
 
 `args` contiene únicamente datos de la llamada, sin servicios inyectados. Para argumentos por nombre utiliza `kwargs`, por ejemplo `client.invoke("search", ["Orionis"], { kwargs: { limit: 5 } })` sobre el `SearchHub` del capítulo anterior. Registra eventos con `client.on("message", ([message]) => console.log(message))`. El callback recibe la lista de argumentos.
+
+Suscríbete en el cliente antes de que el servidor envíe su evento. Quita el oyente cuando se cierre la vista.
+
+```javascript
+const unsubscribe = client.on("message", ([message]) => console.log(message));
+window.addEventListener("pagehide", unsubscribe, { once: true });
+```
 
 ## Streams: progreso de una operación
 
@@ -185,6 +208,37 @@ Si falla el productor, el cliente entrega los elementos en el búfer antes de co
 
 `cancel` solo actúa sobre una operación todavía activa de esa conexión. Un ID desconocido se ignora; cancelar no revierte efectos ya realizados. La cancelación cooperativa intenta enviar una terminación con código `cancelled` si la conexión sigue abierta.
 
+Cierra tu propia fuente asíncrona aunque el consumidor abandone el flujo antes de tiempo.
+
+```python
+async def forward(source):
+    try:
+        async for item in source:
+            yield item
+    finally:
+        await source.aclose()
+```
+
+Con el cliente conectado, detén una secuencia después del primer elemento.
+
+```javascript
+const stream = client.stream("updates", [100]);
+const item = await stream.next();
+if (!item.done) stream.cancel("Preview complete");
+```
+
+Para terminar la vista previa de forma ordenada, libera el iterador en un bloque finally incluso si falla la presentación.
+
+```javascript
+const preview = client.stream("updates", [100]);
+try {
+    const item = await preview.next();
+    if (!item.done) console.log(item.value);
+} finally {
+    await preview.return();
+}
+```
+
 ## Invocar un método del navegador
 
 Para solicitar una decisión del cliente, guarda `app/realtime/confirmation_hub.py`:
@@ -256,6 +310,14 @@ sequenceDiagram
 Solo `self.clients.caller` y `self.clients.client(id)` permiten `invoke`. El timeout incluye envío y espera de resultado; predetermina `REALTIME_CLIENT_RESULT_TIMEOUT`. El límite de resultados pendientes se aplica por conexión. Un timeout retira el resultado pendiente del servidor y no envía un mensaje de cancelación separado al navegador.
 
 Un error devuelto por el navegador se convierte en `ClientInvocationError` con código `client_error` y mensaje saneado, sin propagar texto arbitrario del cliente a diagnósticos. Como hereda de `RPCError`, si no lo gestionas en el método del hub, la llamada original termina con `client_error` y el mensaje público `"Invocation failed"`. Las completions desconocidas, tardías o duplicadas se ignoran.
+
+En un método de hub, elige una conexión autorizada con un manejador confirm registrado.
+
+```python
+async def request_confirmation(self, connection_id):
+    recipient = self.clients.client(connection_id)
+    return await recipient.invoke("confirm", "Continue?", timeout=5)
+```
 
 ## Errores y plazos
 

@@ -169,6 +169,14 @@ El pipeline decodifica el cuerpo antes de convertir el schema. No incorpora auto
 
 Las reglas de archivos se declaran sobre campos que reciben uploads; no convierten el nombre de un archivo en un archivo real. Consulta la [referencia de archivos e imágenes](/es/validation/constraints-and-reference) para declaraciones y ejemplos multipart completos. La petición HTTP es propietaria de los temporales: espera a guardar una copia duradera antes de su limpieza y no retengas el upload prestado en un job persistente.
 
+Para un objeto JSON con un tipo MIME de proveedor, valida el cuerpo decodificado en la acción.
+
+```python
+data = await request.json()
+profile = await Validator.validate(data, CreateProfileSchema)
+print(profile.name)
+```
+
 <a id="registrar-y-probar-la-ruta"></a>
 
 ## Ejecutar la API de principio a fin
@@ -367,6 +375,12 @@ Crea `resources/views/validation/profile.html`:
 5. Un POST sin el par token/cookie CSRF falla con `419` antes del schema. Pedir JSON con un par válido convierte los datos WEB inválidos en `422` en lugar de redirigir.
 
 El HTML limita las comprobaciones del navegador para poder observar las del servidor. El filtro de entrada anterior elimina solo algunos nombres de credenciales/CSRF de primer nivel; no es un limpiador recursivo ni una lista de campos permitidos. Define una allowlist propia si retienes otros campos sensibles. Una llamada AJAX sobre WEB con sesión también puede consumir flash; consulta [formularios y sesiones](/es/sessions/state-and-flash).
+
+La ruta siguiente desactiva explícitamente el acceso público. Aplica la opción al declarar la ruta, sin registrar otra copia.
+
+```python
+Route.get("/profile-form", [ProfileValidationController, "form"]).public(enabled=False)
+```
 
 ## Devolver schemas y validar la salida
 

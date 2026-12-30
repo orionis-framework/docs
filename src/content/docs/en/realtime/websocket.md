@@ -24,6 +24,19 @@ The snippet shows the WebSocket registration. Preserve every other argument alre
 
 Registering the file does not prefix URLs. Write `/ws` explicitly if you want that prefix. HTTP and WebSocket routes resolve separately; `Route.get("/ws/chat", ...)` does not replace `Route.websocket("/ws/chat", ...)`.
 
+Include the WebSocket file once in the current bootstrap/app.py registration. Keep your other route files. In this example the existing RequestTimer middleware applies only to HTTP.
+
+```python
+app.withMiddleware(RequestTimer)
+
+app.withRouting(
+    web="routes/web.py",
+    api="routes/api.py",
+    websocket="routes/websocket.py",
+)
+app.create()
+```
+
 ### Generating a socket with the CLI
 
 Reuse the application's socket class when it owns this connection behavior. If a new class is required and the destination is free, the generator below is optional; skip generation for an existing component.
@@ -580,6 +593,28 @@ Asynchronous iteration ends when disconnection is detected. Messages are immutab
 
 Only one `receive` can be active; simultaneous reads raise `RuntimeError`. Sends are serialized and each `await` waits for the transport operation. This API does not add a broadcast queue, persistence or a guarantee that the client has processed the message.
 
+Read the frame type first on an accepted socket. Return immediately on disconnect.
+
+```python
+async def receive_one(socket):
+    message = await socket.receive()
+    if message.isDisconnect():
+        return None
+    if message.isText():
+        return message.text
+    if message.isBytes():
+        return message.bytes
+    return None
+```
+
+If your protocol accepts binary frames only, let the socket enforce the type.
+
+```python
+async def packet_size(socket):
+    content = await socket.receiveBytes()
+    return len(content)
+```
+
 ## Connection middleware and groups
 
 A WebSocket middleware extends `WebSocketMiddleware` and returns `None`. Its `WebSocketNext` continuation takes no arguments and can be called at most once. Code before `await call_next()` runs before the handler; code afterwards runs when it finishes, normally at the end of the connection rather than after each message.
@@ -731,6 +766,23 @@ The final path is `/ws/rooms/{room:slug}`. Parent group middleware precede child
 An allowed origin does not authenticate a user. If an endpoint requires identity or authorization, check them through connection logic before `accept()` and, where necessary, per operation. A browser may send cookies during the handshake, but this API does not automatically turn them into an authenticated session.
 
 The [browser WebSocket constructor](https://websockets.spec.whatwg.org/#the-websocket-interface) takes a URL and optional subprotocols; it has no option to add arbitrary headers such as `Authorization`. Design credential delivery and verification around that client restriction.
+
+Register a separate HTTP status page. Exclude only the optional socket metrics middleware from the live route.
+
+```python
+# routes/web.py
+Route.get("/status", status)
+
+# routes/websocket.py
+Route.group(
+    prefix="/ws",
+    middleware=[SocketMetrics],
+    routes=[
+        Route.websocket("/chat", chat_socket),
+        Route.websocket("/live", live_socket).withOutMiddleware(SocketMetrics),
+    ],
+)
+```
 
 ## Metadata, acceptance and closure
 

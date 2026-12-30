@@ -88,6 +88,12 @@ Returns the manager associated with the current context or `None` when none exis
 
 A child task can retain a reference to a manager whose scope has already closed. Also check `scope.isActive` when working with low-level contexts; `getCurrentScope()` does not automatically turn that inherited reference into `None`. Resolving a new scoped service in that closed scope raises `RuntimeError`.
 
+```python
+async def owns_scope(app):
+    async with app.beginScope() as scope:
+        return scope is app.getCurrentScope()
+```
+
 <a id="scope-http"></a>
 
 ## HTTP request scope
@@ -139,6 +145,13 @@ flowchart TD
 For `BaseCommand`, CLI values are stored through `setArguments()` and read through `getArgument()`; method parameters request dependencies. A console route handler that does not extend `BaseCommand` receives the parsed values as named arguments. Both forms use the same container.
 
 When a command calls another through Reactor, the inner execution receives a separate scope and restores the outer one on completion. It does not inherit instances from the parent scope. An `Exception` handled by Reactor normally produces exit code `1`; parser exits and cancellation retain their own rules. The manager's cleanup does not suppress those exceptions. See [programmatic execution](/en/console/reactor-and-injection).
+
+```python
+async def inspect_command(reactor, command):
+    command.setArguments({"mode": "summary"})
+    print(command.getArgument("mode"))
+    return await reactor.call("list")
+```
 
 <a id="scope-precedence"></a>
 
@@ -214,6 +227,13 @@ class NestedCommand(BaseCommand):
 - `transient()`, `singleton()`, and `scoped()` always modify global registrations, even when called inside a scope. `instance()` is the registration method that selects the active scope as its destination.
 
 The context is shared by container instances running in the same task; it is not a separate store for each `Container` object. In an application, use the existing `IApplication` instance.
+
+```python
+def register_lifetimes(app, formatter, repository, request_state):
+    app.transient(formatter, formatter)
+    app.singleton(repository, repository)
+    app.scoped(request_state, request_state)
+```
 
 <a id="scope-concurrency"></a>
 
@@ -292,6 +312,14 @@ Replacing an entry, clearing the scope, or exiting closes discarded native corou
 A child task that continues after scope exit retains its inherited context, but the manager is closed. It cannot publish new instances, and an in-flight resolution that attempts to store its result raises `RuntimeError`. Await tasks that depend on the scope before leaving it.
 
 The container does not prevent a singleton from storing a scoped service: that reference could outlive the request and leak state between users. Avoid this incompatible lifetime dependency. Previously returned objects are not automatically destroyed when the scope is cleared.
+
+```python
+async def release_owned_resources(stream, client):
+    try:
+        stream.close()
+    finally:
+        await client.aclose()
+```
 
 <a id="scope-manager"></a>
 
@@ -563,6 +591,12 @@ class TestScopeOwnership(TestCase):
 
 Run `uv run orionis tests --start-dir=tests/container_docs/test_scope_ownership.py --no-panel`. The private `ScopeManager` instances exercise the low-level resource in isolation; all application services resolve through the injected application. The deliberately delayed children and waiters test failure boundaries and are awaited before their test returns.
 
+```python
+async def prepare_once(scope, prepare):
+    async with scope.creationLock("report.index"):
+        return await prepare()
+```
+
 <a id="scoped-context"></a>
 
 ## Low-level context
@@ -580,3 +614,15 @@ reset(token: contextvars.Token) -> None
 The module also exposes `get_current_scope()`, `set_current_scope(scope)`, and `reset_scope(token)` as accessors for that same `ContextVar`. In application code, `IApplication.beginScope()` and `getCurrentScope()` provide the usual flow and manage cleanup.
 
 Continue with [Registration and invocation](/en/application/container/bindings-and-invocation) or [Providers and facades](/en/application/container/providers).
+
+```python
+from orionis.container.context.scope import ScopedContext
+
+
+def inspect_context(scope):
+    token = ScopedContext.setCurrentScope(scope)
+    try:
+        return ScopedContext.getCurrentScope() is scope
+    finally:
+        ScopedContext.reset(token)
+```

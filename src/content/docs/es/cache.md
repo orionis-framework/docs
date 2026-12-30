@@ -147,6 +147,32 @@ No existe un fallback uniforme de errores. El almacén File de valores puede tra
 
 Los almacenes de valores usan JSON de msgspec. Favorece datos simples: una tupla puede volver como lista y otros tipos pueden cambiar o no ser serializables. El serializer enriquecido de artefactos es otra API y otro formato.
 
+Vacía solo un backend aislado. Este ejemplo crea su propio almacén en memoria.
+
+```python
+from orionis.cache import CacheRepository
+from orionis.cache.stores.memory import build
+
+
+async def reset_test_store():
+    store = CacheRepository(build())
+    await store.set("report:42", "sample")
+    await store.clear()
+    return await store.has("report:42")
+```
+
+```python
+from orionis.support.facades import Cache
+
+
+async def report_summary():
+    cache = await Cache.resolve()
+    async with cache.lock("report:42", timeout=5):
+        name = await cache.remember("report:42:name", 60, lambda: "Invoices")
+        unit = await cache.rememberForever("report:unit", lambda: "USD")
+        return name, unit, await cache.pull("report:42:notice")
+```
+
 ## Cómo se organiza el servicio
 
 ```mermaid

@@ -54,6 +54,18 @@ uv run orionis tests
 
 `tests` aliases the native `test` command unless the application has registered its own `tests` command. In that situation use `uv run orionis test` to select the framework runner. No additional runner is required. `unittest.main()` does not bootstrap the Orionis application for injection.
 
+Use this from a separate command running in the existing application. Calling it from a test in the selected suite would recursively launch that suite.
+
+```python
+from orionis.test.core.engine import TestingEngine
+
+
+async def run_unit_suite(app):
+    engine = TestingEngine(app)
+    engine.setStartDir("tests/unit")
+    return await engine.run()
+```
+
 ## Work inside your application
 
 These guides assume an existing Orionis application with its environment and bootstrap configured. Run commands from its root. Preserve its providers, environment values and dependencies; add only the services and cases you need. The CLI starts and closes the application for you.

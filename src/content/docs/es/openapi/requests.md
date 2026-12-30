@@ -141,6 +141,20 @@ El lector de modelos inyectados usa `request.data()`. Admite `application/json`,
 
 Los formularios transmiten los campos de texto como cadenas. Revisa la [conversión explícita de tipos](/es/validation/controllers-and-http) para números o booleanos. Si en tu acción usas `await request.formUrlEncoded()` directamente, obtendrás el último valor de cada nombre. Para conservar valores repetidos, elige el lector adecuado antes de documentar una lista.
 
+Elige un lector por acción. Declara un objeto como cuerpo para la primera acción y un formulario codificado en URL para la segunda.
+
+```python
+from orionis.http import Request
+
+async def preview(request: Request):
+    fields = await request.data()
+    return {"title": fields.get("title")}
+
+async def search(request: Request):
+    fields = await request.formUrlEncoded()
+    return {"term": fields.get("term", "")}
+```
+
 ## Una lista JSON y el método QUERY
 
 `QUERY` es un método HTTP independiente. Una petición `GET` con `?tag=law` sigue siendo `GET`. Este ejemplo de `routes/api.py` cuenta elementos en una lista JSON enviada por `QUERY`. Como la raíz es una lista, la acción la lee con `request.json()` y comprueba su estructura explícitamente.

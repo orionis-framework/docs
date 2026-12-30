@@ -13,6 +13,19 @@ Framework execution boundaries deliver exceptions to one application handler aft
 
 Failures before startup are outside this coverage. External code that consumes errors still needs an explicit owner to notify the runtime. Observation remains available during shutdown; once reporting resources start closing, `context.reporting_allowed` is false and the base plan stops scheduling logger calls.
 
+```python
+from orionis.failure.entities import FailureContext
+
+
+async def test_handler(app):
+    handler = await app.getExceptionHandler()
+    error = ValueError("Invalid report")
+    context = FailureContext(flow="http", expected=True)
+    plan = await handler.handleFailure(error, context)
+    result = await handler.handleResult(1, FailureContext(flow="cli", expected=True))
+    return plan, result
+```
+
 ## Requirements
 
 - Python 3.14 or newer. Automatic observation requires a successfully started Orionis runtime; explicit `Catch.exception()` handling requires a created application and the scope below.
@@ -38,9 +51,37 @@ Register `app.withExceptionHandler(ExceptionHandler)` before `create()`. Once co
 
 The application caches both the handler class and its shared instance. Restart running processes after changing registration or handler code. Keep `app` and `bootstrap` in the compilation invalidation paths. When optimization artifacts must be rebuilt, `uv run orionis optimize:clear` clears the project's compiled caches and build artifacts; it does not configure the handler itself.
 
+Keep a single registration and creation step in the existing bootstrap. Only a standalone host manages its own startup and shutdown.
+
+```python
+from app.exceptions.handler import ExceptionHandler
+
+
+def configure_handler(app):
+    app.withExceptionHandler(ExceptionHandler)
+    return app.create()
+```
+
 ## Observe a failure in your application
 
 Work from the root of your **existing Orionis application**, using its current dependencies, configuration, bootstrap and handler. Do not create another application or change its environment for these examples. The existing HTTP or CLI runtime owns startup and shutdown.
+
+Use the first function for a recovered failure. The second belongs only to the owner of an active HTTP scope that needs a response.
+
+```python
+from orionis.failure.entities import FailureContext
+from orionis.support.facades import Catch
+
+
+async def observe_retry(error):
+    context = FailureContext(flow="runtime", expected=True)
+    receipt = await Catch.capture(error, context=context)
+    return receipt is not None and receipt.delivered
+
+
+async def render_http_error(error, request):
+    return await Catch.exception(error, request=request)
+```
 
 <a id="exceptions-service"></a>
 
