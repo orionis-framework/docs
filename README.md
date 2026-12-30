@@ -1,36 +1,65 @@
 <p align="center">
-  <a href="https://orionis-framework.com/">
-    <img src="public/favicon.svg" alt="Orionis Framework logo" width="140" height="140" />
+  <a href="https://docs.orionis-framework.com/">
+    <img src="https://raw.githubusercontent.com/orionis-framework/.github/main/profile/assets/orionis.jpg" width="100%" alt="Orionis Framework — Cosmo reaches for a shooting star" />
   </a>
 </p>
 
-<h1 align="center">Orionis Framework Documentation</h1>
-
 <p align="center">
-  Official guides, examples and reference for building with Orionis Framework.
+  <strong>The official Orionis Framework documentation</strong><br />
+  Build Python APIs, full-stack web apps and real-time services with guides in English and Spanish.
 </p>
 
 <p align="center">
-  <a href="https://github.com/orionis-framework/docs/actions/workflows/deploy.yml"><img src="https://github.com/orionis-framework/docs/actions/workflows/deploy.yml/badge.svg?branch=master" alt="Documentation deployment" /></a>
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-16803d?style=flat-square" alt="MIT license" /></a>
+  <a href="https://docs.orionis-framework.com/en/getting-started/"><strong>English guides</strong></a> &nbsp;&nbsp;
+  <a href="https://docs.orionis-framework.com/es/getting-started/"><strong>Guías en español</strong></a> &nbsp;&nbsp;
+  <a href="https://api.orionis-framework.com/"><strong>API reference</strong></a> &nbsp;&nbsp;
+  <a href="#local-development"><strong>Run locally</strong></a> &nbsp;&nbsp;
+  <a href="#contributing"><strong>Contributing</strong></a> &nbsp;&nbsp;
+  <a href="https://orionis-framework.com/"><strong>Website</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://docs.orionis-framework.com/en/getting-started">English documentation</a> &bull;
-  <a href="https://docs.orionis-framework.com/es/getting-started">Spanish documentation</a> &bull;
-  <a href="https://api.orionis-framework.com/">API reference</a> &bull;
-  <a href="https://orionis-framework.com/">Website</a>
+  <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24-007b91?style=flat-square&amp;labelColor=152746&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 24 for local development and deployment" /></a>
+  <a href="astro.config.mjs"><img src="https://img.shields.io/badge/Astro-7-26659a?style=flat-square&amp;labelColor=152746&amp;logo=astro&amp;logoColor=white" alt="Astro 7 with Starlight" /></a>
+  <a href="https://github.com/orionis-framework/docs/actions/workflows/deploy.yml"><img src="https://img.shields.io/github/actions/workflow/status/orionis-framework/docs/deploy.yml?branch=master&amp;label=Pages&amp;style=flat-square&amp;labelColor=152746" alt="Documentation checks and GitHub Pages deployment on master" /></a>
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/License-MIT-ffce54?style=flat-square&amp;labelColor=152746" alt="MIT license" /></a>
 </p>
 
-This repository maintains the **official documentation** for [Orionis Framework](https://github.com/orionis-framework/framework), an async-first, full-stack Python framework for web applications, APIs and real-time services.
+## Learning Orionis
 
-Published at [docs.orionis-framework.com](https://docs.orionis-framework.com/) in English and Spanish, the manual covers installation, HTTP, realtime, MCP, the ORM, security, application services, testing and deployment. The site is built with **Astro** and **Starlight**.
+Start with [Installation](https://docs.orionis-framework.com/en/getting-started/installation/) or [Instalación](https://docs.orionis-framework.com/es/getting-started/installation/) to create an application. If you already have a project, open a guide below and follow the examples in your application directory.
 
-The [API reference](https://api.orionis-framework.com/) is generated separately from the framework's Python docstrings.
+| Build with Orionis | Guides |
+| :--- | :--- |
+| **HTTP routing** · Pass a typed URL parameter to a controller. | [English](https://docs.orionis-framework.com/en/http/routing/ "Routes, parameters and groups") · [Español](https://docs.orionis-framework.com/es/http/routing/ "Rutas, parámetros y grupos") |
+| **OpenAPI** · Try a request in Swagger UI and compare the `200` and `422` responses. | [English](https://docs.orionis-framework.com/en/openapi/ "OpenAPI and Swagger UI") · [Español](https://docs.orionis-framework.com/es/openapi/ "OpenAPI y Swagger UI") |
+| **Inertia** · Follow a Vue page from its first HTML response to JSON navigation. | [English](https://docs.orionis-framework.com/en/inertia/ "Your first Inertia.js page") · [Español](https://docs.orionis-framework.com/es/inertia/ "Primera página con Inertia.js") |
+| **Reactor** · Find a command, inspect its arguments and preview a run. | [English](https://docs.orionis-framework.com/en/console/reactor/ "Reactor command explorer") · [Español](https://docs.orionis-framework.com/es/console/reactor/ "Explorador de comandos Reactor") |
+| **ORM** · Query an application model from a service or controller. | [English](https://docs.orionis-framework.com/en/orm/ "Introduction to the ORM") · [Español](https://docs.orionis-framework.com/es/orm/ "Introducción al ORM") |
+| **Queues** · Prevent two requests from queuing the same report. | [English](https://docs.orionis-framework.com/en/queues/jobs-and-dispatch/ "Write and dispatch jobs") · [Español](https://docs.orionis-framework.com/es/queues/jobs-and-dispatch/ "Escribir y enviar jobs") |
+| **Realtime** · Choose between hubs, WebSockets and server-sent events. | [English](https://docs.orionis-framework.com/en/realtime/ "Realtime, WebSocket and SSE") · [Español](https://docs.orionis-framework.com/es/realtime/ "Realtime, WebSocket y SSE") |
+| **MCP** · Expose tools, resources and prompts over HTTP or stdio. | [English](https://docs.orionis-framework.com/en/mcp/ "Introduction to MCP") · [Español](https://docs.orionis-framework.com/es/mcp/ "Introducción a MCP") |
+| **Testing** · Inject services into an async test case. | [English](https://docs.orionis-framework.com/en/testing/ "Testing") · [Español](https://docs.orionis-framework.com/es/testing/ "Pruebas") |
+| **Deployment** · Serve an Orionis application with Docker Compose and Caddy. | [English](https://docs.orionis-framework.com/en/deployment/docker/ "Deploy with Docker") · [Español](https://docs.orionis-framework.com/es/deployment/docker/ "Desplegar con Docker") |
+
+For class signatures, parameters and return values, see the [API reference](https://api.orionis-framework.com/). It is generated separately from the Python docstrings in [orionis-framework/framework](https://github.com/orionis-framework/framework).
+
+## Search the installed manual
+
+How do you keep two requests from queuing the same report twice? From your **Python application directory**, search for `unique_id` in the manual bundled with your version of Orionis.
+
+```bash
+uv run --no-sync python -I -B -m orionis.guidelines --find unique_id --module queues
+uv run --no-sync python -I -B -m orionis.guidelines --find unique_id --module queues --lang es
+```
+
+Each match includes a file path and line number. In `jobs-and-dispatch.md`, look for the example where a second dispatch returns the original job's UUID while the key is held. To read a passage in the terminal, replace the search arguments with the document path and `--lines FIRST:LAST`.
+
+[Unique jobs](https://docs.orionis-framework.com/en/queues/jobs-and-dispatch/#unique-jobs) · [Jobs únicos](https://docs.orionis-framework.com/es/queues/jobs-and-dispatch/#jobs-unicos)
 
 ## Local development
 
-Use **Node.js 24 LTS** and **npm**, matching the deployment environment. Astro requires Node.js **22.23.4 or later**. Install dependencies from the committed lockfile:
+The documentation site runs on [Astro and Starlight](astro.config.mjs). Install [Node.js](https://nodejs.org/en/download) 24 and npm to match the Pages build. The [package manifest](package.json) requires Node.js 22.23.4 or newer.
 
 ```bash
 git clone https://github.com/orionis-framework/docs.git
@@ -39,49 +68,86 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Astro. Edit the Markdown guides in `src/content/docs/en/` and `src/content/docs/es/` to update the manual.
+Open the URL Astro prints in the terminal. By default, the introductions are available in [English](http://localhost:4321/en/getting-started) and [Spanish](http://localhost:4321/es/getting-started).
 
-## Contributing
+## Your first edit
 
-Corrections, clearer examples and translation improvements are welcome. Start with the [contribution guide](https://docs.orionis-framework.com/en/contribute/guide).
+Find `unique_id` in the [English introduction](src/content/docs/en/getting-started.md) and the [Spanish introduction](src/content/docs/es/getting-started.md). Try using the report example in the opening sentence of the **Queues** and **Colas** paragraphs. The page path is the same in both languages, but the language prefix and section ID change.
 
-1. Keep the English and Spanish guides synchronized, including API signatures, examples and links.
-2. When adding or moving a page, update the [page catalog](config/documentation-menu.json) and [navigation](config/documentation-navigation.json). Preserve existing page IDs and keep each page in a single navigation group.
-3. Match frontmatter titles to the catalog, keep `editUrl: true`, and use absolute documentation paths with the appropriate language prefix, such as `/en/http/routing`.
-4. Build the site and preview the affected pages in both languages on desktop and mobile before opening a pull request.
-5. Write feature guides for an existing, configured Orionis application. Keep project creation in Installation; show where to add code and how to invoke it through the current application's routes, commands or native tests. Preserve its environment, dependency lock, bootstrap and business data. Do not create a second application or manage its event loop from a feature example. Temporary directories may isolate test resources without replacing the application's runtime.
+**English**
+
+```md
+Use [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs)
+to avoid queuing the same report twice.
+```
+
+**Español**
+
+```md
+Usa [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos)
+para evitar que el mismo informe entre dos veces en la cola.
+```
+
+Follow both links on the local site. Each should open the section about duplicate dispatches in the language you started with.
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) for the Python checks. In a second terminal, run the guide checks from the **docs repository** while you edit.
+
+```bash
+uv run --python 3.14 --script scripts/check_docs.py --guides-only
+```
+
+The [checker](scripts/check_docs.py) compares both translations with the page catalog and checks that each pair has the same number of code blocks per language. It parses Python examples, resolves Orionis imports and checks the command and configuration tables against the pinned release without running the examples.
 
 ## Checks and preview
 
-| Command | Purpose |
-| --- | --- |
-| `npm ci` | Install the dependency versions recorded in the lockfile. |
-| `npm audit --audit-level=low` | Check all installed dependencies for known vulnerabilities. |
-| `npm run build` | Generate the static site in `dist/`, including the sitemap and search index. |
-| `npx tsc --noEmit` | Check TypeScript after the build generates Astro's types. |
-| `uv run --python 3.14 --script scripts/check_docs.py` | Check the guides against Orionis 1.21.0 and verify internal links in `dist/`. |
-| `npm run preview` | Serve the generated site locally for review. |
+Before opening a pull request, build the site so Astro generates the types and HTML needed by the remaining checks.
 
-Astro 7 uses the Unified Markdown processor explicitly to preserve Mermaid diagrams and responsive tables. The SVGO overrides select `css-what` 8 and `css-select` 7 with `domutils` 4.1.2 in the lockfile. Keep these overrides scoped to SVGO and review them when updating Astro.
+```bash
+npm audit --audit-level=low
+npm run build
+npx tsc --noEmit
+uv run --python 3.14 --script scripts/check_docs.py
+npm run preview
+```
 
-[The documentation checker](scripts/check_docs.py) uses uv and the release pinned in the script metadata. It compares both locales with the menu, parses Python fences without executing them, checks Orionis imports and compares the native command and configuration tables with the installed package. Use `--guides-only` after the script name while editing. Run the full check after building to catch missing pages, broken fragments and duplicate IDs. When updating the release, update the pin, refresh the examples and verify both translations together.
+The full check also catches missing pages, broken internal links and duplicate HTML IDs. Preview both translations on desktop and mobile. Check the language switcher, code examples and links to specific sections.
 
-## Repository layout
+The [Pages workflow](.github/workflows/deploy.yml) runs on pushes to `master` and on manual dispatch. It publishes `dist/` with the sitemap and search index after all checks pass.
 
-| Path | Contents |
-| --- | --- |
-| [src/content/docs/](src/content/docs/) | English and Spanish Markdown guides. |
-| [src/pages/](src/pages/) | Custom Astro pages, including contributor listings. |
-| [src/components/](src/components/), [src/plugins/](src/plugins/), [src/styles/](src/styles/), [src/utils/](src/utils/) | Shared components, Markdown processing, styles and site utilities. |
-| [config/](config/) | Page catalog and navigation order. |
-| [public/](public/) | Logo, images, local fonts, scripts and crawler configuration. |
+<details>
+<summary><strong>Site layout and maintenance</strong></summary>
 
-## Deployment
+- **Guides** · [English Markdown](src/content/docs/en/) and [Spanish Markdown](src/content/docs/es/) share the same relative file paths. [Custom Astro pages](src/pages/) include the contributor listings.
+- **Presentation** · [Components](src/components/), [styles](src/styles/) and [utilities](src/utils/) control the site layout. [Public assets](public/) include the logo, fonts, scripts and crawler configuration.
+- **Markdown** · Astro 7 uses the Unified processor for [Mermaid diagrams](src/plugins/remark-mermaid.mjs) and [responsive tables](src/plugins/rehype-responsive-tables.mjs). Keep the overrides for `css-what` 8 and `css-select` 7 scoped to SVGO. When upgrading Astro, review those overrides and the `domutils` version in [package-lock.json](package-lock.json).
+- **Orionis releases** · The checker pins `orionis==1.21.0`. When changing the pin, update both introductions, review the examples and run the full check in both languages.
+- **Generated files** · Keep `dist/`, `.astro/`, `node_modules/` and local environment files out of commits. See [.gitignore](.gitignore).
 
-After a push to `master`, the [GitHub Actions workflow](.github/workflows/deploy.yml) installs and audits dependencies, builds the static site, checks TypeScript, validates the generated guides against the pinned Orionis release and publishes `dist/` to **GitHub Pages**. A failed check blocks publication.
+</details>
 
-Generated output (`dist/`, `.astro/`), installed dependencies (`node_modules/`) and local environment files are excluded from version control through [.gitignore](.gitignore).
+## Repositories
 
-## License
+- **Core and starters** · [Framework](https://github.com/orionis-framework/framework) · [Installer](https://github.com/orionis-framework/installer) · [Application templates](https://github.com/orionis-framework/skeleton)
+- **Client tools** · [Vite plugin](https://github.com/orionis-framework/plugin-vite) · [Realtime client](https://github.com/orionis-framework/realtime-client) · [MCP Inspector](https://github.com/orionis-framework/mcp-inspector)
+- **Documentation and web** · [Guides](https://github.com/orionis-framework/docs) · [Website](https://github.com/orionis-framework/web)
 
-Released under the [MIT license](LICENSE.txt). Bundled font licenses are available in [public/fonts/](public/fonts/).
+## Contributing
+
+Fork this repository and open a pull request against `master`. Include the English and Spanish page links so reviewers can compare the change.
+
+- **Editing a guide** · Keep API signatures, examples and links in sync. Match each frontmatter title to the [page catalog](config/documentation-menu.json), keep `editUrl: true` and use site-relative links beginning with `/en/` or `/es/`.
+- **Adding or moving a page** · Update the catalog and [navigation](config/documentation-navigation.json) together. Preserve existing page IDs and list each page in one navigation section. Where a section has groups, place the page in exactly one group.
+- **Writing examples** · Use an existing, configured application. Show where the code belongs and how to run it through a route, command or native test. Keep project creation in the installation guide. Preserve the application's environment, lockfile, bootstrap, event loop and data. Use temporary directories for isolated test resources.
+
+<a href="https://orionis-framework.com/en/cosmo/"><img align="right" width="78" src="https://raw.githubusercontent.com/orionis-framework/.github/main/profile/assets/cosmo-wave.webp" alt="Meet Cosmo, the Orionis mascot" /></a>
+
+Share an idea in [Discussions](https://github.com/orgs/orionis-framework/discussions) or [report a documentation issue](https://github.com/orionis-framework/docs/issues) with the page URL, language and the passage that needs attention.
+
+[Contribution guide](https://docs.orionis-framework.com/en/contribute/guide/) · [Guía de contribución](https://docs.orionis-framework.com/es/contribute/guide/) · [Sponsor Orionis](https://github.com/sponsors/rmunate)
+
+---
+
+<p align="center">
+  Created and maintained by <a href="https://github.com/rmunate">Raúl Mauricio Uñate Castro</a><br />
+  Released under the <a href="LICENSE.txt">MIT license</a> · <a href="public/fonts/">Font licenses</a>
+</p>
