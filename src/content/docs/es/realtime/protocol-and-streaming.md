@@ -7,7 +7,7 @@ lastUpdated: false
 
 Realtime utiliza el **protocolo Orionis Realtime v1** sobre WebSocket. Abrir el socket no basta: el cliente debe esperar `ready`, usar identificadores para correlacionar operaciones y distinguir eventos, resultados y streams.
 
-El [cliente JavaScript](/es/realtime/javascript-client), publicado en npm como `@orionis-framework/realtime-client`, implementa estos mensajes y administra sus límites, plazos y reconexiones. Esta página explica el protocolo y muestra ejemplos completos de streams y resultados bidireccionales.
+El [cliente de JavaScript y TypeScript](/es/realtime/javascript-client) implementa los mensajes JSON y gestiona los límites, los plazos y la reconexión. Esta página explica el protocolo y muestra ejemplos completos de streams y resultados bidireccionales.
 
 Para integraciones en Python, `HubProtocol(name="json", *, max_message_size=1048576)` de `orionis.realtime` ofrece los métodos síncronos `encode(message)` y `decode(message)`. `encode` devuelve `str` para JSON o `bytes` para MessagePack. `decode` recibe un `WebSocketMessage` con un mensaje **del cliente**. Una trama del tipo incorrecto o un mensaje demasiado grande produce `ProtocolError`. Los métodos de un hub reciben directamente los argumentos decodificados.
 
@@ -46,15 +46,13 @@ Un error en lugar del resultado:
 
 Los envelopes de entrada rechazan campos desconocidos. Los IDs deben tener entre 1 y 128 caracteres ASCII imprimibles sin espacios. Hay un máximo de 64 argumentos posicionales y 64 argumentos por nombre. Un ID no puede reutilizarse mientras su llamada siga activa; usa uno nuevo por operación.
 
-## Invocar desde el paquete npm
+<a id="invocar-desde-el-paquete-npm"></a>
 
-Instala el paquete en tu frontend:
+## Invocar un método del Hub
 
-```bash
-npm install @orionis-framework/realtime-client
-```
+[Instala el cliente 1.1.0 desde npm](/es/realtime/javascript-client#instalar-desde-npm) en tu frontend. Los ejemplos de navegador usan un empaquetador para resolver `@orionis-framework/realtime-client`. Los proyectos TypeScript usan la misma importación y pueden [declarar un contrato del Hub](/es/realtime/javascript-client#usar-typescript) para los métodos, streams, eventos y handlers.
 
-Los ejemplos JavaScript de esta página son módulos de navegador procesados por un bundler que resuelve el import de npm. Si utilizas HTML con `<script type="module">` sin bundler, sigue [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) y sustituye únicamente el origen del import por `"/assets/orionis-realtime.js"`.
+Si utilizas HTML con `<script type="module">` sin empaquetador, sigue [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) y sustituye únicamente el origen de la importación por `"/assets/orionis-realtime.js"`.
 
 Conecta al `MathHub` del capítulo [Hubs](/es/realtime/hubs-and-methods):
 
@@ -148,7 +146,9 @@ try {
 }
 ```
 
-El servidor entrega `0`, `1` y `2`, cada uno con el ID de la llamada, y luego `stream_complete`. `timeoutMs` limita la vida total del iterador en el cliente. Los streams declarados no tienen un plazo de vida predeterminado. Un método con una anotación amplia, como `-> object`, conserva el plazo ordinario hasta reconocer el iterable asíncrono retornado. A partir de ese momento se retira el timeout omitido del servidor. Para fijar un plazo explícito, utiliza `serverTimeout` en segundos, dentro del límite `REALTIME_INVOCATION_TIMEOUT`.
+El servidor entrega `0`, `1` y `2`, cada uno con el ID de la llamada, y luego `stream_complete`. En este ejemplo, `timeoutMs` limita la duración total del stream a 10 segundos en el cliente. El valor predeterminado es de 30 segundos. Usa `timeoutMs: 0` para desactivar el plazo local de un stream de larga duración.
+
+En el servidor, los streams declarados no tienen un plazo de vida predeterminado. Un método con una anotación amplia, como `-> object`, conserva el plazo ordinario hasta reconocer el iterable asíncrono devuelto. A partir de ese momento se retira el plazo del servidor si la llamada no solicitó uno explícito. Para fijar un plazo, utiliza `serverTimeout` en segundos, dentro del límite `REALTIME_INVOCATION_TIMEOUT`.
 
 La producción espera la escritura de cada elemento antes de avanzar. Si el generador abre recursos, ciérralos en `finally`: Orionis solicita `aclose()` cuando existe y libera el scope antes de enviar la terminación. Cancelación, validación y errores de negocio terminan un stream declarado con `stream_complete.error`.
 
@@ -181,7 +181,7 @@ try {
 }
 ```
 
-El cliente rechaza localmente con `aborted` al cancelar. También puedes usar `stream.cancel()` o salir de `for await` con `break`, que llama a `return()`. Si el servidor rechaza la admisión del stream antes de ejecutarlo, puede responder con `completion.error`; el cliente también reconoce ese caso.
+Si falla el productor, el cliente entrega los elementos en el búfer antes de comunicar el error remoto. La cancelación local descarta los elementos pendientes. Al abortar la señal, la lectura falla con `aborted`. También puedes usar `stream.cancel()` o salir de `for await` con `break`, que llama a `return()`. Si el servidor rechaza la admisión del stream antes de ejecutarlo, puede responder con `completion.error`. El cliente también reconoce ese caso.
 
 `cancel` solo actúa sobre una operación todavía activa de esa conexión. Un ID desconocido se ignora; cancelar no revierte efectos ya realizados. La cancelación cooperativa intenta enviar una terminación con código `cancelled` si la conexión sigue abierta.
 

@@ -54,7 +54,7 @@ class NotificationHub(Hub):
         return {"sent": result.sent, "failed": result.failed}
 ```
 
-This operation notifies other ready connections to `NotificationHub`. The sender receives the method's result in its correlated `completion`. Register the event handler on the [JavaScript client](/en/realtime/javascript-client) before publishing.
+This operation notifies other ready connections to `NotificationHub`. The sender receives the method's result in its correlated `completion`. Register the event handler on the [JavaScript or TypeScript client](/en/realtime/javascript-client) before publishing.
 
 ```javascript
 const unsubscribe = client.on("announcement", ([announcement]) => {
@@ -332,7 +332,7 @@ Application shutdown cancels its WebSocket connections and waits up to five seco
 
 ## Workers and deployment
 
-The default `ConnectionManager` tracks the current process's connections and groups. Restarting drops live registrations, memberships, and pending calls. Applications that need durable messages or replay must provide that storage and recovery workflow. `RealtimeClient` 1.0.2 can reconnect its transport automatically within its configured policy. After reconnecting, rejoin authorized groups and restore application subscriptions. Calls and streams interrupted by disconnection end with an error; the caller decides which operations can safely be repeated.
+The default `ConnectionManager` tracks the current process's connections and groups. Restarting drops live registrations, memberships, and pending calls. Applications that need durable messages or replay must provide that storage and recovery workflow. `RealtimeClient` can reconnect its transport automatically according to its configured policy. After reconnecting, rejoin authorized groups and restore application subscriptions. Interrupted calls and streams end with an error. Decide which operations you can safely repeat.
 
 Use the application's actual worker topology. An existing development launcher normally has one worker; production launchers use one on Windows and a CPU-based count on Unix. The [optional chat check](/en/realtime/chat#4-run-with-one-worker) needs its participants on the same process when using the in-memory registry. Do not change APP_ENV or launch another server merely to make that check pass.
 
@@ -344,8 +344,8 @@ The registry is designed for the application's event loop; it is not a global co
 
 ### Native Node.js shutdown on Windows
 
-**Historical integration check.** The ASGI test ran with Orionis 1.16.0, client 1.0.2, Node 22.22.1, Granian 2.8.9 and Winloop 0.8.4 on Windows. Calls, stream cancellation, client callbacks and process shutdown completed. If you maintain a local instance and deliberately select that interface, `--interface asgi` is an option of its existing `uv run orionis serve` launch. It is not a prerequisite to create another server beside the running application.
+The [1.1.0 integration tests](https://github.com/orionis-framework/realtime-client/actions/runs/52762187486) ran against Orionis Framework 1.24.0 with Granian ASGI and RSGI on Windows and Linux using Node.js 22 and 24. They cover calls, callbacks, stream cancellation, reconnection, and shutdown.
 
-Under the same conditions, RSGI completed the messages and each client's `dispose()` promise, but a Node process exercising several connections, cancelled streams and client callbacks retained open sockets. The external validation supervisor had to terminate it. A separate echo-and-dispose case did exit normally. Therefore neither a completed invocation nor `state === "disposed"` establishes that every native socket handle has been released in that combination.
+A previous Windows test with Orionis 1.16.0, Node.js 22.22.1, Granian 2.8.9 and Winloop 0.8.4 left native sockets open under RSGI after several connections, cancelled streams and callbacks. Each client's `dispose()` promise had resolved. The same test exited normally under ASGI.
 
-This observation does not establish a browser failure or general RSGI protocol incompatibility. Validate connection cleanup with your exact client, operating system and transport versions before choosing RSGI for these Node workflows. ASGI is the verified path for the complete examples; the server's default interface remains RSGI when no option is supplied.
+When checking your own combination, await `client.dispose()` in `finally` and confirm that the Node.js process exits after all work finishes. The client's `disposed` state describes that instance alone.

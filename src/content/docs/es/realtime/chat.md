@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework **1.21.0**, `Hub`, schemas de Orionis y el [cliente JavaScript](/es/realtime/javascript-client) **1.0.2** publicado como `@orionis-framework/realtime-client`.
+Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework **1.21.0**, `Hub`, schemas de Orionis y la versión **1.1.0** del [cliente de JavaScript y TypeScript](/es/realtime/javascript-client).
 
 Es una demostración **anónima**: el nombre lo proporciona el usuario y cualquier persona que conozca la URL puede entrar. Una aplicación privada debe resolver la identidad y autorizar la sala antes de incorporarla al grupo. Aquí no se guarda historial ni se promete entrega a usuarios desconectados.
 
@@ -114,13 +114,9 @@ Comprueba que la llamada existente a `app.withRouting(...)` incluya `web="routes
 
 ## 3. Crear el cliente del navegador
 
-Utiliza el cliente Realtime ya integrado en el frontend de tu aplicación. Solo si falta, añade la versión tratada en esta guía mediante el flujo normal de dependencias de ese frontend; el comando npm opcional es:
+Si tu frontend aún no incluye el cliente, [instala la versión 1.1.0 desde npm](/es/realtime/javascript-client#instalar-desde-npm). Esta página HTML utiliza módulos nativos del navegador. Sigue la sección [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) para exponer el archivo instalado `orionis-realtime.js` en `/assets/orionis-realtime.js`.
 
-```bash
-npm install @orionis-framework/realtime-client@1.0.2
-```
-
-Después sigue [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) para copiar `node_modules/@orionis-framework/realtime-client/orionis-realtime.js` y servirlo en `/assets/orionis-realtime.js`. El HTML de este ejemplo carga esa URL porque utiliza módulos nativos del navegador sin bundler; el nombre del paquete npm se importa directamente cuando el frontend utiliza un bundler.
+Si tu frontend usa un empaquetador, importa `RealtimeClient` desde `@orionis-framework/realtime-client`. En un proyecto TypeScript puedes [tipar el método `publish` y el evento `message`](/es/realtime/javascript-client#usar-typescript) en archivos `.ts` y `.tsx`.
 
 Guarda este documento completo en `resources/views/chat.html`, el directorio predeterminado de vistas:
 
@@ -255,7 +251,7 @@ El plazo local es de ocho segundos y la operación del servidor solicita cinco. 
 Utiliza la página de chat de la aplicación y su origen HTTP actual. Para la comprobación opcional en dos pestañas, confirma primero que ambas conexiones llegan al mismo worker: el registro de salas integrado es local al proceso. Este ejemplo no requiere cambiar `APP_ENV`, iniciar otro servicio ni reemplazar ajustes del despliegue.
 
 
-Un arranque de desarrollo existente suele tener un worker, mientras un despliegue puede tener varios. Conserva esa topología e interpreta los conteos de entrega dentro del worker de cada conexión. ASGI completó el ciclo documentado del cliente Node; consulta la [nota de compatibilidad del cierre](/es/realtime/groups-and-deployment#node-rsgi-shutdown) si tu runtime actual utiliza RSGI.
+El servidor de desarrollo suele tener un worker y un despliegue puede tener varios. Interpreta los conteos de entrega dentro del worker de cada conexión. Si haces pruebas con Node.js, consulta las [recomendaciones para cerrar las conexiones](/es/realtime/groups-and-deployment#node-rsgi-shutdown).
 
 El modo producción puede utilizar varios workers en Unix. `serve` deriva esa cantidad del entorno y la plataforma. Configura el lanzador de producción para un solo proceso cuando dependas de este registro local o implementa una estrategia distribuida. Consulta [Grupos y despliegue](/es/realtime/groups-and-deployment) antes de utilizar varios workers.
 

@@ -308,7 +308,7 @@ Un `Hub` también tiene scopes de invocación. No guardes estado de usuario en a
 El servidor existente atiende las rutas añadidas tras la recarga habitual de la aplicación. Puedes inspeccionar opcionalmente su inventario desde ese proyecto; conserva el servicio activo y su origen real.
 
 
-Para las comprobaciones opcionales, sustituye el prefijo ilustrativo `http://127.0.0.1:8000` por el origen actual y prefijo de despliegue de tu aplicación. Los clientes de navegador ya derivan el origen WebSocket de su página. Si necesitas cambiar la interfaz del servidor existente, sigue su procedimiento de reinicio y la [nota de compatibilidad ASGI](/es/realtime/groups-and-deployment#node-rsgi-shutdown).
+Para las comprobaciones opcionales, sustituye el prefijo ilustrativo `http://127.0.0.1:8000` por el origen actual y prefijo de despliegue de tu aplicación. Los clientes de navegador ya derivan el origen WebSocket de su página. Si necesitas cambiar la interfaz del servidor existente, sigue su procedimiento de reinicio y la [nota de compatibilidad de ASGI y RSGI](/es/realtime/groups-and-deployment#node-rsgi-shutdown).
 
 Revisa las rutas HTTP y WebSocket registradas.
 

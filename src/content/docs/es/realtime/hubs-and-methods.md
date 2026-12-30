@@ -84,7 +84,7 @@ El resultado es:
 {"type":"completion","id":"echo-1","result":"Hola"}
 ```
 
-El [cliente JavaScript](/es/realtime/javascript-client) muestra cómo esperar `ready` y correlacionar la respuesta.
+La [guía del cliente de JavaScript y TypeScript](/es/realtime/javascript-client) muestra cómo esperar `ready` y correlacionar la respuesta.
 
 ### Personalizar un hub: aliases y valores predeterminados
 
@@ -340,7 +340,7 @@ from orionis.support.facades import Route
 Route.hub("/realtime/preview", PreviewHub)
 ```
 
-Con el [cliente JavaScript instalado](/es/realtime/javascript-client), ambas llamadas envían únicamente el texto:
+Tras [instalar el cliente desde npm](/es/realtime/javascript-client#instalar-desde-npm), prueba los dos métodos desde un módulo del navegador. Ambas llamadas envían únicamente el texto.
 
 ```javascript
 import { RealtimeClient } from "@orionis-framework/realtime-client";
@@ -356,7 +356,7 @@ try {
 }
 ```
 
-El cliente **no envía `formatter`**, ni en `args` ni en `kwargs`: está excluido de los parámetros remotos. Intentar enviarlo produce `invalid_arguments`.
+El servidor inyecta `formatter`. Enviarlo mediante `args` o `kwargs` produce `invalid_arguments`. En el [contrato de TypeScript](/es/realtime/javascript-client#usar-typescript), incluye solo `text` en la tupla de argumentos de cada método. Ambas llamadas devuelven una cadena.
 
 ### Instancias, contexto y hooks
 

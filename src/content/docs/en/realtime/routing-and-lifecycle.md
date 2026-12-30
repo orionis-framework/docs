@@ -308,7 +308,7 @@ A `Hub` also has invocation scopes. Do not store user state in Hub attributes ex
 The existing server handles the added routes after the application's normal reload. You can optionally inspect their inventory from that project; keep the running service and its actual origin.
 
 
-For optional checks, replace the illustrative `http://127.0.0.1:8000` prefix below with your application's current origin and deployment prefix. Browser clients already derive the WebSocket origin from their application page. If you need to change the existing server's interface, follow its restart procedure and the [ASGI compatibility note](/en/realtime/groups-and-deployment#node-rsgi-shutdown).
+For optional checks, replace the illustrative `http://127.0.0.1:8000` prefix below with your application's current origin and deployment prefix. Browser clients already derive the WebSocket origin from their application page. If you need to change the existing server's interface, follow its restart procedure and the [ASGI and RSGI compatibility note](/en/realtime/groups-and-deployment#node-rsgi-shutdown).
 
 Review the registered HTTP and WebSocket routes.
 

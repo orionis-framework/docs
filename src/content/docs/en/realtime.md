@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.21.0** supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official JavaScript client **1.0.2** implements Realtime protocol v1 with JSON.
+Orionis **1.21.0** supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official [JavaScript and TypeScript client](/en/realtime/javascript-client) **1.1.0** implements Realtime protocol v1 with JSON.
 
 This section extends your existing Orionis application. Work from its root and preserve its configuration and bootstrap registrations. The examples explain which files to create, how to register their routes, what to run in Python, and how to connect from a browser.
 
@@ -54,7 +54,7 @@ Select the flow when registering the route and constructing the client. The offi
 | Registration | Usual file | Example client |
 | --- | --- | --- |
 | `Route.websocket(...)` | `routes/websocket.py` | `new WebSocket(...)`. |
-| `Route.hub(...)` | `routes/websocket.py` | [`RealtimeClient` from npm](/en/realtime/javascript-client). |
+| `Route.hub(...)` | `routes/websocket.py` | [`RealtimeClient` for JavaScript and TypeScript](/en/realtime/javascript-client). |
 | `Route.get(...)` with an SSE response | `routes/api.py` or `routes/web.py` | `new EventSource(...)`. |
 
 The files must be registered in `app.withRouting(...)`. Their names do not add a URL prefix or replace the registration's protocol. The [routing and lifecycle chapter](/en/realtime/routing-and-lifecycle) includes a complete example.
@@ -83,7 +83,7 @@ Realtime groups select connections; they do not store users, messages, or permis
 
 1. [Routes and lifecycle](/en/realtime/routing-and-lifecycle): prepare files, register endpoints, and distinguish path parameters, messages, and RPC arguments.
 2. [Hubs and remote methods](/en/realtime/hubs-and-methods): declare operations, validation, dependencies, and hooks.
-3. [JavaScript client](/en/realtime/javascript-client): install and integrate the npm package, then configure reconnection, deadlines, and limits.
+3. [Install the client from npm](/en/realtime/javascript-client#install-from-npm), define a [typed Hub contract](/en/realtime/javascript-client#use-typescript) for `.ts` or `.tsx` files, and configure reconnection, deadlines, and limits.
 4. [Chat with rooms](/en/realtime/chat): build the server and a JavaScript page, open two tabs, and verify broadcasts.
 5. [Protocol and streams](/en/realtime/protocol-and-streaming): correlate invocations, process events, consume streams, and handle errors.
 6. [Groups and deployment](/en/realtime/groups-and-deployment): select recipients, publish from other components, and configure limits.
@@ -102,6 +102,6 @@ uv run orionis route:list
 
 With `APP_ENV=development`, the development server uses one worker on Windows and Unix. Check `/up` to verify the HTTP response, and wait for `ready` before invoking Realtime methods. The official client waits for that handshake during `connect()`.
 
-The running application's HTTP origin is also the starting point for the browser examples. ASGI was the interface verified for their complete Node.js lifecycle; the [Windows/Node shutdown compatibility note](/en/realtime/groups-and-deployment#node-rsgi-shutdown) explains the observed RSGI limitation. An interface change belongs to your existing runtime's restart procedure, not a second server to launch for this guide.
+Use the application's HTTP origin for the browser examples. For Node.js, check the [ASGI and RSGI integration results and shutdown guidance](/en/realtime/groups-and-deployment#node-rsgi-shutdown) for the client version you use.
 
 `RealtimeClient` reconnection restores the transport within its configured limits. After reconnecting, rejoin authorized groups and restore application subscriptions. Operations that need message persistence or recovery require their own storage and replay policy.

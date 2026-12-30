@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.21.0** permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El cliente oficial JavaScript **1.0.2** implementa el protocolo Realtime v1 con JSON.
+Orionis **1.21.0** permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El [cliente oficial de JavaScript y TypeScript](/es/realtime/javascript-client) **1.1.0** implementa el protocolo Realtime v1 con JSON.
 
 Esta sección amplía tu aplicación Orionis existente. Trabaja desde su raíz y conserva su configuración y sus registros de bootstrap. Los ejemplos indican qué archivos crear, cómo registrar sus rutas, qué ejecutar en Python y cómo conectarse desde el navegador.
 
@@ -54,7 +54,7 @@ Selecciona el flujo al registrar la ruta y construir el cliente. El cliente ofic
 | Registro | Archivo habitual | Cliente del ejemplo |
 | --- | --- | --- |
 | `Route.websocket(...)` | `routes/websocket.py` | `new WebSocket(...)`. |
-| `Route.hub(...)` | `routes/websocket.py` | [`RealtimeClient` desde npm](/es/realtime/javascript-client). |
+| `Route.hub(...)` | `routes/websocket.py` | [`RealtimeClient` para JavaScript y TypeScript](/es/realtime/javascript-client). |
 | `Route.get(...)` con una respuesta SSE | `routes/api.py` o `routes/web.py` | `new EventSource(...)`. |
 
 Los archivos deben estar registrados en `app.withRouting(...)`. Su nombre no añade un prefijo a la URL ni sustituye el protocolo del registro. El [capítulo de rutas y ciclo de vida](/es/realtime/routing-and-lifecycle) incluye un ejemplo completo.
@@ -83,7 +83,7 @@ Los grupos Realtime seleccionan conexiones; no almacenan usuarios, mensajes ni p
 
 1. [Rutas y ciclo de vida](/es/realtime/routing-and-lifecycle): prepara los archivos, registra los endpoints y distingue parámetros de ruta, mensajes y argumentos RPC.
 2. [Hubs y métodos remotos](/es/realtime/hubs-and-methods): declara operaciones, validación, dependencias y hooks.
-3. [Cliente JavaScript](/es/realtime/javascript-client): instala el paquete npm, intégralo y configura reconexión, plazos y límites.
+3. [Instala el cliente desde npm](/es/realtime/javascript-client#instalar-desde-npm), define un [contrato tipado del Hub](/es/realtime/javascript-client#usar-typescript) para archivos `.ts` o `.tsx` y configura la reconexión, los plazos y los límites.
 4. [Chat con salas](/es/realtime/chat): construye el servidor y una página JavaScript, abre dos pestañas y comprueba la difusión.
 5. [Protocolo y streams](/es/realtime/protocol-and-streaming): correlaciona invocaciones, procesa eventos, consume streams y gestiona errores.
 6. [Grupos y despliegue](/es/realtime/groups-and-deployment): selecciona destinatarios, publica desde otros componentes y configura límites.
@@ -102,6 +102,6 @@ uv run orionis route:list
 
 Con `APP_ENV=development`, el servidor de desarrollo utiliza un worker en Windows y Unix. Comprueba `/up` para verificar la respuesta HTTP y espera la trama `ready` para confirmar una conexión Realtime antes de invocar métodos. El cliente oficial espera ese handshake durante `connect()`.
 
-El origen HTTP de la aplicación activa también es el punto de partida de los ejemplos de navegador. ASGI fue la interfaz verificada para su ciclo Node.js completo; la [nota de compatibilidad del cierre en Windows/Node](/es/realtime/groups-and-deployment#node-rsgi-shutdown) explica el límite observado con RSGI. Cambiar de interfaz pertenece al procedimiento de reinicio de tu runtime existente, no a otro servidor para esta guía.
+Usa el origen HTTP de la aplicación para los ejemplos del navegador. Si trabajas con Node.js, consulta las [pruebas de integración con ASGI y RSGI y las recomendaciones de cierre](/es/realtime/groups-and-deployment#node-rsgi-shutdown) para la versión del cliente que utilizas.
 
 La reconexión de `RealtimeClient` restaura el transporte conforme a sus límites configurados. Tras reconectar, vuelve a incorporar los grupos autorizados y restablece las suscripciones de tu aplicación. Las operaciones que requieran persistencia o recuperación de mensajes necesitan su propio almacenamiento y política de repetición.

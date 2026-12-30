@@ -1,31 +1,32 @@
 ---
-title: "JavaScript client with npm"
-description: "Install @orionis-framework/realtime-client from npm and integrate Realtime hubs, events, streams, cancellation, and reconnection."
+title: "JavaScript and TypeScript client"
+description: "Install Orionis Realtime Client 1.1.0 from npm and use typed Hub methods, events, streams and React components in .ts and .tsx projects."
 editUrl: true
 lastUpdated: false
 ---
 
-The [`@orionis-framework/realtime-client` npm package](https://www.npmjs.com/package/@orionis-framework/realtime-client) provides `RealtimeClient` for connecting to Orionis `Route.hub(...)` endpoints. This guide covers client **1.0.2** with Orionis Framework **1.21.0**. The client implements the Realtime JSON protocol as an ESM module with no runtime dependencies, TypeScript declarations, and an MIT license. See its [official repository](https://github.com/orionis-framework/realtime-client) for source and types.
+Use `@orionis-framework/realtime-client` to call Hub methods, listen for events and consume streams over one WebSocket. Version **1.1.0** includes [TypeScript contracts](#use-typescript) for `.ts` and `.tsx` projects. Existing JavaScript code can keep using the same API.
 
-This client targets **Realtime hubs**. For `Route.websocket(...)` and SSE, use the APIs described in [WebSocket](/en/realtime/websocket) and [Server-Sent Events](/en/realtime/streaming-and-sse). A `protocol="msgpack"` route requires another codec; this package processes JSON text only.
+The [client](https://github.com/orionis-framework/realtime-client) implements Realtime v1 for `Route.hub(..., protocol="json")`. It ships as an ES module with no runtime dependencies. Use a modern browser or Node.js 22+ with `WebSocket`, `AbortController`, `TextEncoder` and async iterators. For other endpoints, see [WebSocket](/en/realtime/websocket) and [Server-Sent Events](/en/realtime/streaming-and-sse). A MessagePack Hub requires a different codec.
 
 ## Install from npm
 
-Use the Realtime package already managed by the application's frontend and its dependency lock. Only if that frontend does not yet provide the client, add the documented version through its normal dependency workflow. The npm command is an optional installation reference, not a step to initialize another frontend or replace an existing dependency set.
+Run these commands in the directory containing your frontend’s `package.json`. The [npm package](https://www.npmjs.com/package/@orionis-framework/realtime-client) is the same for JavaScript and TypeScript.
 
 ```bash
-npm install @orionis-framework/realtime-client@1.0.2
+npm install @orionis-framework/realtime-client@1.1.0
+npm ls @orionis-framework/realtime-client
 ```
 
-In an application with a bundler, import named exports from the package root:
+Check that `npm ls` reports `@orionis-framework/realtime-client@1.1.0`. Commit `package.json` and `package-lock.json` together so `npm ci` installs the same version.
+
+In Node.js or a frontend with a bundler, use named imports from the package root.
 
 ```javascript
 import { RealtimeClient, RemoteError } from "@orionis-framework/realtime-client";
 ```
 
-The package uses ESM and includes its types; no additional declarations package is needed. It has no default export or CommonJS entry for `require()`. Importing it does not open connections: those begin when `connect()` runs.
-
-Use a modern browser with ESM modules, `WebSocket`, `AbortController`, `TextEncoder`, and async iterators. Version 1.0.2 declares Node.js 22 or later in `engines` and requires those APIs when run in Node.js. In a browser, the npm name needs frontend module resolution. HTML without a bundler imports a served file URL, as shown next.
+The package has no default export or CommonJS entry. The WebSocket opens when you call `connect()`. If you use a bundler, skip ahead to [your first client](#your-first-complete-client) or [TypeScript](#use-typescript).
 
 ### Serve the module from Orionis
 
@@ -75,9 +76,9 @@ From a view's `<script type="module">`, use the served URL:
 import { RealtimeClient } from "/assets/orionis-realtime.js";
 ```
 
-You can also serve the file through your usual static server. This route exposes only the module and accepts no user-provided filenames. Do not expose `node_modules` as a public URL or import the npm subpath `@orionis-framework/realtime-client/orionis-realtime.js`: the exported entry is the package root.
+You can also use your usual static server. Expose only the module, keeping `node_modules` private. For package imports, use the root entry point. The subpath `@orionis-framework/realtime-client/orionis-realtime.js` is not exported.
 
-The following examples use npm imports for a frontend with a bundler. When working directly in an HTML view, replace the import source with `/assets/orionis-realtime.js`, as in the [complete chat](/en/realtime/chat).
+The following examples use the package name with a bundler. In an HTML view, replace the import source with `/assets/orionis-realtime.js`, as in the [complete chat](/en/realtime/chat).
 
 ## Your first complete client
 
@@ -131,6 +132,113 @@ sequenceDiagram
     C-->>A: disposed, local shutdown completed
 ```
 
+## Use TypeScript
+
+Version 1.1.0 ships [`index.d.ts`](https://github.com/orionis-framework/realtime-client/blob/v1.1.0/index.d.ts) in the package. The same import works in `.ts` and `.tsx` files with NodeNext or Bundler module resolution. No separate `@types` package is needed for the client.
+
+### Describe a Hub in TypeScript
+
+For the [chat with rooms](/en/realtime/chat), save this module as `chat.ts`. The browser sends a draft to `publish`. The Hub returns delivery counts and broadcasts a separate `message` event with the room and sender.
+
+```typescript
+import { RealtimeClient } from "@orionis-framework/realtime-client";
+
+type Draft = { author: string; text: string };
+type Message = Draft & { room: string; sender: string };
+type Delivery = { delivered: number; failed: number };
+
+type ChatHub = {
+    methods: { publish: { args: [message: Draft]; result: Delivery } };
+    events: { message: [message: Message] };
+};
+
+export function createChat() {
+    return new RealtimeClient<ChatHub>("/realtime/chat/lobby");
+}
+
+export async function publish(client: RealtimeClient<ChatHub>, draft: Draft) {
+    await client.connect();
+    const delivery = await client.invoke("publish", [draft]);
+    return delivery;
+}
+```
+
+TypeScript infers `Promise<Delivery>` for `publish`. It flags `client.invoke("publsh", [draft])` and a draft missing `author` before the code runs. The method name selects the result type, so put the contract on `RealtimeClient<ChatHub>` and call `invoke` without a type argument.
+
+Each section is optional. Declaring a section limits its calls to the names you list. Omitted sections keep the dynamic JSON API. These entries correspond to different Hubs in the examples on this page.
+
+| Section | Entry in the contract | Inferred type |
+|---|---|---|
+| `methods` | `search: { args: [term: string]; kwargs?: { limit: number }; result: { term: string; limit: number } }` | `invoke("search", ["Orionis"], { kwargs: { limit: 5 } })` returns the result in a promise. |
+| `streams` | `updates: { args: [count: number]; item: number }` | `stream("updates", [3])` returns `RealtimeStream<number>`. |
+| `events` | `message: [message: Message]` | `on("message", …)` passes a one-element tuple to the listener. |
+| `handlers` | `confirmAction: { args: [request: { question: string }]; result: boolean }` | `handle("confirmAction", …)` expects a callback returning `boolean` or `Promise<boolean>`. |
+
+Use `kwargs?` for optional named arguments and `kwargs` when the options object must include them. If a method requires only named arguments, pass `[]` as the second argument to `invoke` and `{ kwargs: ... }` as the third.
+
+### Subscribe in React with TSX
+
+In a React project, save `LatestMessage.tsx` next to `chat.ts`. This component owns one connection per mount. Subscribe before connecting so the first event reaches the component.
+
+```tsx
+import { useEffect, useState } from "react";
+import { createChat } from "./chat.js";
+
+export function LatestMessage() {
+    const [latest, setLatest] = useState("");
+
+    useEffect(() => {
+        const client = createChat();
+        const unsubscribe = client.on("message", ([message]) => {
+            setLatest(message.author + ": " + message.text);
+        });
+        void client.connect().catch((error) => {
+            if (client.state !== "disposed") console.error(error);
+        });
+
+        return () => {
+            unsubscribe();
+            void client.dispose();
+        };
+    }, []);
+
+    return <output>{latest}</output>;
+}
+```
+
+The listener receives `[Message]`, so destructuring gives you a typed `message`. If your application already shares a client, unsubscribe on unmount and leave `dispose()` to the owner of that connection.
+
+### Check dynamic JSON results
+
+Without a contract, `invoke()` returns `Promise<JsonValue>` and streams yield `JsonValue`. Here the client checks the result of `MathHub.sum` before calling `toFixed()`.
+
+```typescript
+import {
+    RealtimeClient,
+    type JsonValue,
+} from "@orionis-framework/realtime-client";
+
+function requireNumber(value: JsonValue): number {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+        throw new TypeError("Expected a finite number");
+    }
+    return value;
+}
+
+const client = new RealtimeClient("/realtime/math");
+
+try {
+    await client.connect();
+    const result: JsonValue = await client.invoke("sum", [2, 3]);
+    const total = requireNumber(result);
+    console.log(total.toFixed(2)); // "5.00"
+} finally {
+    await client.dispose();
+}
+```
+
+Hub contracts are compile-time checks. Validate untrusted data at runtime, even when TypeScript knows the expected shape. An assertion like `as MyResult` skips that check. Keep schema validation and authorization on the server.
+
 ## Construct the connection
 
 The signature is `new RealtimeClient(url, options?)`. The first argument accepts a string, a `URL` object, or a function producing either value. The second configures the transport, deadlines, and limits.
@@ -151,7 +259,9 @@ const client = new RealtimeClient(
 );
 ```
 
-Replace that domain with your application's domain and configure the allowed origin on the server. The client rejects URLs containing a username/password or a `#...` fragment. In Node.js, use an absolute URL because there is no page location.
+Replace that domain with your application’s domain. In Node.js, use an absolute URL. The client rejects embedded credentials and URL fragments, including a trailing `#`.
+
+When the page and Hub use different origins, add the page’s HTTP(S) origin to the server’s [allowed origins](/en/realtime/websocket#configuration-origins-and-transport-differences). For example, if Vite serves the page at `http://localhost:5173`, include that exact origin in `CORS_ALLOW_ORIGINS`.
 
 ### Resolve the URL on each attempt
 
@@ -190,7 +300,7 @@ The `connectTimeoutMs` deadline includes factory execution. The client admits at
 
 Call `await client.connect()` before `invoke()` or `stream()`. An open WebSocket can still be waiting for hub admission.
 
-Concurrent `connect()` calls share the pending process. If already connected, the call resolves without opening another transport. When retries are enabled, the original promise remains pending through them: `connectTimeoutMs` limits **each attempt**, not the total time of every attempt combined.
+Concurrent `connect()` calls share a promise. A healthy connection can be reused. While a failed socket is waiting to close, `connect()` can reject with `not_connected` even if the state still reads `connected`. During retries the original promise stays pending and `connectTimeoutMs` applies to each attempt.
 
 ## States and observers
 
@@ -229,7 +339,7 @@ Keep observers brief. If they return a promise, notifications are skipped while 
 
 ## Invoke remote methods
 
-The signature is `client.invoke(target, args?, options?)`, returning `Promise<JsonValue>`.
+The signature is `client.invoke(target, args?, options?)`. It returns `Promise<JsonValue>` by default. A [TypeScript contract](#use-typescript) lets `invoke` infer the result for each method.
 
 - `target` is the name exposed by `@remote`. `MathHub` uses `"sum"`, even though its Python method is named `add`.
 - `args` is an array of positional arguments. Omitting it is equivalent to `[]`.
@@ -268,7 +378,9 @@ try {
 }
 ```
 
-Do not repeat a parameter in `args` and `kwargs` or send names the method does not accept. Positional and named arguments each have a maximum of 64 entries. A remote name must be public, nonempty, at most 128 Unicode code points, and must not start with `_`.
+Pass each parameter only once. Both `args` and `kwargs` accept up to 64 entries each. Keys in `kwargs` must contain 1 to 128 Unicode code points.
+
+For `invoke`, `stream`, `on` and `handle`, use the exact public Python identifier exposed by the Hub or client, up to 128 Unicode code points. A leading underscore, a dot, a space or a hyphen causes a local `TypeError`. For example, `new_message` is valid and `new-message` is invalid.
 
 The server validates annotations and schemas before executing the method. `invalid_arguments` indicates binding problems; `validation_error` indicates data that does not satisfy types or rules.
 
@@ -288,7 +400,7 @@ const data = {
 
 Only send this object to a method whose contract accepts those fields. Do not pass it to the chat's `publish`, which expects its specific message structure.
 
-`undefined`, `Date`, `BigInt`, nonfinite numbers, cycles, getters, sparse arrays, and class instances are rejected. Numbers use `Number` precision; represent integer identifiers outside the safe range as strings.
+`undefined`, `Date`, `BigInt`, nonfinite numbers, cycles, getters, sparse arrays, and class instances are rejected. Numbers use `Number` precision; represent integer identifiers outside the safe range as strings. Strings and object keys containing an unpaired UTF-16 surrogate fail locally with `TypeError`.
 
 ## Call deadlines and cancellation
 
@@ -492,7 +604,7 @@ You can also call `updates.cancel(reason)` without an `AbortController`. It reje
 
 Only **one `next()` may be pending per iterator**. Do not use `Promise.all([updates.next(), updates.next()])`: the additional read rejects with `concurrent_next`.
 
-After successful completion, already received items remain available until consumed or released through `return()`. An error termination discards the buffer and rejects reads. If the server rejects operation admission with `completion.error`, the iterator reports that error too.
+If the producer fails after sending items, the iterator delivers the buffered items in order. The next read then rejects with `RemoteError`. Successful completion also preserves unread items. Local cancellation discards them. If the server rejects the operation before streaming starts, the first read reports the error.
 
 Each stream limits the items and bytes waiting for the consumer. Exceeding a limit produces `LimitError` and requests cancellation of the producer. The protocol has no consumption credits: these limits bound the application queue without guaranteeing that data has not already reached the browser.
 
@@ -575,7 +687,7 @@ const client = new RealtimeClient("/realtime/chat/lobby", {
 
 With `reconnect: { enabled: false }`, a loss leaves the instance `idle`, and you decide when to call `connect()` again. `stop()` and `dispose()` always cancel automatic recovery.
 
-Observed close codes `1001`, `1006`, `1011`, `1012`, `1013`, and `1014` are retryable, along with connection, send, and heartbeat failures. An observed normal close `1000`, policy close `1008`, private close code `4xxx`, or a malformed protocol message ends automatic recovery. RSGI can report server-initiated closures as `1000`, so an application may need to decide when to call `connect()` explicitly.
+When a WebSocket `error` event is followed by a close frame, the observed close code determines whether to retry. Observed close codes `1001`, `1006`, `1011`, `1012`, `1013`, and `1014` are retryable, along with connection, send, and heartbeat failures. An observed normal close `1000`, policy close `1008`, private close code `4xxx`, or a malformed protocol message ends automatic recovery. RSGI can report server-initiated closures as `1000`, so an application may need to decide when to call `connect()` explicitly.
 
 An HTTP upgrade rejection, including `403`, can appear to the browser as abnormal close `1006`, hiding the HTTP status. That failure follows the retry policy. `reconnect.maxAttempts: 2` allows the initial attempt plus two retries before `connect()` rejects. Inspect the server's admission policy and logs when a repeatedly rejected connection keeps retrying.
 
@@ -650,42 +762,11 @@ Use an instance while its screen or component needs it:
 - If the screen owns the instance, finish with `await client.dispose()`. If another screen shares the client, release only your own subscriptions and operations.
 - For a page retained in the browser's page cache, stop on `pagehide` and reconnect on `pageshow`. The [complete chat](/en/realtime/chat) implements this lifecycle without duplicating registrations.
 
-## Use TypeScript
-
-The package includes declarations. `invoke()` returns `Promise<JsonValue>` and a stream yields `JsonValue`. The API provides neither `invoke<T>()` nor a generic client: check result shapes before using them.
-
-```typescript
-import {
-    RealtimeClient,
-    type JsonValue,
-} from "@orionis-framework/realtime-client";
-
-function requireNumber(value: JsonValue): number {
-    if (typeof value !== "number" || !Number.isFinite(value)) {
-        throw new TypeError("Expected a finite number");
-    }
-    return value;
-}
-
-const client = new RealtimeClient("/realtime/math");
-
-try {
-    await client.connect();
-    const result: JsonValue = await client.invoke("sum", [2, 3]);
-    const total = requireNumber(result);
-    console.log(total.toFixed(2)); // "5.00"
-} finally {
-    await client.dispose();
-}
-```
-
-For an object, check that it is not `null` or an array and that its fields have the expected types. An assertion such as `as MyResult` does not validate data. Types assist the frontend; they do not replace server schemas or authorization.
-
 ## Use the client from Node.js
 
 This optional Node client is a diagnostic for the already registered `MathHub`, not an application startup step. Use the project's installed package and a Node runtime meeting its `engines` contract. Save it as `client.mjs` and pass the application's current WebSocket URL as the first argument, or supply `ORIONIS_REALTIME_URL` to that client process; no default host is assumed.
 
-Use the WebSocket endpoint already published by that application. The [Windows/Node shutdown note](/en/realtime/groups-and-deployment#node-rsgi-shutdown) records the verified ASGI path and observed RSGI cleanup limit; change an existing runtime's interface only through its normal restart procedure. Awaiting `dispose()` completes this client's local lifecycle, not a separate server setup.
+Use the WebSocket endpoint already served by your application. See the [ASGI and RSGI compatibility note](/en/realtime/groups-and-deployment#node-rsgi-shutdown) for the combinations tested with the client. Awaiting `dispose()` closes the local client.
 
 <!-- realtime-example: node -->
 
@@ -735,7 +816,7 @@ Deadlines are finite integer milliseconds, up to `2147483647`. Only the indicate
 |---|---|---|
 | `maxPendingInvocations` | `128` | Active calls and streams combined. |
 | `maxConcurrentHandlers` | `32` | Event callbacks and client methods, including across connections. |
-| `maxMessageBytes` | `1048576` | Maximum UTF-8 bytes per incoming or outgoing message. |
+| `maxMessageBytes` | `1048576` | Maximum UTF-8 bytes per message in either direction. Incoming frames are measured before JSON parsing. |
 | `maxQueuedBytes` | `2097152` | Bytes in the local send queue. |
 | `maxBufferedAmount` | `262144` | Threshold for pausing further WebSocket writes. Accepts `0`. |
 | `maxStreamBufferItems` | `64` | Items waiting for consumption per stream. |
@@ -782,7 +863,7 @@ This example reproduces the default factory. An asynchronous factory belongs to 
 
 | Symptom | What to check |
 |---|---|
-| The browser cannot resolve the npm name. | Use the frontend bundler or a served module with `<script type="module">`. |
+| The browser cannot resolve the package name. | Use a bundler or import the served module with `<script type="module">`. |
 | Invoking produces `not_connected`. | Await `connect()` and handle subsequent losses; there is no offline queue. |
 | `method_not_found`. | Check the hub URL, `@remote`, and the method's public alias. |
 | `invalid_arguments` or `validation_error`. | Review `args`/`kwargs`, names, types, and the method schema. |

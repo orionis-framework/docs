@@ -629,12 +629,12 @@
       "id": "realtime-javascript-client",
       "kind": "doc",
       "title": {
-        "es": "Cliente JavaScript con npm",
-        "en": "JavaScript client with npm"
+        "es": "Cliente para JavaScript y TypeScript",
+        "en": "JavaScript and TypeScript client"
       },
       "label": {
-        "es": "Cliente JavaScript",
-        "en": "JavaScript client"
+        "es": "Cliente para JavaScript y TypeScript",
+        "en": "JavaScript and TypeScript client"
       },
       "slug": {
         "es": "/es/realtime/javascript-client",
