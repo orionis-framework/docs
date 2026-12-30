@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework **1.21.0**, `Hub`, schemas de Orionis y la versión **1.1.0** del [cliente de JavaScript y TypeScript](/es/realtime/javascript-client).
+Este ejemplo conecta varias pestañas a una sala pública, valida mensajes y los difunde a sus participantes. Utiliza Orionis Framework, `Hub`, schemas de Orionis y el [cliente de JavaScript y TypeScript](/es/realtime/javascript-client).
 
 Es una demostración **anónima**: el nombre lo proporciona el usuario y cualquier persona que conozca la URL puede entrar. Una aplicación privada debe resolver la identidad y autorizar la sala antes de incorporarla al grupo. Aquí no se guarda historial ni se promete entrega a usuarios desconectados.
 
@@ -114,7 +114,7 @@ Comprueba que la llamada existente a `app.withRouting(...)` incluya `web="routes
 
 ## 3. Crear el cliente del navegador
 
-Si tu frontend aún no incluye el cliente, [instala la versión 1.1.0 desde npm](/es/realtime/javascript-client#instalar-desde-npm). Esta página HTML utiliza módulos nativos del navegador. Sigue la sección [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) para exponer el archivo instalado `orionis-realtime.js` en `/assets/orionis-realtime.js`.
+Si tu frontend aún no incluye el cliente, [instala el cliente más reciente desde npm](/es/realtime/javascript-client#instalar-desde-npm). Esta página HTML utiliza módulos nativos del navegador. Sigue la sección [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) para exponer el archivo instalado `orionis-realtime.js` en `/assets/orionis-realtime.js`.
 
 Si tu frontend usa un empaquetador, importa `RealtimeClient` desde `@orionis-framework/realtime-client`. En un proyecto TypeScript puedes [tipar el método `publish` y el evento `message`](/es/realtime/javascript-client#usar-typescript) en archivos `.ts` y `.tsx`.
 

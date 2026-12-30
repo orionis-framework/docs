@@ -139,7 +139,7 @@ El motor admite aplicaciones sin alguna clave: usa `2`, `False`, `tests`, `test_
 | `1` | `VerbosityMode.MINIMAL` | Línea compacta con estado, identificador y tiempo. Los nombres largos pueden truncarse visualmente. |
 | `2` | `VerbosityMode.DETAILED` | Panel con nombre, clase, método, módulo y archivo. Fallos y errores añaden excepción, mensaje y contexto de código disponible. |
 
-Los paneles externos son independientes: inicio con fecha, PID e información del loop; resumen con totales por estado y tiempo. `--verbosity 0` conserva ambos salvo que también indiques `--no-panel`.
+Los paneles externos son independientes: inicio con fecha, PID y la clase del bucle de eventos activo en `Reactor Event Loop` (o `No running loop`); resumen con totales por estado y tiempo. `--verbosity 0` conserva ambos salvo que también indiques `--no-panel`.
 
 ```bash
 # Sin presentación del runner; las pruebas todavía pueden imprimir su propia salida.

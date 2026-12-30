@@ -680,6 +680,8 @@ Call `await item.info()` on a file returned by `files()` or `allFiles()` to read
 
 Local listings exclude only internal staging names ending in `.<16 lowercase hexadecimal characters>.tmp`. Ordinary application files such as `report.tmp` remain visible, including in recursive listings.
 
+For S3, Azure and Google Cloud, listing `reports` requests keys under `reports/`. A sibling such as `reports-old/archive.txt` is outside that prefix. Listing the root uses an empty prefix. On cancellation Orionis waits for the blocking SDK call to finish, so a timeout can take longer than the configured deadline.
+
 <a id="directory-allfiles"></a>
 
 ### `async allFiles() -> list[IFile]`

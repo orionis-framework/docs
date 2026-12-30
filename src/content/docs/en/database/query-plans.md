@@ -367,6 +367,10 @@ table = TableDefinition(name="products")
 condition = JoinCondition("p.category_id", "=", "c.id")
 ```
 
+### `KeyValues`
+
+Import `KeyValues` from `orionis.orm.query.expressions`. For example, `KeyValues(("red", "blue"))` represents a one-column source of bound strings. With the join alias `requested`, use `requested.requested_key` in the join condition. This lets the database compare keys using its own collation.
+
 <a id="plan-joinexpression"></a>
 
 ### `JoinExpression`
@@ -374,13 +378,13 @@ condition = JoinCondition("p.category_id", "=", "c.id")
 JOIN source, alias and ON conditions. A subquery source needs an alias. CROSS JOIN does not require ON.
 
 ```text
-JoinExpression(join_type: 'JoinType', table: 'TableDefinition | SelectPlan', alias: 'str | None' = None, conditions: 'list[JoinCondition]' = <factory>) -> None
+JoinExpression(join_type: 'JoinType', table: 'TableDefinition | SelectPlan | KeyValues', alias: 'str | None' = None, conditions: 'list[JoinCondition]' = <factory>) -> None
 ```
 
 | Field | Meaning |
 | --- | --- |
 | `join_type` | JoinType subject to actual engine support. |
-| `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
+| `table` | `TableDefinition` for a table, `SelectPlan` for a derived query or `KeyValues` for a bound set of keys. Supply an alias for the last two. |
 | `alias` | Source or projection alias; None retains its logical name where allowed. |
 | `conditions` | JoinCondition list for ON. |
 
@@ -439,7 +443,7 @@ SelectPlan(table: 'TableDefinition', alias: 'str | None' = None, joins: 'list[Jo
 
 | Field | Meaning |
 | --- | --- |
-| `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
+| `table` | `TableDefinition` for the target table. |
 | `alias` | Source or projection alias; None retains its logical name where allowed. |
 | `joins` | List of JoinExpression sources. |
 | `columns` | Tuple of str, SubQueryColumn or RawExpression; empty selects all columns. |
@@ -480,7 +484,7 @@ InsertPlan(table: 'TableDefinition', values: 'list[dict[str, Any]]' = <factory>)
 
 | Field | Meaning |
 | --- | --- |
-| `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
+| `table` | `TableDefinition` for the target table. |
 | `values` | list[dict] in InsertPlan; column-to-value dict in UpdatePlan. |
 
 Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.
@@ -509,7 +513,7 @@ UpdatePlan(table: 'TableDefinition', values: 'dict[str, Any]' = <factory>, where
 
 | Field | Meaning |
 | --- | --- |
-| `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
+| `table` | `TableDefinition` for the target table. |
 | `values` | list[dict] in InsertPlan; column-to-value dict in UpdatePlan. |
 | `wheres` | WhereClause list delimiting rows. An empty list adds no WHERE. |
 
@@ -539,7 +543,7 @@ DeletePlan(table: 'TableDefinition', wheres: 'list[WhereClause]' = <factory>) ->
 
 | Field | Meaning |
 | --- | --- |
-| `table` | TableDefinition describing the table; JoinExpression also accepts SelectPlan for a derived table. |
+| `table` | `TableDefinition` for the target table. |
 | `wheres` | WhereClause list delimiting rows. An empty list adds no WHERE. |
 
 Each `field(default_factory=list/dict)` creates a separate container. Other defaults and types appear in the declaration above.

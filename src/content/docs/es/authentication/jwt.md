@@ -1,6 +1,6 @@
 ---
 title: "JWT y renovación de acceso"
-description: "Configura JWT opcional, selecciona el guard, emite acceso breve y rota o revoca familias de renovación con Orionis 1.21.0."
+description: "Configura JWT opcional, selecciona el guard, emite acceso breve y rota o revoca familias de renovación con Orionis."
 editUrl: true
 lastUpdated: false
 ---
@@ -10,7 +10,7 @@ Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecuci
 
 Un JWT de acceso es una credencial firmada que una aplicación cliente envía para identificarse ante una API. **La firma demuestra quién emitió la credencial; no concede por sí sola permisos para cualquier operación.** Orionis resuelve la cuenta actual y tú decides qué permisos o policies exige cada ruta.
 
-Esta guía integra JWT en los controladores de tu aplicación existente con Orionis **1.21.0**: emitir acceso desde una sesión ya autorizada, proteger una operación, renovar y revocar refresh. Reutiliza las claves y cuentas que ya administra el proyecto; su creación solo se muestra cuando falta esa capacidad o cuando eliges ejecutar la matriz opcional de demostración.
+Esta guía integra JWT en los controladores de tu aplicación existente en Orionis: emitir acceso desde una sesión ya autorizada, proteger una operación, renovar y revocar refresh. Reutiliza las claves y cuentas que ya administra el proyecto; su creación solo se muestra cuando falta esa capacidad o cuando eliges ejecutar la matriz opcional de demostración.
 
 <a id="qué-vas-a-construir"></a>
 

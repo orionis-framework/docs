@@ -149,9 +149,9 @@ WantedBy=multi-user.target
 
 La alternativa RSGI sustituye únicamente `--interface asgi` por `--interface rsgi`. RSGI ejecuta los hooks de inicio/finalización de Granian; ASGI utiliza el protocolo lifespan. En ambos casos el arranque HTTP prepara el kernel y los proveedores de Orionis. Consulta [puntos de entrada](/es/application/server-entrypoints).
 
-systemd supervisa el proceso padre y registra stdout/stderr. Al detenerlo, `KillMode=mixed` envía primero la señal de terminación al proceso principal; el límite de 75 segundos permite al supervisor de Granian agotar su espera de 60 segundos antes de una parada forzada. No garantiza finalizar indefinidamente una conexión WebSocket/SSE. Los detalles de supervisión y terminación están en [systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) y [systemd.kill](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html).
+systemd supervisa el proceso padre y registra stdout/stderr. Al detenerlo, `KillMode=mixed` envía primero la señal de terminación al proceso principal; el límite de 75 segundos permite al supervisor de Granian agotar su espera de 60 segundos antes de una parada forzada. No garantiza finalizar indefinidamente una conexión WebSocket/SSE. Los detalles de supervisión y terminación están en [systemd.service](https://manpages.debian.org/stable/systemd/systemd.service.5.en.html) y [systemd.kill](https://manpages.debian.org/stable/systemd/systemd.kill.5.en.html).
 
-`ProtectSystem=strict` hace de solo lectura el sistema de archivos del servicio salvo sus directorios privados y la excepción declarada en `ReadWritePaths`. Si tu aplicación escribe en otras rutas configuradas, decláralas expresamente; revisa [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
+`ProtectSystem=strict` hace de solo lectura el sistema de archivos del servicio salvo sus directorios privados y la excepción declarada en `ReadWritePaths`. Si tu aplicación escribe en otras rutas configuradas, decláralas expresamente; revisa [systemd.exec](https://manpages.debian.org/stable/systemd/systemd.exec.5.en.html).
 
 Activa el servicio y comprueba el backend conservando el `Host` público:
 

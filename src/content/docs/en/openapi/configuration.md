@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-A project can run Orionis `1.21.0`, publish version `2.4.0` of its API and serve an OpenAPI `3.1.0` contract. Each number answers a different question.
+An Orionis application can publish version `2.4.0` of its API and serve an OpenAPI `3.1.0` contract. Check these values separately.
 
 | Question | Source | Result |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Check the environment the project uses from its root directory.
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-This integration shipped in `1.17.0`. If you run an older release, review the project's Orionis constraint and lockfile before upgrading. Preserve local changes in `config/app.py`. Check that the effective configuration reads `APP_NAME` and `APP_VERSION` into `name` and `version`.
+Preserve local changes in `config/app.py`. Check that the effective configuration reads `APP_NAME` and `APP_VERSION` into `name` and `version`.
 
 If `config/openapi.py` is missing, Orionis supplies defaults and can read environment variables. To obtain an editable copy of the template you can run `uv run orionis bootstrap:config openapi`. The [general configuration command](/en/console/built-in-bootstrap#command-bootstrap-config) restores missing files and preserves existing ones. It requires access to GitHub to check the template catalog. Both the UI and JSON work without generating documentation files.
 

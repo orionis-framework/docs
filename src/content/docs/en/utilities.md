@@ -14,9 +14,11 @@ Work from your **existing Orionis application** root, using its current environm
 
 `orionis.support` provides value types, serialization, structures, diagnostics and access to services. It does not turn a collection into an SQL query or automatically validate HTTP input. `orionis.support.types` and `orionis.support.facades` export selected names; the root `orionis.support` package does not re-export them. Metadata and Introspection have their own namespaces.
 
+[Inspect the installed API](/en/utilities/guidelines) to look up a method signature or find a guide in the current environment.
+
 ## Requirements
 
-This reference covers Orionis 1.21.0 and Python 3.14. Use your application's installed dependencies; these helpers require no additional package. Construct values explicitly. Facades need their corresponding service and scope; `DateTime` is a standalone class that also receives the application's clock configuration.
+This reference covers Orionis and Python 3.14. Use your application's installed dependencies; these helpers require no additional package. Construct values explicitly. Facades need their corresponding service and scope; `DateTime` is a standalone class that also receives the application's clock configuration.
 
 ## Helper and Metadata references
 

@@ -9,7 +9,7 @@ Routes associate an HTTP method and path with the function or controller action 
 
 Use [`.document()`](/en/openapi/operations) to describe an operation, its parameters and responses. Configure [contract visibility](/en/openapi/security) and the middleware authorizing requests separately.
 
-From Orionis 1.18.0, register [Inertia pages](/en/inertia) alongside other route files with `app.withRouting(inertia=...)`. Pages keep sessions and CSRF protection. Their [forms](/en/inertia/forms) can deliver errors through redirects.
+Register [Inertia pages](/en/inertia) alongside other route files with `app.withRouting(inertia=...)`. Pages keep sessions and CSRF protection. Their [forms](/en/inertia/forms) can deliver errors through redirects.
 
 ## Separating API and WEB routes
 

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Localization lets your application display a message in different languages without repeating text in every controller or template. Orionis **1.21.0** loads JSON files, resolves keys, applies replacements, and selects plural forms through a shared translator.
+Localization lets your application display a message in different languages without repeating text in every controller or template. Orionis loads JSON files, resolves keys, applies replacements, and selects plural forms through a shared translator.
 
 The `orionis/localization` component is the translation engine. Views use it through Jinja globals, and the same service is available in controllers, commands, and other application services.
 

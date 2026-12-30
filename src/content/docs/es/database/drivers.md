@@ -7,7 +7,7 @@ lastUpdated: false
 
 Los bloques de configuración siguientes son referencias para adaptar opciones de tu aplicación cuando esa sea tu intención. Integra únicamente los campos necesarios en sus fábricas existentes; conserva las demás conexiones, discos, credenciales y el predeterminado actual. No reemplaces un archivo de configuración completo ni cambies el backend compartido para ejecutar un ejercicio.
 
-Orionis reconoce exactamente seis identificadores de driver. El extra Python instala conectores, no crea un servidor ni una base de datos. SQLite forma parte de las dependencias base. Los requisitos de conectores proceden del manifiesto; los ejemplos describen la API 1.21.0 y conservan la versión instalada y lockfile de la aplicación.
+Orionis reconoce exactamente seis identificadores de driver. El extra Python instala conectores, no crea un servidor ni una base de datos. SQLite forma parte de las dependencias base. Los requisitos de conectores proceden del manifiesto. Conserva la versión instalada y lockfile de la aplicación.
 
 | Driver Orionis | Ruta de consultas | Paquetes del extra |
 |---|---|---|

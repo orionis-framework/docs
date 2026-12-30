@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-From your existing application root, see the [application context guide](/en/cache#cache-demo). All commands below run from its root with Orionis **1.21.0**. These examples do not need Redis or Memcached; external-service configuration is shown separately and requires a service you provision.
+From your existing application root, see the [application context guide](/en/cache#cache-demo). All commands below run from its root. These examples do not need Redis or Memcached; external-service configuration is shown separately and requires a service you provision.
 
 ## Choose by scope
 
@@ -206,7 +206,7 @@ uv run orionis cache:migrate
 
 Tables must have different names dedicated to this cache. The connection must actually enforce unique keys; the constructor rejects engines such as Amazon Redshift with `QueryException`. Entries and locks use the same connection, with no separate lock-connection option.
 
-Expirations use `time.time()` and store fractional seconds. `None` means no expiration; `0` expires immediately. Reads lazily remove expired rows. There is no periodic scan of all rows. Batch operations iterate over entries rather than forming one batch transaction. `clear()` is not coordinated with every read/write as one transaction. Increments use compare-and-update with bounded retries under concurrency.
+Expirations use `time.time()` and store fractional seconds. `None` means no expiration; `0` expires immediately. Reads lazily remove expired rows. There is no periodic scan of all rows. The [database backend](/en/cache/api-reference#backend-multiset) can group writes into batches. It does not automatically wrap the entire call in one transaction. `clear()` is not coordinated with every read/write as one transaction. Increments use compare-and-update with bounded retries under concurrency.
 
 This store shares data without a dedicated cache server at the cost of database reads and writes. `clear()` deletes every row in the entry table, preserving the table and lock rows. Connection, schema, and query errors may propagate.
 

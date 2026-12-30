@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-A filter transforms the value to the left of `|`. Chain filters and pass arguments: `{{ names | sort | join(", ") }}`. In Orionis 1.21.0 with Jinja 3.1.6, the environment contains the 54 standard filters plus `json` and `markdown`. The examples below cover all 56 names registered by default, including aliases.
+A filter transforms the value to the left of `|`. Chain filters and pass arguments: `{{ names | sort | join(", ") }}`. In Orionis with Jinja 3.1.6, the environment contains the 54 standard filters plus `json` and `markdown`. The examples below cover all 56 names registered by default, including aliases.
 
 Combine filters that produce iterators with `|list` when you need to display or reuse their contents. Consuming an iterator exhausts it; materialize it before traversing it several times. These examples are fragments of files inside `resources/views/`; they do not run as Python code. Their comments describe visible text: the HTML source may contain entities because of autoescaping.
 

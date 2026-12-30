@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-Password hashing transforms a password into a value that can be stored and checked without providing a decryption operation. In **Orionis 1.21.0**, the `Hash` facade and `IHashManager` service use **Argon2id** by default. The `bcrypt` driver is also included for compatible existing credentials.
+Password hashing transforms a password into a value that can be stored and checked without providing a decryption operation. In **Orionis**, the `Hash` facade and `IHashManager` service use **Argon2id** by default. The `bcrypt` driver is also included for compatible existing credentials.
 
 ## Choose hashing or encryption
 

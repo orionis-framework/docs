@@ -1,13 +1,15 @@
 ---
 title: "Fundamentos de Orionis"
-description: "Conoce Orionis Framework 1.21.0 y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
+description: "Conoce Orionis Framework y utiliza la aplicación existente, su bootstrap y uv run orionis para desarrollar y ejecutar pruebas."
 editUrl: true
 lastUpdated: false
 ---
 
 Orionis es un framework para Python que integra aplicaciones web, APIs, WebSockets, servidores MCP, acceso a datos y procesos de consola. Las guías de funcionalidades parten de una aplicación Orionis ya configurada; incorpora sus componentes a ese proyecto. Su archivo `bootstrap/app.py` configura `Application`, registra las rutas y exporta el objeto `app` que utilizan el servidor y la consola.
 
-Estas guías de primeros pasos corresponden a **Orionis Framework 1.21.0** y al **instalador 1.3.0**. El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
+**¿Es tu primer proyecto?** [Crea una API con el instalador](/es/getting-started/installation) y [añade un endpoint de cotizaciones](/es/getting-started/quick-start). Conectarás una ruta HTTP, un controlador y un servicio, y escribirás una prueba.
+
+El framework requiere **Python 3.14 o posterior** y el instalador prepara las aplicaciones con Python estable **3.14.x**. Los esqueletos declaran un rango de versiones de Orionis y `uv.lock` registra la versión resuelta. Comprueba la de tu proyecto desde su directorio raíz.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -38,10 +40,10 @@ Usa `--find` para localizar secciones. Indica la ruta del documento y `--lines` 
 ## Tu primera sesión de desarrollo
 
 1. Abre la raíz de tu aplicación existente, donde están `pyproject.toml` y `bootstrap/app.py`. Conserva su `.env`, `APP_KEY`, lock de dependencias y registros de bootstrap. Si todavía no tienes una aplicación, sigue [Instalación](/es/getting-started/installation) una vez antes de continuar.
-2. Continúa utilizando el servicio HTTP activo de la aplicación y su origen real. Comprueba su endpoint de salud configurado cuando sea útil; [Crear y arrancar una aplicación](/es/getting-started/quick-start) explica la inspección opcional y cómo reanudar un runtime local detenido.
+2. Utiliza tu servicio HTTP activo o inicia el servidor local con `uv run orionis serve`. Comprueba la ruta de salud, normalmente `/up`. Consulta las verificaciones de cada plantilla en [Arranque de la aplicación](/es/getting-started/quick-start).
 3. Revisa las rutas registradas en `bootstrap/app.py` y configura los servicios que vayas a utilizar mediante `.env` y los archivos tipados de `config/`. Consulta la [configuración de la aplicación](/es/application/configuration).
 4. Implementa una ruta, un comando, un job o un servidor MCP según el propósito de tu aplicación. Empieza por [rutas HTTP](/es/http/routing), [consola](/es/console), [colas](/es/queues) o [MCP](/es/mcp).
-5. Añade casos concretos para el cambio. Ejecutarlos es una comprobación opcional, con los fixtures y servicios de la aplicación actual; consulta cómo [escribir y ejecutar pruebas](/es/testing/writing-and-running-tests).
+5. [Escribe y ejecuta pruebas](/es/testing/writing-and-running-tests) para tus cambios con los datos y servicios que necesite tu aplicación.
 
 Utiliza **`uv run orionis ...`** desde la raíz de la aplicación para ejecutar el CLI del framework en el entorno del proyecto.
 
@@ -56,7 +58,7 @@ La creación de proyectos corresponde a [Instalación](/es/getting-started/insta
 
 `from orionis import Application` importa la clase que extiende el contenedor de inyección de dependencias. La instancia configurada en `bootstrap/app.py` coordina la configuración, los servicios, las rutas y el ciclo de vida. El CLI carga esa instancia y despacha el comando solicitado. El servidor HTTP utiliza sus interfaces ASGI o RSGI.
 
-El esqueleto define qué capacidades se habilitan mediante sus registros de bootstrap. Por ejemplo, una aplicación SSR registra rutas web, API y consola, mientras que Slim Worker registra consola. Los drivers opcionales se instalan mediante extras y necesitan su propia configuración y servicios externos cuando corresponda. La guía de [arquitectura y ciclo de vida](/es/getting-started/architecture-and-lifecycle) explica cómo se preparan los servicios y quién controla el arranque y el cierre de cada runtime.
+El esqueleto define qué capacidades se habilitan mediante sus registros de bootstrap. Por ejemplo, una aplicación SSR registra rutas web, API y consola, mientras que Slim Worker registra el programador de tareas y utiliza los comandos de consola sin archivo de rutas. Los drivers opcionales se instalan mediante extras y necesitan su propia configuración y servicios externos cuando corresponda. La guía de [arquitectura y ciclo de vida](/es/getting-started/architecture-and-lifecycle) explica cómo se preparan los servicios y quién controla el arranque y el cierre de cada runtime.
 
 | Ruta de la aplicación | Propósito |
 | --- | --- |

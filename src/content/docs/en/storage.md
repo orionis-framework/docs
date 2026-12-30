@@ -1,11 +1,11 @@
 ---
 title: "Storage"
-description: "Save and read application files with Orionis 1.21.0, inject storage into controllers and services, and understand disks, paths and resource ownership."
+description: "Save and read application files with Orionis, inject storage into controllers and services, and understand disks, paths and resource ownership."
 editUrl: true
 lastUpdated: false
 ---
 
-Storage is the asynchronous Orionis **1.21.0** API for saving, reading, copying, moving and deleting files. It supports local files, memory, Amazon S3, Azure Blob Storage and Google Cloud Storage. The common API organizes operations while each driver retains its own requirements, permissions, URLs and limitations.
+Storage is the asynchronous Orionis API for saving, reading, copying, moving and deleting files. It supports local files, memory, Amazon S3, Azure Blob Storage and Google Cloud Storage. The common API organizes operations while each driver retains its own requirements, permissions, URLs and limitations.
 
 The application flow below saves and reads one private report through an injected `IStorageManager`. Reuse that operation in your current controller or service. Memory exercises, CLI commands and native tests are optional ways to inspect the same API; they require no database or cloud credentials.
 
@@ -46,7 +46,7 @@ The facade is deferred: use `await Storage.pin()` before its synchronous selecto
 
 ## Use your application's local disk
 
-Work from the root of your **existing Orionis application**, using its current environment and configuration. These examples describe **1.21.0**. Preserve `bootstrap/app.py`, routes, providers and configured disks. Following this guide requires no change to `FILESYSTEM_DISK` or `LOCAL_PATH`.
+Work from the root of your **existing Orionis application**, using its current environment and configuration. Preserve `bootstrap/app.py`, routes, providers and configured disks. Following this guide requires no change to `FILESYSTEM_DISK` or `LOCAL_PATH`.
 
 The persistent flow explicitly selects your application's `local` disk and uses only the reserved `docs-storage-demo/reports/42.txt` key. Check that this disk is configured as local, private and writable, and that the reserved path belongs to this exercise. If you use another disk or custom paths, adapt names throughout the components. A relative disk root resolves against the current application's root. Local and Memory need no optional dependencies.
 

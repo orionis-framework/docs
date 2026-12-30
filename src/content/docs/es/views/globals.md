@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los globals son nombres disponibles en todas las plantillas sin pasarlos desde cada controlador. Orionis 1.21.0 registra 31 nombres para consultar servicios y acceder a la bolsa `errors` de formularios. Con Jinja 3.1.6, las seis utilidades estándar completan un catálogo de 37 nombres, incluido el alias `__`.
+Los globals son nombres disponibles en todas las plantillas sin pasarlos desde cada controlador. Orionis registra 31 nombres para consultar servicios y acceder a la bolsa `errors` de formularios. Con Jinja 3.1.6, las seis utilidades estándar completan un catálogo de 37 nombres, incluido el alias `__`.
 
 El entorno es asíncrono: escribe `{{ asset("css/app.css") }}` y Jinja espera su resultado. No escribas `await` dentro de una plantilla. Una función global se invoca con `()`; por ejemplo, `request()` obtiene la solicitud, mientras que `request` es la función. La excepción es `errors`, que ya es una bolsa con métodos.
 
@@ -138,7 +138,7 @@ Estos ejemplos requieren que los archivos estén disponibles en el disco `public
 
 ### vite() y vite.asset()
 
-Desde Orionis 1.19.0, usa `vite` para los archivos que gestiona Vite. Pasa la entrada de origen a `vite()` para generar etiquetas HTML y usa `vite.asset()` para obtener la URL de un recurso compilado. Conserva `asset()` para archivos públicos a los que accedes directamente en un disco.
+Usa `vite` para los archivos que gestiona Vite. Pasa la entrada de origen a `vite()` para generar etiquetas HTML y usa `vite.asset()` para obtener la URL de un recurso compilado. Conserva `asset()` para archivos públicos a los que accedes directamente en un disco.
 
 ```jinja
 {{ vite('resources/js/app.js') }}

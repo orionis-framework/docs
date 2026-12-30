@@ -264,8 +264,16 @@ Este valor reemplaza la lista predeterminada; incluye también los demás oríge
 
 Un error de red del navegador puede deberse a CORS, DNS, TLS u otro problema de conectividad; no demuestra que el servidor MCP sea inválido. Una petición cURL correcta tampoco verifica CORS. Revisa la cobertura y el estado de preparación para producción: **Sin verificar** significa que faltan evidencias, aunque algunas comprobaciones se hayan aprobado. La latencia del navegador incluye la red y el cliente, no solo el procesamiento del servidor.
 
-## Referencia y próximos pasos
+### Comprueba el esqueleto Slim MCP
 
-[mcp.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/test/cases/case.py)
+Ejecuta `uv run orionis mcp:list` desde la raíz de la aplicación y usa la URL HTTP de tu servidor con su prefijo. En el proyecto Slim MCP estándar, inícialo con `uv run orionis serve` e introduce `http://127.0.0.1:8000/mcp` si coincide con la dirección que muestra el servidor. Abrir la dirección en una pestaña envía GET y puede devolver `405`. Conecta desde el Inspector y comprueba el POST de `server/discover`.
+
+Selecciona `echo`, introduce `{"message":"  Hello, Orionis!  "}` en los argumentos JSON, revisa el destino y confirma la llamada. En el inspector de peticiones, busca `tools/call` y comprueba que se conservan los dos espacios a cada lado del saludo. Abre el recurso `guide` con `docs://example/guide`. Prueba el prompt `greeting` con `{"name":"Ada"}` y espera `Greet Ada in a friendly way.`
+
+Puedes compartir una dirección prellenada mediante `https://inspector.orionis-framework.com/es/?mcp=` seguida de la URL codificada una vez con `encodeURIComponent`. El destinatario debe iniciar la conexión manualmente. Evita incluir credenciales en enlaces y revisa los informes exportados para detectar datos privados.
+
+## Referencia y siguientes pasos
+
+[mcp.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/test/cases/case.py)
 
 [Volver al índice de MCP](/es/mcp) · [Guía general de pruebas](/es/testing).

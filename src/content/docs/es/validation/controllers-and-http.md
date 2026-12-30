@@ -376,6 +376,7 @@ El valor real determina la comprobación:
 | --- | --- |
 | Instancia `Schema`, incluso sin anotación de retorno | Sí, incluidas instancias modificadas, valores por defecto, hijos y reglas. |
 | `dict` con anotación que nombra un Schema | La anotación sola no lo convierte. |
+| `response.schema(result, status_code=201)` | Sí, si devuelves directamente la misma instancia. Una salida inválida produce `500` antes de aplicar las opciones. |
 | `JSONResponse(schema)` u otra respuesta construida | No activa la validación de Schema directo; ya es una respuesta. |
 | Lista/diccionario arbitrario con un Schema dentro | HTTP no busca schemas recursivamente en contenedores arbitrarios de retorno. Usa un Schema de salida raíz cuando proceda. |
 
@@ -384,7 +385,7 @@ Para observarlo en local, crea `app/http/controllers/stock_validation_controller
 ```python
 """Compare direct schema output with already constructed responses."""
 
-from orionis.http import JSONResponse
+from orionis.http import JSONResponse, response
 from orionis.http.base import BaseController
 from orionis.schemas import Schema
 from orionis.schemas.constraints import GreaterThanOrEqual
@@ -409,6 +410,14 @@ class StockValidationController(BaseController):
             Positive stock quantity.
         """
         return StockOutput(quantity=5)
+
+    async def created(self) -> StockOutput:
+        """Show how a creation endpoint can return validated JSON with HTTP 201."""
+        return response.schema(
+            StockOutput(quantity=5),
+            status_code=201,
+            headers={"X-Stock-Source": "demo"},
+        )
 
     async def invalid(self) -> StockOutput:
         """Return an invalid schema to demonstrate a server-side failure.
@@ -441,6 +450,7 @@ from orionis.support.facades import Route
 
 
 Route.get("/api/validation/stock", [StockValidationController, "valid"])
+Route.post("/api/validation/stock", [StockValidationController, "created"])
 Route.get("/api/validation/stock/invalid", [StockValidationController, "invalid"])
 Route.get("/api/validation/stock/wrapped", [StockValidationController, "wrapped"])
 ```
@@ -451,7 +461,13 @@ Route.get("/api/validation/stock/wrapped", [StockValidationController, "wrapped"
 | `/api/validation/stock/invalid` | `500`: una salida inválida es un fallo de aplicación. |
 | `/api/validation/stock/wrapped` | `200`, `{"quantity":-1}`: serializar no equivale a validar. |
 
-Los endpoints deliberadamente inválidos pertenecen solo a la aplicación de aprendizaje. Si necesitas una respuesta explícita con estado/cabeceras propios, llama primero a `await Validator.validate(data, OutputSchema)` y después construye la respuesta con ese resultado. No uses texto de depuración ni trazas como contrato del cliente; utiliza la política de excepciones actual sin cambiar debug para reproducir una muestra.
+Envía un POST a la misma ruta para comprobar la respuesta personalizada. Con el servidor local en el puerto 8000, ejecuta este comando.
+
+```shell
+curl -i -X POST http://127.0.0.1:8000/api/validation/stock
+```
+
+Recibirás `201`, la cabecera `X-Stock-Source: demo` y `{"quantity":5}`. Este ejemplo no guarda existencias. El [método `response.schema()`](/es/http/responses) se ejecuta de forma síncrona dentro de la petición HTTP. Conserva la instancia para validarla. Si falla la validación, el kernel descarta el estado, las cabeceras y cualquier tarea `background`. Mantén los endpoints deliberadamente inválidos en local.
 
 Devolver el mismo Schema de entrada ejecuta sus reglas tanto en entrada como en salida. Un contrato de salida separado evita repetir consultas y ayuda a no publicar campos como hashes de contraseñas. Las reglas no deben realizar escrituras como efectos secundarios.
 

@@ -1,18 +1,25 @@
 export const defaultSEO = {
   en: {
-    description: 'Orionis Framework documentation: installation, application architecture, HTTP, services, databases, asynchronous processing, and testing in Python.',
+    description:
+      'Orionis Framework documentation: installation, application architecture, HTTP, services, databases, asynchronous processing, and testing in Python.',
     author: 'Raul Mauricio Uñate Castro',
   },
   es: {
-    description: 'Documentación de Orionis Framework: instalación, arquitectura de aplicaciones, HTTP, servicios, bases de datos, procesamiento asíncrono y pruebas en Python.',
+    description:
+      'Documentación de Orionis Framework: instalación, arquitectura de aplicaciones, HTTP, servicios, bases de datos, procesamiento asíncrono y pruebas en Python.',
   },
 };
 
 export function generateSEODescription(pageDescription: string, lang = 'en'): string {
-  return pageDescription || defaultSEO[lang as keyof typeof defaultSEO]?.description || defaultSEO.en.description;
+  return (
+    pageDescription || defaultSEO[lang as keyof typeof defaultSEO]?.description || defaultSEO.en.description
+  );
 }
 
-export function generateCanonicalURL(pathname: string, baseURL = 'https://docs.orionis-framework.com'): string {
+export function generateCanonicalURL(
+  pathname: string,
+  baseURL = 'https://docs.orionis-framework.com',
+): string {
   return new URL(pathname, baseURL).toString();
 }
 

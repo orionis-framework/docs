@@ -12,7 +12,7 @@ A schema describes data, not a transport. Adapters decide where input comes from
 
 ## A shared contract
 
-Use the [current application](/en/validation#validation-demo) with Orionis 1.21.0. These examples use synthetic email data and no accounts or database. Create the indicated directories when missing, and preserve existing route registrations.
+Use the [current application](/en/validation#validation-demo) with Orionis. These examples use synthetic email data and no accounts or database. Create the indicated directories when missing, and preserve existing route registrations.
 
 Save `app/http/schemas/contact_schema.py`:
 

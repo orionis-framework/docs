@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.21.0**. Un método terminal es el que inicia la operación al esperarlo con `await`: construir `.to(...)` o `.subject(...)` por sí solo no envía nada.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste. Un método terminal es el que inicia la operación al esperarlo con `await`: construir `.to(...)` o `.subject(...)` por sí solo no envía nada.
 
 ## Fachada, manager y cadenas independientes
 

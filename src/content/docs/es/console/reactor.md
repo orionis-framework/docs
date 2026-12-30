@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Abre **Reactor** en el directorio de la aplicación que contiene `pyproject.toml` y `bootstrap/app.py`. Desde Orionis 1.21.0 puedes explorar los comandos registrados en esa aplicación y preparar la siguiente ejecución sin salir de la terminal.
+Abre **Reactor** en el directorio de la aplicación que contiene `pyproject.toml` y `bootstrap/app.py`. Puedes explorar los comandos registrados en esa aplicación y preparar la siguiente ejecución sin salir de la terminal.
 
 ```shell
 uv run orionis reactor

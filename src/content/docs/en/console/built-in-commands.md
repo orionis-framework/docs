@@ -109,7 +109,7 @@ Each link opens the complete options and examples for that command.
 | [`schedule:migrate`](/en/console/built-in-workers#command-schedule-migrate) | Create the native scheduler table without starting tasks. |
 | [`schedule:work`](/en/console/built-in-workers#command-schedule-work) | Start the scheduler process. |
 | [`seed`](/en/console/built-in-database#command-seed) | Run pending seeders. |
-| [`serve`](/en/console/built-in-application#command-serve) | Start Granian and optionally run Vite with `--hot`. Set `APP_PORT` and `VITE_PORT` in `.env` or pass `--port` and `--vite-port`. |
+| [`serve`](/en/console/built-in-application#command-serve) | Start Granian, run Vite with `--hot` or [debug a controller](/en/console/built-in-application#serve-debugger) with `--debugger`. Set `APP_PORT` and `VITE_PORT` in `.env` or pass `--port` and `--vite-port`. |
 | [`session:migrate`](/en/database/commands#session-migrate) | Create the configured SQL session table. |
 | [`test`](/en/console/built-in-application#command-test) | Run application tests. |
 | [`up`](/en/console/built-in-application#command-up) | Disable the HTTP maintenance state. |

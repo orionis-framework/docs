@@ -139,7 +139,7 @@ The engine supports applications missing individual keys: its fallbacks are `2`,
 | `1` | `VerbosityMode.MINIMAL` | Compact line with status, identifier, and duration. Long names may be visually truncated. |
 | `2` | `VerbosityMode.DETAILED` | Panel with name, class, method, module, and file. Failures and errors add the exception, message, and available source context. |
 
-Outer panels are independent: startup shows the date, PID, and loop information; the summary shows totals by status and duration. `--verbosity 0` retains both unless you also supply `--no-panel`.
+Outer panels are independent: startup shows the date, PID and the active event loop class under `Reactor Event Loop` (or `No running loop`); the summary shows totals by status and duration. `--verbosity 0` retains both unless you also supply `--no-panel`.
 
 ```bash
 # No runner presentation; tests can still print their own output.

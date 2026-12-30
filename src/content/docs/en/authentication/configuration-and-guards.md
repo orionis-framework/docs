@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-A **guard** checks the presented credential and returns an identity. Orionis 1.21.0 includes `session`, `token` for personal access tokens, and optional `jwt`. The guard answers who is making the request; permissions and policies decide what that identity may do.
+A **guard** checks the presented credential and returns an identity. Orionis includes `session`, `token` for personal access tokens, and optional `jwt`. The guard answers who is making the request; permissions and policies decide what that identity may do.
 
 ## Start with minimal configuration
 

@@ -5,8 +5,6 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Las páginas nativas están disponibles desde la versión 1.18.0. La vista raíz opcional de Jinja, la integración con el servidor de desarrollo y los comandos SSR de esta guía requieren la versión 1.19.0.
-
 ## El archivo de rutas determina el comportamiento
 
 En la [primera página](/es/inertia) usaste un solo archivo. Puedes separar el catálogo y la administración sin mover las vistas clásicas ni cambiar tu API.
@@ -74,7 +72,7 @@ Si usas Live con sesiones compartidas, el navegador puede pedir el favicon y abr
 
 ## Coloca el cliente en un subdirectorio
 
-Parte de la [instalación desde npm de Vue y el plugin de Vite de Orionis 1.0.0](/es/inertia#vite-plugin-install). Define `INERTIA_CLIENT_PATH=frontend` en Orionis. Mueve `package.json`, `package-lock.json`, `vite.config.ts`, la configuración de TypeScript y el código del cliente a `frontend/`. Conserva `resources/views/app.html` con la aplicación Python. En `frontend/vite.config.ts` señala la raíz de Orionis con `appRoot`.
+Parte de la [instalación desde npm de Vue y el plugin de Vite de Orionis](/es/inertia#vite-plugin-install). Define `INERTIA_CLIENT_PATH=frontend` en Orionis. Mueve `package.json`, `package-lock.json`, `vite.config.ts`, la configuración de TypeScript y el código del cliente a `frontend/`. Conserva `resources/views/app.html` con la aplicación Python. En `frontend/vite.config.ts` señala la raíz de Orionis con `appRoot`.
 
 ```ts
 import { defineConfig } from 'vite'

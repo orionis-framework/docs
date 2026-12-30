@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-Un **guard** es el componente que comprueba la credencial presentada y devuelve una identidad. Orionis 1.21.0 incluye `session`, `token` para tokens personales y `jwt` opcional. El guard responde quién está haciendo la petición; los permisos y las policies deciden qué puede hacer esa identidad.
+Un **guard** es el componente que comprueba la credencial presentada y devuelve una identidad. Orionis incluye `session`, `token` para tokens personales y `jwt` opcional. El guard responde quién está haciendo la petición; los permisos y las policies deciden qué puede hacer esa identidad.
 
 ## Empezar con una configuración mínima
 

@@ -549,7 +549,7 @@ La prueba completa usa estas operaciones sobre un repositorio SQL temporal propi
 ### find: recuperar un evento
 
 ```text
-async find(failure_id: str) -> FailedJob | None
+async find(failed_id: str) -> FailedJob | None
 ```
 
 Devuelve el evento o `None`. El identificador es el del fallo, no el del job. No decodifica ni ejecuta el job almacenado.
@@ -561,7 +561,7 @@ La prueba completa usa estas operaciones sobre un repositorio SQL temporal propi
 ### forget: eliminar un evento
 
 ```text
-async forget(failure_id: str) -> bool
+async forget(failed_id: str) -> bool
 ```
 
 Devuelve `True` únicamente cuando elimina una fila coincidente; en otro caso, `False`. No modifica la persistencia de jobs listos/reservados ni realiza reintentos.
@@ -582,7 +582,7 @@ El cierre de aplicación normalmente coordina esto mediante el manager. La prueb
 
 La prueba completa usa estas operaciones sobre un repositorio SQL temporal propio; nunca recorre ni elimina eventos del repositorio compartido de la aplicación.
 
-El contrato y la implementación nativa anotan `record.exception` como `BaseException`; `JobContext.fail` recibe `Exception`. El parámetro de `find`/`forget` se llama `failed_id` en la interfaz y `failure_id` en la implementación; los ejemplos utilizan identificadores posicionales para funcionar con ambas. Consulta la [referencia de API](/es/queues/api-reference) para los contratos.
+El contrato y el repositorio SQL admiten `await repo.find(failed_id=failure.id)` y `await repo.forget(failed_id=failure.id)`. Pasa el ID del registro de fallo por nombre o posición. La implementación SQL también acepta el alias `failure_id`. Si usas ambos nombres o pasas un valor que no sea de tipo `str`, obtendrás `TypeError`. El método `record` recibe `BaseException` y `JobContext.fail` recibe `Exception`. Consulta la [referencia de API](/es/queues/api-reference).
 
 <a id="failed-job"></a>
 

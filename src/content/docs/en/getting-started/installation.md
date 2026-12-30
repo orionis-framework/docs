@@ -1,29 +1,45 @@
 ---
 title: "Installation and your first project"
-description: "Create an Orionis 1.21.0 application with installer 1.3.0, choose a published stack and verify the project with uv."
+description: "Choose an Orionis template, configure services with the installer, run migrations and verify your first project."
 editUrl: true
 lastUpdated: false
 ---
 
-The **`orionis-installer` 1.3.0** wizard sets up an application, configures its services and installs dependencies in a project-local `.venv`. Start in the parent directory of the project. Choose one of the seven published stacks. For Vue, React or Svelte, follow the [Inertia setup](#inertia-starter) below.
+The official **`orionis-installer`** creates a project with its own Python environment, dependencies, configuration and application key. Start in a parent folder with [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Git](https://git-scm.com/downloads) on your `PATH`. If you already have a project, go to [your first endpoint](/en/getting-started/quick-start).
+
+## Create a JSON API
+
+The following example selects Slim API, local storage and SQLite. Leave `shop` available as a new directory. The last command starts your local server.
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new blog
-```
-
-For a server-rendered web application with SQLite and its tables prepared, run the following commands.
-
-```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new portal --stack ssr --no-interaction --migrate
-cd portal
+uvx --python 3.14 --from orionis-installer orionis new shop --stack slim_api --no-interaction
+cd shop
 uv run orionis serve
 ```
 
-The seven published skeletons declare `orionis>=1.21.0,<2.0` in `pyproject.toml`. The installer preserves this range and adds the extras you select. A fresh resolution can select a later compatible 1.x version.
+Open `http://127.0.0.1:8000/api/example` or use the address printed by the server. Expect HTTP `200` and this JSON response.
 
-At the project root, use `uv run orionis reactor` to [explore commands](/en/console/reactor) or `uv run orionis list` to print them. The compatibility file `reactor` can also dispatch commands, for example `uv run python reactor list`.
+```json
+{"message": "Orionis API is working", "status": "healthy"}
+```
 
-Check the resolved version below and commit `uv.lock`. To reproduce this guide exactly, use `orionis==1.21.0` in your project, keeping selected extras such as `orionis[pgsql]==1.21.0`, then run `uv sync`.
+Try `/up` for health and `/docs` for the Slim API interactive reference. Press Ctrl+C to stop the server. Continue with [a controller, a service and a test](/en/getting-started/quick-start).
+
+## Choose your own template
+
+For a different project, return to the parent folder and launch the interactive wizard. You can choose from ten templates, including [Inertia with Vue, React or Svelte](#inertia-starter).
+
+```bash
+uvx --python 3.14 --from orionis-installer orionis new
+```
+
+To create a server-rendered application with SQLite tables in one step, use this alternative.
+
+```bash
+uvx --python 3.14 --from orionis-installer orionis new portal --stack ssr --no-interaction --migrate
+```
+
+Inside the generated folder, `uv run orionis reactor` opens the [command explorer](/en/console/reactor), and `uv run orionis list` prints the command list. The compatibility launcher `uv run python reactor list` invokes the same dispatcher. Keep `uv.lock` in version control. To inspect the resolved framework version, run the following command from the project root.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
@@ -37,7 +53,7 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 - Choose a **new destination directory with an existing, writable parent**. An existing destination is rejected even when it is empty.
 - Allow access to GitHub, the package index, and Python download servers when an interpreter download is needed.
 
-Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to native executables. The seven published skeletons can start without Node.js. For a separate frontend build, use Node.js 24 and npm. Use your preferred editor; the installer does not launch one.
+Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to native executables. For the Inertia client, use Node.js 24 with npm. The templates require Node.js 22.12 or later. Use your preferred editor; the installer does not launch one.
 
 ## Installation and execution
 
@@ -46,8 +62,8 @@ Windows, macOS, and Linux are supported. On Windows, uv and Git must resolve to 
 The explicit invocation identifies the package providing the command.
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new blog
+uvx --python 3.14 --from orionis-installer orionis new
+uvx --python 3.14 --from orionis-installer orionis new blog
 ```
 
 Without a name, the wizard asks for one and suggests `orionis-app`. With `new blog`, the default destination is `blog` inside the current directory. To choose another location, supply `--path` with the final project path.
@@ -57,7 +73,7 @@ Check the command's identity and available options:
 ```bash
 uvx --python 3.14 --from orionis-installer orionis --version
 uvx --python 3.14 --from orionis-installer orionis --help
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new --help
+uvx --python 3.14 --from orionis-installer orionis new --help
 ```
 
 If uv has cached an older installer, refresh it before creating another project:
@@ -66,7 +82,7 @@ If uv has cached an older installer, refresh it before creating another project:
 uvx --refresh --python 3.14 --from orionis-installer orionis --version
 ```
 
-To select the installer version for the general examples, use `--from orionis-installer==1.3.0`. Skeleton branches can receive updates, so retain the generated project and its lockfile to reproduce the application. See [uv’s tool guide](https://docs.astral.sh/uv/guides/tools/) for tool environments and version selection.
+Branches may change. Retain the generated project and its lockfile for reproducibility. See [uv’s tool guide](https://docs.astral.sh/uv/guides/tools/).
 
 ### Install as a uv tool
 
@@ -84,23 +100,26 @@ Update an existing tool installation with:
 uv tool upgrade orionis-installer
 ```
 
-Check that `orionis --version` identifies **`orionis-installer`** before creating projects. The framework also provides an executable named `orionis`. The explicit `uvx --from orionis-installer` invocation selects the installer, and `uv run orionis ...` selects the CLI in the application's environment.
+If the shell cannot find the command, run `uv tool update-shell` and reopen the terminal. Check that `orionis --version` identifies **`orionis-installer`** before creating projects. The framework also provides an executable named `orionis`. The explicit `uvx --from orionis-installer` invocation selects the installer, and `uv run orionis ...` selects the CLI in the application's environment.
 
 ## Available stacks
 
 The variants come from the [official skeleton repository](https://github.com/orionis-framework/skeleton). The installer downloads the exact branch shown below. **Blank** is the default.
 
-| Stack | `--stack` | Starting point | Branch |
+| Stack | Arguments after `--stack` | Starting point | Branch |
 | --- | --- | --- | --- |
-| **Full application** | `master` | Full reference application with web authentication and an API example, plus extension points for console commands, WebSocket, and MCP. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
+| **Full application** | `master` | Full reference application with web authentication and extension points for API, console commands, WebSocket and MCP. | [master](https://github.com/orionis-framework/skeleton/tree/master) |
 | **Blank** | `blank` | Foundation for building from scratch, with route files and application directories ready for your own code. No initial application tables or homepage. | [blank_1.x](https://github.com/orionis-framework/skeleton/tree/blank_1.x) |
 | **Server-rendered web** | `ssr` | Jinja2 web application with a welcome page, authentication, dashboard, profile, and user model. | [ssr_1.x](https://github.com/orionis-framework/skeleton/tree/ssr_1.x) |
 | **Slim API** | `slim_api` | HTTP API with a JSON controller and `/api/example` endpoint. | [slim_api_1.x](https://github.com/orionis-framework/skeleton/tree/slim_api_1.x) |
-| **Slim MCP** | `slim_mcp` | HTTP MCP server at `/mcp`, including an `echo` tool, `docs://example/guide` resource, and `greeting` prompt. | [slim_mcp_1.x](https://github.com/orionis-framework/skeleton/tree/slim_mcp_1.x) |
+| **Slim MCP** | `slim_mcp` | MCP over HTTP (`/mcp`) and STDIO (`example`), with an `echo` tool, a `docs://example/guide` resource and a `greeting` prompt. | [slim_mcp_1.x](https://github.com/orionis-framework/skeleton/tree/slim_mcp_1.x) |
 | **Queue worker** | `slim_worker` | Background jobs, console commands, and scheduled tasks; its queue uses database storage by default. | [slim_worker_1.x](https://github.com/orionis-framework/skeleton/tree/slim_worker_1.x) |
 | **Realtime** | `slim_realtime` | WebSocket application with `/ws/echo` and the `/realtime/echo` hub. | [slim_realtime_1.x](https://github.com/orionis-framework/skeleton/tree/slim_realtime_1.x) |
+| **Inertia · Vue** | `inertia --frontend vue` | `resources/js/app.ts` | [inertia_1.x](https://github.com/orionis-framework/skeleton/tree/inertia_1.x) |
+| **Inertia · React** | `inertia --frontend react` | `resources/js/app.tsx` | [inertia_react_1.x](https://github.com/orionis-framework/skeleton/tree/inertia_react_1.x) |
+| **Inertia · Svelte** | `inertia --frontend svelte` | `resources/js/app.ts` | [inertia_svelte_1.x](https://github.com/orionis-framework/skeleton/tree/inertia_svelte_1.x) |
 
-The bootstrap determines which route files each variant registers. Master and Blank register web, API, console, WebSocket, and AI routes. SSR registers web, API, and console. Slim API registers API, Slim MCP registers AI, Slim Realtime registers WebSocket, and Slim Worker registers console. Server variants register `/up` to check HTTP. Slim Worker is intended for command-line processes.
+Check `bootstrap/app.py` for the route files your template loads. Master and Blank register web, API, console, WebSocket and AI routes. Inertia adds `inertia="routes/pages.py"` to these contexts. SSR registers web, API and console. Slim API registers API, Slim MCP registers AI and Slim Realtime registers WebSocket. Server templates expose `/up`. Slim Worker registers its scheduler without a route file and runs through the CLI.
 
 The installer preserves the selected skeleton's configuration and resources. Installing all database or storage drivers does not change its routes or turn a slim variant into the full application.
 
@@ -109,29 +128,48 @@ The installer preserves the selected skeleton's configuration and resources. Ins
 
 ### Use Inertia with Vue, React or Svelte
 
-Orionis 1.21.0 supports all three adapters. Installer 1.3.0 has no `--frontend` option or `inertia` stack. Start with Blank and follow the [manual client setup](/en/inertia#manual-client). Run the first command outside an existing application.
+Choose one command from your projects folder. The installer selects the appropriate branch, configures SQLite and prepares the application and authentication tables. Without `--frontend`, the wizard asks for an adapter and unattended mode picks Vue.
 
-```shell
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new reports --stack blank --no-interaction
-cd reports
-uv run orionis about
+```bash
+uvx --python 3.14 --from orionis-installer orionis new vue-app --stack inertia --frontend vue --migrate --no-interaction
+uvx --python 3.14 --from orionis-installer orionis new react-app --stack inertia --frontend react --migrate --no-interaction
+uvx --python 3.14 --from orionis-installer orionis new svelte-app --stack inertia --frontend svelte --migrate --no-interaction
 ```
 
-If you already have an Inertia project, keep its client entry and `config/inertia.py`. Follow the [Vite setup for your adapter](/en/inertia/rendering) to install `@orionis-framework/vite-plugin@1.0.0` from npm and update `package-lock.json`. The TypeScript examples use `app.ts` for Vue and Svelte and `app.tsx` for React.
+The installer checks the frontend files and npm lockfile without running npm scripts. It combines the template’s framework requirement with `orionis>=1.24.0,<2.0`. Each template already includes pages, a Vite configuration and a TypeScript entry defined in `config/inertia.py`.
+
+In the generated project, install the latest Orionis Vite plugin and the remaining dependencies, check the client, then start both servers. Replace `react-app` with your chosen directory.
+
+```bash
+cd react-app
+npm install --include=dev --save-dev @orionis-framework/vite-plugin@latest
+npm run check
+uv run orionis serve --hot
+```
+
+Open the **Orionis URL** printed in the terminal and try `/sign-up`. Development verification emails are written under `storage/mail/`. Press Ctrl+C to stop both Orionis and Vite. Keep the updated `package.json` and `package-lock.json` together. For an existing client, see [Inertia rendering](/en/inertia/rendering).
 
 ## Installation process step by step
 
-The wizard is in English. Use arrows or number keys to select an option, then Enter to accept it. Home and End move to the beginning and end of the list. Ctrl+C cancels. Supplied options skip their corresponding questions.
+<a id="1-check-tools-and-python"></a>
 
-### 1. Check tools and Python
+### 1. Open the wizard
 
-The installer checks uv and Git and locates stable Python 3.14.x. If necessary, it announces and attempts an interpreter download through uv. This can happen before you confirm project creation.
+The full-screen wizard uses English. Supplying a value on the command line skips its question. Use `--no-interaction` if standard input or output is not a terminal.
+
+| Key | Action |
+| --- | --- |
+| ↑ / ↓ or a number | Preview a template, adapter or driver. Press Enter to select it. |
+| Enter | Accept the suggestion or edited value. Start typing to replace a suggestion. |
+| Esc | Return to a previous answer before creation. |
+| Page Up / Page Down | Scroll through a long plan or result. |
+| Ctrl+C | Cancel the operation. |
 
 ### 2. Define the application
 
 The **Application** section asks for:
 
-1. **Stack**, with Blank selected by default.
+1. **Stack**, with Blank selected by default. Inertia also asks for the frontend adapter.
 2. **Name**, defaulting to `orionis-app` unless supplied after `new`.
 3. **Description**, defaulting to `A modern application built with Orionis Framework.`
 4. Optional **author name** and **email**.
@@ -152,9 +190,9 @@ Review the name, destination, metadata, stack, repository, branch, Python target
 
 ### 5. Download, configure, and verify
 
-The console displays **Source**, **Configuration**, **Dependencies**, and **Verification** stages, with their states and elapsed times. During these stages, the installer performs the following operations.
+After confirmation, the installer checks uv and Git and looks for stable Python 3.14.x. If necessary, it attempts to download the interpreter through uv. The console displays **Source**, **Configuration**, **Dependencies**, and **Verification** stages, with their states and elapsed times. During these stages, the installer performs the following operations.
 
-1. Downloads the selected branch into a temporary directory next to the destination, verifies its source, and removes the copy's `.git` directory.
+1. Downloads the selected branch into a temporary directory next to the destination, verifies the source and remote revision, rejects submodules and preconfigured runtime files, and removes the copy's `.git` directory.
 2. Updates project metadata and selected Orionis extras while preserving the skeleton's framework requirement, application version, and dependency groups. Writes `.python-version` for Python 3.14 and sets `tool.uv.package = false`. If a dependency already owns the selected distribution name, appends `-app` until the identity is available. `APP_NAME` keeps the chosen application name.
 3. Creates a minimal `.env` with the application identity and selected services, and keeps `.env.reference` available. Configures ignore rules for secrets and runtime files, keeping `uv.lock` available for version control.
 4. Resolves dependencies in staging with `uv lock`, places the project at its final destination, and runs `uv sync --locked` with the verified Python 3.14 interpreter. Creates `.venv` at that final location.
@@ -171,7 +209,7 @@ Creation leaves server startup to you. The initial screen uses local installer i
 
 An incomplete external database connection can be configured interactively before migrations. The installer asks for host, port, database or Oracle service, username, and a masked password. This additional configuration defaults to **No**. Without interaction, missing connection details cause the requested migration operation to fail.
 
-The final summary reports creation, Git, migrations, runtime versions, warnings, and commands appropriate to your stack. Open the generated folder in your preferred editor.
+The final summary reports creation, Git, migrations, runtime versions, warnings, and commands appropriate to your stack. Press Enter on the result screen to return to the shell with the next commands visible. Open the generated folder in your preferred editor.
 
 ## Available parameters and options
 
@@ -182,7 +220,8 @@ The following defaults apply with `--no-interaction`. Interactive mode requests 
 | Argument or option | Purpose and accepted values | Default |
 | --- | --- | --- |
 | `NAME` | Application name and folder name when `--path` is omitted. | `orionis-app` |
-| `--stack` | `master`, `blank`, `ssr`, `slim_api`, `slim_mcp`, `slim_worker`, `slim_realtime`; case-insensitive. | `blank` |
+| `--stack` | `master`, `blank`, `ssr`, `slim_api`, `slim_mcp`, `slim_worker`, `slim_realtime`, `inertia`. Case-insensitive. | `blank` |
+| `--frontend` | `vue`, `react` or `svelte`. Case-insensitive, only valid with `--stack inertia`. | `vue` for Inertia |
 | `--path` | Final destination; parent must exist. Quote paths containing spaces. | Current directory plus `NAME` |
 | `--description` | Project description. | `A modern application built with Orionis Framework.` |
 | `--author-name` | Optional author name. | Omitted |
@@ -200,6 +239,14 @@ The following defaults apply with `--no-interaction`. Interactive mode requests 
 
 Storage and database values are lowercase. A default driver cannot be `all`; without an aggregate selection, it must match the selected concrete driver.
 
+### Command syntax
+
+```text
+orionis [GLOBAL_OPTIONS] new [OPTIONS] [NAME]
+```
+
+`new` is the installer’s project creation command. The positional name, application options and service options are optional. Run the command outside your application's virtual environment. For a one-off invocation, replace `orionis` with `uvx --python 3.14 --from orionis-installer orionis`.
+
 ### Global options
 
 `--help` and `--version` at the command root show general help and installer identity. `--no-color` and `--verbose` work before or after `new`. `new --help` shows creation-specific options.
@@ -209,32 +256,32 @@ Storage and database values are lowercase. A default driver cannot be `all`; wit
 Create a JSON API and initialize Git:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new service --stack slim_api --no-interaction --git
+uvx --python 3.14 --from orionis-installer orionis new service --stack slim_api --no-interaction --git
 ```
 
 Create a worker with its database queue tables:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new jobs --stack slim_worker --no-interaction --migrate
+uvx --python 3.14 --from orionis-installer orionis new jobs --stack slim_worker --no-interaction --migrate
 ```
 
 Create an MCP or realtime application:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new tools --stack slim_mcp --no-interaction
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new live --stack slim_realtime --no-interaction
+uvx --python 3.14 --from orionis-installer orionis new tools --stack slim_mcp --no-interaction
+uvx --python 3.14 --from orionis-installer orionis new live --stack slim_realtime --no-interaction
 ```
 
 Install every driver in the full application while keeping local storage and SQLite active:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
+uvx --python 3.14 --from orionis-installer orionis new team --stack master --no-interaction --storage all --default-storage local --database all --default-database sqlite
 ```
 
 Select external services and a custom destination:
 
 ```bash
-uvx --python 3.14 --from orionis-installer==1.3.0 orionis new analytics --no-interaction --path "./Project with spaces" --description "Reporting service" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
+uvx --python 3.14 --from orionis-installer orionis new analytics --no-interaction --path "./Project with spaces" --description "Reporting service" --author-name "Jane Doe" --author-email jane@example.com --storage s3 --database redshift
 ```
 
 The last command installs the drivers; configure the external services before using them. Non-interactive mode never requests credentials. Git and migrations are skipped unless their positive flags are supplied.
@@ -268,7 +315,7 @@ DB_DATABASE="database/database.sqlite"
 FILESYSTEM_DISK="local"
 ```
 
-The file also contains an `APP_KEY` generated for that project. Blank, Master, and Slim MCP receive `CORS_ALLOW_ORIGINS="list:[]"`, requiring explicit authorization for browser origins accessing MCP. Other settings use the skeleton and framework defaults until you add them to `.env`.
+The file also contains an `APP_KEY` generated for that project. Blank, Master, Inertia and Slim MCP receive `CORS_ALLOW_ORIGINS="list:[]"`, requiring explicit authorization for browser origins accessing MCP. Other settings use the skeleton and framework defaults until you add them to `.env`.
 
 `APP_NAME` remains readable text. Names that Orionis could interpret as a number, boolean, or null use `str:` to retain their string type, for example `APP_NAME="str:123"`. Quoted values use double quotes by default, or single quotes when they avoid escaping embedded double quotes. Unquoted typed values retain their representation.
 
@@ -276,7 +323,7 @@ Literal connection values may use `base64:` to preserve special characters durin
 
 The installer generates `APP_KEY` with the application's Python and preserves an existing key. SQLite uses a persistent local path. The installer prepares its parent directory, and the database file is created when used. For cloud providers and external databases, complete the corresponding settings in `.env` using `.env.reference` and the [storage](/en/storage/configuration) and [database](/en/database/configuration) guides.
 
-Cache, queue, session, and mail defaults come from the chosen skeleton and framework configuration. Slim Worker uses a database queue. Master and SSR use a synchronous queue and in-memory sessions by default. The installer verifies effective drivers, including those inherited from the framework when an application configuration file is absent.
+Cache, queue, session, and mail defaults come from the chosen skeleton and framework configuration. Slim Worker uses a database queue. Master, SSR and Inertia use a synchronous queue. Master and SSR keep sessions in memory. Inertia stores sessions in files by default (`SESSION_DRIVER=file`). The installer verifies effective drivers, including those inherited from the framework when an application configuration file is absent.
 
 ### Obtain a stack manually
 
@@ -332,7 +379,7 @@ The installer prepares tables when you accept this action or supply `--migrate`.
 
 | Stack or enabled service | Additional command |
 | --- | --- |
-| Master or SSR, for authentication tables | `auth:migrate` |
+| Master, SSR or Inertia, for authentication tables | `auth:migrate` |
 | `CACHE_STORE=database` | `cache:migrate` |
 | `QUEUE_CONNECTION=database`, including Slim Worker's initial setting | `queue:migrate` |
 | `TASKS_STORE=database` | `schedule:migrate` |
@@ -340,7 +387,7 @@ The installer prepares tables when you accept this action or supply `--migrate`.
 
 Slim Realtime skips preparation when it has neither an application migration directory nor SQL-backed services. Internal commands create tables from the framework's definitions while preserving existing records.
 
-If you skipped preparation for Master or SSR, run:
+If you skipped preparation for Master, SSR or Inertia, run:
 
 ```bash
 uv run orionis migrate
@@ -435,6 +482,24 @@ uv run orionis key:generate
 ```
 
 Key generation preserves an existing key. Do not force key replacement as a recovery step. Then prepare pending tables and start the appropriate application process. See [configuration](/en/application/configuration) and [bootstrap caching](/en/application/paths-and-caching) for configuration issues.
+
+### Windows terminals
+
+If redirected terminal output reports a `charmap` encoding error while starting the application, enable UTF-8 in that PowerShell session and rerun the command.
+
+```powershell
+$env:PYTHONUTF8 = "1"
+```
+
+### Frequently asked questions
+
+**Why does `orionis new` fail inside a project?** The application and installer share an executable name. Move to the parent directory and use the explicit `uvx --from orionis-installer` command. Use `uv run orionis` inside the app.
+
+**Why is `--frontend` rejected?** Check `orionis new --help` and pass `--stack inertia` with a single adapter. For other templates, omit `--frontend`.
+
+**Can I repeat `new` in the same directory?** The installer reserves the destination during creation and rejects an existing target. Resume a preserved project from its folder, or choose a new path for a second app.
+
+**Why does the Inertia page have no assets?** Check Node.js, install the project packages and run `npm run check`. In development, run `uv run orionis serve --hot` and open Orionis's address. For a production build, see [Inertia](/en/inertia).
 
 ### Exit codes
 

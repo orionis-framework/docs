@@ -5,8 +5,6 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Native pages are available from 1.18.0. The optional Jinja root view, development server integration and SSR commands in this guide require 1.19.0.
-
 ## Check both representations
 
 With the [sample catalog](/en/inertia) running, open `/catalog`. In the browser console, request the HTML page, extract its version and use it on a second visit.
@@ -141,11 +139,11 @@ Each worker keeps up to 100 entries. Records expire after 300 seconds. The prope
 | A notice never appears | Check batch expiry, origin, identity and GET destination. Redact the correlation parameter from traces. |
 | SSR falls back or returns `503` | Check the allowed origin, private network, process health, payload sizes and client/server versions. |
 
-## Upgrade from 1.18
+## Update an existing integration
 
 Rebuild before switching releases. Configure `INERTIA_MANIFEST=storage/inertia/client/manifest.json` outside the public disk. Place the hashed browser files under `storage/app/public/build/assets/` by default and keep the URL `/build/assets/`. Check `GET` and `HEAD` on a versioned file. Confirm that clients cannot retrieve the manifest or renderer, including from old static mappings. Keep the separate Jinja manifest if the application also renders independent views.
 
-If you keep a compatible manual integration, set `INERTIA_AUTO_BUILD=False` and build before starting Orionis. To migrate, [install `@orionis-framework/vite-plugin@1.0.0` from npm and configure your adapter](/en/inertia/rendering). Replace the direct `@inertiajs/vite` registration with `orionis()` from `@orionis-framework/vite-plugin/inertia`. Keep `@inertiajs/vite` installed and keep the Vue, React or Svelte plugin registered. Transfer custom settings to `defineConfig`, check types and test the client build, SSR if enabled and hot reloading. Commit `package.json` and `package-lock.json` together.
+If you keep a compatible manual integration, set `INERTIA_AUTO_BUILD=False` and build before starting Orionis. To migrate, [install `@orionis-framework/vite-plugin` from npm and configure your adapter](/en/inertia/rendering). Replace the direct `@inertiajs/vite` registration with `orionis()` from `@orionis-framework/vite-plugin/inertia`. Keep `@inertiajs/vite` installed and keep the Vue, React or Svelte plugin registered. Transfer custom settings to `defineConfig`, check types and test the client build, SSR if enabled and hot reloading. Commit `package.json` and `package-lock.json` together.
 
 Existing applications keep their built-in HTML document with `root_view=None`. To adopt the optional root view, add `resources/views/app.html` first. Then set `root_view="app"` in the application configuration or use `INERTIA_ROOT_VIEW="app"` if your configuration reads it. Verify both representations before enabling SSR. You can restore the built-in document by setting the Python field back to `None`. The new starter defaults to `"app"` when the environment variable is absent.
 

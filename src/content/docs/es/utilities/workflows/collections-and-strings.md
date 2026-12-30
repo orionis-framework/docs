@@ -176,4 +176,4 @@ Los casos heredan de `orionis.test.TestCase`; ejecuta el comando desde la misma 
 
 ## Referencia y siguientes pasos
 
-[Collection](/es/utilities/helpers/collection) · [Stringable](/es/utilities/helpers/stringable) · [collection.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/types/stringable.py)
+[Collection](/es/utilities/helpers/collection) · [Stringable](/es/utilities/helpers/stringable) · [collection.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/support/types/stringable.py)

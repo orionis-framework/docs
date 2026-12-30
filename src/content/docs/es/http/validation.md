@@ -1,11 +1,11 @@
 ---
 title: "Validación HTTP con schemas"
-description: "Valida el cuerpo HTTP mediante inyección o lectura explícita y comprende la validación de salida y los errores API y WEB en Orionis 1.21.0."
+description: "Valida el cuerpo HTTP mediante inyección o lectura explícita y comprende la validación de salida y los errores API y WEB en Orionis."
 editUrl: true
 lastUpdated: false
 ---
 
-Los schemas describen los campos, tipos y reglas que acepta un payload. En Orionis **1.21.0**, el contenedor puede inyectar un schema validado en una función de ruta o acción de controlador. El kernel también valida una instancia de `Schema` devuelta directamente como respuesta.
+Los schemas describen los campos, tipos y reglas que acepta un payload. En Orionis, el contenedor puede inyectar un schema validado en una función de ruta o acción de controlador. El kernel también valida una instancia de `Schema` devuelta directamente como respuesta.
 
 Esta página desarrolla el flujo HTTP. La [guía de Validación](/es/validation) cubre la declaración de schemas, el generador CLI y las reglas. Las integraciones de [MCP y Realtime](/es/validation/integrations) eligen sus propias fuentes de datos y respuestas de protocolo.
 
@@ -123,7 +123,7 @@ Una `ValidationException` no capturada utiliza el tratamiento HTTP descrito a co
 
 ## Devolver un schema
 
-El kernel valida los tipos, restricciones y reglas de una instancia de `Schema` devuelta directamente antes de serializarla como JSON con estado `200`. También revalida instancias mutadas y schemas anidados.
+El kernel valida los tipos, restricciones y reglas de una instancia de `Schema` devuelta directamente antes de serializarla como JSON con estado `200`. También revalida instancias mutadas y schemas anidados. Para personalizar el estado y conservar estas comprobaciones, usa [`return response.schema(result, status_code=201)`](/es/http/responses#validated-response).
 
 La comprobación depende del objeto devuelto. Una anotación `-> ProfileOutput` por sí sola no convierte un diccionario en ese schema. Envolver la instancia en `JSONResponse` o `response.json(...)` utiliza la respuesta ya construida y omite esa validación automática. Usa una instancia de schema como resultado directo cuando necesites ese contrato de salida.
 

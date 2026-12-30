@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-This U-Z reference covers **43 names**. The full catalog has **695 names**, including 688 typed provider methods (707 declarations with overloads) and 7 dynamic backend helpers. The typed signatures come from **Orionis 1.21.0**. Runtime signatures and availability were checked with **Faker 40.83.0** across 111 locales.
+This U-Z reference covers **43 names**. The full catalog has **695 names**, including 688 typed provider methods (707 declarations with overloads) and 7 dynamic backend helpers. The typed signatures come from **Orionis**. Runtime signatures and availability were checked with **Faker 40.83.0** across 111 locales.
 
 In an existing factory, use `self.fake`; in a service, use an owned `Fake` generator as in the [current project’s preview](/en/faker#generate-data-from-the-current-service-and-controller). Each entry uses `SampleFactory` only as a verification-fixture alias. Retain the entry’s explicit locale and choose providers available in the installed backend. Using Faker in the application requires no new model, migration or dependency version.
 

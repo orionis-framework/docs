@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Compatibility.** These page APIs are available from Orionis 1.18.0. This guide uses the [1.21.0 development setup](/en/inertia).
+Use an application with [Inertia pages](/en/inertia), sessions and CSRF protection. The example uses the Vue starter.
 
 ## Submit a sample title
 

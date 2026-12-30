@@ -5,8 +5,6 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Compatibility.** These page APIs are available from Orionis 1.18.0. This guide uses the [1.21.0 development setup](/en/inertia).
-
 ## Compute only authorized, selected data
 
 The first argument to `render` is the final component. Each property can be a JSON value or a synchronous or asynchronous zero-argument function. Pass `load_rows` to postpone the work. Calling `load_rows()` while constructing the dictionary bypasses selection and may leave an unawaited coroutine.
@@ -82,7 +80,7 @@ To test fallback, put `{"nav":{"skip":"Skip to content","home":"Home"}}` in `res
 
 When enabled, Orionis reserves `page.props.i18n` and its child keys. It contains the active `locale`, the `locales` with public groups and the flat key-to-text map `messages`. HTML, SSR and partial visits use the same catalog, which counts toward `max_page_bytes`. A restricted `Error` page may include it even before authentication. If loading fails, that page omits the catalog and preserves the HTTP status. It also omits application shared props.
 
-The [Orionis Vite plugin 1.0.0](/en/inertia/rendering) includes TypeScript declarations for each adapter. Pass a union of public keys to `useTranslations<NavigationKey>()` to check calls to `__`, `trans` and `choice`. Use `useTranslations()` for dynamic keys. Type checking cannot guarantee a message exists in the active language, so keep a fallback and render translations as text.
+The [Orionis Vite plugin](/en/inertia/rendering) includes TypeScript declarations for each adapter. Pass a union of public keys to `useTranslations<NavigationKey>()` to check calls to `__`, `trans` and `choice`. Use `useTranslations()` for dynamic keys. Type checking cannot guarantee a message exists in the active language, so keep a fallback and render translations as text.
 
 **Vue**
 

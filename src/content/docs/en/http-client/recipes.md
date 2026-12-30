@@ -190,7 +190,7 @@ async def upload_label(http: IHttpManager, path: Path) -> int:
     return result.status()
 ```
 
-To cap the label at 256 KiB in an async operation, use `result = await Http.client("catalog").maxResponseBytes(262144).get("/products/42/label")` with `Http` from `orionis.support.facades`. A lower profile limit still wins. Check the expected `200` and media type before saving `result.body()`. Orionis 1.21.0 buffers the body. Use `content=` if the provider accepts a raw file upload. The public API lacks a multipart `files=` argument and a streaming download iterator. [Body formats](/en/http-client/request-data)
+To cap the label at 256 KiB in an async operation, use `result = await Http.client("catalog").maxResponseBytes(262144).get("/products/42/label")` with `Http` from `orionis.support.facades`. A lower profile limit still wins. Check the expected `200` and media type before saving `result.body()`. Orionis buffers the body. Use `content=` if the provider accepts a raw file upload. The public API lacks a multipart `files=` argument and a streaming download iterator. [Body formats](/en/http-client/request-data)
 
 ## Handle rate limits and uncertain writes
 

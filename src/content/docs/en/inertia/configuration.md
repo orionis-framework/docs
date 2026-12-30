@@ -5,8 +5,6 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Native pages are available from 1.18.0. The optional Jinja root view, development server integration and SSR commands in this guide require 1.19.0.
-
 ## The route file determines behavior
 
 The [first page](/en/inertia) used a single file. You can separate catalog and admin routes while keeping traditional views and API endpoints in place.
@@ -74,7 +72,7 @@ With Live and shared sessions, a browser can request the favicon while opening t
 
 ## Move the client into a subdirectory
 
-Start with [the npm installation for Vue and the Orionis Vite plugin 1.0.0](/en/inertia#vite-plugin-install). Set `INERTIA_CLIENT_PATH=frontend` in Orionis. Move `package.json`, `package-lock.json`, `vite.config.ts`, your TypeScript configuration and your client sources into `frontend/`. Keep `resources/views/app.html` with the Python application. In `frontend/vite.config.ts`, point `appRoot` to the Orionis root.
+Start with [the npm installation for Vue and the Orionis Vite plugin](/en/inertia#vite-plugin-install). Set `INERTIA_CLIENT_PATH=frontend` in Orionis. Move `package.json`, `package-lock.json`, `vite.config.ts`, your TypeScript configuration and your client sources into `frontend/`. Keep `resources/views/app.html` with the Python application. In `frontend/vite.config.ts`, point `appRoot` to the Orionis root.
 
 ```ts
 import { defineConfig } from 'vite'

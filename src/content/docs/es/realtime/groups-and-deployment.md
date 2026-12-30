@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Los grupos seleccionan conexiones de un hub, como participantes de un chat, espectadores de un tablero o clientes que siguen una operación. En Orionis **1.21.0**, el manager nativo conserva las membresías en el worker actual. Autentica la conexión y autoriza el acceso a los recursos antes de incorporar miembros o publicar.
+Los grupos seleccionan conexiones de un hub, como participantes de un chat, espectadores de un tablero o clientes que siguen una operación. En Orionis, el manager nativo conserva las membresías en el worker actual. Autentica la conexión y autoriza el acceso a los recursos antes de incorporar miembros o publicar.
 
 El [chat con salas](/es/realtime/chat) muestra un caso completo. Aquí se detallan las alternativas de selección y las condiciones de ejecución.
 
@@ -344,8 +344,6 @@ El registro está pensado para el event loop de la aplicación; no es un contene
 
 ### Cierre de Node.js nativo en Windows
 
-Las [pruebas de integración de la versión 1.1.0](https://github.com/orionis-framework/realtime-client/actions/runs/52762187486) se ejecutaron con Orionis Framework 1.24.0 y Granian ASGI y RSGI en Windows y Linux con Node.js 22 y 24. Cubren llamadas, callbacks, cancelación de streams, reconexión y cierre.
-
-En una prueba anterior en Windows con Orionis 1.16.0, Node.js 22.22.1, Granian 2.8.9 y Winloop 0.8.4, RSGI dejó sockets nativos abiertos tras varias conexiones, cancelaciones de streams y callbacks. La promesa `dispose()` de cada cliente ya se había resuelto. Con ASGI, la misma prueba terminó normalmente.
+Prueba las llamadas, los callbacks, la cancelación de streams y la reconexión con la interfaz de Granian que elegiste (ASGI o RSGI) antes de desplegar.
 
 Cuando compruebes tu entorno, ejecuta `await client.dispose()` en `finally` y verifica que el proceso Node.js termine al finalizar todas las tareas. El estado `disposed` describe solo esa instancia del cliente.

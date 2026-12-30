@@ -50,7 +50,7 @@ Los envelopes de entrada rechazan campos desconocidos. Los IDs deben tener entre
 
 ## Invocar un método del Hub
 
-[Instala el cliente 1.1.0 desde npm](/es/realtime/javascript-client#instalar-desde-npm) en tu frontend. Los ejemplos de navegador usan un empaquetador para resolver `@orionis-framework/realtime-client`. Los proyectos TypeScript usan la misma importación y pueden [declarar un contrato del Hub](/es/realtime/javascript-client#usar-typescript) para los métodos, streams, eventos y handlers.
+[Instala el cliente más reciente desde npm](/es/realtime/javascript-client#instalar-desde-npm) en tu frontend. Los ejemplos de navegador usan un empaquetador para resolver `@orionis-framework/realtime-client`. Los proyectos TypeScript usan la misma importación y pueden [declarar un contrato del Hub](/es/realtime/javascript-client#usar-typescript) para los métodos, streams, eventos y handlers.
 
 Si utilizas HTML con `<script type="module">` sin empaquetador, sigue [Servir el módulo desde Orionis](/es/realtime/javascript-client#servir-el-módulo-desde-orionis) y sustituye únicamente el origen de la importación por `"/assets/orionis-realtime.js"`.
 

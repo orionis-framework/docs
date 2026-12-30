@@ -1,13 +1,13 @@
 ---
 title: "Recursos de Vite en Jinja"
-description: "Instala @orionis-framework/vite-plugin 1.0.0 desde npm, configura JavaScript, TypeScript o React con TSX en Jinja y despliega los recursos de Vite con Orionis 1.21.0."
+description: "Instala @orionis-framework/vite-plugin desde npm, configura JavaScript, TypeScript o React con TSX en Jinja y despliega los recursos de Vite con Orionis."
 editUrl: true
 lastUpdated: false
 ---
 
-Orionis 1.21.0 incluye el helper `vite` de Jinja y el servicio de Python que resuelve los recursos del navegador. En la plantilla escribes los nombres de los archivos de origen. En desarrollo puedes cargarlos directamente desde Vite. Tras la compilación, la misma plantilla usa los archivos versionados del manifiesto.
+Orionis incluye el helper `vite` de Jinja y el servicio de Python que resuelve los recursos del navegador. En la plantilla escribes los nombres de los archivos de origen. En desarrollo puedes cargarlos directamente desde Vite. Tras la compilación, la misma plantilla usa los archivos versionados del manifiesto.
 
-[Instala desde npm la versión 1.0.0 del plugin de Vite para Orionis](#instalar-desde-npm) para usar JavaScript, [TypeScript](#typescript) o [React con TSX](#react-tsx). Elige la importación según cómo renderice Orionis la página.
+[Instala desde npm el plugin de Vite para Orionis](#instalar-desde-npm) para usar JavaScript, [TypeScript](#typescript) o [React con TSX](#react-tsx). Elige la importación según cómo renderice Orionis la página.
 
 | Aplicación | Importación en JavaScript o TypeScript | Compilación predeterminada del cliente | Prefijo de URL predeterminado |
 | --- | --- | --- | --- |
@@ -30,11 +30,11 @@ Utiliza una aplicación Orionis que ya tenga una [vista Jinja](/es/views/renderi
 Usa Node.js 20.19 o superior de la serie 20.x, o la versión 22.12 en adelante. Los ejemplos usan Node.js 24. Si aún no tienes `package.json`, créalo con `npm init -y`. Para instalar o actualizar el plugin, ejecuta estos comandos en la raíz de la aplicación.
 
 ```sh
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest
 npm ls @orionis-framework/vite-plugin
 ```
 
-Comprueba que npm muestre `@orionis-framework/vite-plugin@1.0.0`. Integra estos campos en `package.json` y guarda en el repositorio tanto ese archivo como `package-lock.json`.
+Comprueba que npm muestre `@orionis-framework/vite-plugin`. Integra estos campos en `package.json` y guarda en el repositorio tanto ese archivo como `package-lock.json`.
 
 ```json
 {
@@ -93,10 +93,10 @@ Para usar los recursos compilados, detén ambos servidores, ejecuta `npm run bui
 
 ## TypeScript
 
-Empieza por la [instalación desde npm y los scripts](#instalar-desde-npm). La versión 1.0.0 incluye sus propias declaraciones de tipos. Instala el compilador y los tipos que correspondan a tu versión de Node.js. Para Node.js 24, ejecuta este comando.
+Empieza por la [instalación desde npm y los scripts](#instalar-desde-npm). El plugin incluye sus propias declaraciones de tipos. Instala el compilador de TypeScript y las declaraciones de Node. Comprueba que tu aplicación use solo API disponibles en la versión de Node con la que la ejecutas.
 
 ```sh
-npm install --save-dev typescript@5.9.3 @types/node@24
+npm install --save-dev typescript@latest @types/node@latest
 ```
 
 Sustituye `vite.config.mjs` por un único `vite.config.ts`. El operador `satisfies` comprueba las opciones con `OrionisOptions` y conserva los tipos literales de las rutas.
@@ -147,7 +147,7 @@ Crea o actualiza `tsconfig.json`. `Bundler` resuelve las exportaciones del paque
 Vite transpila TypeScript. Comprueba los tipos por separado antes de compilar los recursos.
 
 ```sh
-npx tsc --noEmit
+npx --package=typescript@latest tsc --noEmit
 npm run build
 ```
 
@@ -183,8 +183,8 @@ En desarrollo, `vite.asset()` genera una URL a partir de la base configurada en 
 Para montar un componente de React en Jinja, parte de la configuración de TypeScript anterior e instala React, sus tipos y el plugin de Vite.
 
 ```sh
-npm install react@19 react-dom@19
-npm install --save-dev @vitejs/plugin-react@6 @types/react@19 @types/react-dom@19
+npm install react@latest react-dom@latest
+npm install --save-dev @vitejs/plugin-react@latest @types/react@latest @types/react-dom@latest
 ```
 
 Usa la entrada TSX en `vite.config.ts` y registra ambos plugins.
@@ -212,7 +212,7 @@ const container = document.getElementById('app')
 if (container) createRoot(container).render(<Greeting name="Orionis" />)
 ```
 
-En la plantilla de Jinja, añade el contenedor e inserta el código de inicialización de React Refresh antes del módulo. Tras cambiar de entrada, vuelve a ejecutar `npx tsc --noEmit` y `npm run build`.
+En la plantilla de Jinja, añade el contenedor e inserta el código de inicialización de React Refresh antes del módulo. Tras cambiar de entrada, vuelve a ejecutar `npx --package=typescript@latest tsc --noEmit` y `npm run build`.
 
 ```jinja
 <div id="app"></div>
@@ -320,7 +320,7 @@ async def stylesheet(vite: IVite) -> str:
 
 ## Despliega y verifica
 
-1. Ejecuta `npm ci --include=dev` en la máquina de compilación. Si usas TypeScript, ejecuta `npx tsc --noEmit`. Compila con `npm run build` y la URL pública de destino configurada.
+1. Ejecuta `npm ci --include=dev` en la máquina de compilación. Si usas TypeScript, ejecuta `npx --package=typescript@latest tsc --noEmit`. Compila con `npm run build` y la URL pública de destino configurada.
 2. Despliega el manifiesto y los archivos de la misma compilación. Orionis necesita leer el manifiesto. Limita el acceso público a los archivos destinados al navegador. Mantén el marcador, el manifiesto, las compilaciones privadas del servidor y los archivos de entorno fuera del alcance de las peticiones HTTP.
 3. Abre la página con `APP_ENV=production` y `APP_DEBUG=False`. Comprueba que las URL de hojas de estilo y módulos devuelvan el contenido esperado y que el HTML no incluya `/@vite/client`. Durante un despliegue gradual, conserva los archivos versionados anteriores.
 
@@ -335,7 +335,7 @@ El lector de proyectos de Vite admite hasta 32 MiB por archivo para `package.jso
 
 ## Migra desde el proveedor independiente
 
-1. Actualiza la aplicación a Orionis 1.21.0 y retira el registro manual de `ViteServiceProvider` en el bootstrap. Tras migrar las importaciones, quita la dependencia de Python `orionis-vite` y cualquier referencia a su wheel local.
+1. Retira el registro manual de `ViteServiceProvider` en el bootstrap. Tras migrar las importaciones, quita la dependencia de Python `orionis-vite` y cualquier referencia a su wheel local.
 2. Sustituye las importaciones de `orionis_vite` por los nombres correspondientes de `orionis.vite`, incluidos `IVite`, `Vite`, `ViteConfig`, `VitePaths` y `ViteError`. Actualiza las llamadas directas de Python de `react_refresh()` a `reactRefresh()`. Conserva `vite.react_refresh()` en Jinja. Si usabas `VitePaths.from_app(app)`, inyecta `VitePaths` o resuélvelo con `await app.make(VitePaths)`. Usa `asDict()` para obtener el diccionario de rutas.
-3. [Instala la versión 1.0.0 desde npm](#instalar-desde-npm). Mantén la importación predeterminada de npm para Jinja. La variante opcional `/inertia-vue` admite el arranque anterior de Vue. Para migrar a Inertia nativo, sigue la [guía del cliente de Inertia](/es/inertia/rendering).
+3. [Instala el plugin más reciente desde npm](#instalar-desde-npm). Mantén la importación predeterminada de npm para Jinja. La variante opcional `/inertia-vue` admite el arranque anterior de Vue. Para migrar a Inertia nativo, sigue la [guía del cliente de Inertia](/es/inertia/rendering).
 4. Detén el servidor de desarrollo anterior. Actualiza la caché de configuración, comprueba las rutas resueltas y vuelve a compilar. Prueba el funcionamiento en desarrollo y producción antes de desplegar.

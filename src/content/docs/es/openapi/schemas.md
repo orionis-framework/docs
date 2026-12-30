@@ -73,7 +73,7 @@ La respuesta esperada es `200` con este JSON.
 
 El convertidor `:int` entrega `folder_id` como entero. Para resolver `draft`, el contenedor lee `await request.data()` y valida el objeto con `DraftInput` antes de llamar a la acción. El constructor de `DraftPreview` recibe solo los datos que quieres exponer. Al devolver directamente un `Schema`, Orionis también valida la salida. Instanciar un modelo en Python por sí solo confía en los valores que le pasas.
 
-La anotación de retorno guía la generación del contrato. Un `dict`, un `TypedDict` o una estructura `msgspec.Struct` devueltos directamente se describen como JSON `200`. La comprobación de salida de `Schema` se aplica a la instancia devuelta directamente. Si construyes una `JSONResponse` con otro estado o formato, [declara la respuesta](/es/openapi/responses) y comprueba los datos que serializa.
+La anotación de retorno guía la generación del contrato. Un `dict`, un `TypedDict` o una estructura `msgspec.Struct` devueltos directamente se describen como JSON `200`. La comprobación de salida de `Schema` se aplica a la instancia devuelta directamente. Para [personalizar el estado con `response.schema()`](/es/openapi/responses#schema-status), declara cada código de éxito en `responses`. Orionis deduce el modelo JSON a partir de la anotación de retorno. Si construyes una `JSONResponse` con otro estado o formato, [declara la respuesta](/es/openapi/responses) y comprueba los datos que serializa.
 
 ## Campos requeridos, valores nulos y alias
 

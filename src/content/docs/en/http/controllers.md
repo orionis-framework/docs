@@ -169,7 +169,7 @@ Combining `--invoke --api` generates a single `__call__` method annotated with `
 
 The configured `app.withRouting(api=..., web=...)` argument establishes the route's context. Choose its session, authentication and CSRF behavior in [Routing](/en/http/routing#separating-api-and-web-routes).
 
-Return an explicit `Response` for control of status, headers, cookies or content. A direct `dict` or `msgspec.Struct` result becomes a JSON response with HTTP `200`. A returned Orionis `Schema` is additionally validated against its own schema type. An invalid output schema raises `ResponseValidationException` as a server failure. Return annotations alone perform no result conversion or output validation. See [Responses](/en/http/responses).
+Return an explicit `Response` for control of status, headers, cookies or content. A direct `dict` or `msgspec.Struct` result becomes a JSON response with HTTP `200`. A returned Orionis `Schema` is additionally validated against its own schema type. To return a validated schema with a different status or extra headers, [use `response.schema()`](/en/http/responses#validated-response). An invalid output schema raises `ResponseValidationException` as a server failure. Return annotations alone perform no result conversion or output validation. See [Responses](/en/http/responses).
 
 ## Comparing variants
 

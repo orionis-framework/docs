@@ -1,9 +1,6 @@
 {
   "defaultLocale": "en",
-  "locales": [
-    "en",
-    "es"
-  ],
+  "locales": ["en", "es"],
   "pages": [
     {
       "id": "foundation-overview",
@@ -3811,6 +3808,18 @@
       "slug": {
         "es": "/es/utilities/metadata",
         "en": "/en/utilities/metadata"
+      }
+    },
+    {
+      "id": "utilities-guidelines",
+      "kind": "doc",
+      "title": {
+        "es": "Consultar la API instalada",
+        "en": "Inspect the installed API"
+      },
+      "slug": {
+        "es": "/es/utilities/guidelines",
+        "en": "/en/utilities/guidelines"
       }
     },
     {

@@ -1,11 +1,11 @@
 ---
 title: "HTTP: de la ruta a la respuesta"
-description: "Desarrolla rutas HTTP y APIs con Orionis 1.21.0, desde los parámetros y la validación hasta middleware, respuestas, archivos y errores."
+description: "Desarrolla rutas HTTP y APIs con Orionis, desde los parámetros y la validación hasta middleware, respuestas, archivos y errores."
 editUrl: true
 lastUpdated: false
 ---
 
-La capa HTTP de Orionis **1.21.0** ofrece una API común sobre ASGI y RSGI. El kernel prepara las rutas, aplica las políticas HTTP, abre un scope del contenedor e invoca el manejador con sus dependencias. Puedes recibir datos validados y devolver JSON, HTML, archivos, streams o eventos SSE. Las conexiones WebSocket utilizan sus propios manejadores y middleware.
+La capa HTTP de Orionis ofrece una API común sobre ASGI y RSGI. El kernel prepara las rutas, aplica las políticas HTTP, abre un scope del contenedor e invoca el manejador con sus dependencias. Puedes recibir datos validados y devolver JSON, HTML, archivos, streams o eventos SSE. Las conexiones WebSocket utilizan sus propios manejadores y middleware.
 
 Para entregar una página de Vue, React o Svelte, registra sus rutas en `inertia=`. Las [páginas de Inertia](/es/inertia) comparten los controles de sesión web y negocian HTML o JSON en cada visita. Las rutas API ordinarias conservan su contrato.
 

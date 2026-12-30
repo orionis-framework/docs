@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-This example connects multiple tabs to a public room, validates messages, and broadcasts them to its participants. It uses Orionis Framework **1.21.0**, `Hub`, Orionis schemas, and version **1.1.0** of the [JavaScript and TypeScript client](/en/realtime/javascript-client).
+This example connects multiple tabs to a public room, validates messages, and broadcasts them to its participants. It uses Orionis Framework, `Hub`, Orionis schemas, and the [JavaScript and TypeScript client](/en/realtime/javascript-client).
 
 This is an **anonymous** demonstration: users supply their names and anyone who knows a room URL can join. A private application must resolve identity and authorize room access before joining the group. This example stores no history and does not promise delivery to disconnected users.
 
@@ -114,7 +114,7 @@ Check that the existing `app.withRouting(...)` call includes `web="routes/web.py
 
 ## 3. Create the browser client
 
-If your frontend does not already provide the client, [install version 1.1.0 from npm](/en/realtime/javascript-client#install-from-npm). This HTML page uses native browser modules. Follow [Serve the module from Orionis](/en/realtime/javascript-client#serve-the-module-from-orionis) to expose the installed `orionis-realtime.js` file at `/assets/orionis-realtime.js`.
+If your frontend does not already provide the client, [install the latest client from npm](/en/realtime/javascript-client#install-from-npm). This HTML page uses native browser modules. Follow [Serve the module from Orionis](/en/realtime/javascript-client#serve-the-module-from-orionis) to expose the installed `orionis-realtime.js` file at `/assets/orionis-realtime.js`.
 
 If your frontend uses a bundler, import `RealtimeClient` from `@orionis-framework/realtime-client`. In a TypeScript project, you can [type the `publish` method and `message` event](/en/realtime/javascript-client#use-typescript) in `.ts` and `.tsx` files.
 

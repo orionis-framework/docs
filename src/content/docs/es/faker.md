@@ -18,11 +18,9 @@ Todas las llamadas de proveedores son **síncronas**. Generan valores de Python;
 
 ## Revisar Faker en la aplicación existente
 
-Faker se incluye con **Orionis 1.21.0**. El archivo de bloqueo del framework selecciona **Faker 40.83.0**. Comprueba tu proyecto con `uv run python -c "from importlib.metadata import version; print(version('faker'))"`. Conserva el archivo de bloqueo de tu aplicación. Para reproducir una secuencia, mantén la misma versión del backend, locale, orden de llamadas y valores de reloj relevantes.
+Faker se incluye con **Orionis**. El archivo de bloqueo del framework selecciona **Faker 40.83.0**. Comprueba tu proyecto con `uv run python -c "from importlib.metadata import version; print(version('faker'))"`. Conserva el archivo de bloqueo de tu aplicación. Para reproducir una secuencia, mantén la misma versión del backend, locale, orden de llamadas y valores de reloj relevantes.
 
 El catálogo reúne **695 nombres** en 111 locales. Orionis declara 688 métodos de proveedores (707 firmas con sobrecargas) y expone 7 auxiliares del backend de forma dinámica. Los proveedores tipados incluyen identificadores de Argentina y Venezuela y siete formatos de matriculación de vehículos de India. Por ejemplo, elige `en_IN` para [`bharatSeriesLicensePlate`](/es/faker/reference/a-d#faker-bharatserieslicenseplate) y [`registrationNumber`](/es/faker/reference/q-t#faker-registrationnumber). Comprueba la disponibilidad de cada método antes de cambiar de locale.
-
-**Proyectos anteriores.** El archivo de bloqueo de Orionis 1.16.0 seleccionaba Faker 40.54.0. Esa versión carecía de `companyCuit`, `cuil`, `cuit` y `dni` en `es_AR` y no incluía `es_VE` para `cedula` y `rif`. Los seis ejemplos estaban disponibles en el catálogo anterior de 40.69.0.
 
 Genera los datos mediante los comandos nativos siguientes. Construyen valores ficticios y modelos sin guardar dentro de la aplicación actual y no requieren migraciones ni cambiar la base de datos, el locale, la zona horaria o la clave.
 

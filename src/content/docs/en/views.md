@@ -9,9 +9,9 @@ Views generate server-side HTML from a template and data supplied by your applic
 
 Application templates belong in `resources/views` by default. The core supplies configuration even when `config/view.py` is absent. You can create that file to customize it, as explained in the [configuration guide](/en/views/configuration-and-cache). Prepare queries and authorization in controllers or services and pass presentation data to the template.
 
-Starting in Orionis 1.19.0, the built-in [Vite integration for Jinja](/en/views/vite) loads JavaScript, styles and images from a development server or a production manifest.
+The built-in [Vite integration for Jinja](/en/views/vite) loads JavaScript, styles and images from a development server or a production manifest.
 
-For a Jinja view, [install the Orionis Vite plugin 1.0.0 from npm](/en/views/vite#install-from-npm) and choose a JavaScript, [TypeScript](/en/views/vite#typescript) or [React TSX](/en/views/vite#react-tsx) entry. For an [Inertia page](/en/inertia), Orionis already inserts the client assets into the initial document.
+For a Jinja view, [install the Orionis Vite plugin from npm](/en/views/vite#install-from-npm) and choose a JavaScript, [TypeScript](/en/views/vite#typescript) or [React TSX](/en/views/vite#react-tsx) entry. For an [Inertia page](/en/inertia), Orionis already inserts the client assets into the initial document.
 
 ## Your first page
 

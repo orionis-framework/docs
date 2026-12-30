@@ -9,7 +9,7 @@ Las rutas relacionan un método HTTP y un path con la función o acción de cont
 
 Utiliza [`.document()`](/es/openapi/operations) para describir una operación, sus parámetros y respuestas. La [visibilidad del contrato](/es/openapi/security) y el middleware que autoriza una petición se configuran por separado.
 
-A partir de Orionis 1.18.0, registra [páginas de Inertia](/es/inertia) con `app.withRouting(inertia=...)` junto a los demás archivos. Las páginas conservan la sesión y CSRF. Sus [formularios](/es/inertia/forms) pueden entregar errores mediante redirecciones.
+Registra [páginas de Inertia](/es/inertia) con `app.withRouting(inertia=...)` junto a los demás archivos. Las páginas conservan la sesión y CSRF. Sus [formularios](/es/inertia/forms) pueden entregar errores mediante redirecciones.
 
 ## Separar rutas API y WEB
 

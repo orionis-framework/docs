@@ -63,7 +63,7 @@ The `delay` default is `0.0` in Sync and `0` in the contract, Database, and Redi
 
 Sync awaits a single attempt and rejects nonzero delay with `QueueDispatchError`. Errors from `handle()` may propagate. Database and Redis serialize the envelope and store its availability. Redis translates client errors into `QueueStorageError`. Database may propagate SQL connection exceptions.
 
-Starting with **1.16.2**, use `await Queue.dispatch(job, unique_id=record_id)` to [prevent duplicate jobs](/en/queues/jobs-and-dispatch#unique-jobs). The manager computes `JobEnvelope.unique_key` as a SHA-256 hash of the connection, queue, class, and typed identifier. Reusing an [envelope](/en/queues/jobs-and-dispatch#job-envelope) UUID can cause a storage error.
+Use `await Queue.dispatch(job, unique_id=record_id)` to [prevent duplicate jobs](/en/queues/jobs-and-dispatch#unique-jobs). The manager computes `JobEnvelope.unique_key` as a SHA-256 hash of the connection, queue, class, and typed identifier. Reusing an [envelope](/en/queues/jobs-and-dispatch#job-envelope) UUID can cause a storage error.
 
 Database and Redis check the key and enqueue the message atomically. If another job owns the key, `push()` returns that job's ID without replacing or rescheduling the message. Sync only prevents overlapping executions on the same driver instance when the key is held throughout execution.
 

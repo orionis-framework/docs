@@ -7,7 +7,7 @@ lastUpdated: false
 
 The following configuration blocks are references for deliberately adapting your application's options. Merge only the required fields into its existing factories; retain other connections, disks, credentials and the current default. Do not replace an entire configuration file or switch a shared backend just to run an exercise.
 
-Orionis recognizes exactly six driver identifiers. Python extras install connectors, not a server or database. SQLite is included in core dependencies. Connector requirements come from the framework manifest; examples describe the 1.21.0 API and retain the application’s installed version and dependency lockfile.
+Orionis recognizes exactly six driver identifiers. Python extras install connectors, not a server or database. SQLite is included in core dependencies. Connector requirements come from the framework manifest. Keep the application’s installed version and dependency lockfile.
 
 | Orionis driver | Query path | Extra packages |
 |---|---|---|

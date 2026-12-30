@@ -186,7 +186,7 @@ assert not state.invalidated
 
 Las claves son literales: `get("draft.subject")` no recorre el diccionario guardado bajo `draft`. `all()` es superficial y su diccionario anidado sigue compartido. Para actualizar una colección, cópiala, cambia sus valores y entrega el reemplazo a `put()`. Escribir un valor igual no marca un cambio nuevo; los valores mutables pueden requerir persistencia conservadora. No devuelvas `all()` desde un endpoint: puede contener CSRF, autenticación, navegación y bolsas flash.
 
-Orionis 1.21.0 **no tiene `pull()` nativo**. Para una clave de aplicación, `get()` seguido de `forget()` expresa leer y eliminar dentro de la petición, como arriba. No es una operación atómica entre peticiones concurrentes ni sirve como prueba de seguridad de un solo uso. `clear()` elimina también datos CSRF y de autenticación, pero no expira la cookie. Utiliza `Auth.logout()` para un logout autenticado y consulta [rotación e invalidación](/es/sessions/configuration-and-security) antes de manipular el ciclo de sesión.
+Orionis **no tiene `pull()` nativo**. Para una clave de aplicación, `get()` seguido de `forget()` expresa leer y eliminar dentro de la petición, como arriba. No es una operación atómica entre peticiones concurrentes ni sirve como prueba de seguridad de un solo uso. `clear()` elimina también datos CSRF y de autenticación, pero no expira la cookie. Utiliza `Auth.logout()` para un logout autenticado y consulta [rotación e invalidación](/es/sessions/configuration-and-security) antes de manipular el ciclo de sesión.
 
 ## Datos flash: esta petición y la siguiente
 

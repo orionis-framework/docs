@@ -16,7 +16,7 @@ Configura el almacenamiento y la cookie antes de arrancar los workers. El gestor
 
 Usa la [aplicación local de sesiones](/es/sessions#session-demo): no necesitas una tabla de usuarios ni iniciar sesión para este recorrido. Una **cookie** viaja con el navegador y contiene un identificador; el **almacén** del servidor conserva los datos asociados a ese identificador. `config/session.py` configura ese mecanismo: no contiene los valores de una sesión concreta.
 
-El archivo es **opcional**. Sin él, el core construye `Session` con sus variables `SESSION_*`. En Orionis 1.21.0, tanto el core como `BootstrapSession` utilizan `memory` si `SESSION_DRIVER` no está definido. Una aplicación puede seleccionar `file` mediante su `.env`, como hace nuestra receta: ese valor explícito no cambia el predeterminado del core. Confirma la configuración de tu proyecto antes de asumir un driver.
+El archivo es **opcional**. Sin él, el core construye `Session` con sus variables `SESSION_*`. Tanto el core como `BootstrapSession` utilizan `memory` si `SESSION_DRIVER` no está definido. Una aplicación puede seleccionar `file` mediante su `.env`, como hace nuestra receta: ese valor explícito no cambia el predeterminado del core. Confirma la configuración de tu proyecto antes de asumir un driver.
 
 Si no existe `config/session.py` y quieres editarlo en Python, ejecútalo desde la raíz de la aplicación:
 

@@ -103,7 +103,7 @@ Este comando prepara el almacenamiento de colas; consulta también los [comandos
 
 Un índice compuesto sobre `queue`, `available_at` y `reserved_until` acompaña a la clave primaria. Los tiempos conservan fracciones de segundo.
 
-Desde la versión 1.16.2, el driver guarda las claves de los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en una tabla auxiliar sin cambiar las columnas de `jobs`. La crea cuando la necesita si aún no existe. `jobs_unique` tiene como clave primaria `unique_key` (SHA-256 en hexadecimal), guarda `job_id`, `queue` y `until_processing`, e incluye índices separados sobre `job_id` y `queue`.
+El driver guarda las claves de los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en una tabla auxiliar sin cambiar las columnas de `jobs`. La crea cuando la necesita si aún no existe. `jobs_unique` tiene como clave primaria `unique_key` (SHA-256 en hexadecimal), guarda `job_id`, `queue` y `until_processing`, e incluye índices separados sobre `job_id` y `queue`.
 
 El driver guarda el mensaje y su clave en una sola transacción. Un rollback revierte ambas inserciones. Si otro envío ya tiene la clave, el driver devuelve el ID del job activo sin insertar una segunda copia.
 

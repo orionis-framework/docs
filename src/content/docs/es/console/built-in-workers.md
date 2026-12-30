@@ -92,7 +92,7 @@ uv run orionis queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
 
 ## queue:migrate
 
-Crea las tablas faltantes de todas las conexiones de colas con driver `database` y el repositorio SQL central de fallos. Desde **1.16.2** prepara también la tabla auxiliar `<tabla>_unique` para las claves de unicidad de cada cola SQL. Por ejemplo, si la tabla de jobs es `jobs`, crea `jobs_unique` si falta.
+Crea las tablas faltantes de todas las conexiones de colas con driver `database` y el repositorio SQL central de fallos. Prepara también la tabla auxiliar `<tabla>_unique` para las claves de unicidad de cada cola SQL. Por ejemplo, si la tabla de jobs es `jobs`, crea `jobs_unique` si falta.
 
 No recibe argumentos ni opciones específicas; solo la ayuda automática.
 
@@ -140,11 +140,11 @@ Consume jobs persistidos en una conexión de colas.
 
 La conexión `sync` no permite crear workers. Los handlers de señales solicitan una parada ordenada. El comando muestra el número de intentos y devuelve `0` al terminar correctamente o `1` si captura un `QueueError`.
 
-El comando no admite `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-after`. Define los valores predeterminados en la [configuración de colas](/es/queues/configuration). Desde Orionis 1.16.1 puedes ajustar `timeout`, `backoff` y `retry_after` en la clase del job o [en cada envío](/es/queues/jobs-and-dispatch#pending-timing).
+El comando no admite `--tries`, `--timeout`, `--backoff`, `--sleep` ni `--retry-after`. Define los valores predeterminados en la [configuración de colas](/es/queues/configuration). Puedes ajustar `timeout`, `backoff` y `retry_after` en la clase del job o [en cada envío](/es/queues/jobs-and-dispatch#pending-timing).
 
-Desde **1.16.2**, configura los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en `dispatch()`. No se requieren opciones adicionales de `queue:work`.
+Configura los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en `dispatch()`. No se requieren opciones adicionales de `queue:work`.
 
-Al actualizar a 1.21.0, prepara las tablas SQL con `uv run orionis queue:migrate` cuando corresponda. Reinicia los workers con 1.21.0 antes de que los productores envíen jobs que necesiten el nuevo comportamiento. Mantén productores y workers en la misma versión.
+Para colas SQL, ejecuta `uv run orionis queue:migrate` y reinicia los workers antes de que los productores envíen jobs únicos. Mantén productores y workers en la misma versión.
 
 **Antes de habilitar la unicidad en los productores**, ejecuta [`queue:migrate`](#command-queue-migrate) si usas colas SQL y actualiza y reinicia todos los workers. Las versiones anteriores pueden rechazar los campos nuevos y dejar claves sin liberar. Los mensajes ya encolados sin clave seguirán siendo independientes.
 

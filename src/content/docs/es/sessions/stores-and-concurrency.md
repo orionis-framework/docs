@@ -180,7 +180,7 @@ REDIS_DB=int:0
 
 Este ejemplo usa la configuración Redis de `config/cache.py` y necesita un servidor Redis accesible en esa dirección. Si requiere autenticación, configura también `REDIS_PASSWORD`.
 
-El store de sesión no cifra el payload: sus archivos, la columna SQL y el valor de caché contienen los datos serializados. No existe un ajuste `SESSION_ENCRYPT` en 1.21.0. `REDIS_PASSWORD` autentica el acceso a Redis; no cifra por sí solo los datos ni el transporte. La entidad Redis integrada expone host, puerto, base y contraseña, sin una opción TLS propia. Configura la protección del servicio y del almacenamiento en tu despliegue y guarda en sesión únicamente lo necesario. Las opciones `Secure` y `HttpOnly` de la cookie tampoco cifran el payload del servidor.
+El store de sesión no cifra el payload: sus archivos, la columna SQL y el valor de caché contienen los datos serializados. No existe un ajuste `SESSION_ENCRYPT`. `REDIS_PASSWORD` autentica el acceso a Redis; no cifra por sí solo los datos ni el transporte. La entidad Redis integrada expone host, puerto, base y contraseña, sin una opción TLS propia. Configura la protección del servicio y del almacenamiento en tu despliegue y guarda en sesión únicamente lo necesario. Las opciones `Secure` y `HttpOnly` de la cookie tampoco cifran el payload del servidor.
 
 Los nombres nativos de repositorio son `memory`, `file`, `redis`, `memcached` y `database`. Su configuración y requisitos pertenecen al [sistema de caché](/es/cache/stores-and-drivers/). Si no defines `SESSION_CACHE_STORE`, se utiliza el repositorio predeterminado de caché, seleccionado con `CACHE_STORE` en la configuración del proyecto.
 
@@ -286,7 +286,7 @@ En la segunda:
 uv run orionis serve --host 127.0.0.1 --port 8002 --no-reload
 ```
 
-Son dos procesos independientes con la misma configuración, como dos workers respecto al alcance del almacenamiento. `serve` no ofrece un argumento `--workers` en 1.21.0; usamos dos puertos para dirigir cada llamada a un proceso concreto. Un balanceador no garantiza alternancia entre workers. Conserva `127.0.0.1` en ambas URL: cambiarlo por `localhost` en una de ellas cambia el host de la cookie.
+Son dos procesos independientes con la misma configuración, como dos workers respecto al alcance del almacenamiento. `serve` no ofrece un argumento `--workers`; usamos dos puertos para dirigir cada llamada a un proceso concreto. Un balanceador no garantiza alternancia entre workers. Conserva `127.0.0.1` en ambas URL: cambiarlo por `localhost` en una de ellas cambia el host de la cookie.
 
 Crea `app/console/commands/docs_try_session_storage_command.py` y ejecútalo desde una tercera terminal. El cliente conserva la cookie en memoria, obtiene CSRF del primer proceso, escribe y lee allí, y después consulta al segundo. No imprime la cookie ni el token CSRF.
 

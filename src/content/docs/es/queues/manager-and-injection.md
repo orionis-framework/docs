@@ -79,7 +79,7 @@ Tanto `IQueueManager.dispatch()` como `Queue.dispatch()` reciben una **instancia
 
 Define los [tiempos del envío](/es/queues/jobs-and-dispatch#pending-timing) por nombre o encadena `.timeout()`, `.retryAfter()` y `.backoff()`. Cada valor del envío tiene prioridad sobre el de la clase y este sobre la configuración. Omite el argumento o pasa `None` para heredarlo. Consulta cómo [enviar la misma instancia con tiempos distintos](/es/queues/jobs-and-dispatch#per-job-timing).
 
-Desde **1.16.2** puedes configurar [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en cada envío.
+Puedes configurar [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en la clase o en cada envío.
 
 | Opción de `dispatch()` | Efecto |
 | --- | --- |

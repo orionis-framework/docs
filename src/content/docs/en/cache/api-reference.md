@@ -112,7 +112,7 @@ File removes `*.json` entries and `*.tmp` staging files in its directory, keepin
 
 ### multiGet(keys: list[str], default: Any = None) → list[Any]
 
-`multiGet([])` returns `[]`. File reads entries in sequence. Database reads batches of at most 500 requested keys, using `IN` with distinct keys in each batch. A request for 501 keys takes two batches. Cleanup of expired entries and comparisons under database collation can require additional queries.
+`multiGet([])` returns `[]`. File reads entries in sequence. Database reads batches of at most 500 requested keys, using `IN` with distinct keys in each batch. A request for 501 keys takes two batches. A batch of exact hits takes one read. Matching alternate spellings under the database collation takes at most two more reads per batch. Expired rows can require separate cleanup.
 
 Both backends return a list in input order, including duplicates. Missing and expired entries use `default`. A stored `None` remains `None`. The repository calls the `multi_get` alias and returns a dictionary from `getMany()`, so repeated keys have a single entry.
 
@@ -120,7 +120,7 @@ Both backends return a list in input order, including duplicates. Missing and ex
 
 ### multiSet(pairs: list[tuple[str, Any]], ttl: float | None = None) → bool
 
-Writes each pair sequentially with the common TTL and returns `True`. File performs its synchronous writes inside one worker invocation; Database calls `set()` for each pair. There is no batch rollback: an exception may leave earlier writes published. `multi_set = multiSet` is the alias used by the repository.
+Applies a common TTL and returns `True` on success. File writes one pair at a time inside a single worker invocation. Database uses batches of up to 300 pairs on SQLite and PostgreSQL outside a caller-managed transaction. It falls back to ordered individual writes for other drivers, inside an explicit transaction or after a recoverable batch rejection. For repeated keys the last value wins. Earlier writes can remain after a later error. `multi_set = multiSet` is the repository alias.
 
 <a id="backend-add"></a>
 
@@ -229,7 +229,7 @@ The manager does not fall back automatically to memory if a server fails. Explic
 
 ## File batch execution
 
-`FileCacheBackend.multiGet()` and `multiSet()` perform the complete batch within one worker invocation. They preserve key order, duplicates in batch reads, missing-value defaults, per-file locks and per-key TTL. Writes remain sequential without rollback; cancellation stops between entries after the current native operation completes. Database groups `multiGet()` reads into batches of up to 500 keys and keeps `multiSet()` writes sequential. These backend methods return lists or booleans; repository `getMany()` still returns a dictionary.
+`FileCacheBackend.multiGet()` and `multiSet()` perform the complete batch within one worker invocation. They preserve key order, duplicates in batch reads, missing-value defaults, per-file locks and per-key TTL. Writes remain sequential without rollback; cancellation stops between entries after the current native operation completes. Database groups `multiGet()` reads into batches of up to 500 keys and can batch [`multiSet()` writes](#backend-multiset). These backend methods return lists or booleans; repository `getMany()` still returns a dictionary.
 
 ## Optional check: inspect backend contracts
 

@@ -299,7 +299,7 @@ curl "http://localhost:8000/members/7/capabilities" \
 
 Use an existing `user_id` and the URL printed by your server. Explicit `.authGuard("token")` keeps these routes on PAT regardless of `AUTH_API_GUARD`. For browser routes, use the same controller with `AuthenticateSessionMiddleware`.
 
-The `{user_id:int}` parameter reaches the controller as an integer. The controller queries the model with `User.find()` and explicitly responds with `404` when it returns `None`; neither the router nor the policy automatically loads the model from the parameter name. `findOrFail()` raises an ORM exception: that alone does not guarantee an HTTP `404` from the 1.21.0 default handler.
+The `{user_id:int}` parameter reaches the controller as an integer. The controller queries the model with `User.find()` and explicitly responds with `404` when it returns `None`; neither the router nor the policy automatically loads the model from the parameter name. `findOrFail()` raises an ORM exception: that alone does not guarantee an HTTP `404` from the default handler.
 
 ### The same API through the facade
 

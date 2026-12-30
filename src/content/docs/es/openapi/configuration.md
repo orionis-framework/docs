@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Un proyecto puede ejecutar Orionis `1.21.0`, publicar la versión `2.4.0` de su API y entregar un contrato OpenAPI `3.1.0`. Cada número responde a una pregunta distinta.
+Una aplicación de Orionis puede publicar la versión `2.4.0` de su API y entregar un contrato OpenAPI `3.1.0`. Comprueba estos valores por separado.
 
 | Pregunta | Fuente | Resultado |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Comprueba el entorno que usa el proyecto desde su directorio raíz.
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-La integración descrita aquí se publicó en `1.17.0`. Si aún usas una versión anterior, revisa la restricción de Orionis y el archivo de bloqueo de tu proyecto antes de actualizar. Mantén tus cambios locales en `config/app.py`. Comprueba que la configuración efectiva lea `APP_NAME` y `APP_VERSION` en los campos `name` y `version`.
+Mantén tus cambios locales en `config/app.py`. Comprueba que la configuración efectiva lea `APP_NAME` y `APP_VERSION` en los campos `name` y `version`.
 
 Si falta `config/openapi.py`, Orionis incluye valores predeterminados y puede leer las variables de entorno. Para incorporar una copia editable de la plantilla puedes usar `uv run orionis bootstrap:config openapi`. El [comando general de configuración](/es/console/built-in-bootstrap#command-bootstrap-config) recupera archivos que faltan y conserva los existentes. Necesita acceso a GitHub para consultar el catálogo de plantillas. La interfaz y el JSON funcionan sin generar archivos de documentación.
 

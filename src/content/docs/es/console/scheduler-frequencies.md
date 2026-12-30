@@ -1590,6 +1590,8 @@ schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).eve
 ## Semanas y días de semana
 
 
+Usa enteros con `every()` y los métodos de día de la semana. Ambos rechazan booleanos y cadenas como `"9"` con `ValueError`. Por ejemplo, usa `everyMondayAt(9, 30)`. El método `cron()` recibe expresiones de texto.
+
 <a id="task-everymondayat"></a>
 
 ### `everyMondayAt()`

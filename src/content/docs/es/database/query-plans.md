@@ -367,6 +367,10 @@ table = TableDefinition(name="products")
 condition = JoinCondition("p.category_id", "=", "c.id")
 ```
 
+### `KeyValues`
+
+Importa `KeyValues` de `orionis.orm.query.expressions`. Por ejemplo, `KeyValues(("red", "blue"))` representa una fuente de una columna con cadenas enlazadas. Con el alias de unión `requested`, usa `requested.requested_key` en la condición. Así la base de datos compara las claves según su propia intercalación.
+
 <a id="plan-joinexpression"></a>
 
 ### `JoinExpression`
@@ -374,13 +378,13 @@ condition = JoinCondition("p.category_id", "=", "c.id")
 Fuente de JOIN, alias y condiciones ON. Una subconsulta como fuente necesita alias. CROSS JOIN no requiere ON.
 
 ```text
-JoinExpression(join_type: 'JoinType', table: 'TableDefinition | SelectPlan', alias: 'str | None' = None, conditions: 'list[JoinCondition]' = <factory>) -> None
+JoinExpression(join_type: 'JoinType', table: 'TableDefinition | SelectPlan | KeyValues', alias: 'str | None' = None, conditions: 'list[JoinCondition]' = <factory>) -> None
 ```
 
 | Campo | Significado |
 | --- | --- |
 | `join_type` | JoinType según la capacidad real del motor. |
-| `table` | TableDefinition para la tabla; JoinExpression también admite SelectPlan como tabla derivada. |
+| `table` | `TableDefinition` para una tabla, `SelectPlan` para una subconsulta o `KeyValues` para claves enlazadas. Indica un alias en los dos últimos casos. |
 | `alias` | Alias de la fuente o proyección; None conserva el nombre lógico donde se permite. |
 | `conditions` | Lista de JoinCondition para ON. |
 
@@ -439,7 +443,7 @@ SelectPlan(table: 'TableDefinition', alias: 'str | None' = None, joins: 'list[Jo
 
 | Campo | Significado |
 | --- | --- |
-| `table` | TableDefinition para la tabla; JoinExpression también admite SelectPlan como tabla derivada. |
+| `table` | `TableDefinition` de la tabla de destino. |
 | `alias` | Alias de la fuente o proyección; None conserva el nombre lógico donde se permite. |
 | `joins` | Lista de fuentes JoinExpression. |
 | `columns` | Tupla de str, SubQueryColumn o RawExpression; vacía selecciona todas las columnas. |
@@ -480,7 +484,7 @@ InsertPlan(table: 'TableDefinition', values: 'list[dict[str, Any]]' = <factory>)
 
 | Campo | Significado |
 | --- | --- |
-| `table` | TableDefinition para la tabla; JoinExpression también admite SelectPlan como tabla derivada. |
+| `table` | `TableDefinition` de la tabla de destino. |
 | `values` | En InsertPlan es list[dict]; en UpdatePlan es dict de columnas a valores. |
 
 Cada `field(default_factory=list/dict)` crea un contenedor propio. Los demás valores predeterminados y los tipos están indicados en la declaración anterior.
@@ -509,7 +513,7 @@ UpdatePlan(table: 'TableDefinition', values: 'dict[str, Any]' = <factory>, where
 
 | Campo | Significado |
 | --- | --- |
-| `table` | TableDefinition para la tabla; JoinExpression también admite SelectPlan como tabla derivada. |
+| `table` | `TableDefinition` de la tabla de destino. |
 | `values` | En InsertPlan es list[dict]; en UpdatePlan es dict de columnas a valores. |
 | `wheres` | Lista de WhereClause que delimita las filas. Vacía no agrega WHERE. |
 
@@ -539,7 +543,7 @@ DeletePlan(table: 'TableDefinition', wheres: 'list[WhereClause]' = <factory>) ->
 
 | Campo | Significado |
 | --- | --- |
-| `table` | TableDefinition para la tabla; JoinExpression también admite SelectPlan como tabla derivada. |
+| `table` | `TableDefinition` de la tabla de destino. |
 | `wheres` | Lista de WhereClause que delimita las filas. Vacía no agrega WHERE. |
 
 Cada `field(default_factory=list/dict)` crea un contenedor propio. Los demás valores predeterminados y los tipos están indicados en la declaración anterior.

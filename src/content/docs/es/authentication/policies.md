@@ -299,7 +299,7 @@ curl "http://localhost:8000/members/7/capabilities" \
 
 Usa un `user_id` existente y la URL mostrada por el servidor. La selección explícita `.authGuard("token")` mantiene estas rutas en PAT independientemente de `AUTH_API_GUARD`. En rutas web puedes utilizar el mismo controlador con `AuthenticateSessionMiddleware`.
 
-El parámetro `{user_id:int}` llega al controlador como entero. El controlador busca el modelo con `User.find()` y responde `404` expresamente si devuelve `None`; el router y la policy no lo recuperan automáticamente por el nombre del parámetro. `findOrFail()` lanza una excepción ORM: por sí sola no garantiza una respuesta HTTP `404` en el manejador predeterminado de 1.21.0.
+El parámetro `{user_id:int}` llega al controlador como entero. El controlador busca el modelo con `User.find()` y responde `404` expresamente si devuelve `None`; el router y la policy no lo recuperan automáticamente por el nombre del parámetro. `findOrFail()` lanza una excepción ORM: por sí sola no garantiza una respuesta HTTP `404` en el manejador predeterminado.
 
 ### La misma API desde la fachada
 

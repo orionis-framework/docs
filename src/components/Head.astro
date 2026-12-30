@@ -52,7 +52,10 @@ if (defaultTranslation) {
   });
 }
 
+// GitHub Pages serves static HTML. Expose the deployment revision for smoke checks.
+const revision = process.env.GITHUB_SHA;
 const extraMetadata = [
+  ...(/^[a-f0-9]{40}$/.test(revision || '') ? [{ name: 'orionis:revision', content: revision }] : []),
   { name: 'author', content: defaultSEO.en.author },
   { property: 'og:image', content: ogImage },
   { property: 'og:image:alt', content: `Orionis Framework — ${entry.data.title}` },

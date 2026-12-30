@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-This guide describes Orionis **1.21.0**, from application bootstrap to HTTP and CLI execution. The project tree and bootstrap example use the current **SSR** skeleton. Each stack registers its own routes and services. Run application commands from the project root with `uv run orionis ...`.
+This guide describes Orionis, from application bootstrap to HTTP and CLI execution. The project tree and bootstrap example use the current **SSR** skeleton. Each stack registers its own routes and services. Run application commands from the project root with `uv run orionis ...`.
 
 ## General architecture and ASGI/RSGI
 
@@ -53,7 +53,7 @@ Explore these contracts in [HTTP controllers](/en/http/controllers), [Middleware
 
 ## Project structure
 
-This abbreviated tree describes the **SSR stack**, the variant containing the `bootstrap/app.py` explained in this section. Blank is the installer's default stack and provides a smaller foundation with extension directories, a scheduler module and route files, while leaving its scheduler unregistered and business handlers and migrations empty. See [Installation and stacks](/en/getting-started/installation) to choose your starting point.
+This abbreviated tree describes the **SSR stack**, the variant containing the `bootstrap/app.py` explained in this section. Blank is the installer's default stack and provides a smaller foundation with extension directories, route files and a registered `Scheduler` with an empty schedule. You supply the business handlers and migrations. See [Installation and stacks](/en/getting-started/installation) to choose your starting point.
 
 ```text
 project/
@@ -329,7 +329,7 @@ Groups body and multipart limits, WebSockets, proxies, hosts, CORS, CSRF and rat
 
 ### `http_client.py`: outbound HTTP
 
-Configures outbound destinations, named clients, timeouts, connection pooling and byte limits. `HTTP_CLIENT_ALLOWED_ORIGINS` starts empty and `HTTP_CLIENT_CLIENTS` starts with no named profiles. Authorize each destination origin before sending requests through the HTTP client. Its connections follow HTTP, CLI or headless runtime ownership. See [HTTP](/en/http) for the transport APIs.
+Configures outbound destinations, named clients, timeouts, connection pooling and byte limits. `HTTP_CLIENT_ALLOWED_ORIGINS` starts empty and `HTTP_CLIENT_CLIENTS` starts with no named profiles. Authorize each destination origin before sending requests through the HTTP client. Its connections follow HTTP, CLI or headless runtime ownership. See the [HTTP client](/en/http-client) for the transport APIs.
 
 ### `inertia.py`
 
@@ -341,13 +341,13 @@ Configures outbound destinations, named clients, timeouts, connection pooling an
 
 ### `mail.py`: transport and sender
 
-`MAIL_MAILER=smtp` selects SMTP; the `file` transport instead writes to `MAIL_FILE_PATH=storage/mail`. `MAIL_PORT=587` and `MAIL_ENCRYPTION=TLS` are the initial SMTP settings. Host, username, password and sender address start empty; `MAIL_FROM_NAME` uses `APP_NAME` when available. These defaults alone do not provide a usable SMTP connection. See [Mail](/en/mail).
+The SSR template uses `MAIL_MAILER=file` and writes development messages to `MAIL_FILE_PATH=storage/mail`. To use SMTP, set `MAIL_MAILER=smtp`, supply the host and credentials, and replace `MAIL_FROM_ADDRESS=noreply@example.test` with your sender. The initial settings use `MAIL_PORT=587` and `MAIL_ENCRYPTION=TLS`. `MAIL_FROM_NAME` falls back to the application name. See [Mail](/en/mail).
 
 ### `mcp.py`: MCP protocol limits
 
 `MCP_DEFAULT_PAGE_SIZE=50` and `MCP_MAX_PAGE_SIZE=100` control pagination. `MCP_MAX_REQUEST_SIZE` falls back to `HTTP_MAX_BODY_SIZE`, then to 1 MiB; concurrency falls back to `HTTP_MAX_CONCURRENT_REQUESTS`, then to 32. These are environment variables, rather than effective `http.py` values. The configuration also limits subscriptions, tool search and responses. Servers are registered through AI routes.
 
-SSR inherits the built-in MCP configuration. Its `CORS_ALLOW_ORIGINS` default is empty. The official `master` configuration template supplies the Orionis inspector origin when this variable is absent. Use explicit trusted HTTP(S) origins for browser clients and inspect your effective `mcp` settings. See [MCP configuration](/en/mcp/stdio-and-configuration#allowed-http-origins).
+SSR inherits the built-in MCP configuration. Its `CORS_ALLOW_ORIGINS` default is empty. The Master template also starts with an empty MCP origin list. Add the Inspector origin explicitly before connecting from the browser. Use explicit trusted HTTP(S) origins for browser clients and inspect your effective `mcp` settings. See [MCP configuration](/en/mcp/stdio-and-configuration#allowed-http-origins).
 
 ### `openapi.py`
 
@@ -438,7 +438,7 @@ These schemas describe relational storage; those in `app/http/schemas/` validate
 
 ## The routes directory
 
-`withRouting()` accepts six file contexts. The SSR starter registers `web`, `api` and `console`. For Inertia, create a page route file and pass its path with the `inertia` keyword.
+`withRouting()` accepts six file contexts. The SSR starter registers `web`, `api` and `console`. The [Inertia templates](/en/getting-started/installation#inertia-starter) already register `inertia="routes/pages.py"`. Place your page routes there.
 
 | Context | File | Responsibility |
 | --- | --- | --- |

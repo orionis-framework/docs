@@ -149,9 +149,9 @@ WantedBy=multi-user.target
 
 The RSGI alternative replaces only `--interface asgi` with `--interface rsgi`. RSGI executes Granian’s startup/shutdown hooks; ASGI uses the lifespan protocol. In both cases, HTTP startup prepares Orionis’s kernel and providers. See [entry points](/en/application/server-entrypoints).
 
-systemd supervises the parent process and captures stdout/stderr. During shutdown, `KillMode=mixed` first sends the termination signal to the main process; the 75-second limit lets Granian exhaust its 60-second worker wait before a forced stop. This does not guarantee indefinite completion of a WebSocket/SSE connection. See [systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html) and [systemd.kill](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html) for supervision and termination details.
+systemd supervises the parent process and captures stdout/stderr. During shutdown, `KillMode=mixed` first sends the termination signal to the main process; the 75-second limit lets Granian exhaust its 60-second worker wait before a forced stop. This does not guarantee indefinite completion of a WebSocket/SSE connection. See [systemd.service](https://manpages.debian.org/stable/systemd/systemd.service.5.en.html) and [systemd.kill](https://manpages.debian.org/stable/systemd/systemd.kill.5.en.html) for supervision and termination details.
 
-`ProtectSystem=strict` makes the service filesystem read-only apart from its private directories and the exception declared in `ReadWritePaths`. If your application writes to other configured paths, declare them explicitly; see [systemd.exec](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
+`ProtectSystem=strict` makes the service filesystem read-only apart from its private directories and the exception declared in `ReadWritePaths`. If your application writes to other configured paths, declare them explicitly; see [systemd.exec](https://manpages.debian.org/stable/systemd/systemd.exec.5.en.html).
 
 Enable the service and check the backend while preserving the public `Host`:
 

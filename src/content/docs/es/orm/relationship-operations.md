@@ -6,7 +6,8 @@ lastUpdated: false
 ---
 
 Aplica estas operaciones a las relaciones ya declaradas en los modelos de la aplicación. Solo para el comando opcional siguiente, el [helper completo de relaciones](/es/orm/relationships#modelos-completos-de-ejemplo) aporta `Team`, `Profile`, `Player`, `Tag`, sus tablas temporales y pivote. Es un fixture autocontenido: no necesita un `User`, datos existentes, migraciones de la introducción ni preparar otro tutorial.
-### `app/console/commands/orm_relation_operations_command.py`
+
+## `app/console/commands/orm_relation_operations_command.py`
 
 ```python
 """Verify relationship reads, child writes and pivot membership."""

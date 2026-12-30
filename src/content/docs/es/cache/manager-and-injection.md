@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/cache#cache-demo). Ejecuta los comandos siguientes desde su raíz con Orionis **1.21.0**. Los ejemplos no requieren Redis ni Memcached; la configuración de esos servicios se presenta aparte y requiere una instancia aprovisionada por ti.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/cache#cache-demo). Ejecuta los comandos siguientes desde su raíz. Los ejemplos no requieren Redis ni Memcached; la configuración de esos servicios se presenta aparte y requiere una instancia aprovisionada por ti.
 
 <a id="facade"></a>
 

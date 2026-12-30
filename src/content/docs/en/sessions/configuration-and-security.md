@@ -16,7 +16,7 @@ Configure storage and the cookie before starting workers. The manager keeps thos
 
 Use the [local session application](/en/sessions#session-demo): this walkthrough needs no user table or login. A **cookie** travels with the browser and contains an identifier; the server **store** retains the data associated with that identifier. `config/session.py` configures this mechanism; it does not contain one browser session's values.
 
-The file is **optional**. Without it, the core builds `Session` using its `SESSION_*` environment variables. In Orionis 1.21.0, both core and `BootstrapSession` use `memory` when `SESSION_DRIVER` is absent. An application can select `file` through `.env`, as our recipe does: that explicit value does not change the core default. Check your project's configuration before assuming its driver.
+The file is **optional**. Without it, the core builds `Session` using its `SESSION_*` environment variables. Both core and `BootstrapSession` use `memory` when `SESSION_DRIVER` is absent. An application can select `file` through `.env`, as our recipe does: that explicit value does not change the core default. Check your project's configuration before assuming its driver.
 
 When `config/session.py` is absent and you want to edit Python configuration, run this from the application root:
 

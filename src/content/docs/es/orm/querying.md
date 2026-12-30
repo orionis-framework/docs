@@ -203,7 +203,7 @@ Mantén cada builder dentro de una operación/tarea. Los scopes y la visibilidad
 | `min(column)`, `max(column)`, `avg(column)` | Resultado SQL o `None` sin filas |
 | `paginate(page=1, per_page=15)` | Paginator con elementos y metadatos |
 
-`value` y `pluck` hidratan los atributos seleccionados, por lo que aplican casts/accessors; los agregados calculan en SQL sin eventos de recuperación por fila. Los agregados ignoran orden, limit y offset de lectura. `exists()` ignora esos límites, pero conserva proyecciones explícitas, unions, grupos y HAVING. Para agregar una UNION, proyecta la columna objetivo en cada rama.
+`value` y `pluck` hidratan los atributos seleccionados y aplican sus conversiones y accesores. `first()` respeta el desplazamiento y devuelve `None` con `limit(0)` sin modificar el builder. Los agregados se calculan en SQL sin eventos por fila. Tanto los agregados como `exists()` ignoran el orden y los límites externos. Una consulta agrupada, con `distinct()` o con una unión calcula agregados sobre las [filas proyectadas](/es/database/query-builder#aggregate-rows). Cada rama añadida a la unión conserva su propio orden y límites.
 
 La paginación de modelos ejecuta count y lectura concurrentemente fuera de una transacción y secuencialmente dentro, usando su conexión. La paginación de tablas es secuencial. El orden y la concurrencia no garantizan una instantánea atómica: usa la conexión correcta y el [aislamiento transaccional](/es/database/transactions) apropiado. El [comando de páginas y lotes](/es/orm/collections-and-pagination) muestra metadatos exactos, entradas inválidas y orden determinista.
 

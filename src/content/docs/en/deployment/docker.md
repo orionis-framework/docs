@@ -23,7 +23,7 @@ flowchart TD
 
 ## 1. Prepare the project and server
 
-You need Docker Engine with Linux containers, Docker Compose supporting `env_file.format: raw`, and access to image registries and the dependency index during the build. The example uses this option, available since Compose 2.30. [The `env_file` reference](https://docs.docker.com/reference/compose-file/services/#env_file).
+You need Docker Engine with Linux containers, Docker Compose 2.30+ with `env_file.format: raw`, and access to image registries and the dependency index during the build. [The `env_file` reference](https://docs.docker.com/reference/compose-file/services/#env_file).
 
 ```shell
 docker version
@@ -109,7 +109,7 @@ If your frontend generates assets, compile them before publishing and explicitly
 
 ### Ship Inertia assets and optional SSR
 
-Before building the image, [install `@orionis-framework/vite-plugin@1.0.0` from npm](/en/inertia/rendering) and commit `package.json` and `package-lock.json`. For a Vue, React or Svelte starter with TypeScript and SSR, insert this stage **after the Python build stage and before the runtime stage**.
+Before building the image, [install `@orionis-framework/vite-plugin@latest` from npm](/en/inertia/rendering) and commit `package.json` and `package-lock.json`. For a Vue, React or Svelte starter with TypeScript and SSR, insert this stage **after the Python build stage and before the runtime stage**.
 
 In this frontend-only stage, the Inertia plugin uses the default paths because `reactor` is absent. For custom paths, build with Python and the application configuration available. For a [minimal client](/en/inertia#manual-client), copy only the configuration files you use and run only the scripts defined in `package.json`.
 

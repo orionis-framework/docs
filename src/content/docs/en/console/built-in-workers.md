@@ -92,7 +92,7 @@ uv run orionis queue:forget 866a127d-3185-4e5c-b21c-65eef9cd78a8
 
 ## queue:migrate
 
-Creates missing tables for every queue connection using the `database` driver and the central SQL failure repository. Starting with **1.16.2**, the command also prepares a `<table>_unique` table for unique keys in each SQL jobs table. For example, if the jobs table is `jobs`, it creates `jobs_unique` if missing.
+Creates missing tables for every queue connection using the `database` driver and the central SQL failure repository. The command also prepares a `<table>_unique` table for unique keys in each SQL jobs table. For example, if the jobs table is `jobs`, it creates `jobs_unique` if missing.
 
 Takes no arguments or command-specific options; only automatic help.
 
@@ -140,11 +140,11 @@ Consume persisted jobs from a queue connection.
 
 The `sync` connection cannot create workers. Signal handlers request graceful shutdown. The command prints the attempt count and returns `0` on success or `1` if it catches a `QueueError`.
 
-The command has no `--tries`, `--timeout`, `--backoff`, `--sleep` or `--retry-after` options. Set defaults in [queue configuration](/en/queues/configuration). Starting with Orionis 1.16.1, you can set `timeout`, `backoff` and `retry_after` on the job class or [per dispatch](/en/queues/jobs-and-dispatch#pending-timing).
+The command has no `--tries`, `--timeout`, `--backoff`, `--sleep` or `--retry-after` options. Set defaults in [queue configuration](/en/queues/configuration). You can set `timeout`, `backoff` and `retry_after` on the job class or [per dispatch](/en/queues/jobs-and-dispatch#pending-timing).
 
-Starting with **1.16.2**, configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or in `dispatch()`. No additional `queue:work` options are required.
+Configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or in `dispatch()`. No additional `queue:work` options are required.
 
-When upgrading to 1.21.0, prepare SQL tables with `uv run orionis queue:migrate` where applicable. Restart the workers on 1.21.0 before producers submit jobs that need the new behavior. Keep producers and workers on the same release.
+For SQL queues, run `uv run orionis queue:migrate` and restart the workers before producers submit unique jobs. Keep producers and workers on the same release.
 
 **Before enabling uniqueness on producers**, run [`queue:migrate`](#command-queue-migrate) for SQL queues and upgrade and restart all workers. Older workers may reject the new fields and leave keys behind. Previously queued messages without keys remain independent.
 

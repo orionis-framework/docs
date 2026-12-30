@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-From your existing application root, see the [application context guide](/en/mail#mail-demo). This guide describes Orionis **1.21.0**. Configure the environment before startup and use `file` first to inspect messages without an SMTP server.
+From your existing application root, see the [application context guide](/en/mail#mail-demo). Configure the environment before startup and use `file` first to inspect messages without an SMTP server.
 
 <a id="config-mail"></a>
 

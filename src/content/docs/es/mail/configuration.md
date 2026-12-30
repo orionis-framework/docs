@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo). Esta guía describe Orionis **1.21.0**. Configura el entorno antes del arranque y utiliza primero `file` para inspeccionar mensajes sin un servidor SMTP.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo). Configura el entorno antes del arranque y utiliza primero `file` para inspeccionar mensajes sin un servidor SMTP.
 
 <a id="config-mail"></a>
 

@@ -207,6 +207,16 @@ async def insert(self, plan: InsertPlan) -> InsertResult:
 Requires an InsertPlan with one or more rows; returns InsertResult. A single row may expose its first primary-key value when supported; batches omit keys. PostgreSQL counts batch RETURNING rows; SQL Server adapts OUTPUT when rowcount is negative. Empty plans raise QueryException.
 
 
+### tryBatchUpsert()
+
+```text
+async tryBatchUpsert(plan: InsertPlan) -> bool
+```
+
+Attempts one batch on SQLite or PostgreSQL using the [upsert compiler](#compile-batch-upsert). An empty plan succeeds immediately. The method returns `False` when the driver or server cannot execute the operation, when the caller has an open transaction or after a recoverable row rejection and rollback. The caller can then choose individual writes. Other failures propagate. Avoid automatic retries after an uncertain commit.
+
+The [database cache](/en/cache/api-reference#backend-multiset) uses this method to replace values in batches. For a regular insert that must return the affected row count, use `insert()`.
+
 ### update()
 
 ```text
@@ -368,6 +378,16 @@ def compileInsert(self, plan: InsertPlan, *, parameterized: bool=False) -> Inser
 
 Requires a nonempty InsertPlan. parameterized=False attaches values to the statement object; True leaves values for execution bindings. Parameterized PostgreSQL adds RETURNING 1 to count actual batch rows. No execution or generated identity occurs during compilation.
 
+
+<a id="compile-batch-upsert"></a>
+
+### compileBatchUpsert()
+
+```text
+compileBatchUpsert(plan: InsertPlan) -> Insert
+```
+
+Builds an `ON CONFLICT` statement without executing it. SQLite and PostgreSQL require a nonempty list of uniform rows, a declared single primary key and at least one other declared column. A conflict updates the supplied non-key fields. Unsupported dialects or invalid row shapes raise `QueryException`.
 
 ### compileUpdate()
 

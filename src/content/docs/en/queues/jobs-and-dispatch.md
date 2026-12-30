@@ -1,18 +1,18 @@
 ---
 title: "Write and dispatch jobs"
-description: "Prevent duplicate jobs in Orionis 1.21.0 using string or integer keys. Configure uniqueness and timing on the class or at dispatch time."
+description: "Prevent duplicate jobs in Orionis using string or integer keys. Configure uniqueness and timing on the class or at dispatch time."
 editUrl: true
 lastUpdated: false
 ---
 
 A job represents a unit of work with its own data and an asynchronous `handle()` method. The producer constructs the instance and submits its data; the consumer restores that state and invokes `handle()` through the container. The connection determines whether this happens during submission (`sync`) or in a separate worker (`database` or `redis`).
 
-In **Orionis 1.21.0** you can [prevent duplicate jobs](#unique-jobs) with `await Queue.dispatch(job, unique_id="report:42")`. Uniqueness is optional. If you omit it on both the class and the dispatch, separate `dispatch()` calls can each create a message.
+You can [prevent duplicate jobs](#unique-jobs) with `await Queue.dispatch(job, unique_id="report:42")`. Uniqueness is optional. If you omit it on both the class and the dispatch, separate `dispatch()` calls can each create a message.
 
 :::note[Before enabling uniqueness]
-For SQL queues, prepare the [queue tables](/en/queues/drivers-and-configuration#command-migrate) with `uv run orionis queue:migrate` from the 1.21.0 release. Upgrade and restart all workers first, including processes that retry or clear jobs. Then deploy producers on **1.21.0** and enable uniqueness. Workers older than 1.16.2 reject the uniqueness fields. Messages without keys still run independently.
+For SQL queues, prepare the [queue tables](/en/queues/drivers-and-configuration#command-migrate) with `uv run orionis queue:migrate`. Restart all workers first, including processes that retry or clear jobs. Then deploy producers with the same dependencies and enable uniqueness. Messages without keys still run independently.
 
-[Per-dispatch timing](#per-job-timing) and `BaseJob.retry_after` are available from 1.16.1. Check each process's version with `uv run --no-sync python -c "from orionis.metadata import VERSION; print(VERSION)"`.
+[Per-dispatch timing](#per-job-timing) and `BaseJob.retry_after` work independently of uniqueness. Check each process's version with `uv run --no-sync python -c "from orionis.metadata import VERSION; print(VERSION)"`.
 :::
 
 <a id="job-construction"></a>
@@ -669,7 +669,7 @@ The manager constructs `JobEnvelope` with keyword arguments. It is an immutable 
 | `unique_key` | `str \| msgspec.UnsetType = msgspec.UNSET` | SHA-256 digest of the scoped key. Only unique jobs include it. |
 | `unique_until_processing` | `bool \| msgspec.UnsetType = msgspec.UNSET` | The manager sends `True` only when releasing the key at reservation. |
 
-The `retry_after` field alone is available from 1.16.1 and requires no extra table. Uniqueness, available since 1.16.2, uses an auxiliary table per SQL queue connection. If a job class used `retry_after` as instance data, rename that field and drain messages using the old format before deploying the updated class.
+The `retry_after` field alone requires no extra table. Uniqueness uses an auxiliary table per SQL queue connection. If a job class used `retry_after` as instance data, rename that field and drain messages using the old format before deploying the updated class.
 
 The constructor accepts `timeout=None` at the format level, but the worker rejects it when validating a reservation. Normal dispatch policy prevents this case. The envelope version describes its storage format, not a framework version you must pin in application code.
 
@@ -717,7 +717,7 @@ Missing directories are created automatically. An existing file reports an error
 
 ### Generated code
 
-Running `uv run orionis make:job send_welcome` with Orionis 1.21.0 generates `app/jobs/send_welcome_job.py`. Set `unique` to `True` to group submissions by `record_id`. If you omit the ID, all submissions without an ID share the same key for that class and queue.
+Running `uv run orionis make:job send_welcome` with Orionis generates `app/jobs/send_welcome_job.py`. Set `unique` to `True` to group submissions by `record_id`. If you omit the ID, all submissions without an ID share the same key for that class and queue.
 
 ```python
 from typing import ClassVar

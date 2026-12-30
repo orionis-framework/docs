@@ -49,7 +49,20 @@ toSql(*, literal_binds: bool = False) -> str
 
 Compiles the current SELECT into a string for debugging. This method is synchronous: call it **without `await`** on a `DB.table()` or model builder. It does not execute SQL, create an engine or open a database connection. Builders require a booted application or a configured `ConnectionResolver` to resolve their connection settings; the table does not need to exist.
 
-Expression inside the prepared command: `( db.table("products") .select("id", "name", "price") .where("active", True) .whereIn("id", [1, 2]) .orderBy("id") .limit(10) ) sql = query.toSql() debug_sql = query.toSql(literal_binds=True)`
+Inspect the query from an application service with its existing `db` gateway.
+
+```python
+query = (
+    db.table("products")
+    .select("id", "name", "price")
+    .where("active", True)
+    .whereIn("id", [1, 2])
+    .orderBy("id")
+    .limit(10)
+)
+sql = query.toSql()
+debug_sql = query.toSql(literal_binds=True)
+```
 
 
 | Option | Output |
@@ -400,6 +413,19 @@ Page and size must be positive integers; does not return a Paginator.
 Expression inside the prepared command: `db.table("products").orderBy("id").forPage(2, 20)`
 
 
+<a id="aggregate-rows"></a>
+
+## Aggregate grouped, distinct or combined rows
+
+An aggregate or `exists()` ignores the outer order, limit and offset. Appended `union()` and `unionAll()` branches keep their own ordering and bounds. With `distinct()`, `groupBy()`, `having()` or a union, an aggregate works on the projected rows.
+
+- `count()` counts those rows. `count("name")` skips rows where `name` is null.
+- With grouping and no explicit projection, only the grouping columns are available. A missing aggregate input raises `QueryException`.
+- To compute one total per group, use `selectRaw("SUM(price)", alias="total")` and await `get()`. To average those totals, call `await query.avg("total")` instead.
+- For a union, project compatible columns in every branch. Use the projected name for the aggregate.
+
+The [complete command](#building-and-executing-a-query) groups products by `active`. The two groups cost 35 and 105, so the mean of the two totals is 70. Averaging the four individual prices would give 35.
+
 <a id="api-count"></a>
 
 ### `count()`
@@ -416,7 +442,7 @@ Counts matching rows; column="*" counts all and a column counts non-NULL values.
 
 **Result:** `int`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).count()`
 
@@ -435,7 +461,7 @@ Checks existence with a SELECT limited to one row.
 
 **Result:** `bool`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).exists()`
 
@@ -454,7 +480,7 @@ Negates exists().
 
 **Result:** `bool`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).doesntExist()`
 
@@ -477,7 +503,7 @@ Returns the maximum; returns None without values.
 
 **Result:** `Any`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).max("price")`
 
@@ -500,7 +526,7 @@ Returns the minimum; returns None without values.
 
 **Result:** `Any`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).min("price")`
 
@@ -523,7 +549,7 @@ Returns the average converted to float, or None without values.
 
 **Result:** `float | None`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).avg("price")`
 
@@ -546,7 +572,7 @@ Returns the sum; returns 0 without values.
 
 **Result:** `Any`.
 
-Aggregates clone the plan and remove ordering, limit and offset; retain filters, grouping, HAVING and unions. With GROUP BY, scalar terminals other than count("*") return the first calculated value, rather than one result per group. count("*") counts derived-result rows when groups, DISTINCT or UNION are present. For per-group aggregates use selectRaw(...).groupBy(...).get(). exists() clears offset, sets limit=1 and does not load the complete collection.
+See [how projections and bounds affect the result](#aggregate-rows).
 
 Expression inside the prepared command: `await db.table("products").where("active", True).sum("price")`
 
@@ -623,7 +649,7 @@ Expression inside the prepared command: `await db.table("products").orderBy("id"
 async first() -> dict[str, Any] | None
 ```
 
-Queries a clone with limit=1 and returns a dictionary or None, leaving the original builder limit unchanged.
+Reads at most one row from a clone, respecting the offset. Returns `None` when the limit is zero or no row matches. The original builder keeps its bounds.
 
 **Result:** `dict[str, Any] | None`.
 
@@ -776,6 +802,10 @@ class DbReadDemoCommand(BaseCommand):
                 ),
             )
             self.writeLine(f"sum={await db.table('products').sum('price')}")
+            totals = db.table("products").groupBy("active").selectRaw(
+                "SUM(price)", alias="total",
+            )
+            self.writeLine(f"mean_group_total={await totals.avg('total')}")
             chunks = [
                 [row["id"] for row in group]
                 async for group in db.table("products").orderBy("id").chunks(size=3)
@@ -798,5 +828,6 @@ missing=None
 names=['Orionis kit', 'Python guide', 'Orionis pro', 'Plain pack']
 page=2/2:total=4:ids=[3, 4]
 sum=140
+mean_group_total=70.0
 chunks=[[1, 2, 3], [4]]
 ```

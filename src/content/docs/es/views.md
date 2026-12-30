@@ -9,9 +9,9 @@ Las vistas generan HTML en el servidor a partir de una plantilla y los datos que
 
 Las plantillas de tu aplicación se crean por defecto en `resources/views`. El core aporta la configuración aunque no exista `config/view.py`; puedes crear ese archivo para personalizarla, como explica la [guía de configuración](/es/views/configuration-and-cache). Prepara las consultas y la autorización en el controlador o sus servicios y pasa a la plantilla los datos de presentación.
 
-Desde Orionis 1.19.0, la [integración nativa de Vite con Jinja](/es/views/vite) carga JavaScript, estilos e imágenes desde el servidor de desarrollo o el manifiesto de producción.
+La [integración nativa de Vite con Jinja](/es/views/vite) carga JavaScript, estilos e imágenes desde el servidor de desarrollo o el manifiesto de producción.
 
-Para una vista de Jinja, [instala desde npm la versión 1.0.0 del plugin de Vite para Orionis](/es/views/vite#instalar-desde-npm) y elige una entrada de JavaScript, [TypeScript](/es/views/vite#typescript) o [React con TSX](/es/views/vite#react-tsx). En una [página de Inertia](/es/inertia), Orionis ya inserta los recursos del cliente en el documento inicial.
+Para una vista de Jinja, [instala desde npm el plugin de Vite para Orionis](/es/views/vite#instalar-desde-npm) y elige una entrada de JavaScript, [TypeScript](/es/views/vite#typescript) o [React con TSX](/es/views/vite#react-tsx). En una [página de Inertia](/es/inertia), Orionis ya inserta los recursos del cliente en el documento inicial.
 
 ## Tu primera página
 

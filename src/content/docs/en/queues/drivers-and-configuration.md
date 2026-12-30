@@ -103,7 +103,7 @@ This command prepares queue storage; also see the [token, cache, scheduler, and 
 
 A composite index on `queue`, `available_at`, and `reserved_until` accompanies the primary key. Timestamps preserve fractional seconds.
 
-Starting in 1.16.2, the driver stores keys for [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) in a separate table without changing the columns of `jobs`. It creates the table on demand if missing. The primary key of `jobs_unique` is `unique_key` (a hexadecimal SHA-256 digest). The table also stores `job_id`, `queue`, and `until_processing`, with separate indexes on `job_id` and `queue`.
+The driver stores keys for [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) in a separate table without changing the columns of `jobs`. It creates the table on demand if missing. The primary key of `jobs_unique` is `unique_key` (a hexadecimal SHA-256 digest). The table also stores `job_id`, `queue`, and `until_processing`, with separate indexes on `job_id` and `queue`.
 
 The driver writes the message and its key in one transaction. A rollback undoes both inserts. If another submission already holds the key, the driver returns the active job’s ID without inserting a second copy.
 

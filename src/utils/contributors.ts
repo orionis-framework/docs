@@ -24,15 +24,21 @@ interface ContributorData {
 }
 
 class GitHubContributorsHTTPError extends Error {
-  constructor(readonly status: number, statusText: string) {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
     super(`HTTP ${status}: ${statusText}`);
   }
 }
 
 export class ContributorsAPI {
-  private static readonly FRAMEWORK_API = 'https://api.github.com/repos/orionis-framework/framework/contributors?anon=1';
-  private static readonly SKELETON_API = 'https://api.github.com/repos/orionis-framework/skeleton/contributors?anon=1';
-  private static readonly DOCS_API = 'https://api.github.com/repos/orionis-framework/docs/contributors?anon=1';
+  private static readonly FRAMEWORK_API =
+    'https://api.github.com/repos/orionis-framework/framework/contributors?anon=1';
+  private static readonly SKELETON_API =
+    'https://api.github.com/repos/orionis-framework/skeleton/contributors?anon=1';
+  private static readonly DOCS_API =
+    'https://api.github.com/repos/orionis-framework/docs/contributors?anon=1';
   private static readonly WEB_API = 'https://api.github.com/repos/orionis-framework/web/contributors?anon=1';
   private static readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes in milliseconds
   private static serverCache: { contributors: ContributorData[]; timestamp: number } | null = null;
@@ -45,13 +51,10 @@ export class ContributorsAPI {
   private static readonly OWNER_URL = 'https://github.com/rmunate';
   private static readonly OWNER_ALIASES: Set<string> = new Set([
     'rmunate',
-    'web-flow',           // GitHub web UI / merge commits
+    'web-flow', // GitHub web UI / merge commits
   ]);
   // Author names used in commits that should map to the owner (for anonymous contributors)
-  private static readonly OWNER_NAMES: Set<string> = new Set([
-    'raul mauricio uñate castro',
-    'rmunate',
-  ]);
+  private static readonly OWNER_NAMES: Set<string> = new Set(['raul mauricio uñate castro', 'rmunate']);
 
   /**
    * Fetch contributors from GitHub APIs with caching support
@@ -78,13 +81,13 @@ export class ContributorsAPI {
         this.fetchAllContributors(this.FRAMEWORK_API),
         this.fetchAllContributors(this.SKELETON_API),
         this.fetchAllContributors(this.DOCS_API),
-        this.fetchAllContributors(this.WEB_API)
+        this.fetchAllContributors(this.WEB_API),
       ]);
-      this.incompleteData = responses.some(response => response.status === 'rejected');
-      if (responses.every(response => response.status === 'rejected')) {
+      this.incompleteData = responses.some((response) => response.status === 'rejected');
+      if (responses.every((response) => response.status === 'rejected')) {
         throw new Error('GitHub contributor data is unavailable for all repositories.');
       }
-      const [frameworkData, skeletonData, docsData, webData] = responses.map(response => {
+      const [frameworkData, skeletonData, docsData, webData] = responses.map((response) => {
         if (response.status === 'fulfilled') return response.value;
         console.warn('A repository could not provide contributor data:', response.reason);
         return [];
@@ -121,7 +124,7 @@ export class ContributorsAPI {
       if (response.status === 204) break;
       const data: unknown = await response.json();
       if (!Array.isArray(data)) throw new Error('GitHub returned an invalid contributor list.');
-      contributors.push(...data as GitHubContributor[]);
+      contributors.push(...(data as GitHubContributor[]));
       const links = response.headers.get('link');
       if (links ? !/rel="next"/.test(links) : data.length < 100) break;
     }
@@ -137,9 +140,9 @@ export class ContributorsAPI {
         const response = await fetch(url, {
           signal: AbortSignal.timeout(8000),
           headers: {
-            'Accept': 'application/vnd.github.v3+json',
-            'User-Agent': 'Orionis-Framework-Docs'
-          }
+            Accept: 'application/vnd.github.v3+json',
+            'User-Agent': 'Orionis-Framework-Docs',
+          },
         });
 
         if (!response.ok) {
@@ -170,7 +173,11 @@ export class ContributorsAPI {
   /**
    * Resolve a contributor to a login, handling anonymous contributors by name.
    */
-  private static resolveContributor(contributor: GitHubContributor): { login: string; avatar: string; url: string } {
+  private static resolveContributor(contributor: GitHubContributor): {
+    login: string;
+    avatar: string;
+    url: string;
+  } {
     // Anonymous contributor (type === 'Anonymous') — resolve by author name
     if (contributor.type === 'Anonymous') {
       const authorName = (contributor.name ?? '').toLowerCase().trim();
@@ -182,17 +189,22 @@ export class ContributorsAPI {
       return {
         login: displayName,
         avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=134675&color=fff&size=96`,
-        url: ''
+        url: '',
       };
     }
 
     // Known GitHub user — check if it's an owner alias
-    const login = this.OWNER_ALIASES.has(contributor.login ?? '') ? this.OWNER_LOGIN : (contributor.login ?? 'unknown');
+    const login = this.OWNER_ALIASES.has(contributor.login ?? '')
+      ? this.OWNER_LOGIN
+      : (contributor.login ?? 'unknown');
     const isOwner = login === this.OWNER_LOGIN;
     return {
       login,
-      avatar: isOwner ? this.OWNER_AVATAR : (contributor.avatar_url ?? `https://ui-avatars.com/api/?name=${encodeURIComponent(login)}&background=134675&color=fff&size=96`),
-      url: isOwner ? this.OWNER_URL : (contributor.html_url ?? '')
+      avatar: isOwner
+        ? this.OWNER_AVATAR
+        : (contributor.avatar_url ??
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(login)}&background=134675&color=fff&size=96`),
+      url: isOwner ? this.OWNER_URL : (contributor.html_url ?? ''),
     };
   }
 
@@ -201,8 +213,11 @@ export class ContributorsAPI {
    */
   private static processRepoContributors(
     repoData: GitHubContributor[],
-    repoKey: keyof Pick<ContributorData, 'frameworkContributions' | 'skeletonContributions' | 'docsContributions' | 'webContributions'>,
-    contributorsMap: Map<string, ContributorData>
+    repoKey: keyof Pick<
+      ContributorData,
+      'frameworkContributions' | 'skeletonContributions' | 'docsContributions' | 'webContributions'
+    >,
+    contributorsMap: Map<string, ContributorData>,
   ): void {
     for (const contributor of repoData) {
       const resolved = this.resolveContributor(contributor);
@@ -217,7 +232,7 @@ export class ContributorsAPI {
           docsContributions: 0,
           webContributions: 0,
           totalContributions: 0,
-          rank: 0
+          rank: 0,
         });
       }
 
@@ -241,7 +256,7 @@ export class ContributorsAPI {
     frameworkData: GitHubContributor[],
     skeletonData: GitHubContributor[],
     docsData: GitHubContributor[],
-    webData: GitHubContributor[]
+    webData: GitHubContributor[],
   ): ContributorData[] {
     const contributorsMap = new Map<string, ContributorData>();
 
@@ -251,8 +266,9 @@ export class ContributorsAPI {
     this.processRepoContributors(webData, 'webContributions', contributorsMap);
 
     // Convert to array and sort by total contributions
-    const contributors = Array.from(contributorsMap.values())
-      .sort((a, b) => b.totalContributions - a.totalContributions);
+    const contributors = Array.from(contributorsMap.values()).sort(
+      (a, b) => b.totalContributions - a.totalContributions,
+    );
 
     // Assign ranks
     for (let index = 0; index < contributors.length; index++) {
@@ -266,7 +282,7 @@ export class ContributorsAPI {
    * Utility function for delays
    */
   private static delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   /** Whether some repositories could not be refreshed for this result. */
@@ -279,10 +295,14 @@ export class ContributorsAPI {
    */
   static getRankBadge(rank: number): string {
     switch (rank) {
-      case 1: return '🥇';
-      case 2: return '🥈';
-      case 3: return '🥉';
-      default: return `#${rank}`;
+      case 1:
+        return '🥇';
+      case 2:
+        return '🥈';
+      case 3:
+        return '🥉';
+      default:
+        return `#${rank}`;
     }
   }
 }

@@ -58,10 +58,7 @@
             "es": "Preparar el proyecto",
             "en": "Project setup"
           },
-          "pageIds": [
-            "foundation-overview",
-            "foundation-installation"
-          ]
+          "pageIds": ["foundation-overview", "foundation-installation"]
         },
         {
           "id": "getting-started-application",
@@ -69,10 +66,7 @@
             "es": "Aplicación y ciclo de vida",
             "en": "Application and lifecycle"
           },
-          "pageIds": [
-            "foundation-getting-started",
-            "foundation-architecture-and-lifecycle"
-          ]
+          "pageIds": ["foundation-getting-started", "foundation-architecture-and-lifecycle"]
         }
       ]
     },
@@ -101,10 +95,7 @@
             "es": "Inicio y rutas",
             "en": "Introduction and routes"
           },
-          "pageIds": [
-            "http-overview",
-            "http-routing"
-          ]
+          "pageIds": ["http-overview", "http-routing"]
         },
         {
           "id": "http-processing",
@@ -112,10 +103,7 @@
             "es": "Middleware y controladores",
             "en": "Middleware and controllers"
           },
-          "pageIds": [
-            "http-middleware-and-security",
-            "http-request-lifecycle"
-          ]
+          "pageIds": ["http-middleware-and-security", "http-request-lifecycle"]
         },
         {
           "id": "http-input",
@@ -123,10 +111,7 @@
             "es": "Datos de entrada",
             "en": "Request data"
           },
-          "pageIds": [
-            "http-requests-and-validation",
-            "http-forms-and-uploads"
-          ]
+          "pageIds": ["http-requests-and-validation", "http-forms-and-uploads"]
         },
         {
           "id": "http-output",
@@ -134,10 +119,7 @@
             "es": "Respuestas y errores",
             "en": "Responses and errors"
           },
-          "pageIds": [
-            "http-responses",
-            "http-exceptions"
-          ]
+          "pageIds": ["http-responses", "http-exceptions"]
         }
       ]
     },
@@ -164,10 +146,7 @@
             "es": "Primeros pasos",
             "en": "Getting started"
           },
-          "pageIds": [
-            "inertia-overview",
-            "inertia-configuration"
-          ]
+          "pageIds": ["inertia-overview", "inertia-configuration"]
         },
         {
           "id": "inertia-data",
@@ -175,10 +154,7 @@
             "es": "Datos de la página",
             "en": "Page data"
           },
-          "pageIds": [
-            "inertia-properties",
-            "inertia-forms"
-          ]
+          "pageIds": ["inertia-properties", "inertia-forms"]
         },
         {
           "id": "inertia-operations",
@@ -186,10 +162,7 @@
             "es": "Entornos y entregas",
             "en": "Release operations"
           },
-          "pageIds": [
-            "inertia-rendering",
-            "inertia-testing"
-          ]
+          "pageIds": ["inertia-rendering", "inertia-testing"]
         }
       ]
     },
@@ -218,10 +191,7 @@
             "es": "Primeros pasos",
             "en": "Getting started"
           },
-          "pageIds": [
-            "openapi-overview",
-            "openapi-configuration"
-          ]
+          "pageIds": ["openapi-overview", "openapi-configuration"]
         },
         {
           "id": "openapi-contract",
@@ -229,12 +199,7 @@
             "es": "Contrato HTTP",
             "en": "HTTP contract"
           },
-          "pageIds": [
-            "openapi-operations",
-            "openapi-schemas",
-            "openapi-requests",
-            "openapi-responses"
-          ]
+          "pageIds": ["openapi-operations", "openapi-schemas", "openapi-requests", "openapi-responses"]
         },
         {
           "id": "openapi-publish",
@@ -242,10 +207,7 @@
             "es": "Publicación y control",
             "en": "Publishing and checks"
           },
-          "pageIds": [
-            "openapi-security",
-            "openapi-testing"
-          ]
+          "pageIds": ["openapi-security", "openapi-testing"]
         }
       ]
     },
@@ -276,10 +238,7 @@
             "es": "Primeros pasos",
             "en": "Getting started"
           },
-          "pageIds": [
-            "http-client-overview",
-            "http-client-configuration"
-          ]
+          "pageIds": ["http-client-overview", "http-client-configuration"]
         },
         {
           "id": "http-client-exchange",
@@ -287,11 +246,7 @@
             "es": "Peticiones y respuestas",
             "en": "Requests and responses"
           },
-          "pageIds": [
-            "http-client-requests",
-            "http-client-request-data",
-            "http-client-responses"
-          ]
+          "pageIds": ["http-client-requests", "http-client-request-data", "http-client-responses"]
         },
         {
           "id": "http-client-application",
@@ -312,9 +267,7 @@
             "es": "Referencia de API",
             "en": "API reference"
           },
-          "pageIds": [
-            "http-client"
-          ]
+          "pageIds": ["http-client"]
         }
       ]
     },
@@ -344,11 +297,7 @@
             "es": "Conexiones y hubs",
             "en": "Connections and hubs"
           },
-          "pageIds": [
-            "realtime-overview",
-            "realtime-routing-and-lifecycle",
-            "realtime-hubs-and-methods"
-          ]
+          "pageIds": ["realtime-overview", "realtime-routing-and-lifecycle", "realtime-hubs-and-methods"]
         },
         {
           "id": "realtime-communication",
@@ -369,10 +318,7 @@
             "es": "WebSocket y SSE",
             "en": "WebSocket and SSE"
           },
-          "pageIds": [
-            "http-websockets",
-            "http-streaming-and-sse"
-          ]
+          "pageIds": ["http-websockets", "http-streaming-and-sse"]
         }
       ]
     },
@@ -403,10 +349,7 @@
             "es": "Definición de servidores",
             "en": "Server setup"
           },
-          "pageIds": [
-            "mcp-overview",
-            "mcp-servers-and-tools"
-          ]
+          "pageIds": ["mcp-overview", "mcp-servers-and-tools"]
         },
         {
           "id": "mcp-components",
@@ -414,12 +357,7 @@
             "es": "Componentes y respuestas",
             "en": "Components and responses"
           },
-          "pageIds": [
-            "mcp-tools",
-            "mcp-resources-and-prompts",
-            "mcp-prompts",
-            "mcp-responses-and-content"
-          ]
+          "pageIds": ["mcp-tools", "mcp-resources-and-prompts", "mcp-prompts", "mcp-responses-and-content"]
         },
         {
           "id": "mcp-transports",
@@ -427,10 +365,7 @@
             "es": "Transportes y clientes",
             "en": "Transports and clients"
           },
-          "pageIds": [
-            "mcp-http-and-clients",
-            "mcp-transports-and-configuration"
-          ]
+          "pageIds": ["mcp-http-and-clients", "mcp-transports-and-configuration"]
         },
         {
           "id": "mcp-workflows",
@@ -438,10 +373,7 @@
             "es": "Flujos avanzados y pruebas",
             "en": "Advanced workflows and testing"
           },
-          "pageIds": [
-            "mcp-advanced-workflows",
-            "test-mcp-testing"
-          ]
+          "pageIds": ["mcp-advanced-workflows", "test-mcp-testing"]
         }
       ]
     },
@@ -470,11 +402,7 @@
             "es": "Renderizado y plantillas",
             "en": "Rendering and templates"
           },
-          "pageIds": [
-            "view-overview",
-            "view-rendering-templates",
-            "view-template-language"
-          ]
+          "pageIds": ["view-overview", "view-rendering-templates", "view-template-language"]
         },
         {
           "id": "views-helpers",
@@ -482,11 +410,7 @@
             "es": "Filtros y contexto",
             "en": "Filters and context"
           },
-          "pageIds": [
-            "view-filters",
-            "view-globals",
-            "view-vite"
-          ]
+          "pageIds": ["view-filters", "view-globals", "view-vite"]
         },
         {
           "id": "views-configuration",
@@ -494,10 +418,7 @@
             "es": "Configuración y extensiones",
             "en": "Configuration and extensions"
           },
-          "pageIds": [
-            "view-configuration-and-extensions",
-            "view-providers-and-extensions"
-          ]
+          "pageIds": ["view-configuration-and-extensions", "view-providers-and-extensions"]
         }
       ]
     },
@@ -522,10 +443,7 @@
             "es": "Idiomas y archivos",
             "en": "Locales and files"
           },
-          "pageIds": [
-            "localization-overview",
-            "localization-messages-and-locales"
-          ]
+          "pageIds": ["localization-overview", "localization-messages-and-locales"]
         },
         {
           "id": "localization-translation",
@@ -533,10 +451,7 @@
             "es": "Traducción y uso",
             "en": "Translation and usage"
           },
-          "pageIds": [
-            "localization-translating-content",
-            "localization-application-and-views"
-          ]
+          "pageIds": ["localization-translating-content", "localization-application-and-views"]
         }
       ]
     },
@@ -567,10 +482,7 @@
             "es": "Configuración inicial",
             "en": "Initial configuration"
           },
-          "pageIds": [
-            "auth-overview",
-            "auth-configuration-and-guards"
-          ]
+          "pageIds": ["auth-overview", "auth-configuration-and-guards"]
         },
         {
           "id": "authentication-methods",
@@ -591,12 +503,7 @@
             "es": "Acceso y cuentas",
             "en": "Access and accounts"
           },
-          "pageIds": [
-            "auth-middleware",
-            "auth-authorization",
-            "auth-policies",
-            "auth-account-recovery"
-          ]
+          "pageIds": ["auth-middleware", "auth-authorization", "auth-policies", "auth-account-recovery"]
         }
       ]
     },
@@ -621,10 +528,7 @@
             "es": "Uso de sesiones",
             "en": "Using sessions"
           },
-          "pageIds": [
-            "session-overview",
-            "session-state-and-flash"
-          ]
+          "pageIds": ["session-overview", "session-state-and-flash"]
         },
         {
           "id": "sessions-storage",
@@ -632,10 +536,7 @@
             "es": "Almacenamiento y ciclo de vida",
             "en": "Storage and lifecycle"
           },
-          "pageIds": [
-            "session-stores-and-concurrency",
-            "session-configuration-and-security"
-          ]
+          "pageIds": ["session-stores-and-concurrency", "session-configuration-and-security"]
         }
       ]
     },
@@ -660,10 +561,7 @@
             "es": "Contraseñas",
             "en": "Passwords"
           },
-          "pageIds": [
-            "hashing-overview",
-            "hashing-password-storage"
-          ]
+          "pageIds": ["hashing-overview", "hashing-password-storage"]
         },
         {
           "id": "cryptography-encryption",
@@ -671,10 +569,7 @@
             "es": "Cifrado",
             "en": "Encryption"
           },
-          "pageIds": [
-            "encrypter-overview",
-            "encrypter-encrypting-values"
-          ]
+          "pageIds": ["encrypter-overview", "encrypter-encrypting-values"]
         }
       ]
     },
@@ -702,11 +597,7 @@
             "es": "Schemas e integración",
             "en": "Schemas and integration"
           },
-          "pageIds": [
-            "schemas-overview",
-            "schemas-declaring-schemas",
-            "schemas-integrations"
-          ]
+          "pageIds": ["schemas-overview", "schemas-declaring-schemas", "schemas-integrations"]
         },
         {
           "id": "validation-rules",
@@ -714,10 +605,7 @@
             "es": "Reglas de validación",
             "en": "Validation rules"
           },
-          "pageIds": [
-            "schemas-constraints-and-reference",
-            "schemas-application-rules"
-          ]
+          "pageIds": ["schemas-constraints-and-reference", "schemas-application-rules"]
         },
         {
           "id": "validation-results",
@@ -725,10 +613,7 @@
             "es": "Errores y respuestas",
             "en": "Errors and responses"
           },
-          "pageIds": [
-            "schemas-validation-and-errors",
-            "schemas-controllers-and-http"
-          ]
+          "pageIds": ["schemas-validation-and-errors", "schemas-controllers-and-http"]
         }
       ]
     },
@@ -812,11 +697,7 @@
             "es": "Migraciones y datos",
             "en": "Migrations and data"
           },
-          "pageIds": [
-            "database-migrations-and-seeders",
-            "database-seeders",
-            "database-commands"
-          ]
+          "pageIds": ["database-migrations-and-seeders", "database-seeders", "database-commands"]
         },
         {
           "id": "database-reference",
@@ -824,11 +705,7 @@
             "es": "Referencia avanzada",
             "en": "Advanced reference"
           },
-          "pageIds": [
-            "database-dialects-and-production",
-            "database-runtime-api",
-            "database-query-plans"
-          ]
+          "pageIds": ["database-dialects-and-production", "database-runtime-api", "database-query-plans"]
         }
       ]
     },
@@ -876,11 +753,7 @@
             "es": "Consultas y resultados",
             "en": "Queries and results"
           },
-          "pageIds": [
-            "orm-querying",
-            "orm-collections-and-pagination",
-            "orm-scopes"
-          ]
+          "pageIds": ["orm-querying", "orm-collections-and-pagination", "orm-scopes"]
         },
         {
           "id": "orm-relations",
@@ -888,11 +761,7 @@
             "es": "Relaciones y carga",
             "en": "Relationships and loading"
           },
-          "pageIds": [
-            "orm-relationships",
-            "orm-relationship-operations",
-            "orm-eager-loading"
-          ]
+          "pageIds": ["orm-relationships", "orm-relationship-operations", "orm-eager-loading"]
         },
         {
           "id": "orm-lifecycle",
@@ -900,10 +769,7 @@
             "es": "Ciclo de vida",
             "en": "Lifecycle"
           },
-          "pageIds": [
-            "orm-soft-deletes",
-            "orm-events"
-          ]
+          "pageIds": ["orm-soft-deletes", "orm-events"]
         },
         {
           "id": "orm-testing",
@@ -911,10 +777,7 @@
             "es": "Factories y pruebas",
             "en": "Factories and testing"
           },
-          "pageIds": [
-            "orm-factories-and-testing",
-            "orm-testing"
-          ]
+          "pageIds": ["orm-factories-and-testing", "orm-testing"]
         }
       ]
     },
@@ -933,9 +796,7 @@
             "es": "Uso y personalización",
             "en": "Usage and customization"
           },
-          "pageIds": [
-            "orm-faker"
-          ]
+          "pageIds": ["orm-faker"]
         },
         {
           "id": "faker-providers",
@@ -988,11 +849,7 @@
             "es": "Discos y configuración",
             "en": "Disks and configuration"
           },
-          "pageIds": [
-            "storage-overview",
-            "storage-disks-and-drivers",
-            "storage-configuration"
-          ]
+          "pageIds": ["storage-overview", "storage-disks-and-drivers", "storage-configuration"]
         },
         {
           "id": "storage-operations",
@@ -1012,10 +869,7 @@
             "es": "Servicios y referencia",
             "en": "Services and reference"
           },
-          "pageIds": [
-            "storage-manager-and-injection",
-            "storage-api-reference"
-          ]
+          "pageIds": ["storage-manager-and-injection", "storage-api-reference"]
         }
       ]
     },
@@ -1044,11 +898,7 @@
             "es": "Almacenes y configuración",
             "en": "Stores and configuration"
           },
-          "pageIds": [
-            "cache-overview",
-            "cache-stores-and-locks",
-            "cache-configuration"
-          ]
+          "pageIds": ["cache-overview", "cache-stores-and-locks", "cache-configuration"]
         },
         {
           "id": "cache-operations",
@@ -1056,11 +906,7 @@
             "es": "Operaciones y concurrencia",
             "en": "Operations and concurrency"
           },
-          "pageIds": [
-            "cache-caching-values",
-            "cache-locks",
-            "cache-source-artifacts"
-          ]
+          "pageIds": ["cache-caching-values", "cache-locks", "cache-source-artifacts"]
         },
         {
           "id": "cache-reference",
@@ -1068,10 +914,7 @@
             "es": "Servicios y referencia",
             "en": "Services and reference"
           },
-          "pageIds": [
-            "cache-manager-and-injection",
-            "cache-api-reference"
-          ]
+          "pageIds": ["cache-manager-and-injection", "cache-api-reference"]
         }
       ]
     },
@@ -1101,11 +944,7 @@
             "es": "Configuración y transportes",
             "en": "Configuration and transports"
           },
-          "pageIds": [
-            "mail-overview",
-            "mail-configuration",
-            "mail-transports-and-extensions"
-          ]
+          "pageIds": ["mail-overview", "mail-configuration", "mail-transports-and-extensions"]
         },
         {
           "id": "mail-messages",
@@ -1126,10 +965,7 @@
             "es": "Servicios y referencia",
             "en": "Services and reference"
           },
-          "pageIds": [
-            "mail-manager-and-injection",
-            "mail-api-reference"
-          ]
+          "pageIds": ["mail-manager-and-injection", "mail-api-reference"]
         }
       ]
     },
@@ -1161,11 +997,7 @@
             "es": "Fundamentos y persistencia",
             "en": "Foundations and persistence"
           },
-          "pageIds": [
-            "queues-overview",
-            "queues-drivers-and-configuration",
-            "queues-configuration"
-          ]
+          "pageIds": ["queues-overview", "queues-drivers-and-configuration", "queues-configuration"]
         },
         {
           "id": "queues-processing",
@@ -1186,10 +1018,7 @@
             "es": "Servicios y referencia",
             "en": "Services and reference"
           },
-          "pageIds": [
-            "queues-manager-and-injection",
-            "queues-api-reference"
-          ]
+          "pageIds": ["queues-manager-and-injection", "queues-api-reference"]
         },
         {
           "id": "queues-related",
@@ -1197,10 +1026,7 @@
             "es": "Tareas de respuesta",
             "en": "Response tasks"
           },
-          "pageIds": [
-            "background-overview",
-            "background-response-tasks"
-          ]
+          "pageIds": ["background-overview", "background-response-tasks"]
         }
       ]
     },
@@ -1257,11 +1083,7 @@
             "es": "Entrada, salida y progreso",
             "en": "Input, output and progress"
           },
-          "pageIds": [
-            "console-console-output",
-            "console-interactive-input",
-            "console-progress-and-debugging"
-          ]
+          "pageIds": ["console-console-output", "console-interactive-input", "console-progress-and-debugging"]
         },
         {
           "id": "console-reactor",
@@ -1327,10 +1149,7 @@
             "es": "Variables y configuración",
             "en": "Variables and configuration"
           },
-          "pageIds": [
-            "environment-overview",
-            "environment-typed-configuration"
-          ]
+          "pageIds": ["environment-overview", "environment-typed-configuration"]
         },
         {
           "id": "environment-bootstrap",
@@ -1338,10 +1157,7 @@
             "es": "Bootstrap y referencia",
             "en": "Bootstrap and reference"
           },
-          "pageIds": [
-            "environment-compiled-configuration",
-            "environment-operations-and-reference"
-          ]
+          "pageIds": ["environment-compiled-configuration", "environment-operations-and-reference"]
         }
       ]
     },
@@ -1412,10 +1228,7 @@
             "es": "Proveedores y fachadas",
             "en": "Providers and facades"
           },
-          "pageIds": [
-            "container-providers-and-facades",
-            "container-facades"
-          ]
+          "pageIds": ["container-providers-and-facades", "container-facades"]
         },
         {
           "id": "application-async",
@@ -1423,9 +1236,7 @@
             "es": "Ejecución asíncrona",
             "en": "Asynchronous execution"
           },
-          "pageIds": [
-            "aio-async-execution"
-          ]
+          "pageIds": ["aio-async-execution"]
         }
       ]
     },
@@ -1450,10 +1261,7 @@
             "es": "Configuración inicial",
             "en": "Initial configuration"
           },
-          "pageIds": [
-            "logging-overview",
-            "logging-configuration"
-          ]
+          "pageIds": ["logging-overview", "logging-configuration"]
         },
         {
           "id": "logging-operation",
@@ -1461,10 +1269,7 @@
             "es": "Uso y archivos",
             "en": "Usage and files"
           },
-          "pageIds": [
-            "logging-writing-logs",
-            "logging-rotation-and-lifecycle"
-          ]
+          "pageIds": ["logging-writing-logs", "logging-rotation-and-lifecycle"]
         }
       ]
     },
@@ -1489,10 +1294,7 @@
             "es": "Política de aplicación",
             "en": "Application policy"
           },
-          "pageIds": [
-            "failure-overview",
-            "failure-handling-exceptions"
-          ]
+          "pageIds": ["failure-overview", "failure-handling-exceptions"]
         },
         {
           "id": "exceptions-contexts",
@@ -1500,10 +1302,7 @@
             "es": "Contextos y referencia",
             "en": "Contexts and reference"
           },
-          "pageIds": [
-            "failure-contexts-and-transports",
-            "failure-policies-and-reference"
-          ]
+          "pageIds": ["failure-contexts-and-transports", "failure-policies-and-reference"]
         }
       ]
     },
@@ -1542,11 +1341,7 @@
             "es": "Guías por plataforma",
             "en": "Platform guides"
           },
-          "pageIds": [
-            "deployment-windows-server",
-            "deployment-linux",
-            "deployment-docker"
-          ]
+          "pageIds": ["deployment-windows-server", "deployment-linux", "deployment-docker"]
         }
       ]
     },
@@ -1572,11 +1367,7 @@
             "es": "Casos de prueba",
             "en": "Test cases"
           },
-          "pageIds": [
-            "test-overview",
-            "test-writing-and-running-tests",
-            "test-cases-and-decorators"
-          ]
+          "pageIds": ["test-overview", "test-writing-and-running-tests", "test-cases-and-decorators"]
         },
         {
           "id": "testing-application-and-results",
@@ -1584,10 +1375,7 @@
             "es": "Aplicación y resultados",
             "en": "Application and results"
           },
-          "pageIds": [
-            "test-dependency-injection",
-            "test-results-and-reference"
-          ]
+          "pageIds": ["test-dependency-injection", "test-results-and-reference"]
         }
       ]
     },
@@ -1611,6 +1399,7 @@
         "helper-performance-counter",
         "helper-debug",
         "metadata-overview",
+        "utilities-guidelines",
         "introspection-overview",
         "introspection-reflection",
         "introspection-callables",
@@ -1648,12 +1437,10 @@
         {
           "id": "utilities-metadata",
           "title": {
-            "es": "Metadata",
-            "en": "Metadata"
+            "es": "Metadatos y API",
+            "en": "Metadata and API"
           },
-          "pageIds": [
-            "metadata-overview"
-          ]
+          "pageIds": ["metadata-overview", "utilities-guidelines"]
         },
         {
           "id": "utilities-introspection",
@@ -1696,10 +1483,7 @@
         "en": "Contribute",
         "es": "Contribuir"
       },
-      "pageIds": [
-        "contribution-guide",
-        "community-contributors"
-      ]
+      "pageIds": ["contribution-guide", "community-contributors"]
     }
   ],
   "externalLinks": [

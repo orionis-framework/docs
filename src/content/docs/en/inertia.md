@@ -5,22 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Native pages are available from 1.18.0. The optional Jinja root view, development server integration and SSR commands in this guide require 1.19.0.
-
 An Orionis route chooses a component and its data. Opening a direct link returns HTML. Subsequent visits through `Link` request JSON to update the page. Orionis continues to handle sessions and authorization.
 
 <a id="manual-client"></a>
 
 ## Add Inertia to an application
 
-Start with a [blank project](/en/getting-started/installation) using Orionis 1.21.0, Python 3.14, uv and Node 24 with npm. This guide builds a Vue 3 catalog with TypeScript and the Orionis Vite plugin 1.0.0. If your application has no frontend yet, start with [the page routes](#catalog-routes).
+Start with a [blank project](/en/getting-started/installation) using Python 3.14, uv and Node 24 with npm. This guide builds a Vue 3 catalog with TypeScript and the Orionis Vite plugin. If your application has no frontend yet, start with [the page routes](#catalog-routes).
 
-### If you already have an Inertia starter
+### Use an Inertia starter
 
-The [installer 1.3.0](/en/getting-started/installation#inertia-starter) does not offer `--stack inertia` or `--frontend`. If your project already includes a Vue, React or Svelte client, keep its adapter and pages. To upgrade the plugin, run this command in the directory containing `package.json`.
+To start with a complete application, choose Vue in the [installer](/en/getting-started/installation#inertia-starter). Run these commands from the parent directory. Use `react` or `svelte` instead of `vue` for the other adapters.
 
 ```shell
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0
+orionis new shop --stack inertia --frontend vue --migrate --no-interaction
+cd shop
+```
+
+If your project already includes a Vue, React or Svelte client, keep its adapter and pages. To upgrade the plugin, run this command in the directory containing `package.json`.
+
+```shell
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest @inertiajs/vite@latest
 ```
 
 Check [your adapter’s Vite configuration](/en/inertia/rendering) and commit both `package.json` and `package-lock.json`. In a trusted project, leave `INERTIA_DEV_ORIGIN` unset and start Orionis from the application root.
@@ -88,8 +93,8 @@ The `inertia=` route dispatcher injects the active request's `IInertia`. The con
 If your Vue starter already uses the Orionis plugin, skip to [`Catalog.vue`](#catalog-component). Otherwise, run `npm init -y` at the application root if `package.json` is missing. Install the Vue adapter and the build tools from npm.
 
 ```shell
-npm install --save-exact @inertiajs/vue3@3.12.0 vue@3.5.48
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0 @vitejs/plugin-vue@6.1.2
+npm install @inertiajs/vue3@latest vue@latest
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest @inertiajs/vite@latest @vitejs/plugin-vue@latest
 ```
 
 Merge these fields into `package.json` and keep `package-lock.json`. If your previous build copied assets into the public disk manually, remove that step. The Orionis plugin writes them directly.
@@ -118,7 +123,7 @@ export default defineConfig({
 })
 ```
 
-Version 1.0.0 includes TypeScript declarations for `.ts` and `.tsx` projects. The `InertiaOptions` type lets your editor check the configuration. Vite transpiles TypeScript during the build. If your Vue project uses `vue-tsc`, run `npx vue-tsc --noEmit` separately to check types.
+The plugin includes TypeScript declarations for `.ts` and `.tsx` projects. The `InertiaOptions` type lets your editor check the configuration. Vite transpiles TypeScript during the build. If your Vue project uses `vue-tsc`, run `npx vue-tsc@latest --noEmit` separately to check types.
 
 `entry` defaults to `resources/js/app.ts`. Keep the path relative to the Vite project and match `INERTIA_ENTRY` in Orionis.
 

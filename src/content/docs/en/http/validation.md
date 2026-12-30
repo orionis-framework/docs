@@ -1,11 +1,11 @@
 ---
 title: "HTTP validation with schemas"
-description: "Validate HTTP bodies through injection or explicit readers and understand output validation and API and WEB errors in Orionis 1.21.0."
+description: "Validate HTTP bodies through injection or explicit readers and understand output validation and API and WEB errors in Orionis."
 editUrl: true
 lastUpdated: false
 ---
 
-Schemas describe the fields, types, and rules accepted by a payload. In Orionis **1.21.0**, the container can inject a validated schema into a route function or controller action. The kernel also validates a `Schema` instance returned directly as the response.
+Schemas describe the fields, types, and rules accepted by a payload. In Orionis, the container can inject a validated schema into a route function or controller action. The kernel also validates a `Schema` instance returned directly as the response.
 
 This page covers the HTTP flow. The [Validation guide](/en/validation) covers schema declarations, the CLI generator, and rules. [MCP and Realtime integrations](/en/validation/integrations) select their own data sources and protocol responses.
 
@@ -123,7 +123,7 @@ An uncaught `ValidationException` uses the HTTP handling described below. When c
 
 ## Returning a schema
 
-The kernel validates the types, constraints, and rules of a directly returned `Schema` instance before serializing it as JSON with status `200`. It also revalidates mutated instances and nested schemas.
+The kernel validates the types, constraints, and rules of a directly returned `Schema` instance before serializing it as JSON with status `200`. It also revalidates mutated instances and nested schemas. To customize the status while keeping these checks, use [`return response.schema(result, status_code=201)`](/en/http/responses#validated-response).
 
 The check depends on the returned object. A `-> ProfileOutput` annotation alone does not convert a dictionary into that schema. Wrapping the instance in `JSONResponse` or `response.json(...)` uses the already constructed response and skips automatic schema validation. Return a schema instance directly when you need that output contract.
 

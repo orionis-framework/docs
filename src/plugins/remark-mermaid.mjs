@@ -1,7 +1,8 @@
 /** Keep Mermaid source readable until the local renderer replaces it with an SVG. */
 export default function remarkMermaid() {
   return (tree) => {
-    const escape = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const escape = (value) =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const visit = (node) => {
       if (!node.children) return;
       node.children = node.children.map((child) => {

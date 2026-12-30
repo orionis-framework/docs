@@ -77,7 +77,7 @@ Both `IQueueManager.dispatch()` and `Queue.dispatch()` accept a `BaseJob` **inst
 
 Set [timing options](/en/queues/jobs-and-dispatch#pending-timing) by keyword or chain `.timeout()`, `.retryAfter()`, and `.backoff()`. A value on this submission overrides the class setting, which in turn overrides configuration. Omit a keyword or pass `None` to inherit that setting. See how to [submit the same instance with different timings](/en/queues/jobs-and-dispatch#per-job-timing).
 
-Starting with **1.16.2**, you can configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or per dispatch.
+You can configure [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) on the class or per dispatch.
 
 | `dispatch()` option | Effect |
 | --- | --- |

@@ -203,7 +203,7 @@ Keep builders local to one operation/task. Global scopes and deletion visibility
 | `min(column)`, `max(column)`, `avg(column)` | SQL result or `None` for no rows |
 | `paginate(page=1, per_page=15)` | Paginator with items and metadata |
 
-`value` and `pluck` hydrate selected attributes, so casts/accessors can apply; aggregate terminals calculate in SQL without per-row retrieval events. Aggregate queries ignore read ordering and limit/offset. `exists()` ignores bounds but retains explicit projections, unions, grouping and HAVING. When aggregating a UNION, project the target column in every branch.
+`value` and `pluck` hydrate selected attributes, so casts and accessors apply. `first()` respects the offset and returns `None` for `limit(0)` without changing the builder. Aggregates run in SQL without per-row retrieval events. They and `exists()` ignore the outer ordering and bounds. A grouped, distinct or union query aggregates its [projected rows](/en/database/query-builder#aggregate-rows). Each appended union branch keeps its own ordering and bounds.
 
 Model pagination runs its count and read concurrently outside a transaction and sequentially on the owning connection inside one. Raw pagination runs sequentially. Neither ordering nor concurrency gives an atomic snapshot: use the intended connection and appropriate [transaction isolation](/en/database/transactions) when needed. See the complete [page and batch command](/en/orm/collections-and-pagination), including exact metadata, invalid inputs and deterministic ordering.
 

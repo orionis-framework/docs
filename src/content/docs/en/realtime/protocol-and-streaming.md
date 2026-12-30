@@ -50,7 +50,7 @@ Incoming envelopes reject unknown fields. IDs must contain 1–128 printable ASC
 
 ## Invoke a Hub method
 
-[Install client 1.1.0 from npm](/en/realtime/javascript-client#install-from-npm) in your frontend. The browser examples use a bundler to resolve `@orionis-framework/realtime-client`. TypeScript projects use the same import and can [declare a Hub contract](/en/realtime/javascript-client#use-typescript) for methods, streams, events, and handlers.
+[Install the latest client from npm](/en/realtime/javascript-client#install-from-npm) in your frontend. The browser examples use a bundler to resolve `@orionis-framework/realtime-client`. TypeScript projects use the same import and can [declare a Hub contract](/en/realtime/javascript-client#use-typescript) for methods, streams, events, and handlers.
 
 For HTML with `<script type="module">` and no bundler, follow [Serve the module from Orionis](/en/realtime/javascript-client#serve-the-module-from-orionis) and change only the import source to `"/assets/orionis-realtime.js"`.
 

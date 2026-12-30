@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-Esta referencia de I-L cubre **100 nombres**. El catálogo completo tiene **695 nombres**, con 688 métodos de proveedores tipados (707 declaraciones con sobrecargas) y 7 auxiliares dinámicos del backend. Las firmas tipadas proceden de **Orionis 1.21.0**. Las firmas en ejecución y la disponibilidad se comprobaron con **Faker 40.83.0** en 111 locales.
+Esta referencia de I-L cubre **100 nombres**. El catálogo completo tiene **695 nombres**, con 688 métodos de proveedores tipados (707 declaraciones con sobrecargas) y 7 auxiliares dinámicos del backend. Las firmas tipadas proceden de **Orionis**. Las firmas en ejecución y la disponibilidad se comprobaron con **Faker 40.83.0** en 111 locales.
 
 En una factory existente, usa `self.fake`; en un servicio, usa un generador `Fake` propio como el [preview del proyecto actual](/es/faker#generar-datos-desde-un-servicio-y-controlador-actuales). Los ejemplos de cada entrada usan `SampleFactory` solo como alias del fixture de comprobación. Conserva el locale explícito de la entrada y elige proveedores disponibles en tu backend instalado. No necesitas crear ese modelo, ejecutar migraciones ni instalar otra versión para usar Faker en tu aplicación.
 

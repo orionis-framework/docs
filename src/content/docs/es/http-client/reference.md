@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Utiliza `Http` de `orionis.support.facades` o inyecta `IHttpManager` de `orionis.http.client` para consultar una API externa. Ambos utilizan el cliente asíncrono administrado por la aplicación en Orionis **1.21.0**. Espera el método terminal de petición para recibir una `ClientResponse` con el cuerpo en memoria.
+Utiliza `Http` de `orionis.support.facades` o inyecta `IHttpManager` de `orionis.http.client` para consultar una API externa. Ambos utilizan el cliente asíncrono administrado por la aplicación en Orionis. Espera el método terminal de petición para recibir una `ClientResponse` con el cuerpo en memoria.
 
 ## Configurar destinos y perfiles
 

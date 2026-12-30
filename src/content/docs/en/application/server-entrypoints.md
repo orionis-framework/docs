@@ -49,9 +49,9 @@ To select RSGI explicitly:
 uv run orionis serve --interface rsgi
 ```
 
-`--interface` has the `-i` alias and only accepts `asgi` or `rsgi`. `--port` has the `-p` alias. `--host` selects the bind address. The other command-specific options are `--hot`, `--vite-port`, `--log`, `--no-reload` and `--export`. See their effects and platform differences in the [complete `serve` reference](/en/console/built-in-application#command-serve).
+`--interface` has the `-i` alias and only accepts `asgi` or `rsgi`. `--port` has the `-p` alias. `--host` selects the bind address. The other command-specific options are `--hot`, `--vite-port`, `--log`, `--debugger`, `--debug-port`, `--debug-wait`, `--no-reload` and `--export`. See their effects and platform differences in the [complete `serve` reference](/en/console/built-in-application#command-serve).
 
-`serve` prepares Granian using `app.entryPoint`. `--host` and `--port` override `APP_HOST` and `APP_PORT` in `.env`. With neither set, `serve` checks `app.host` and `app.port`. The defaults are port `8000` and host `127.0.0.1` outside production or `0.0.0.0` in production. With `--hot`, use a loopback host and optionally set `VITE_PORT` for Vite. The **Orionis HTTP Server** panel lists the application and Vite URLs. `--no-reload` disables automatic HTTP worker restarts while Vite continues to handle frontend edits. Production disables worker reload. Paths containing spaces remain valid.
+`serve` prepares Granian using `app.entryPoint`. `--host` and `--port` override `APP_HOST` and `APP_PORT` in `.env`. With neither set, `serve` checks `app.host` and `app.port`. The defaults are port `8000` and host `127.0.0.1` outside production or `0.0.0.0` in production. With `--hot`, use a loopback host and optionally set `VITE_PORT` for Vite. The **Orionis HTTP Server** panel lists the application and Vite URLs. `--no-reload` or [`--debugger`](/en/console/built-in-application#serve-debugger) disables automatic HTTP worker restarts while Vite continues to handle frontend edits. Production disables worker reload. Paths containing spaces remain valid.
 
 ```shell
 uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload --export

@@ -179,7 +179,7 @@ La combinación `--invoke --api` genera un solo método `__call__` anotado con `
 
 El argumento configurado en `app.withRouting(api=..., web=...)` establece el contexto de la ruta. Elige su comportamiento de sesión, autenticación y CSRF en [Rutas](/es/http/routing#separar-rutas-api-y-web).
 
-Devuelve una `Response` explícita para controlar estado, encabezados, cookies o contenido. Un resultado directo `dict` o `msgspec.Struct` se convierte en una respuesta JSON con HTTP `200`. Un `Schema` de Orionis devuelto directamente se valida además contra su propio tipo de esquema. Una salida inválida produce `ResponseValidationException` como fallo del servidor. Las anotaciones de retorno por sí solas no convierten ni validan la salida. Consulta [Respuestas](/es/http/responses).
+Devuelve una `Response` explícita para controlar estado, encabezados, cookies o contenido. Un resultado directo `dict` o `msgspec.Struct` se convierte en una respuesta JSON con HTTP `200`. Un `Schema` de Orionis devuelto directamente se valida además contra su propio tipo de esquema. Para devolver un schema validado con otro estado o con cabeceras adicionales, [usa `response.schema()`](/es/http/responses#validated-response). Una salida inválida produce `ResponseValidationException` como fallo del servidor. Las anotaciones de retorno por sí solas no convierten ni validan la salida. Consulta [Respuestas](/es/http/responses).
 
 ## Comparación de modalidades
 

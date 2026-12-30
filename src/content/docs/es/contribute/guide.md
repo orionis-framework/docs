@@ -3,83 +3,60 @@ title: Guía de Contribución
 tableOfContents: true
 editUrl: true
 lastUpdated: true
+description: Elige la rama de destino, prepara un fork, ejecuta pruebas y contribuye en ambos idiomas.
 template: doc
----
-
-Bienvenido/a a la guía oficial para contribuir a **Orionis Framework**. Aquí encontrarás las mejores prácticas, requisitos y flujos de trabajo para colaborar de manera efectiva, garantizando calidad, seguridad y coherencia en cada aporte.
-
 ---
 
 ## Repositorios oficiales
 
-El código fuente de Orionis Framework se gestiona en GitHub. Cada componente del ecosistema cuenta con su propio repositorio:
-
-| Repositorio | Descripción |
-|---|---|
-| [Orionis Framework](https://github.com/orionis-framework/framework) | Núcleo del framework |
-| [Orionis Skeleton](https://github.com/orionis-framework/skeleton) | Plantilla base para nuevos proyectos |
-
----
-
-## Flujo de contribución
-
-A continuación se describe el proceso general para aportar al proyecto:
-
-1. **Haz un fork** del repositorio en el que deseas contribuir.
-2. **Crea una rama** desde la rama base apropiada (consulta la sección [Estrategia de ramas](#estrategia-de-ramas)).
-3. **Implementa los cambios** siguiendo las convenciones de estilo y calidad del proyecto.
-4. **Incluye pruebas** que validen el comportamiento nuevo o modificado.
-5. **Ejecuta el análisis estático** con Ruff y SonarQube antes de abrir tu PR.
-6. **Abre un Pull Request** y márcalo como *Ready for review* cuando esté listo.
-7. **Responde al feedback** de los revisores y realiza los ajustes necesarios.
-
-:::tip[Consejo]
-Los PR serán revisados únicamente cuando estén marcados como **"Ready for review"** y todas las pruebas asociadas estén aprobadas. Los PR inactivos en estado de "borrador" podrán ser cerrados tras algunos días, según lo determinen los mantenedores.
-:::
-
----
-
-## Reporte de errores
-
-Para una colaboración eficiente, **envía siempre tus correcciones mediante Pull Requests** en vez de reportar errores por correo o foros. Todo ajuste debe incluir pruebas que validen su funcionamiento.
-
-Al reportar un error, incluye:
-
-- Un **título claro y conciso** que describa el problema.
-- Una **descripción detallada** con el comportamiento esperado vs. el obtenido.
-- **Pasos para reproducir** el error de forma consistente.
-- **Información del entorno**: versión de Python, sistema operativo y versión de Orionis.
-- Un **ejemplo de código reproducible** mínimo.
-
-:::caution[Advertencias erróneas en herramientas]
-Si detectas advertencias incorrectas en tu IDE, SonarQube, Ruff u otras herramientas al usar Orionis Framework, **no crees un issue en GitHub**. En su lugar, envía un PR para corregir el inconveniente directamente.
-:::
-
----
-
-## Discusión sobre el desarrollo
-
-¿Tienes ideas para nuevas características o mejoras? Compártelas en el [tablero de discusiones de GitHub](https://github.com/orgs/orionis-framework/discussions). Se recomienda estar dispuesto a colaborar en la implementación, ya sea aportando código o ayudando en el desarrollo.
-
-No todas las propuestas serán aceptadas; los mantenedores evaluarán cada sugerencia considerando la visión, los objetivos y la hoja de ruta del proyecto. Las propuestas deben aportar valor real y priorizar soluciones que beneficien a la comunidad.
-
----
+| Cambio | Repositorio y rama de destino del Pull Request |
+| --- | --- |
+| Código del framework, correcciones, funcionalidades y docstrings de API | [Framework](https://github.com/orionis-framework/framework) → **`1.x`**, la rama de desarrollo activa |
+| Sitio, ejemplos de las guías y traducciones | [Documentación](https://github.com/orionis-framework/docs) → **`master`** |
+| Creación de proyectos o archivos iniciales | [Instalador](https://github.com/orionis-framework/installer) o [plantillas de aplicación](https://github.com/orionis-framework/skeleton). Comprueba la rama del componente o plantilla. |
 
 ## Estrategia de ramas
 
-Elige la rama destino de tu PR según el tipo de cambio:
+Para cambiar el framework, trabaja sobre la línea de desarrollo activa. Cuando el desarrollo pase a otra línea, por ejemplo `2.x`, úsala como punto de partida y como destino del Pull Request. Consulta la [política de contribución del framework](https://github.com/orionis-framework/framework/blob/1.x/.github/CONTRIBUTING.md) antes de comenzar. El equipo del framework gestiona la sincronización hacia su rama `master`.
 
-| Tipo de cambio | Rama destino | Ejemplo |
-|---|---|---|
-| Corrección de errores | Última versión estable | `1.x` |
-| Mejoras menores y compatibles | Última versión estable | `1.x` |
-| Nuevas características o cambios incompatibles | `master` | — |
+El repositorio de documentación mantiene una única rama permanente, `master`. El propietario y los mantenedores autorizados pueden hacer push directo e integrar cambios revisados. Los demás colaboradores envían Pull Requests desde un fork. El borrado de `master` y el force push están bloqueados para todos. Cada push a `master` ejecuta las validaciones antes del despliegue.
 
-:::note[Nota]
-No envíes correcciones a `master` salvo que el error afecte exclusivamente a funcionalidades de la próxima versión principal.
-:::
+## Flujo de contribución
 
----
+1. Crea un fork del repositorio correspondiente, clónalo y entra en su carpeta raíz.
+2. Agrega el repositorio original como `upstream` una sola vez. Para cambiar la documentación, crea una rama temporal como en el ejemplo.
+3. Para corregir el framework, usa `https://github.com/orionis-framework/framework.git` y `upstream/1.x`. Elige un nombre descriptivo como `fix/session-expiry`.
+4. Prueba el cambio, añade únicamente los archivos necesarios y revisa `git diff --cached`. Escribe un mensaje concreto como `docs: clarify session expiry in both languages`.
+5. Publica la rama en tu fork con `git push -u origin HEAD`. Selecciona el destino de la tabla, explica el comportamiento, incluye los resultados de las pruebas y enlaza las dos traducciones. Marca el cambio como listo para revisión, responde a los comentarios y resuelve las conversaciones. Si agregas commits, espera las nuevas comprobaciones y la aprobación correspondiente.
+
+```shell
+git remote add upstream https://github.com/orionis-framework/docs.git
+git fetch upstream
+git switch -c docs/session-expiry upstream/master
+```
+
+### Verifica este sitio
+
+Usa Node.js 24 y uv. Edita las rutas equivalentes en `src/content/docs/en` y `src/content/docs/es`. Mantén los títulos, ejemplos, anclas y enlaces en consonancia con los dos archivos de navegación de `config/`. Muestra la API actual dentro de una aplicación. Usa `@latest` en las instrucciones de instalación de paquetes npm.
+
+```shell
+npm ci
+npm run format:check
+npm test
+npm run build
+npm run typecheck
+npm run check:docs
+npm run browser:install
+npm run test:chromium
+```
+
+## Reporte de errores
+
+[Reporta un problema de documentación](https://github.com/orionis-framework/docs/issues) con la URL, el idioma, los pasos, el resultado esperado y el obtenido. Para errores de ejecución, incluye un ejemplo mínimo, el sistema operativo y las versiones de Python y Orionis en el [repositorio del framework](https://github.com/orionis-framework/framework/issues). Omite datos privados y credenciales.
+
+## Discusión sobre el desarrollo
+
+Propón mejoras en [Discussions](https://github.com/orgs/orionis-framework/discussions). Explica el caso de uso y su impacto en aplicaciones existentes.
 
 ## Pruebas
 
@@ -89,15 +66,17 @@ Toda contribución **debe incluir pruebas** que validen los cambios realizados. 
 - Las **nuevas funcionalidades** incluyan tests unitarios y, cuando corresponda, tests de integración.
 - Las pruebas sigan las convenciones existentes del proyecto en cuanto a estructura y nomenclatura.
 
-Desde el checkout del framework, ejecuta la suite pública con el entorno instalado, sin depender de directorios de aplicación:
+Desde el repositorio del framework, prepara el entorno de desarrollo y ejecuta las pruebas del módulo afectado. Sustituye `tests/http` cuando corresponda.
 
 ```shell
-uv run --no-sync python -B .github/scripts/run_tests.py --continue-on-error --windows-temp
-uv run --no-sync ruff check ./orionis/ --statistics
-uv run --no-sync ruff check tests --select D --ignore-noqa --statistics
+uv sync --locked --extra jwt --extra pgsql --extra oracle --extra redshift --extra debugger --group docs --group benchmark
+uv run --no-sync orionis tests --start-dir=tests/http
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync python -B .github/scripts/run_tests.py --list
 ```
 
-CI prepara ese entorno con `uv sync --locked --extra jwt`, que incluye las pruebas opcionales JWT. Para una selección usa `uv run --no-sync orionis tests --start-dir tests/<component> --no-panel`. Una prueba omitida no es una prueba aprobada. Ejecuta los ejemplos de aplicación desde la raíz de la aplicación existente.
+Para cambios de automatización, ejecuta también `node --test .github/scripts/*.test.cjs`. Identifica por separado las pruebas omitidas. Ejecuta los ejemplos de aplicación desde la raíz de la aplicación.
 
 ---
 
@@ -274,7 +253,7 @@ Orionis Framework utiliza dos herramientas complementarias para asegurar la cali
 | [Ruff](https://github.com/astral-sh/ruff) | Linting y formateo de código |
 | [SonarQube](https://www.sonarqube.org/) | Análisis estático de calidad y seguridad |
 
-**Todo el código debe pasar ambos análisis** sin advertencias ni errores antes de enviar un PR.
+Ejecuta Ruff antes de enviar los cambios. Puedes usar SonarLint para obtener información adicional en local.
 
 ### Ruff
 

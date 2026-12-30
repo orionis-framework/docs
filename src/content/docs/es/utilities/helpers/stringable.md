@@ -217,6 +217,8 @@ assert bool(Stringable("false")) is True
 
 **`toDate(format_str: str | None='%Y-%m-%d') -> datetime`**
 
+Si el formato incluye el día pero omite el año, se utiliza 1900. Incluye el año para interpretar el 29 de febrero, por ejemplo `Stringable("29/02/2024").toDate("%d/%m/%Y")`.
+
 Analiza con `datetime.strptime`, usando `%Y-%m-%d` de forma predeterminada. Con `None` usa `datetime.fromisoformat`. Los valores sin zona reciben `DateTime.getZoneInfo()` sin cambiar la hora local; los offsets explícitos se conservan. Devuelve un `datetime` estándar con zona. Una fecha o un formato inválidos provocan `ValueError`.
 
 ```python

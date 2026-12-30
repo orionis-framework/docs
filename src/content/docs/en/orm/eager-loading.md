@@ -6,7 +6,8 @@ lastUpdated: false
 ---
 
 N+1 means one query for the parent list followed by one query per parent to load the same relation. With N teams, a loop awaiting `team.players()` performs 1 + N SELECTs, including teams with no players. Use eager loading from the current application service with its existing models and relations. Only to reproduce the following optional query-count check, use the complete [relationship fixture](/en/orm/relationships#complete-example-models) and its owned temporary database; no overview migration or setup command must run first.
-### `app/console/commands/orm_eager_command.py`
+
+## `app/console/commands/orm_eager_command.py`
 
 ```python
 """Build explicit responses from batch-loaded relationship results."""

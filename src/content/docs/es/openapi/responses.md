@@ -14,13 +14,52 @@ Los bloques de esta página se añaden al nivel superior de `routes/api.py` en u
 | Resultado de la acción | Qué publicar |
 | --- | --- |
 | `dict`, `dict[str, T]` o una estructura descrita con `TypedDict` que la acción devuelve como diccionario | Con una anotación compatible se infiere `200` y `application/json`. Un `dict` sin tipos aporta poca información. |
-| Una instancia directa de `Schema` o de otro `msgspec.Struct` | Se infieren `200` y el modelo JSON de salida. Solo el `Schema` devuelto directamente activa la revalidación de salida de Orionis. |
+| `Schema` devuelto directamente o mediante `response.schema()` | Orionis deduce el modelo JSON para cada éxito declarado. El valor predeterminado es `200`. El kernel valida la instancia devuelta. |
+| Otros `msgspec.Struct` | Orionis deduce JSON `200` y serializa el resultado sin revalidar el schema. |
 | `response.json(...)`, `response.text(...)` u otro objeto `Response` | Declara los estados y representaciones en `responses`. La clase de retorno no revela qué argumentos recibió la factoría. |
 | Una lista, una cadena, bytes o `None` como retorno directo | Envuelve el resultado en una respuesta admitida, por ejemplo `response.json(items)` o `response.text(text)`, y describe lo que se envía. |
 
 La [ficha de catálogo](/es/openapi/operations) muestra la inferencia de `TypedDict`. Puedes completar la descripción de un `200` inferido con `responses={200: ResponseSpec("Document card")}` en su llamada a `.document()`. Conserva el tipo real si añades un esquema. La anotación genérica `-> dict` admite una descripción más precisa mediante `TypedDict` o `dict[str, T]`.
 
-Para responder con `201` tras crear un recurso, la acción debe construir, por ejemplo, `response.json(record, status_code=201, headers={"Location": url})`. Declara entonces `201` con el esquema de `record` y `headers={"Location": str}` en `ResponseSpec`. Si devuelves directamente un diccionario, el kernel envía `200` y la declaración de éxito `201` entra en conflicto con ese retorno.
+<a id="schema-status"></a>
+
+## Devuelve un modelo validado con estado 201
+
+Supón que `POST /editions` devuelve la edición que creó. El ejemplo simula la escritura con un resultado fijo. Añade el siguiente código en `routes/api.py`. [`response.schema()`](/es/http/responses#validated-response) define el estado real y las cabeceras y conserva la validación. `.document()` los describe para los clientes.
+
+```python
+from orionis.http import response
+from orionis.http.base import BaseController
+from orionis.http.openapi import ResponseSpec
+from orionis.schemas import Schema
+from orionis.support.facades import Route
+
+
+class EditionOutput(Schema):
+    number: int
+    title: str
+
+
+class EditionController(BaseController):
+    async def create(self) -> EditionOutput:
+        edition = EditionOutput(number=7, title="Field notes")
+        return response.schema(
+            edition,
+            status_code=201,
+            headers={"Location": f"/editions/{edition.number}"},
+        )
+
+
+Route.post("/editions", [EditionController, "create"]).document(
+    visibility="public",
+    security=(),
+    responses={201: ResponseSpec("Edition created", headers={"Location": str})},
+)
+```
+
+Abre `/docs` y ejecuta `POST /editions`. Comprueba el estado `201`, la cabecera `Location: /editions/7` y el cuerpo `{"number":7,"title":"Field notes"}`. El siguiente ejemplo implementa el GET de esa ubicación.
+
+En `/openapi.json`, revisa `paths → /editions → post → responses → 201`. Cuando omites `content`, el generador lee `-> EditionOutput` para deducir el cuerpo `application/json` sin ejecutar el controlador. Si la acción puede devolver tanto `200` como `201`, declara ambos. Devolver un diccionario directamente siempre produce `200`. Para una respuesta construida con `response.json(...)` declara explícitamente el estado y el contenido.
 
 ## Describir una respuesta correcta y un error
 

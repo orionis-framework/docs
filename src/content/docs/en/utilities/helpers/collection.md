@@ -664,6 +664,23 @@ for count in (-1, 4):
 
 `sum`, `avg`, `min`, and `max` use the original items only when `key=None`. A direct string attribute/dictionary key (including `""`) or a callback selects values; string keys do not traverse dot paths. Missing fields are skipped, and empty extraction returns `0` without falling back to original items. Callback results retain the implementation's truthy-only filtering. Values are not numerically coerced.
 
+A report service can total the literal field `items` even though dictionaries have a method of the same name. The same rule applies to `values` and `a.b`. Use `pluck("a.b")` to read a nested field. Missing fields are skipped, while an explicit `None` participates and can cause a numeric operation to return zero.
+
+```python title="app/services/order_report.py"
+from orionis.support.types import Collection
+
+
+class OrderReport:
+    def summarize(self, rows: list[dict]) -> dict:
+        orders = Collection(rows)
+        groups = orders.groupBy("store")
+        return {"total": orders.sum("items"), "firstPage": groups.forPage(1, 1).all()}
+```
+
+In the controller, call `OrderReport().summarize([{"store": "B", "items": 4}, {"store": "A", "items": 2}])`. The total is `6` and the first page contains only store `A`.
+
+After grouping, `first()`, `last()` and `implode()` read keys. Use `get(key)` to retrieve the rows. Slicing, `take`, `forPage` and each part of `chunk` preserve key-value pairs.
+
 <a id="collection-method-sum"></a>
 
 ### `sum(key: str | None = None) -> float`
@@ -993,7 +1010,7 @@ assert indexed.all() == {"b": 2}
 
 ### `__hash__() -> int`
 
-`hash(collection)` returns `hash(tuple(backing_data))`. Unhashable list elements raise `TypeError`; dictionary backing hashes its keys. Because collections are mutable and compare by their data, changing data can change the hash: do not mutate a collection while it is used as a dictionary key or set member.
+`hash(collection)` hashes a tuple of the list items. A list containing an unhashable item raises `TypeError`. For a dictionary, the hash depends on its keys regardless of insertion order. Equality still compares values. Keep the collection and its contents unchanged while using it as a dictionary key or set member.
 
 ```python
 # ruff: noqa: S101

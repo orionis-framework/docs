@@ -219,9 +219,12 @@ Start the application's Granian development server. Explicit options override th
 | `--vite-port` | int | `VITE_PORT` or a free port starting at `5173` with `--hot` | Choose a free port from 1 to 65535 for Vite. |
 | `--log` | Flag | `False` | Enable Granian logs at level `info`. |
 | `--no-reload` | Flag | `False` | Disable automatic worker reload. |
+| `--debugger` | Flag | `False` | Run Python and the debugger in the same process. Requires local development with debugging enabled. |
+| `--debug-port` | int | `5678` with `--debugger` | Select a free local debugger port from 1 to 65535. |
+| `--debug-wait` | Flag | `False` | Wait for the editor to attach before starting HTTP. |
 | `--export` | Flag | `False` | Print the resolved invocation without starting the server. |
 
-Reload is enabled outside production unless you pass `--no-reload`. It watches existing invalidation targets from compiled bootstrap; if unavailable, it watches the project root. Framework storage and log directories are excluded from reload. Paths containing spaces are passed as separate arguments and remain valid.
+Reload is enabled outside production unless you pass `--no-reload` or `--debugger`. It watches existing invalidation targets from compiled bootstrap; if unavailable, it watches the project root. Framework storage and log directories are excluded from reload. Paths containing spaces are passed as separate arguments and remain valid.
 
 Windows uses one worker and the `auto` loop. Elsewhere development uses one worker; production uses the available CPU count and the `uvloop` loop. Without `--log`, the launcher disables server logging in development and uses level `error` in production. Static mounting takes the directory and URL from the `public` disk when its directory exists.
 
@@ -234,6 +237,25 @@ uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 The second command lets you inspect the invocation; the third keeps the server running. `--export` produces PowerShell syntax on Windows and POSIX shell syntax elsewhere. On Windows an attached debugger allows serving in-process when reload is disabled; the normal mode uses a separate worker. The launcher waits for shutdown before ending the console lifecycle. Stop the server with Ctrl+C.
 
 To bind all interfaces, select `--host 0.0.0.0` and connect through the server's IP address or domain. The bind address and [HTTP CORS](/en/http/middleware#http-cors) are independent settings. `serve` targets development; see [deployment](/en/deployment) for production operation.
+
+<a id="serve-debugger"></a>
+
+### Pause a request in a controller
+
+Add the [application information controller](/en/application#application-example) and its route. In the project's local `.env`, set `APP_ENV=development` and `APP_DEBUG=True`. Stop the existing server and run these commands from the project root.
+
+```shell
+uv add --dev debugpy
+uv run orionis serve --host 127.0.0.1 --port 8000 --debugger --debug-wait
+```
+
+1. Set a breakpoint on the return statement in `AppInfoController.__call__`.
+2. When the terminal displays `Waiting for debugger`, attach your editor's Python debugger to `127.0.0.1:5678` using DAP. Keep this port private. The editor can execute code inside the application.
+3. Wait for the HTTP server panel, then open `http://127.0.0.1:8000/api/demo/application-info`. Inspect `self.app` while the browser waits. Resume execution to receive the controller's JSON.
+
+Omit `--debug-wait` to serve immediately and attach later. To change the debugger port, use `--debug-port=5679` and update the editor. It must differ from the HTTP and Vite ports. Both options require `--debugger`, which cannot be combined with `--export`.
+
+The CLI imports `bootstrap/app.py` before the wait. To debug that import, launch the `orionis.console.cli` module from your editor with arguments `serve --debugger` and the project interpreter. Both ASGI and RSGI support breakpoints. Restart after Python edits. With `--hot --debugger`, Vite keeps updating frontend modules.
 
 ### Start Vite and Orionis together
 

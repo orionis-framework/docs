@@ -42,7 +42,7 @@ Los nombres de conexión y de cola aceptan de 1 a 128 caracteres ASCII: el prime
 
 Dos conexiones `database` con el mismo valor de `connection` deben utilizar tablas diferentes. Dos conexiones Redis con el mismo host, puerto y base de datos deben usar prefijos distintos. Cambiar solo el canal `queue` no convierte esos backends en dos almacenamientos independientes y la configuración lo rechaza.
 
-Desde la versión 1.16.2, cada cola SQL reserva también el nombre `<tabla>_unique`. Por ejemplo, con `QUEUE_TABLE=report_jobs`, Orionis usa `report_jobs_unique` para los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos). Comprueba que ambos nombres, incluido el prefijo SQL, respeten el límite de longitud del motor y queden libres de colisiones con otras tablas.
+Cada cola SQL reserva también el nombre `<tabla>_unique`. Por ejemplo, con `QUEUE_TABLE=report_jobs`, Orionis usa `report_jobs_unique` para los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos). Comprueba que ambos nombres, incluido el prefijo SQL, respeten el límite de longitud del motor y queden libres de colisiones con otras tablas.
 
 La comparación Redis incluye `endpoint`, `port`, `db` y `prefix`; la contraseña no crea otro namespace. La comprobación SQL compara los nombres de conexión configurados y las tablas. Si dos nombres SQL apuntan realmente al mismo almacenamiento, debes mantener también la separación física: la validación no descubre alias de infraestructura.
 

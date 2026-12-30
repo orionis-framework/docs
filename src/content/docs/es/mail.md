@@ -1,6 +1,6 @@
 ---
 title: "Correo"
-description: "Crear y comprobar mensajes con Orionis 1.21.0: Mailable, cuerpos alternativos, configuración, fachada, inyección y previews locales sin SMTP."
+description: "Crear y comprobar mensajes con Orionis: Mailable, cuerpos alternativos, configuración, fachada, inyección y previews locales sin SMTP."
 editUrl: true
 lastUpdated: false
 ---
@@ -29,7 +29,7 @@ Compón la notificación en un `Mailable` y llama al manager de correo existente
 
 ## Usar la aplicación existente
 
-Usa el componente dentro de tu aplicación Orionis existente y conserva su entorno, versión de dependencias, claves y servicios registrados. El controlador siguiente consume directamente el manager de la aplicación; integra su acción en una ruta o servicio actual cuando ya sea responsable de esa operación. Las APIs mostradas corresponden a Orionis **1.21.0**.
+Usa el componente dentro de tu aplicación Orionis existente y conserva su entorno, versión de dependencias, claves y servicios registrados. El controlador siguiente consume directamente el manager de la aplicación; integra su acción en una ruta o servicio actual cuando ya sea responsable de esa operación.
 
 Añade los registros HTTP al archivo de rutas que ya carga el bootstrap y conserva sus middlewares y demás rutas. Los ejemplos CLI y módulos `TestCase` posteriores son comprobaciones opcionales; incorpóralos a las rutas de comandos/pruebas del proyecto solo si vas a utilizarlos. El servidor y los dispatchers existentes gestionan el arranque y el cierre.
 

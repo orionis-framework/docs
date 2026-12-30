@@ -11,9 +11,11 @@ Trabaja desde la raíz de tu **aplicación Orionis existente**, con su entorno y
 
 `orionis.support` reúne tipos de valores, serialización, estructuras, diagnósticos y acceso a servicios. No convierte una colección en una consulta SQL ni valida entradas HTTP automáticamente. Los paquetes `orionis.support.types` y `orionis.support.facades` exponen nombres seleccionados; el paquete raíz `orionis.support` no los reexporta. Los módulos Metadata e Introspection tienen sus propios namespaces.
 
+[Consulta la API instalada](/es/utilities/guidelines) para buscar la firma de un método o localizar su guía en el entorno actual.
+
 ## Requisitos
 
-La referencia cubre Orionis 1.21.0 y Python 3.14. Utiliza las dependencias ya instaladas en tu aplicación: estos helpers no requieren añadir otro paquete. Los valores se construyen explícitamente. Las fachadas necesitan el servicio y ámbito correspondientes; `DateTime` es una clase autónoma que también recibe la configuración del reloj de la aplicación.
+La referencia cubre Orionis y Python 3.14. Utiliza las dependencias ya instaladas en tu aplicación: estos helpers no requieren añadir otro paquete. Los valores se construyen explícitamente. Las fachadas necesitan el servicio y ámbito correspondientes; `DateTime` es una clase autónoma que también recibe la configuración del reloj de la aplicación.
 
 ## Referencias de Helpers y Metadata
 

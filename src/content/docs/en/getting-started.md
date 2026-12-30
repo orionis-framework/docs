@@ -1,19 +1,21 @@
 ---
 title: "Orionis foundations"
-description: "Explore Orionis Framework 1.21.0 and use the existing application, its bootstrap and uv run orionis for development and testing."
+description: "Explore Orionis Framework and use the existing application, its bootstrap and uv run orionis for development and testing."
 editUrl: true
 lastUpdated: false
 ---
 
 Orionis is a Python framework that integrates web applications, APIs, WebSockets, MCP servers, data access, and console processes. The feature guides assume you already have a configured Orionis application; add their components to that project. Its `bootstrap/app.py` configures `Application`, registers routes, and exports the `app` object used by the server and console.
 
-These getting-started guides cover **Orionis Framework 1.21.0** and **installer 1.3.0**. The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
+**First project?** [Create a Slim API with the installer](/en/getting-started/installation), then [add a price quote endpoint](/en/getting-started/quick-start). You will connect an HTTP route, controller and service, and write a test.
+
+The framework requires **Python 3.14 or later**, and the installer prepares applications with stable **Python 3.14.x**. Skeletons declare an Orionis version range, and `uv.lock` records the resolved version. Check your project's version from its root directory.
 
 ```bash
 uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 ```
 
-**Explore the CLI.** Run `uv run orionis reactor` to search and review commands. The [Reactor explorer](/en/console/reactor) opens in English by default.
+**Explore the CLI.** Run `uv run orionis reactor` to search and review commands. The [Reactor explorer](/en/console/reactor) opens in English by default. Use `--lang es` for Spanish.
 
 **Build a frontend.** Follow the [Inertia guide](/en/inertia) to serve Vue, React or Svelte pages from Python. For server-rendered Jinja pages, see [Vite assets](/en/views/vite).
 
@@ -38,10 +40,10 @@ Use `--find` to locate sections. Pass a document path and `--lines` to read up t
 ## Your first development session
 
 1. Open your existing application root, containing `pyproject.toml` and `bootstrap/app.py`. Keep its `.env`, `APP_KEY`, dependency lock and bootstrap registrations. If you do not have an application yet, follow [Installation](/en/getting-started/installation) once before continuing.
-2. Continue using the application's running HTTP service and its actual origin. Check its configured health endpoint when useful; [Starting your application](/en/getting-started/quick-start) explains optional inspection and how to resume a stopped local runtime.
+2. Use your running HTTP service or start the local server with `uv run orionis serve`. Check the health path, usually `/up`. See [Starting your application](/en/getting-started/quick-start) for the checks specific to each template.
 3. Review the routes registered in `bootstrap/app.py` and configure the services you will use through `.env` and the typed files in `config/`. See [application configuration](/en/application/configuration).
 4. Implement a route, command, job, or MCP server according to your application's purpose. Start with [HTTP routing](/en/http/routing), [console](/en/console), [queues](/en/queues), or [MCP](/en/mcp).
-5. Add focused cases for the change. Running them is an optional verification step, using the current application's fixtures and service configuration; see [writing and running tests](/en/testing/writing-and-running-tests).
+5. [Write and run tests](/en/testing/writing-and-running-tests) for your changes using the fixtures and services your application requires.
 
 Use **`uv run orionis ...`** from the application root to run the framework CLI in the project's environment.
 
@@ -56,7 +58,7 @@ Project creation belongs to [Installation](/en/getting-started/installation). Th
 
 `from orionis import Application` imports the class that extends the dependency-injection container. The instance configured in `bootstrap/app.py` coordinates configuration, services, routes, and lifecycle. The CLI loads this instance and dispatches the requested command. The HTTP server uses its ASGI or RSGI interfaces.
 
-The skeleton determines which capabilities are enabled through its bootstrap registrations. For example, an SSR application registers web, API, and console routes, while Slim Worker registers console routes. Optional drivers are installed through extras and require their own configuration and external services where applicable. [Architecture and lifecycle](/en/getting-started/architecture-and-lifecycle) explains how services are prepared and which runtime owns startup and shutdown.
+The skeleton determines which capabilities are enabled through its bootstrap registrations. For example, an SSR application registers web, API, and console routes, while Slim Worker registers the scheduler and relies on CLI commands without a routes file. Optional drivers are installed through extras and require their own configuration and external services where applicable. [Architecture and lifecycle](/en/getting-started/architecture-and-lifecycle) explains how services are prepared and which runtime owns startup and shutdown.
 
 | Application path | Purpose |
 | --- | --- |

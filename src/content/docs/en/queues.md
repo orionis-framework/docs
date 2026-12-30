@@ -9,9 +9,9 @@ A **job** declares a task and the data needed to execute it. A **persistent queu
 
 Use your existing application's job, queue selection and worker policy. The job and action below submit one report through that configuration. Keep the current `.env`, keys, dependency version, models, routes and database. A separate SQLite profile and CLI/test modules appear later only as an optional reproducible check.
 
-In **Orionis 1.21.0**, you can prevent two requests from queuing the same task. With `await Queue.dispatch(job, unique_id="report:42")`, repeated submissions of the same class to the same connection and queue return the original UUID while the key is held. See [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) to choose a key and when to release it.
+You can prevent two requests from queuing the same task. With `await Queue.dispatch(job, unique_id="report:42")`, repeated submissions of the same class to the same connection and queue return the original UUID while the key is held. See [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs) to choose a key and when to release it.
 
-Since **1.16.1**, you can [dispatch the same instance twice to one queue](/en/queues/jobs-and-dispatch#per-job-timing) with different timings. `timeout` limits each attempt, `backoff` sets the wait after a failure, and `retry_after` determines when another worker can reclaim an abandoned reservation. You can also set all three on the job class.
+You can [dispatch the same instance twice to one queue](/en/queues/jobs-and-dispatch#per-job-timing) with different timings. `timeout` limits each attempt, `backoff` sets the wait after a failure, and `retry_after` determines when another worker can reclaim an abandoned reservation. You can also set all three on the job class.
 
 ## Choose the mechanism
 

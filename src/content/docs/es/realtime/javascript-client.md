@@ -1,24 +1,24 @@
 ---
 title: "Cliente para JavaScript y TypeScript"
-description: "Instala Orionis Realtime Client 1.1.0 desde npm y usa métodos de Hub, eventos, streams y componentes de React con tipos en proyectos .ts y .tsx."
+description: "Instala Orionis Realtime Client desde npm y usa métodos de Hub, eventos, streams y componentes de React con tipos en proyectos .ts y .tsx."
 editUrl: true
 lastUpdated: false
 ---
 
-Usa `@orionis-framework/realtime-client` para invocar métodos del Hub, escuchar eventos y consumir streams por una única conexión WebSocket. La versión **1.1.0** incluye [contratos de TypeScript](#usar-typescript) para proyectos `.ts` y `.tsx`. El código JavaScript existente puede seguir usando la misma API.
+Usa `@orionis-framework/realtime-client` para invocar métodos del Hub, escuchar eventos y consumir streams por una única conexión WebSocket. El paquete incluye [contratos de TypeScript](#usar-typescript) para proyectos `.ts` y `.tsx`. El código JavaScript existente puede seguir usando la misma API.
 
 El [cliente](https://github.com/orionis-framework/realtime-client) implementa Realtime v1 para `Route.hub(..., protocol="json")`. Se distribuye como módulo ES sin dependencias de ejecución. Utiliza un navegador moderno o Node.js 22+ con `WebSocket`, `AbortController`, `TextEncoder` e iteradores asíncronos. Para otras rutas, consulta [WebSocket](/es/realtime/websocket) y [Server-Sent Events](/es/realtime/streaming-and-sse). Un Hub MessagePack requiere otro códec.
 
 ## Instalar desde npm
 
-Ejecuta estos comandos en la carpeta que contiene el `package.json` de tu frontend. JavaScript y TypeScript utilizan el mismo [paquete de npm](https://www.npmjs.com/package/@orionis-framework/realtime-client).
+Ejecuta estos comandos en la carpeta que contiene el `package.json` de tu frontend. JavaScript y TypeScript utilizan el mismo paquete de npm.
 
 ```bash
-npm install @orionis-framework/realtime-client@1.1.0
+npm install @orionis-framework/realtime-client@latest
 npm ls @orionis-framework/realtime-client
 ```
 
-Comprueba que `npm ls` muestre `@orionis-framework/realtime-client@1.1.0`. Guarda `package.json` y `package-lock.json` en el mismo commit para que `npm ci` instale la misma versión.
+Comprueba que `npm ls` muestre `@orionis-framework/realtime-client`. Guarda `package.json` y `package-lock.json` en el mismo commit para que `npm ci` instale la misma versión.
 
 En Node.js o en un frontend con empaquetador, importa los símbolos por nombre desde la raíz del paquete.
 
@@ -27,6 +27,31 @@ import { RealtimeClient, RemoteError } from "@orionis-framework/realtime-client"
 ```
 
 El paquete no tiene exportación predeterminada ni entrada CommonJS. El WebSocket se abre al llamar a `connect()`. Si usas un empaquetador, pasa al [primer cliente](#primer-cliente-completo) o a [TypeScript](#usar-typescript).
+
+### Prueba el hub incluido en Slim Realtime
+
+En el [esqueleto Slim Realtime](/es/getting-started/installation), `routes/websocket.py` registra el `EchoHub` de `app/realtime/hubs/echo_hub.py`. Su método `echo` devuelve el mensaje sin cambios. Inicia la aplicación con `uv run orionis serve`. En el directorio del frontend donde instalaste el paquete, guarda esta prueba como `check-echo.mjs`.
+
+```javascript
+import { RealtimeClient } from "@orionis-framework/realtime-client";
+
+const client = new RealtimeClient(process.argv[2]);
+try {
+    await client.connect();
+    const result = await client.invoke("echo", ["Hello, Orionis!"]);
+    console.log(result);
+} finally {
+    await client.dispose();
+}
+```
+
+Ejecuta la prueba en otra terminal. Ajusta el dominio y el puerto según la dirección del servidor local.
+
+```bash
+node check-echo.mjs ws://127.0.0.1:8000/realtime/echo
+```
+
+Verás `Hello, Orionis!` y el proceso terminará. Si falla la conexión, revisa la ruta. El esqueleto también registra `/ws/echo` para clientes WebSocket nativos. Solo `/realtime/echo` utiliza el protocolo de hubs.
 
 ### Servir el módulo desde Orionis
 
@@ -134,7 +159,7 @@ sequenceDiagram
 
 ## Usar TypeScript
 
-La versión 1.1.0 incluye [`index.d.ts`](https://github.com/orionis-framework/realtime-client/blob/v1.1.0/index.d.ts) en el paquete. La misma importación funciona en archivos `.ts` y `.tsx` con resolución de módulos NodeNext o Bundler. El cliente no requiere un paquete `@types` adicional.
+El cliente incluye [`index.d.ts`](https://github.com/orionis-framework/realtime-client/blob/master/index.d.ts) en el paquete. La misma importación funciona en archivos `.ts` y `.tsx` con resolución de módulos NodeNext o Bundler. El cliente no requiere un paquete `@types` adicional.
 
 ### Definir un Hub en TypeScript
 
@@ -766,7 +791,7 @@ Utiliza una instancia mientras su pantalla o componente la necesite:
 
 Este cliente Node opcional es un diagnóstico para el `MathHub` ya registrado, no un paso de arranque de la aplicación. Utiliza el paquete instalado del proyecto y un runtime Node que cumpla `engines`. Guárdalo como `client.mjs` y pasa la URL WebSocket actual como primer argumento, o proporciona `ORIONIS_REALTIME_URL` a ese proceso cliente; no se supone un host predeterminado.
 
-Utiliza el endpoint WebSocket de tu aplicación. Consulta la [nota de compatibilidad de ASGI y RSGI](/es/realtime/groups-and-deployment#node-rsgi-shutdown) para conocer las combinaciones probadas con el cliente. Esperar a `dispose()` cierra el cliente local.
+Utiliza el endpoint WebSocket de tu aplicación. Sigue las [comprobaciones de cierre para ASGI y RSGI](/es/realtime/groups-and-deployment#node-rsgi-shutdown). Esperar a `dispose()` cierra el cliente local.
 
 <!-- realtime-example: node -->
 

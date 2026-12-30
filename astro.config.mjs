@@ -20,10 +20,14 @@ export default defineConfig({
     }),
   },
   integrations: [
-    sitemap({ filter: (url) => !Object.hasOwn(documentationRedirects, new URL(url).pathname.replace(/\/+$/, '') || '/') }),
+    sitemap({
+      filter: (url) =>
+        !Object.hasOwn(documentationRedirects, new URL(url).pathname.replace(/\/+$/, '') || '/'),
+    }),
     starlight({
       title: 'Orionis Framework',
-      description: 'Documentation for Orionis: installation, application development, services, and API reference.',
+      description:
+        'Documentation for Orionis: installation, application development, services, and API reference.',
       logo: { src: './public/favicon.svg' },
       favicon: '/favicon.svg',
       defaultLocale: 'en',

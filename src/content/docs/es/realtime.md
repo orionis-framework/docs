@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.21.0** permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El [cliente oficial de JavaScript y TypeScript](/es/realtime/javascript-client) **1.1.0** implementa el protocolo Realtime v1 con JSON.
+Orionis permite mantener conexiones para recibir mensajes de un chat, actualizar un panel o mostrar el avance de una operación. Puedes utilizar hubs Realtime, handlers WebSocket o respuestas SSE según el intercambio que necesite la aplicación. El [cliente oficial de JavaScript y TypeScript](/es/realtime/javascript-client) implementa el protocolo Realtime v1 con JSON.
 
 Esta sección amplía tu aplicación Orionis existente. Trabaja desde su raíz y conserva su configuración y sus registros de bootstrap. Los ejemplos indican qué archivos crear, cómo registrar sus rutas, qué ejecutar en Python y cómo conectarse desde el navegador.
 
@@ -102,6 +102,6 @@ uv run orionis route:list
 
 Con `APP_ENV=development`, el servidor de desarrollo utiliza un worker en Windows y Unix. Comprueba `/up` para verificar la respuesta HTTP y espera la trama `ready` para confirmar una conexión Realtime antes de invocar métodos. El cliente oficial espera ese handshake durante `connect()`.
 
-Usa el origen HTTP de la aplicación para los ejemplos del navegador. Si trabajas con Node.js, consulta las [pruebas de integración con ASGI y RSGI y las recomendaciones de cierre](/es/realtime/groups-and-deployment#node-rsgi-shutdown) para la versión del cliente que utilizas.
+Usa el origen HTTP de la aplicación para los ejemplos del navegador. Para Node.js, consulta [el cierre de conexiones con ASGI y RSGI](/es/realtime/groups-and-deployment#node-rsgi-shutdown).
 
 La reconexión de `RealtimeClient` restaura el transporte conforme a sus límites configurados. Tras reconectar, vuelve a incorporar los grupos autorizados y restablece las suscripciones de tu aplicación. Las operaciones que requieran persistencia o recuperación de mensajes necesitan su propio almacenamiento y política de repetición.

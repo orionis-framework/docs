@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Esta guía describe la API de entrada de Orionis **1.21.0**. `Request` representa la petición HTTP actual. Permite consultar su URL, parámetros, cabeceras y cookies, además de leer el cuerpo como bytes o mediante un parser. Importa la clase desde `orionis.http` y recíbela como parámetro de una función de ruta o de un método de controlador; el contenedor entrega la petición activa.
+`Request` representa la petición HTTP actual. Permite consultar su URL, parámetros, cabeceras y cookies, además de leer el cuerpo como bytes o mediante un parser. Importa la clase desde `orionis.http` y recíbela como parámetro de una función de ruta o de un método de controlador; el contenedor entrega la petición activa.
 
 Leer o decodificar el cuerpo no valida sus reglas de negocio. Para recibir un schema validado directamente, consulta [Validación HTTP](/es/http/validation) y la [guía de schemas](/es/validation).
 

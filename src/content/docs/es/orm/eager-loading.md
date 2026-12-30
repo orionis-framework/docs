@@ -6,7 +6,8 @@ lastUpdated: false
 ---
 
 N+1 significa una consulta para obtener los padres seguida de una por padre para cargar la misma relación. Con N equipos, un bucle que espera `team.players()` ejecuta 1 + N SELECT, incluso para equipos sin jugadores. Utiliza eager loading desde el servicio actual con sus modelos y relaciones existentes. Solo para reproducir la comprobación opcional siguiente de conteo de consultas, usa el [fixture completo de relaciones](/es/orm/relationships#modelos-completos-de-ejemplo) y su base temporal propia; no necesitas ejecutar antes migraciones ni comandos de preparación de la introducción.
-### `app/console/commands/orm_eager_command.py`
+
+## `app/console/commands/orm_eager_command.py`
 
 ```python
 """Build explicit responses from batch-loaded relationship results."""

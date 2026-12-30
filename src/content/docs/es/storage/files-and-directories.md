@@ -682,6 +682,8 @@ Consulta `await item.info()` sobre un archivo de `files()` o `allFiles()` para o
 
 Los listados locales solo excluyen nombres de staging interno terminados en `.<16 caracteres hexadecimales minúsculos>.tmp`. Los archivos de la aplicación como `report.tmp` siguen siendo visibles, incluso en los listados recursivos.
 
+En S3, Azure y Google Cloud, al listar `reports` se solicitan las claves bajo `reports/`. Una ruta como `reports-old/archive.txt` queda fuera de ese prefijo. La raíz usa un prefijo vacío. Si se cancela la tarea, Orionis espera a que finalice la llamada bloqueante del SDK, por lo que la operación puede tardar más que el límite configurado.
+
 <a id="directory-allfiles"></a>
 
 ### `async allFiles() -> list[IFile]`

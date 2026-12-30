@@ -9,7 +9,7 @@ Un `Mailable` reúne el asunto, los destinatarios, el contenido y los adjuntos d
 
 Para un mensaje puntual, consulta [envío y resultados](/es/mail/sending-and-results). La selección del mailer se explica en [configuración](/es/mail/configuration).
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste; las APIs descritas corresponden a Orionis **1.21.0**. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/mail#mail-demo), usando el runtime que ya configuraste. Los componentes siguientes se ejecutan dentro de esa aplicación; las declaraciones `Content`, `Envelope` y `Attachment` también pueden construirse sin arrancarla.
 
 <a id="mailable-construction"></a>
 

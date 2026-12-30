@@ -1588,6 +1588,8 @@ schedule.command("docs:scheduled-report", args=["2026-12", "--format=json"]).eve
 ## Weeks and weekdays
 
 
+Pass integers to `every()` and weekday helpers. Both reject booleans and strings such as `"9"` with `ValueError`. For example, use `everyMondayAt(9, 30)`. The `cron()` method takes string expressions.
+
 <a id="task-everymondayat"></a>
 
 ### `everyMondayAt()`

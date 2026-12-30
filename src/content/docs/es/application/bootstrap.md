@@ -129,7 +129,9 @@ withRouting(
 | `inertia` | [Archivos de rutas de página](/es/inertia/configuration), solo por nombre. |
 | `health` | URL de salud, no archivo. Sin valor efectivo, `routeHealthCheck` utiliza `/up`. |
 
-La opción `inertia` se incorporó en 1.18.0. Desde 1.19.0, `serve` puede preparar el cliente antes de iniciar los workers HTTP. Los valores de `docs` y `health` indican las URL de los endpoints.
+Llama a `app.withRouting(...)` sobre la instancia de `Application` importada de `orionis` antes de `app.create()`. Devuelve esa misma instancia de forma síncrona. La fachada del mismo nombre en `orionis.support.facades` devuelve un objeto esperable y no permite reabrir la configuración de arranque. Tanto `docs` como `inertia` se pasan solo por nombre.
+
+Usa la opción `inertia` para registrar las rutas de páginas. `serve` puede preparar el cliente antes de iniciar los workers HTTP. Los valores de `docs` y `health` indican las URL de los endpoints.
 
 Las listas conservan el orden. `None` produce una lista vacía; no se admiten tuplas. Cada llamada sustituye **todos** los contextos: llamadas parciales sucesivas no acumulan opciones.
 

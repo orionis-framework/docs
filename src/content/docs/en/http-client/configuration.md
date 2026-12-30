@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Start with the `http_client` policy already used by your existing Orionis 1.21.0 application. Keep its destinations, profiles and budgets. A new integration needs an authorized **origin** (scheme, hostname and optional port) and may have a **profile name**. With `catalog` configured, application services can call `await Http.client("catalog").get("/products/42")`. The framework default allowlist is empty.
+Start with the `http_client` policy already used by your existing Orionis application. Keep its destinations, profiles and budgets. A new integration needs an authorized **origin** (scheme, hostname and optional port) and may have a **profile name**. With `catalog` configured, application services can call `await Http.client("catalog").get("/products/42")`. The framework default allowlist is empty.
 
 ## Create the catalog profile
 

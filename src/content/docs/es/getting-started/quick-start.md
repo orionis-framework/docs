@@ -1,6 +1,6 @@
 ---
 title: "Crear y arrancar una aplicación"
-description: "Arranca tu aplicación con uv run orionis, comprueba las rutas de cada esqueleto y ejecuta sus primeras pruebas."
+description: "Crea una ruta JSON con su controlador y servicio, y comprueba el resultado dentro de tu aplicación Orionis."
 editUrl: true
 lastUpdated: false
 ---
@@ -9,7 +9,7 @@ lastUpdated: false
 
 ## 1. Abrir la aplicación existente
 
-Trabaja en la raíz de la aplicación Orionis que ya utilizas. Su entorno, lockfile, clave, rutas y servicios son el punto de partida. Las consultas de versión y comandos siguientes son diagnósticos opcionales: no instalan ni inicializan el proyecto. La creación de proyectos se explica únicamente en [Instalación](/es/getting-started/installation).
+Abre la carpeta de tu aplicación, donde se encuentran `pyproject.toml` y `bootstrap/app.py`. Vas a añadir `GET /api/quotes/3`, calcular el precio de tres artículos y comprobar el resultado. El ejemplo utiliza **Slim API** y funciona también en aplicaciones que registran `routes/api.py`. Si necesitas crear el proyecto, sigue primero la guía de [Instalación](/es/getting-started/installation).
 
 ```bash
 uv run python --version
@@ -17,23 +17,19 @@ uv run python -c "from orionis.metadata import VERSION; print(VERSION)"
 uv run orionis list
 ```
 
-Los comandos se ejecutan desde la raíz de tu aplicación actual. Se requiere Python 3.14 o posterior; el `uv.lock` existente registra las versiones resueltas. No se necesita otra carpeta ni otro entorno virtual.
-
-Usa **`uv run orionis ...`** para los comandos de la aplicación. uv selecciona el entorno del proyecto y el CLI carga `app` desde su `bootstrap/app.py`. Ejecuta los comandos desde esa raíz, donde están `pyproject.toml` y `bootstrap/`.
+Ejecuta `uv run orionis` desde este directorio. uv selecciona el entorno del proyecto y el framework carga `app` desde `bootstrap/app.py`. Comprueba que `app.withRouting(...)` incluye `api="routes/api.py"`. Si tu aplicación se dedica a procesar trabajos, servir MCP o gestionar WebSockets, puedes omitir el ejemplo HTTP y consultar las comprobaciones de tu plantilla más abajo.
 
 <a id="2-iniciar-el-servidor-de-desarrollo"></a>
 
 ## 2. Utilizar el servicio activo
 
-Continúa mediante el endpoint HTTP, MCP o WebSocket que ya publica tu aplicación. Un proceso gestionado por tu entorno de desarrollo, IDE o despliegue no necesita otro `serve`. El comando siguiente es una referencia operativa solo si la instancia local está detenida y deseas reanudarla.
+Si ya tienes el servicio HTTP activo, utiliza su URL. Si está detenido, arráncalo desde la raíz del proyecto y deja abierta esta terminal. Para [Inertia](/es/getting-started/installation#inertia-starter), prepara el cliente y añade `--hot`.
 
 ```bash
 uv run orionis serve
 ```
 
-Cuando se utiliza, `serve` arranca Granian con RSGI por defecto y las opciones del proyecto. El fallback de desarrollo local es `127.0.0.1:8000`, con recarga automática; esa no es la dirección supuesta de tu aplicación activa. Su propietario gestiona el arranque y el cierre.
-
-Si administras ese runtime local detenido, su ayuda describe host, puerto, interfaz y recarga. Los comandos siguientes ilustran esas opciones; no son instancias adicionales que debas lanzar junto al servicio existente.
+En desarrollo, `serve` utiliza Granian con RSGI y recarga automática por defecto. Visita `http://127.0.0.1:8000/up` o la dirección que muestra la terminal. Si el puerto está ocupado, detén el servidor con Ctrl+C y elige otro.
 
 ```bash
 uv run orionis serve --help
@@ -50,40 +46,118 @@ Los esqueletos conservan el lanzador `reactor`. `uv run python reactor serve` de
 
 Utiliza el origen actual de la aplicación y su ruta de salud configurada, a menudo `/up`. Esa ruta devuelve `200` durante el funcionamiento normal y `503` en mantenimiento. No verifica la base de datos ni otros servicios externos; para ellos utiliza las comprobaciones propias de la aplicación.
 
-La tabla describe los esqueletos oficiales sin modificar como referencia. Prevalecen las rutas reales de tu aplicación: no recrees una bienvenida, un endpoint de ejemplo ni la preparación de base de datos para seguir esta guía.
+Estas comprobaciones corresponden a las plantillas originales. Si has modificado tu aplicación, consulta las rutas reales en los archivos registrados mediante `withRouting()`.
 
 | Esqueleto | Primera comprobación |
 | --- | --- |
-| Master y SSR | El esqueleto sin modificar tiene una bienvenida en `/`; utiliza la página real de tu aplicación y su flujo de identidad existente. |
+| Master y SSR | Abre `/` y prepara las tablas de autenticación antes de utilizar cuentas. |
+| Inertia | Abre `/` con Vite activo y prueba `/sign-up` después de preparar las tablas. |
 | Blank | Abre `/up` y añade tus rutas en los archivos registrados bajo `routes/`. Empieza con [enrutamiento HTTP](/es/http/routing). |
 | Slim API | Solicita `GET /api/example` para recibir el JSON del controlador de ejemplo. |
 | Slim MCP | Comprueba `/up`, ejecuta `uv run orionis mcp:list` y conecta un cliente MCP al endpoint HTTP `/mcp`. Consulta [MCP](/es/mcp). |
 | Slim Realtime | Comprueba `/up` y conecta un cliente WebSocket a `/realtime/echo` o `/ws/echo`. Consulta [Realtime](/es/realtime). |
 | Slim Worker | Inspecciona la configuración existente de cola/scheduler; más abajo hay una consulta opcional. |
 
-Los clientes opcionales deben apuntar al mismo origen, puerto y ruta del runtime que estás inspeccionando.
-
 :::note[Migraciones y seeders]
-Esta guía conserva el esquema y los datos de negocio existentes. Ejecutar migraciones o seeders no es un requisito para inspeccionar una aplicación activa. Cuando una funcionalidad real necesite un cambio de esquema/datos, utiliza el flujo habitual de migraciones de la aplicación y revisa sus efectos; consulta [migraciones y datos iniciales](/es/getting-started/installation#migraciones-y-datos-iniciales).
+El endpoint de cotizaciones del ejemplo y la ruta de salud funcionan sin base de datos. Si vas a probar las cuentas u otras funciones con persistencia, consulta [Migraciones y datos iniciales](/es/getting-started/installation#migraciones-y-datos-iniciales).
 :::
 
 <a id="arrancar-slim-worker"></a>
 
 ### Inspeccionar un worker existente
 
-En una aplicación worker, utiliza su cola configurada, sus tablas existentes y el consumidor activo. Puedes inspeccionar opcionalmente las tareas declaradas sin despachar jobs ni cambiar el almacenamiento:
+En un proyecto de tipo worker, consulta las tareas programadas sin enviar trabajos ni iniciar un segundo consumidor.
 
 ```bash
 uv run orionis schedule:list
 ```
 
-Despachar un job o iniciar otro consumidor es una acción operativa aparte, no un requisito de esta guía. Utiliza un job inocuo de la aplicación solo cuando quieras ejercitar esa cola y conserva sus políticas de conexión y reintento.
+Consulta [colas](/es/queues) y [programación de tareas](/es/console/task-scheduling) para ejecutar los servicios en segundo plano.
 
-El scheduler o worker activo sigue bajo su gestor de procesos existente. Consulta [colas](/es/queues) y [programación de tareas](/es/console/task-scheduling) cuando necesites modificar o reanudar esos servicios.
+## 4. Crear un endpoint de cotizaciones
 
-## 4. Revisar las rutas y ejecutar las pruebas
+Conserva las rutas y los controladores existentes. El ejemplo utiliza un precio fijo de 250 centavos por artículo. Puedes probarlo sin base de datos, migraciones ni credenciales.
 
-Como comprobación opcional, inspecciona el inventario actual de rutas o ejecuta pruebas concretas de la aplicación después de revisar sus fixtures y servicios necesarios.
+### Escribe el servicio
+
+Crea `app/services/price_service.py` y, si hace falta, el directorio `services`. El servicio permite calcular el precio de forma independiente del protocolo HTTP.
+
+```python
+class PriceService:
+    """Calculate the total in integer cents."""
+
+    def total(self, quantity: int) -> int:
+        """Charge 250 cents per item."""
+        return quantity * 250
+```
+
+### Escribe el controlador
+
+Crea `app/http/controllers/quote_controller.py`. Orionis obtiene `quantity` de la URL y resuelve el servicio concreto `PriceService` gracias a la anotación de tipo de `prices`.
+
+```python
+from orionis.http import JSONResponse, response
+from orionis.http.base import BaseController
+
+from app.services.price_service import PriceService
+
+
+class QuoteController(BaseController):
+    """Return a quote without saving an order."""
+
+    async def show(self, quantity: int, prices: PriceService) -> JSONResponse:
+        """Calculate the requested quantity at the current unit price."""
+        return response.json({
+            "quantity": quantity,
+            "total_cents": prices.total(quantity),
+        })
+```
+
+### Registra la ruta
+
+En `routes/api.py`, añade al principio las importaciones que falten y coloca la llamada a `Route.get` **fuera** de los grupos existentes. La ruta ya incluye `/api`. El conversor `int` entrega un entero a la acción.
+
+```python
+from orionis.support.facades import Route
+
+from app.http.controllers.quote_controller import QuoteController
+
+Route.get("/api/quotes/{quantity:int}", [QuoteController, "show"]).name("quotes.show")
+```
+
+### Comprueba el resultado
+
+Espera a que el servidor se recargue. Abre `http://127.0.0.1:8000/api/quotes/3` en el navegador y ajusta el origen al de tu servidor. Recibirás HTTP `200` con este cuerpo JSON.
+
+```json
+{"quantity": 3, "total_cents": 750}
+```
+
+Prueba `/api/quotes/4`. El total debe cambiar a `1000`. Si recibes `404`, revisa `uv run orionis route:list` en otra terminal, comprueba que el prefijo `/api` aparece una sola vez y reinicia el proceso local si desactivaste la recarga automática.
+
+### Prueba el cálculo
+
+Guarda el caso en `tests/test_price.py`. El ejecutor inyecta el mismo servicio en el método de prueba. Puedes ejecutar la prueba con el servidor HTTP detenido.
+
+```python
+from orionis.test import TestCase
+
+from app.services.price_service import PriceService
+
+
+class TestPrice(TestCase):
+    """Exercise pricing through the application container."""
+
+    def testThreeItems(self, prices: PriceService) -> None:
+        """Verify the total for three items."""
+        self.assertEqual(prices.total(3), 750)
+```
+
+<a id="4-revisar-las-rutas-y-ejecutar-las-pruebas"></a>
+
+## 5. Revisar las rutas y ejecutar las pruebas
+
+Ejecuta estos comandos desde la raíz del proyecto. Busca `quotes.show` en el listado de rutas y comprueba que `testThreeItems` supere la prueba.
 
 ```bash
 uv run orionis route:list

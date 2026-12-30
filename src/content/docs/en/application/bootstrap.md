@@ -129,7 +129,9 @@ withRouting(
 | `inertia` | [Page route files](/en/inertia/configuration), supplied by keyword. |
 | `health` | Health URL, not a file. Without an effective value, `routeHealthCheck` uses `/up`. |
 
-The `inertia` keyword was introduced in 1.18.0. Since 1.19.0, `serve` can prepare the client before starting HTTP workers. The `docs` and `health` values select endpoint paths rather than files.
+Call `app.withRouting(...)` on the `Application` instance imported from `orionis` before `app.create()`. It returns that instance synchronously. The same-named facade in `orionis.support.facades` returns an awaitable and cannot reopen bootstrap configuration. Both `docs` and `inertia` are keyword-only.
+
+Use the `inertia` keyword to register page routes. `serve` can prepare the client before starting HTTP workers. The `docs` and `health` values select endpoint paths rather than files.
 
 Lists preserve order. `None` produces an empty list; tuples are not accepted. Each call replaces **all** contexts: successive partial calls do not accumulate options.
 

@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Globals are names available in every template without passing them from each controller. Orionis 1.21.0 registers 31 names for service helpers and the form error bag `errors`. With Jinja 3.1.6, six standard utilities complete a catalog of 37 names, including the `__` alias.
+Globals are names available in every template without passing them from each controller. Orionis registers 31 names for service helpers and the form error bag `errors`. With Jinja 3.1.6, six standard utilities complete a catalog of 37 names, including the `__` alias.
 
 The environment is async: write `{{ asset("css/app.css") }}` and Jinja awaits its result. Do not write `await` inside a template. Call global functions with `()`; for example, `request()` retrieves the request, whereas `request` is the function. The exception is `errors`, which is already a bag exposing methods.
 
@@ -138,7 +138,7 @@ These examples require files available on the `public` disk and disk configurati
 
 ### vite() and vite.asset()
 
-Starting in Orionis 1.19.0, use `vite` for files managed by Vite. Pass the source entry to `vite()` to generate HTML tags and use `vite.asset()` for the URL of an emitted asset. Keep `asset()` for public files addressed directly on a disk.
+Use `vite` for files managed by Vite. Pass the source entry to `vite()` to generate HTML tags and use `vite.asset()` for the URL of an emitted asset. Keep `asset()` for public files addressed directly on a disk.
 
 ```jinja
 {{ vite('resources/js/app.js') }}

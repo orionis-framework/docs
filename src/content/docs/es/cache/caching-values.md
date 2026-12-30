@@ -332,7 +332,7 @@ class DashboardCache:
 async setMany(values: dict[str, Any], ttl: float | None = None) -> bool
 ```
 
-`values` relaciona claves sin prefijo con sus valores. Un único TTL aplica a toda la solicitud. Devuelve el resultado del backend convertido a `bool`. No representa una transacción portable: file y database recorren las entradas, por lo que un error puede dejar aplicadas las escrituras anteriores. Tampoco se garantiza una instantánea consistente entre stores para las lecturas por lotes.
+`values` relaciona claves sin prefijo con sus valores. Un único TTL aplica a toda la solicitud. Devuelve el resultado del backend convertido a `bool`. Un fallo puede dejar escrituras anteriores aplicadas. Con el [backend de base de datos](/es/cache/api-reference#backend-multiset), usa una transacción explícita en la misma conexión si necesitas revertir todas las escrituras juntas. Tampoco se garantiza una instantánea consistente entre stores para las lecturas por lotes.
 
 ```python
 from orionis.support.facades import Cache

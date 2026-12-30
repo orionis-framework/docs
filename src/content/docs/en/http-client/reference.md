@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Use `Http` from `orionis.support.facades` or inject `IHttpManager` from `orionis.http.client` to call an external API. Both use the application-managed asynchronous client in Orionis **1.21.0**. Await the terminal request method to receive a buffered `ClientResponse`.
+Use `Http` from `orionis.support.facades` or inject `IHttpManager` from `orionis.http.client` to call an external API. Both use the application-managed asynchronous client in Orionis. Await the terminal request method to receive a buffered `ClientResponse`.
 
 ## Configure destinations and profiles
 

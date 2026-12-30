@@ -17,9 +17,9 @@ Para las reglas de reintento automático, `JobContext` y la inspección de fallo
 
 Antes de activar los [jobs únicos](/es/queues/jobs-and-dispatch#jobs-unicos) en los productores, prepara los procesos que consumen y administran la cola.
 
-1. Si usas `database`, ejecuta [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) con la versión 1.21.0 para crear las tablas de unicidad. Con `redis`, verifica que todos los procesos compartan la misma base y el mismo prefijo.
-2. Actualiza todos los workers a Orionis 1.21.0 y reinícialos antes de actualizar los productores. Actualiza también los procesos que ejecutan `queue:retry` o `queue:clear`. Las versiones anteriores pueden rechazar los campos nuevos del mensaje o dejar claves sin liberar.
-3. Actualiza los productores a 1.21.0 y después activa la unicidad. Los mensajes ya encolados sin clave siguen procesándose por separado.
+1. Si usas `database`, ejecuta [`queue:migrate`](/es/queues/drivers-and-configuration#command-migrate) para crear las tablas de unicidad. Con `redis`, verifica que todos los procesos compartan la misma base y el mismo prefijo.
+2. Reinicia los workers y los procesos que ejecutan `queue:retry` o `queue:clear` antes de actualizar los productores.
+3. Despliega los productores con las mismas dependencias que los workers y después activa la unicidad. Los mensajes ya encolados sin clave siguen procesándose por separado.
 
 <a id="command-work"></a>
 

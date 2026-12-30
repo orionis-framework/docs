@@ -332,7 +332,7 @@ class DashboardCache:
 async setMany(values: dict[str, Any], ttl: float | None = None) -> bool
 ```
 
-`values` maps unprefixed keys to values. One TTL applies to the entire request. Returns the backend result converted to `bool`. This is not a portable transaction: file and database backends iterate over entries, so a failure can leave preceding writes in place. Batch reads likewise do not promise a consistent snapshot across stores.
+`values` maps unprefixed keys to values. One TTL applies to the entire request. Returns the backend result converted to `bool`. A failure can leave earlier writes in place. For the [database backend](/en/cache/api-reference#backend-multiset), use an explicit transaction on the same connection if every write must roll back together. Batch reads likewise do not promise a consistent snapshot across stores.
 
 ```python
 from orionis.support.facades import Cache

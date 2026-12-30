@@ -104,15 +104,19 @@ Before opening a pull request, build the site so Astro generates the types and H
 
 ```bash
 npm audit --audit-level=low
+npm run format:check
+npm test
 npm run build
-npx tsc --noEmit
-uv run --python 3.14 --script scripts/check_docs.py
+npm run typecheck
+npm run check:docs
+npm run browser:install
+npm run test:chromium
 npm run preview
 ```
 
 The full check also catches missing pages, broken internal links and duplicate HTML IDs. Preview both translations on desktop and mobile. Check the language switcher, code examples and links to specific sections.
 
-The [Pages workflow](.github/workflows/deploy.yml) runs on pushes to `master` and on manual dispatch. It publishes `dist/` with the sitemap and search index after all checks pass.
+The [Pages workflow](.github/workflows/deploy.yml) validates pull requests and pushes to `master`. Only a push or manual run on `master` publishes `dist/` with the sitemap and search index after all checks pass.
 
 <details>
 <summary><strong>Site layout and maintenance</strong></summary>
@@ -120,7 +124,7 @@ The [Pages workflow](.github/workflows/deploy.yml) runs on pushes to `master` an
 - **Guides** · [English Markdown](src/content/docs/en/) and [Spanish Markdown](src/content/docs/es/) share the same relative file paths. [Custom Astro pages](src/pages/) include the contributor listings.
 - **Presentation** · [Components](src/components/), [styles](src/styles/) and [utilities](src/utils/) control the site layout. [Public assets](public/) include the logo, fonts, scripts and crawler configuration.
 - **Markdown** · Astro 7 uses the Unified processor for [Mermaid diagrams](src/plugins/remark-mermaid.mjs) and [responsive tables](src/plugins/rehype-responsive-tables.mjs). Keep the overrides for `css-what` 8 and `css-select` 7 scoped to SVGO. When upgrading Astro, review those overrides and the `domutils` version in [package-lock.json](package-lock.json).
-- **Orionis releases** · The checker pins `orionis==1.21.0`. When changing the pin, update both introductions, review the examples and run the full check in both languages.
+- **Orionis releases** · The checker pins the framework in its script metadata. When updating that pin, check both translations against the current API and keep release history out of guides. Use `@latest` in public npm install examples.
 - **Generated files** · Keep `dist/`, `.astro/`, `node_modules/` and local environment files out of commits. See [.gitignore](.gitignore).
 
 </details>
@@ -133,7 +137,7 @@ The [Pages workflow](.github/workflows/deploy.yml) runs on pushes to `master` an
 
 ## Contributing
 
-Fork this repository and open a pull request against `master`. Include the English and Spanish page links so reviewers can compare the change.
+For site changes, fork this repository and open a pull request against `master`. Only the owner and authorized maintainers can push directly or merge. Force pushes and deletion are blocked. Target `1.x` (or the active development line) for [framework changes](https://github.com/orionis-framework/framework/blob/1.x/.github/CONTRIBUTING.md). Include the English and Spanish page links so reviewers can compare the change.
 
 - **Editing a guide** · Keep API signatures, examples and links in sync. Match each frontmatter title to the [page catalog](config/documentation-menu.json), keep `editUrl: true` and use site-relative links beginning with `/en/` or `/es/`.
 - **Adding or moving a page** · Update the catalog and [navigation](config/documentation-navigation.json) together. Preserve existing page IDs and list each page in one navigation section. Where a section has groups, place the page in exactly one group.

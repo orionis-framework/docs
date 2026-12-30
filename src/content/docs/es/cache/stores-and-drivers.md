@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/cache#cache-demo). Ejecuta los comandos siguientes desde su raíz con Orionis **1.21.0**. Los ejemplos no requieren Redis ni Memcached; la configuración de esos servicios se presenta aparte y requiere una instancia aprovisionada por ti.
+Desde la raíz de tu aplicación existente, consulta la [guía de contexto](/es/cache#cache-demo). Ejecuta los comandos siguientes desde su raíz. Los ejemplos no requieren Redis ni Memcached; la configuración de esos servicios se presenta aparte y requiere una instancia aprovisionada por ti.
 
 ## Elegir según el alcance
 
@@ -206,7 +206,7 @@ uv run orionis cache:migrate
 
 Las tablas deben tener nombres diferentes y exclusivos de esta caché. La conexión debe imponer claves únicas realmente: el constructor rechaza motores como Amazon Redshift mediante `QueryException`. Entradas y locks utilizan la misma conexión; no existe una opción separada para la conexión de locks.
 
-Las expiraciones usan `time.time()` y almacenan segundos con parte fraccionaria. `None` significa sin vencimiento; `0` expira de inmediato. La lectura elimina una fila expirada de forma diferida. No hay un barrido periódico de todas las filas. Las operaciones múltiples recorren las entradas; no representan una única transacción de lote. Los incrementos usan comparación y actualización con reintentos acotados ante concurrencia.
+Las expiraciones usan `time.time()` y almacenan segundos con parte fraccionaria. `None` significa sin vencimiento; `0` expira de inmediato. La lectura elimina una fila expirada de forma diferida. No hay un barrido periódico de todas las filas. El [backend de base de datos](/es/cache/api-reference#backend-multiset) puede agrupar las escrituras en lotes. No engloba automáticamente toda la llamada en una sola transacción. Los incrementos usan comparación y actualización con reintentos acotados ante concurrencia.
 
 Este store permite compartir datos sin desplegar un servidor de caché específico, a cambio de consultas y escrituras en tu base de datos. `clear()` elimina todas las filas de la tabla de entradas, conserva la tabla y no elimina los locks. Los fallos de conexión, esquema o consultas pueden propagarse.
 

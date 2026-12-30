@@ -1,15 +1,13 @@
 ---
 title: "Vite, adapters and server-side rendering"
-description: "Install the Orionis Vite plugin 1.0.0 from npm, configure Vue, React or Svelte with TypeScript and deploy client and SSR builds."
+description: "Install the Orionis Vite plugin from npm, configure Vue, React or Svelte with TypeScript and deploy client and SSR builds."
 editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Native pages are available from 1.18.0. The optional Jinja root view, development server integration and SSR commands in this guide require 1.19.0.
-
 ## Choose a client profile
 
-Start with the [development setup](/en/inertia) and choose one adapter. The examples use Node 24, Vite 8.4.1, `@orionis-framework/vite-plugin@1.0.0` and Inertia 3.12.0. Keep a single resolved copy of `@inertiajs/core` in your lockfile.
+Start with the [development setup](/en/inertia) and choose one adapter. The examples use Node 24, Vite, `@orionis-framework/vite-plugin` and Inertia. Keep a single resolved copy of `@inertiajs/core` in your lockfile.
 
 | Client | Runtime dependencies | Vite plugin | Entry and components |
 | --- | --- | --- | --- |
@@ -24,13 +22,13 @@ When switching profiles, import `createInertiaApp` from the selected adapter and
 From the directory containing `package.json`, install the shared build dependencies from npm. Then run the commands for your adapter.
 
 ```shell
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0
-npm install --save-dev typescript @types/node@24
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest @inertiajs/vite@latest
+npm install --save-dev typescript@latest @types/node@latest
 ```
 
 The `/inertia` entry registers `@inertiajs/vite` for you, configures the client and SSR builds and reports Vite's local origin. Call `orionis()` once. The main entry is for [Jinja assets](/en/views/vite). The `/inertia-vue` preset supports the earlier client-rendered Vue setup.
 
-Version 1.0.0 includes TypeScript declarations. Use `satisfies InertiaOptions` to check a separate options object, as in the [React example](#react). Set only the values you need to override.
+The plugin includes TypeScript declarations. Use `satisfies InertiaOptions` to check a separate options object, as in the [React example](#react). Set only the values you need to override.
 
 | Option | Type | Purpose |
 | --- | --- | --- |
@@ -44,8 +42,8 @@ Version 1.0.0 includes TypeScript declarations. Use `satisfies InertiaOptions` t
 Use the default `resources/js/app.ts` entry for Vue 3.
 
 ```shell
-npm install --save-exact vue@3.5.48 @inertiajs/vue3@3.12.0
-npm install --save-dev --save-exact @vitejs/plugin-vue@6.1.2
+npm install vue@latest @inertiajs/vue3@latest
+npm install --save-dev @vitejs/plugin-vue@latest
 ```
 
 ```ts
@@ -63,9 +61,9 @@ export default defineConfig({
 Set `INERTIA_ENTRY=resources/js/app.tsx` in the application's `.env` and use the same path in the plugin and the `build:ssr` script. If you configure Orionis directly in `config/inertia.py`, set `entry` to that path. The `.tsx` extension enables the React Refresh preamble in Orionis during development.
 
 ```shell
-npm install --save-exact react@19.3.1 react-dom@19.3.1 @inertiajs/react@3.12.0
-npm install --save-dev --save-exact @vitejs/plugin-react@6.4.0
-npm install --save-dev @types/react@19 @types/react-dom@19
+npm install react@latest react-dom@latest @inertiajs/react@latest
+npm install --save-dev @vitejs/plugin-react@latest
+npm install --save-dev @types/react@latest @types/react-dom@latest
 ```
 
 ```ts
@@ -87,8 +85,8 @@ export default defineConfig({
 Use the named `svelte` export and the default `resources/js/app.ts` entry.
 
 ```shell
-npm install --save-exact svelte@5.63.1 @inertiajs/svelte@3.12.0
-npm install --save-dev --save-exact @sveltejs/vite-plugin-svelte@7.4.0
+npm install svelte@latest @inertiajs/svelte@latest
+npm install --save-dev @sveltejs/vite-plugin-svelte@latest
 ```
 
 ```ts

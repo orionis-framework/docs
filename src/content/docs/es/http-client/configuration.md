@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Parte de la política `http_client` que ya utiliza tu aplicación Orionis 1.21.0 existente. Conserva sus destinos, perfiles y presupuestos. Una integración nueva necesita un **origen** autorizado (esquema, servidor y puerto opcional) y puede tener un **nombre de perfil**. Con `catalog` configurado, los servicios pueden ejecutar `await Http.client("catalog").get("/products/42")`. La lista predeterminada de orígenes está vacía.
+Parte de la política `http_client` que ya utiliza tu aplicación Orionis existente. Conserva sus destinos, perfiles y presupuestos. Una integración nueva necesita un **origen** autorizado (esquema, servidor y puerto opcional) y puede tener un **nombre de perfil**. Con `catalog` configurado, los servicios pueden ejecutar `await Http.client("catalog").get("/products/42")`. La lista predeterminada de orígenes está vacía.
 
 ## Crear el perfil del catálogo
 

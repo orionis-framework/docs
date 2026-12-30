@@ -23,3 +23,6 @@ pnpm-debug.log*
 /audit/
 /audits/
 /.ruff_cache/
+/test-results/
+/playwright-report/
+__pycache__/

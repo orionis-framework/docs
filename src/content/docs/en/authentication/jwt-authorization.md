@@ -175,7 +175,7 @@ Read the actions in this order:
 
 ### Why RequireRoleMiddleware is not used on these JWT routes
 
-In Orionis 1.21.0, `RequireRoleMiddleware` **rejects credentials with restricted abilities**, and every JWT in this profile carries an explicit scope set. It therefore cannot replace `RequirePermissionMiddleware` for JWT, even though `Auth.hasRole()` correctly reports membership.
+`RequireRoleMiddleware` **rejects credentials with restricted abilities**, and every JWT in this profile carries an explicit scope set. It therefore cannot replace `RequirePermissionMiddleware` for JWT, even though `Auth.hasRole()` correctly reports membership.
 
 Normally protect the capability through permissions, as `/jwt/reports` does in the first guide: role-inherited permissions already participate. If a business rule additionally requires a particular role, `roleAndPermission` retains the permission and scope gate first, then adds role membership as another restriction. The [middleware guide](/en/authentication/middleware) shows native role middleware for browser session routes.
 

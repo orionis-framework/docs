@@ -264,8 +264,16 @@ This replaces the default list; include any other trusted browser origins you ne
 
 A browser network error can indicate CORS, DNS, TLS, or another connectivity problem; it does not establish that the MCP server is invalid. A successful cURL request also does not verify CORS. Review the coverage and production readiness status: **Not Verified** means there is insufficient evidence, even if some checks passed. Browser latency includes the network and client, not only server processing.
 
+### Check the Slim MCP starter
+
+Run `uv run orionis mcp:list` from the application root and use the HTTP URL for your server, including its prefix. In the standard Slim MCP project, start it with `uv run orionis serve` and enter `http://127.0.0.1:8000/mcp` if that matches the address printed by the server. A browser tab sends GET and can show `405`. Connect in the Inspector and check the `server/discover` POST instead.
+
+Select `echo`, enter `{"message":"  Hello, Orionis!  "}` in the JSON arguments, review the destination and confirm the call. In **Request Inspector**, find `tools/call` and verify that both spaces on each side survive. Open the `guide` resource at `docs://example/guide`. Try the `greeting` prompt with `{"name":"Ada"}` and expect `Greet Ada in a friendly way.`
+
+Share a prefilled endpoint with `https://inspector.orionis-framework.com/?mcp=` followed by the URL encoded once with `encodeURIComponent`. The recipient must still connect manually. Keep credentials out of links and review exported reports for private data.
+
 ## Reference and next steps
 
-[mcp.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/test/cases/case.py)
+[mcp.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/test/clients/mcp.py) · [case.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/test/cases/case.py)
 
 [Return to the MCP index](/en/mcp) · [General testing guide](/en/testing).

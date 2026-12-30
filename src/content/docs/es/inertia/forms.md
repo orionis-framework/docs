@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Compatibilidad.** Estas API de páginas están disponibles desde Orionis 1.18.0. La guía usa el [entorno de desarrollo de 1.21.0](/es/inertia).
+Parte de una aplicación con [páginas de Inertia](/es/inertia), sesiones y protección CSRF. El ejemplo usa el esqueleto de Vue.
 
 ## Envía un título de prueba
 

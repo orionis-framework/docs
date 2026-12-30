@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-La [introducción completa](/es/mail#mail-demo) explica el contexto de la aplicación existente, un comando y una ruta ejecutables. Esta referencia utiliza Orionis **1.21.0** y distingue la API habitual del código que integra el compositor o un transporte.
+La [introducción completa](/es/mail#mail-demo) explica el contexto de la aplicación existente, un comando y una ruta ejecutables. Esta referencia utiliza Orionis y distingue la API habitual del código que integra el compositor o un transporte.
 
 ## Mapa de la API
 

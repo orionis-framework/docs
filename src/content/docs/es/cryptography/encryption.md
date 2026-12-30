@@ -8,7 +8,7 @@ lastUpdated: false
 Esta guía parte de **tu aplicación Orionis existente, configurada y en ejecución**. Trabaja desde su raíz y conserva su entorno, `APP_KEY`, configuración, modelos, bootstrap y rutas. Añade únicamente los componentes que falten; si un archivo o una ruta del ejemplo ya existe, integra el cambio sin sobrescribirlo. Los comandos siguientes utilizan el runtime nativo de esa misma aplicación.
 
 
-El cifrado protege un valor que la aplicación necesita volver a leer. Por ejemplo, un servidor guarda cifrada una credencial de integración y después la recupera para contactar con ese servicio. Orionis **1.21.0** proporciona AES-GCM autenticado mediante la fachada `Crypt` y el contrato `IEncrypter`.
+El cifrado protege un valor que la aplicación necesita volver a leer. Por ejemplo, un servidor guarda cifrada una credencial de integración y después la recupera para contactar con ese servicio. Orionis proporciona AES-GCM autenticado mediante la fachada `Crypt` y el contrato `IEncrypter`.
 
 Para contraseñas de acceso utiliza [hashing de contraseñas](/es/cryptography/hashing). Una contraseña se comprueba contra su hash; el cifrado de aplicación recupera el texto original. Un JWT es otro formato con otros propósitos: el valor cifrado de este capítulo no es un JWT ni una credencial de inicio de sesión.
 

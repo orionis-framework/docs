@@ -3,83 +3,60 @@ title: Contribution Guide
 tableOfContents: true
 editUrl: true
 lastUpdated: true
+description: Choose a target branch, prepare a fork, test changes and contribute both translations.
 template: doc
----
-
-Welcome to the official guide for contributing to **Orionis Framework**. Here you will find best practices, requirements, and workflows to collaborate effectively, ensuring quality, security, and consistency in every contribution.
-
 ---
 
 ## Official Repositories
 
-The Orionis Framework source code is managed on GitHub. Each component of the ecosystem has its own repository:
-
-| Repository | Description |
-|---|---|
-| [Orionis Framework](https://github.com/orionis-framework/framework) | Framework core |
-| [Orionis Skeleton](https://github.com/orionis-framework/skeleton) | Base template for new projects |
-
----
-
-## Contribution Workflow
-
-The following outlines the general process for contributing to the project:
-
-1. **Fork** the repository you want to contribute to.
-2. **Create a branch** from the appropriate base branch (see the [Branch Strategy](#branch-strategy) section).
-3. **Implement your changes** following the project's style and quality conventions.
-4. **Include tests** that validate the new or modified behavior.
-5. **Run static analysis** with Ruff and SonarQube before opening your PR.
-6. **Open a Pull Request** and mark it as *Ready for review* when it is complete.
-7. **Respond to feedback** from reviewers and make the necessary adjustments.
-
-:::tip[Tip]
-PRs will only be reviewed when marked as **"Ready for review"** and all associated tests are passing. Inactive PRs in "draft" status may be closed after a few days, at the maintainers' discretion.
-:::
-
----
-
-## Bug Reports
-
-For efficient collaboration, **always submit your fixes via Pull Requests** rather than reporting bugs through email or forums. Every fix must include tests that validate its behavior.
-
-When reporting a bug, include:
-
-- A **clear and concise title** describing the problem.
-- A **detailed description** with expected vs. actual behavior.
-- **Steps to reproduce** the bug consistently.
-- **Environment information**: Python version, operating system, and Orionis version.
-- A minimal **reproducible code example**.
-
-:::caution[Incorrect tool warnings]
-If you encounter incorrect warnings in your IDE, SonarQube, Ruff, or other tools when using Orionis Framework, **do not create a GitHub issue**. Instead, submit a PR to fix the problem directly.
-:::
-
----
-
-## Development Discussion
-
-Have ideas for new features or improvements? Share them on the [GitHub Discussions board](https://github.com/orgs/orionis-framework/discussions). Contributors are encouraged to be willing to participate in the implementation, whether by contributing code or helping with development.
-
-Not all proposals will be accepted; maintainers will evaluate each suggestion considering the project's vision, goals, and roadmap. Proposals should provide real value and prioritize solutions that benefit the community.
-
----
+| Change | Repository and pull request base |
+| --- | --- |
+| Framework code, bug fixes, features and API docstrings | [Framework](https://github.com/orionis-framework/framework) → **`1.x`**, the active development branch |
+| This site, guide examples and translations | [Documentation](https://github.com/orionis-framework/docs) → **`master`** |
+| Project creation or starter files | [Installer](https://github.com/orionis-framework/installer) or [application templates](https://github.com/orionis-framework/skeleton). Check the target component or template branch first. |
 
 ## Branch Strategy
 
-Choose the target branch for your PR based on the type of change:
+Use the active development line for framework work. When development moves to another line such as `2.x`, use that branch for both your starting point and the pull request base. Check the [framework contribution policy](https://github.com/orionis-framework/framework/blob/1.x/.github/CONTRIBUTING.md) before starting. The framework team handles synchronization to its `master` branch.
 
-| Type of Change | Target Branch | Example |
-|---|---|---|
-| Bug fixes | Latest stable version | `1.x` |
-| Minor backward-compatible improvements | Latest stable version | `1.x` |
-| New features or breaking changes | `master` | — |
+The documentation repository keeps one permanent branch, `master`. Owners and authorized maintainers can push directly and merge reviewed changes. Other contributors submit pull requests from a fork. Force pushes and deletion of `master` are blocked for everyone. Every push to `master` runs validation before deployment.
 
-:::note[Note]
-Do not submit fixes to `master` unless the bug exclusively affects features in the next major version.
-:::
+## Contribution Workflow
 
----
+1. Fork the appropriate repository, clone your fork locally and enter its root folder.
+2. Add the original repository as `upstream` once. For a documentation change, create a short-lived topic branch as shown below.
+3. For a framework fix, use `https://github.com/orionis-framework/framework.git` and `upstream/1.x` instead. Choose a specific branch name such as `fix/session-expiry`.
+4. Test the change, stage only relevant files and inspect `git diff --cached`. Write a focused commit message such as `docs: clarify session expiry in both languages`.
+5. Push the topic branch to your fork with `git push -u origin HEAD`. Select the base from the table, explain the behavior, include test results and link both translations. Mark it ready for review, respond to comments and resolve discussions. After new commits, wait for checks and any renewed approval.
+
+```shell
+git remote add upstream https://github.com/orionis-framework/docs.git
+git fetch upstream
+git switch -c docs/session-expiry upstream/master
+```
+
+### Verify this site
+
+Use Node.js 24 and uv. Edit the matching paths under `src/content/docs/en` and `src/content/docs/es`. Keep titles, examples, anchors and links aligned with both navigation files in `config/`. Show the current API inside an application. Use `@latest` for npm package instructions.
+
+```shell
+npm ci
+npm run format:check
+npm test
+npm run build
+npm run typecheck
+npm run check:docs
+npm run browser:install
+npm run test:chromium
+```
+
+## Bug Reports
+
+[Report a documentation problem](https://github.com/orionis-framework/docs/issues) with the URL, language, steps, expected outcome and actual result. For runtime bugs include a minimal example, OS, Python and Orionis versions in the [framework tracker](https://github.com/orionis-framework/framework/issues). Remove private data and credentials.
+
+## Development Discussion
+
+Propose changes in [Discussions](https://github.com/orgs/orionis-framework/discussions). Describe the use case and its impact on existing applications.
 
 ## Tests
 
@@ -89,15 +66,17 @@ Every contribution **must include tests** that validate the changes made. It is 
 - **New features** include unit tests and, when applicable, integration tests.
 - Tests follow the project's existing conventions regarding structure and naming.
 
-From the framework checkout, run the public suite with the installed environment, without relying on application directories:
+From the framework checkout, prepare the development environment and run the suite for the affected module. Replace `tests/http` as needed.
 
 ```shell
-uv run --no-sync python -B .github/scripts/run_tests.py --continue-on-error --windows-temp
-uv run --no-sync ruff check ./orionis/ --statistics
-uv run --no-sync ruff check tests --select D --ignore-noqa --statistics
+uv sync --locked --extra jwt --extra pgsql --extra oracle --extra redshift --extra debugger --group docs --group benchmark
+uv run --no-sync orionis tests --start-dir=tests/http
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync python -B .github/scripts/run_tests.py --list
 ```
 
-CI prepares that environment with `uv sync --locked --extra jwt`; this includes the optional JWT tests. For a focused check use `uv run --no-sync orionis tests --start-dir tests/<component> --no-panel`. A skipped test is not a passed test. Run application examples from their existing application root.
+For repository automation, also run `node --test .github/scripts/*.test.cjs`. Report skipped suites separately. Run application examples from the application root.
 
 ---
 
@@ -274,7 +253,7 @@ Orionis Framework uses two complementary tools to ensure code quality:
 | [Ruff](https://github.com/astral-sh/ruff) | Code linting and formatting |
 | [SonarQube](https://www.sonarqube.org/) | Static quality and security analysis |
 
-**All code must pass both analyses** with no warnings or errors before submitting a PR.
+Run Ruff before submitting. SonarLint can provide additional feedback locally.
 
 ### Ruff
 

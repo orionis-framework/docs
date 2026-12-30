@@ -5,8 +5,6 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Compatibilidad.** Estas API de páginas están disponibles desde Orionis 1.18.0. La guía usa el [entorno de desarrollo de 1.21.0](/es/inertia).
-
 ## Calcula sólo lo autorizado y solicitado
 
 El primer argumento de `render` es el componente final. Cada propiedad puede ser un valor JSON o una función sin argumentos, síncrona o asíncrona. Pasa `load_rows` para posponer el trabajo. Si escribes `load_rows()` lo inicias al construir el diccionario, antes de que Orionis pueda filtrar la selección.
@@ -82,7 +80,7 @@ Para probar el idioma de respaldo, guarda `{"nav":{"skip":"Skip to content","hom
 
 Cuando se activa esta opción, Orionis reserva `page.props.i18n` y sus claves hijas. Contiene el idioma activo en `locale`, los idiomas con grupos públicos en `locales` y un mapa plano de claves y textos en `messages`. Las visitas HTML, SSR y parciales usan el mismo catálogo y sus bytes cuentan para `max_page_bytes`. Una página `Error` puede incluirlo incluso antes de autenticar al usuario. Si falla la carga, esa página prescinde del catálogo y conserva el estado HTTP. Tampoco expone propiedades compartidas de la aplicación.
 
-La [versión 1.0.0 del plugin de Vite para Orionis](/es/inertia/rendering) incluye declaraciones de TypeScript para cada adaptador. Pasa una unión de claves públicas a `useTranslations<NavigationKey>()` para comprobar las llamadas a `__`, `trans` y `choice`. Para claves dinámicas, usa `useTranslations()`. La comprobación de tipos no garantiza que el mensaje exista en el idioma activo, así que conserva un texto de respaldo y muestra las traducciones como texto.
+El [plugin de Vite para Orionis](/es/inertia/rendering) incluye declaraciones de TypeScript para cada adaptador. Pasa una unión de claves públicas a `useTranslations<NavigationKey>()` para comprobar las llamadas a `__`, `trans` y `choice`. Para claves dinámicas, usa `useTranslations()`. La comprobación de tipos no garantiza que el mensaje exista en el idioma activo, así que conserva un texto de respaldo y muestra las traducciones como texto.
 
 **Vue**
 

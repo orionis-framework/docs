@@ -190,7 +190,7 @@ async def upload_label(http: IHttpManager, path: Path) -> int:
     return result.status()
 ```
 
-Para limitar la etiqueta a 256 KiB dentro de una operación asíncrona, usa `result = await Http.client("catalog").maxResponseBytes(262144).get("/products/42/label")` con `Http` de `orionis.support.facades`. Si el perfil fija un límite inferior, prevalece ese valor. Comprueba el `200` y el tipo de medio esperados antes de guardar `result.body()`. Orionis 1.21.0 carga el cuerpo en memoria. Usa `content=` si el proveedor acepta el archivo como cuerpo. La API pública carece de un argumento multipart `files=` y de un iterador de descarga en streaming. [Formatos de envío](/es/http-client/request-data)
+Para limitar la etiqueta a 256 KiB dentro de una operación asíncrona, usa `result = await Http.client("catalog").maxResponseBytes(262144).get("/products/42/label")` con `Http` de `orionis.support.facades`. Si el perfil fija un límite inferior, prevalece ese valor. Comprueba el `200` y el tipo de medio esperados antes de guardar `result.body()`. Orionis carga el cuerpo en memoria. Usa `content=` si el proveedor acepta el archivo como cuerpo. La API pública carece de un argumento multipart `files=` y de un iterador de descarga en streaming. [Formatos de envío](/es/http-client/request-data)
 
 ## Gestionar un 429 y una escritura con resultado incierto
 

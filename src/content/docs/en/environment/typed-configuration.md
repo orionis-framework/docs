@@ -7,7 +7,7 @@ lastUpdated: false
 
 Values in `.env` are text, but `Env.get()` and `env()` can return Python values. Resolve application settings in `config/` and consume them through `app.config()` during runtime, as in the [report example](/en/environment#reports-example). This is an application configuration policy: the environment API also supports runtime reads and operational changes. Changing a process value does not rebuild configuration or reconfigure services that already captured their settings.
 
-Consume your existing settings from a [service or controller](/en/environment#environment-service). This page explains adding new typed fields when your feature requires them; reuse an equivalent current section instead of duplicating it. The complete files below add one optional configuration section, a diagnostic command and tests; no new application or dependencies are required. The examples target Orionis 1.21.0.
+Consume your existing settings from a [service or controller](/en/environment#environment-service). This page explains adding new typed fields when your feature requires them; reuse an equivalent current section instead of duplicating it. The complete files below add one optional configuration section, a diagnostic command and tests; no new application or dependencies are required.
 
 ## A complete example
 

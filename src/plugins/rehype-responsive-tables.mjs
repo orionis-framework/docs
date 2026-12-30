@@ -7,7 +7,9 @@ export default function rehypeResponsiveTables() {
       node.children = node.children.map((child) => {
         if (child.type === 'element' && child.tagName === 'table') {
           const heading = child.children.find((part) => part.tagName === 'thead');
-          const label = textContent(heading || child).replace(/\s+/g, ' ').trim();
+          const label = textContent(heading || child)
+            .replace(/\s+/g, ' ')
+            .trim();
           return {
             type: 'element',
             tagName: 'div',

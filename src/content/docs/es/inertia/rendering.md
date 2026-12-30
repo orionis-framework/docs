@@ -1,15 +1,13 @@
 ---
 title: "Vite, adaptadores y renderizado en servidor"
-description: "Instala desde npm la versión 1.0.0 del plugin de Vite para Orionis, configura Vue, React o Svelte con TypeScript y despliega el cliente y el servidor SSR."
+description: "Instala desde npm el plugin de Vite para Orionis, configura Vue, React o Svelte con TypeScript y despliega el cliente y el servidor SSR."
 editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Las páginas nativas están disponibles desde la versión 1.18.0. La vista raíz opcional de Jinja, la integración con el servidor de desarrollo y los comandos SSR de esta guía requieren la versión 1.19.0.
-
 ## Elige el perfil del cliente
 
-Parte de la [configuración de desarrollo](/es/inertia) y elige un adaptador. Los ejemplos usan Node 24, Vite 8.4.1, `@orionis-framework/vite-plugin@1.0.0` e Inertia 3.12.0. Mantén una sola versión de `@inertiajs/core` en el archivo de bloqueo.
+Parte de la [configuración de desarrollo](/es/inertia) y elige un adaptador. Los ejemplos usan Node 24, Vite, `@orionis-framework/vite-plugin` e Inertia. Mantén una sola versión de `@inertiajs/core` en el archivo de bloqueo.
 
 | Cliente | Dependencias de ejecución | Complemento de Vite | Entrada y componentes |
 | --- | --- | --- | --- |
@@ -24,13 +22,13 @@ Al cambiar de adaptador, importa `createInertiaApp` del paquete elegido y conser
 Desde el directorio que contiene `package.json`, instala las dependencias comunes de compilación desde npm. Después ejecuta los comandos de tu adaptador.
 
 ```shell
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0
-npm install --save-dev typescript @types/node@24
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest @inertiajs/vite@latest
+npm install --save-dev typescript@latest @types/node@latest
 ```
 
 La entrada `/inertia` registra `@inertiajs/vite`, configura las compilaciones de cliente y SSR y comunica el origen local de Vite. Llama a `orionis()` una sola vez. La entrada principal sirve para [recursos de Jinja](/es/views/vite). El preset `/inertia-vue` admite la configuración anterior de Vue con renderizado en el navegador.
 
-La versión 1.0.0 incluye las declaraciones de TypeScript. Si defines las opciones en un objeto aparte, usa `satisfies InertiaOptions` para comprobar sus tipos, como en el [ejemplo de React](#react). Indica solo los valores que quieras cambiar.
+El plugin incluye las declaraciones de TypeScript. Si defines las opciones en un objeto aparte, usa `satisfies InertiaOptions` para comprobar sus tipos, como en el [ejemplo de React](#react). Indica solo los valores que quieras cambiar.
 
 | Opción | Tipo | Uso |
 | --- | --- | --- |
@@ -44,8 +42,8 @@ La versión 1.0.0 incluye las declaraciones de TypeScript. Si defines las opcion
 Usa la entrada predeterminada `resources/js/app.ts` para Vue 3.
 
 ```shell
-npm install --save-exact vue@3.5.48 @inertiajs/vue3@3.12.0
-npm install --save-dev --save-exact @vitejs/plugin-vue@6.1.2
+npm install vue@latest @inertiajs/vue3@latest
+npm install --save-dev @vitejs/plugin-vue@latest
 ```
 
 ```ts
@@ -63,9 +61,9 @@ export default defineConfig({
 Define `INERTIA_ENTRY=resources/js/app.tsx` en el archivo `.env` de la aplicación y usa la misma ruta en el plugin y el script `build:ssr`. Si configuras Orionis directamente en `config/inertia.py`, asigna esa ruta a `entry`. En desarrollo, la extensión `.tsx` activa en Orionis el preámbulo de React Refresh.
 
 ```shell
-npm install --save-exact react@19.3.1 react-dom@19.3.1 @inertiajs/react@3.12.0
-npm install --save-dev --save-exact @vitejs/plugin-react@6.4.0
-npm install --save-dev @types/react@19 @types/react-dom@19
+npm install react@latest react-dom@latest @inertiajs/react@latest
+npm install --save-dev @vitejs/plugin-react@latest
+npm install --save-dev @types/react@latest @types/react-dom@latest
 ```
 
 ```ts
@@ -87,8 +85,8 @@ export default defineConfig({
 Usa la exportación nombrada `svelte` y la entrada predeterminada `resources/js/app.ts`.
 
 ```shell
-npm install --save-exact svelte@5.63.1 @inertiajs/svelte@3.12.0
-npm install --save-dev --save-exact @sveltejs/vite-plugin-svelte@7.4.0
+npm install svelte@latest @inertiajs/svelte@latest
+npm install --save-dev @sveltejs/vite-plugin-svelte@latest
 ```
 
 ```ts

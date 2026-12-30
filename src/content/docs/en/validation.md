@@ -8,7 +8,7 @@ lastUpdated: false
 This guide starts from **your existing, configured and running Orionis application**. Work from its root and preserve its environment, `APP_KEY`, configuration, models, bootstrap and routes. Add only missing components; integrate examples into existing files or routes without overwriting them. The following commands use that same application's native runtime.
 
 
-A validation schema describes the data an application accepts: field names, types, required values and additional conditions. In **Orionis 1.21.0**, `Schema` builds that record on top of `msgspec.Struct`; asynchronous validation returns a typed instance or raises `ValidationException` with structured failures. This is separate from a database schema or migration.
+A validation schema describes the data an application accepts: field names, types, required values and additional conditions. `Schema` builds that record on top of `msgspec.Struct`; asynchronous validation returns a typed instance or raises `ValidationException` with structured failures. This is separate from a database schema or migration.
 
 Validation does not save records, authenticate callers or authorize operations. It checks the declared data contract. Integrate the schema into your current controller first; later CLI checks are optional. The [HTTP guide](/en/validation/controllers-and-http) extends the example with forms, responses and CSRF; [MCP and Realtime integrations](/en/validation/integrations) explain other transports.
 
@@ -32,7 +32,7 @@ Validation does not save records, authenticate callers or authorize operations. 
 
 ## Use the current project
 
-Work within the current application, its installed Orionis version, lockfile, environment and registered routes. These examples target the 1.21.0 API. The controller previews synthetic data with no database change; the optional command checks the same validation contracts without HTTP.
+Work within the current application, its installed Orionis version, lockfile, environment and registered routes. The controller previews synthetic data with no database change; the optional command checks the same validation contracts without HTTP.
 
 ## Validate the body in an existing controller
 

@@ -144,7 +144,7 @@ Con `locale="es"`:
 - `contact` es `Ada (Ada Lovelace)`.
 - `pending` es `Hola :name`, porque no se proporcionó `name`.
 
-Los nombres largos se reemplazan antes que los cortos: `name_full` se procesa antes que `name`. La sustitución es literal y los valores insertados no se vuelven a interpretar como placeholders. Por ejemplo, si `name_full=":name"` y `name="Ada"`, el texto de `messages.contacts` será `Ada (:name)`. No se evalúan expresiones ni formateadores de fechas, números o HTML. Si un placeholder no recibe valor, permanece en el mensaje. El traductor devuelve texto; el escape HTML corresponde al contexto que lo presenta, como el autoescape de las vistas.
+Orionis busca el nombre completo después de los dos puntos, incluidas letras Unicode, dígitos y guiones bajos. Si solo indicas `name="Ada"`, `Lang.get("messages.contacts", name="Ada")` devuelve `Ada (:name_full)`. La sustitución es literal y los valores insertados no se vuelven a interpretar como placeholders. Por ejemplo, si `name_full=":name"` y `name="Ada"`, el texto de `messages.contacts` será `Ada (:name)`. No se evalúan expresiones ni formateadores de fechas, números o HTML. Si un placeholder no recibe valor, permanece en el mensaje. El traductor devuelve texto; el escape HTML corresponde al contexto que lo presenta, como el autoescape de las vistas.
 
 Los nombres `key` y `locale` pertenecen a la firma de `get()`; `count` también pertenece a la de `choice()`. No están disponibles como argumentos de reemplazo independientes en esas llamadas. Elige otros nombres para los datos de tu mensaje cuando coincidan con un parámetro de la API.
 

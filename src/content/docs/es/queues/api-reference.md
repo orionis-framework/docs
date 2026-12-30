@@ -64,7 +64,7 @@ El valor predeterminado de `delay` es `0.0` en Sync y `0` en el contrato, Databa
 
 Sync espera un único intento y rechaza demoras distintas de cero con `QueueDispatchError`. Los errores de `handle()` pueden propagarse. Database y Redis serializan el envelope y almacenan su disponibilidad. Redis traduce errores del cliente a `QueueStorageError`. Database puede propagar excepciones de su conexión SQL.
 
-Desde **1.16.2**, para [evitar jobs duplicados](/es/queues/jobs-and-dispatch#jobs-unicos) usa `await Queue.dispatch(job, unique_id=record_id)`. El administrador calcula `JobEnvelope.unique_key` con SHA-256 a partir de la conexión, la cola, la clase y el identificador con su tipo. Reutilizar el UUID de un [envelope](/es/queues/jobs-and-dispatch#job-envelope) puede provocar un error de almacenamiento.
+Para [evitar jobs duplicados](/es/queues/jobs-and-dispatch#jobs-unicos) usa `await Queue.dispatch(job, unique_id=record_id)`. El administrador calcula `JobEnvelope.unique_key` con SHA-256 a partir de la conexión, la cola, la clase y el identificador con su tipo. Reutilizar el UUID de un [envelope](/es/queues/jobs-and-dispatch#job-envelope) puede provocar un error de almacenamiento.
 
 Database y Redis comprueban la clave y encolan el mensaje en una operación atómica. Si la clave ya tiene dueño, `push()` devuelve el ID del job activo sin sustituir el mensaje ni reprogramarlo. Sync solo evita ejecuciones simultáneas en la misma instancia del driver cuando se mantiene la clave durante la ejecución.
 

@@ -219,9 +219,12 @@ Inicia el servidor de desarrollo Granian de la aplicación. Las opciones explíc
 | `--vite-port` | int | `VITE_PORT` o un puerto libre desde `5173` con `--hot` | Elegir un puerto libre entre 1 y 65535 para Vite. |
 | `--log` | Bandera | `False` | Activar logs de Granian a nivel `info`. |
 | `--no-reload` | Bandera | `False` | Desactivar recarga automática de workers. |
+| `--debugger` | Bandera | `False` | Ejecutar Python y el depurador en el mismo proceso. Requiere desarrollo local con depuración activa. |
+| `--debug-port` | int | `5678` con `--debugger` | Seleccionar un puerto local libre de 1 a 65535 para el depurador. |
+| `--debug-wait` | Bandera | `False` | Esperar a que se conecte el editor antes de iniciar HTTP. |
 | `--export` | Bandera | `False` | Imprimir la invocación resuelta sin iniciar el servidor. |
 
-La recarga se activa fuera de producción salvo que indiques `--no-reload`. Observa las rutas de invalidación existentes del bootstrap compilado; si no están disponibles, observa la raíz del proyecto. Los directorios de almacenamiento de framework y logs se excluyen de la recarga. Las rutas con espacios se pasan como argumentos separados y siguen siendo válidas.
+La recarga se activa fuera de producción salvo que indiques `--no-reload` o `--debugger`. Observa las rutas de invalidación existentes del bootstrap compilado; si no están disponibles, observa la raíz del proyecto. Los directorios de almacenamiento de framework y logs se excluyen de la recarga. Las rutas con espacios se pasan como argumentos separados y siguen siendo válidas.
 
 Windows usa un worker y loop `auto`. En otros sistemas el desarrollo usa un worker; producción usa el número de CPU disponible y loop `uvloop`. Sin `--log`, el launcher desactiva el log del servidor en desarrollo y usa nivel `error` en producción. El montaje estático toma el directorio y la URL del disco `public` si existe su carpeta.
 
@@ -234,6 +237,25 @@ uv run orionis serve --interface asgi --host 127.0.0.1 --port 8001 --no-reload
 El segundo comando permite revisar la invocación; el tercero mantiene el servidor activo. `--export` genera sintaxis para PowerShell en Windows o para un shell POSIX en otros sistemas. En Windows, un depurador adjunto permite servir dentro del proceso cuando la recarga está desactivada; el modo habitual usa un worker separado. El launcher espera su cierre antes de terminar el ciclo de consola. Detén el servidor con Ctrl+C.
 
 Para escuchar en todas las interfaces, elige `--host 0.0.0.0` y accede mediante la IP o dominio del servidor. La dirección de escucha y [CORS HTTP](/es/http/middleware#cors-http) son configuraciones independientes. `serve` está orientado al desarrollo; revisa [despliegue](/es/deployment) para operar en producción.
+
+<a id="serve-debugger"></a>
+
+### Pausa una petición en un controlador
+
+Añade el [controlador de información de la aplicación](/es/application#application-example) y su ruta. En el `.env` local del proyecto, define `APP_ENV=development` y `APP_DEBUG=True`. Detén el servidor actual y ejecuta estos comandos desde la raíz del proyecto.
+
+```shell
+uv add --dev debugpy
+uv run orionis serve --host 127.0.0.1 --port 8000 --debugger --debug-wait
+```
+
+1. Coloca un punto de interrupción en la línea de retorno de `AppInfoController.__call__`.
+2. Cuando aparezca `Waiting for debugger` en la terminal, conecta el depurador de Python del editor a `127.0.0.1:5678` mediante DAP. Mantén este puerto privado. El editor puede ejecutar código dentro de la aplicación.
+3. Espera a que aparezca el panel del servidor HTTP y abre `http://127.0.0.1:8000/api/demo/application-info`. Inspecciona `self.app` mientras el navegador espera. Reanuda la ejecución para recibir el JSON del controlador.
+
+Omite `--debug-wait` para iniciar HTTP de inmediato y conectar el editor después. Para cambiar el puerto del depurador, usa `--debug-port=5679` y actualiza el editor. Debe ser distinto de los puertos de HTTP y Vite. Ambas opciones requieren `--debugger`, que es incompatible con `--export`.
+
+La CLI importa `bootstrap/app.py` antes de la espera. Para depurar esa importación, inicia el módulo `orionis.console.cli` desde el editor con los argumentos `serve --debugger` y el intérprete del proyecto. Tanto ASGI como RSGI admiten puntos de interrupción. Reinicia el servidor después de editar Python. Con `--hot --debugger`, Vite sigue actualizando los módulos del frontend.
 
 ### Inicia Vite y Orionis juntos
 

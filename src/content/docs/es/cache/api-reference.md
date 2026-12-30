@@ -112,7 +112,7 @@ File elimina los `*.json` y temporales `*.tmp` de su directorio; conserva los ar
 
 ### multiGet(keys: list[str], default: Any = None) → list[Any]
 
-`multiGet([])` devuelve `[]`. File lee las entradas en secuencia. Database agrupa hasta 500 claves solicitadas por lote y consulta mediante `IN` con las claves distintas de cada lote. Una solicitud de 501 claves necesita dos lotes. La limpieza de entradas expiradas y las comparaciones según la intercalación de la base de datos pueden requerir consultas adicionales.
+`multiGet([])` devuelve `[]`. File lee las entradas en secuencia. Database agrupa hasta 500 claves solicitadas por lote y consulta mediante `IN` con las claves distintas de cada lote. Una solicitud de 501 claves necesita dos lotes. Un lote con coincidencias exactas requiere una lectura. Para otras grafías equivalentes según la intercalación de la base de datos, se necesitan hasta dos lecturas más por lote. La limpieza de filas caducadas puede requerir consultas adicionales.
 
 Ambos backends devuelven una lista en el orden solicitado, incluidos los duplicados. Las claves ausentes o expiradas reciben `default`. Un `None` almacenado sigue siendo `None`. El repositorio utiliza el alias `multi_get` y devuelve un diccionario desde `getMany()`, donde cada clave repetida aparece una sola vez.
 
@@ -120,7 +120,7 @@ Ambos backends devuelven una lista en el orden solicitado, incluidos los duplica
 
 ### multiSet(pairs: list[tuple[str, Any]], ttl: float | None = None) → bool
 
-Escribe cada par secuencialmente con un TTL común y devuelve `True`. File realiza sus escrituras síncronas en una invocación al worker; Database llama a `set()` para cada par. No hay rollback del lote: una excepción puede dejar escrituras anteriores publicadas. `multi_set = multiSet` es el alias que consume el repositorio.
+Aplica un TTL común y devuelve `True` si tiene éxito. File escribe cada par en orden en una sola ejecución del worker. Database usa lotes de hasta 300 pares en SQLite y PostgreSQL fuera de una transacción del llamador. Recurre a escrituras individuales en orden con otros drivers, dentro de una transacción explícita o ante el rechazo recuperable de un lote. Si se repite una clave, prevalece el último valor. Tras un error pueden quedar escrituras previas. El repositorio usa el alias `multi_set = multiSet`.
 
 <a id="backend-add"></a>
 
@@ -229,7 +229,7 @@ El manager no implementa un fallback automático a memoria si un servidor falla.
 
 ## Ejecución por lotes de File
 
-`FileCacheBackend.multiGet()` y `multiSet()` ejecutan el lote completo mediante una invocación al worker. Conservan el orden de las claves, duplicados en lecturas, valores predeterminados, bloqueos por archivo y TTL por clave. Las escrituras siguen siendo secuenciales y sin rollback; la cancelación se detiene entre entradas después de completar la operación nativa en curso. Database agrupa las lecturas de `multiGet()` en lotes de hasta 500 claves y mantiene las escrituras de `multiSet()` en secuencia. Estos métodos retornan listas o booleanos; `getMany()` del repositorio sigue retornando un diccionario.
+`FileCacheBackend.multiGet()` y `multiSet()` ejecutan el lote completo mediante una invocación al worker. Conservan el orden de las claves, duplicados en lecturas, valores predeterminados, bloqueos por archivo y TTL por clave. Las escrituras siguen siendo secuenciales y sin rollback; la cancelación se detiene entre entradas después de completar la operación nativa en curso. Database agrupa las lecturas de `multiGet()` en lotes de hasta 500 claves y puede agrupar las [escrituras de `multiSet()`](#backend-multiset). Estos métodos retornan listas o booleanos; `getMany()` del repositorio sigue retornando un diccionario.
 
 ## Comprobación opcional: inspeccionar contratos del backend
 

@@ -7,7 +7,7 @@ lastUpdated: false
 
 A response defines the HTTP status, headers and body received by the client. Orionis provides specific classes and the `response` factory, imported directly from `orionis.http`. The controller prepares and returns the result; the kernel and ASGI/RSGI adapters deliver it.
 
-`response` is a shared, stateless instance of `ResponseFactory`. Each call creates an independent response. Its methods are synchronous, except for the pending rendering returned by `view()`, which you must await.
+`response` is a shared, stateless `ResponseFactory`. Its methods are synchronous. Await the `PendingView` returned by `view()` to render a template. Use `schema()` inside an HTTP action to attach delivery options to the schema instance you return.
 
 ## Your first response from a controller
 
@@ -58,7 +58,7 @@ For ordinary routes, the kernel examines the actual returned value, rather than 
 | --- | --- |
 | `Response` or a subclass | Preserves its status, headers and body. |
 | `dict` | Converts it to `JSONResponse` with status `200`. |
-| Orionis `Schema` | Validates types, constraints, and rules, then serializes it through `JSONResponse` with status `200`. |
+| Orionis `Schema` | Validates types, constraints and rules, then sends JSON. The default status is `200`. Set HTTP options with [`response.schema()`](#validated-response). |
 | Other `msgspec.Struct` | Serializes it through `JSONResponse` with status `200`. |
 | `list`, `str`, `bytes`, `None` or other objects | Unsupported as direct returns: wrap them in an appropriate response. |
 | `PendingView` | The action must await it with `await` and return the rendered `HTMLResponse`. |
@@ -76,6 +76,7 @@ Annotating `-> JSONResponse` or `-> ProductSchema` does not convert the returned
 | --- | --- | --- |
 | `response.make(...)` | `Response` | Bytes or generic content with an explicit representation. |
 | `response.json(...)` | `JSONResponse` | Data serialized to JSON. |
+| `response.schema(...)` | Same `Schema` instance | Validated JSON with optional status, headers and background task. |
 | `response.text(...)` | `PlainTextResponse` | Plain text or bytes. |
 | `response.html(...)` | `HTMLResponse` | Already constructed HTML. |
 | `response.view(...)` | `PendingView` → `HTMLResponse` | Asynchronous template rendering. |
@@ -207,11 +208,13 @@ Changing any of those three options uses `json.dumps`. The framework's default e
 
 Therefore, `response.json(schema)` works, but `response.json(schema, indent=2)` requires converting it first, for example with `response.json(schema.toDict(), indent=2)`. Fields that still contain bytes or other incompatible types need a conversion or a custom encoder. The two serialization paths do not guarantee identical textual representations for every type.
 
+<a id="validated-response"></a>
+
 ## Schemas as HTTP responses
 
-An output schema defines the fields of the representation you return. Return it directly for automatic validation and JSON `200`, or wrap it in `response.json()` to control status and headers. An already constructed response does not activate the direct-Schema check.
+Return a `Schema` instance from your controller to validate the output before sending JSON. Use `response.schema(content, *, status_code=200, headers=None, background=None)` when you also need a different status, a header or a task after delivery.
 
-The following example shows both alternatives and a third that explicitly validates data before constructing a response:
+Add this example to `routes/api.py` outside any route group in your application. The controller uses a fixed product so you can compare three response paths without writing to a database.
 
 ```python
 from orionis.http import JSONResponse, response
@@ -248,19 +251,13 @@ class ProductController(BaseController):
         """
         return ProductOutput(id=product_id, name="Notebook")
 
-    async def create(self) -> JSONResponse:
-        """Return a product with an explicit creation status.
-
-        Returns
-        -------
-        JSONResponse
-            Return a product with an explicit creation status.
-        """
+    async def create(self) -> ProductOutput:
+        """Return validated product data and the resource location."""
         product = ProductOutput(id=7, name="Notebook")
-        return response.json(
+        return response.schema(
             product,
             status_code=201,
-            headers={"Location": "/products/7"},
+            headers={"Location": "/responses/products/7"},
         )
 
     async def checked(self) -> JSONResponse:
@@ -293,9 +290,16 @@ Distinguish these mechanisms:
 
 - The `ProductOutput(...)` constructor does not run the validation pipeline.
 - Returning the instance directly, as in `show`, validates its types, constraints, and rules before serialization. Invalid output produces a server error `500` with default handling.
-- Returning a `JSONResponse`, as in `create`, does not activate automatic validation.
+- `create` calls `response.schema()` and returns that same instance. It receives the same checks as `show`. Verify `201` and `Location: /responses/products/7`. Change the name to `"N"` to trigger `MinLength(2)`. Expect `500`, no custom `Location` and no scheduled task. Restore the valid name after testing.
 - `-> ProductOutput` describes the return, but does not validate or convert a dictionary.
 - `await Validator.validate(data, ProductOutput)` checks types, constraints and rules asynchronously before returning the instance.
+
+### HTTP options for a validated result
+
+- Call `response.schema()` synchronously during the request and return its result directly. Wrapping it in `response.json()` bypasses automatic validation. A new instance loses the options.
+- Use a status from `200` through `599` except `204`, `205` and `304`. Use `response.noContent()` for an empty response.
+- Orionis copies the headers when you call the method. Use unique names regardless of case and leave `Content-Length` and `Transfer-Encoding` to the transport. If you specify `Content-Type`, use `application/json` with an optional UTF-8 charset.
+- Pass a `BackgroundTask` via `background=` for work that should run after successful delivery. Declare the status and headers in [OpenAPI](/en/openapi/responses#schema-status) as well.
 
 Input and output schemas can be different classes. The [controller and schema guide](/en/validation/controllers-and-http) explains body injection and output validation; [other integrations](/en/validation/integrations) describe their differences from MCP and Realtime.
 
@@ -926,6 +930,8 @@ The flow is the same for functions and controllers:
 [Middleware options](/en/http/middleware) allow you to modify the response before sending it. Once delivery has started, the producer cannot replace its headers or status.
 
 ### HEAD and transport metadata
+
+ASGI and RSGI decide whether to send a body **after** applying status changes such as `withStatusCode()`. For `1xx`, `204`, `205` and `304`, the adapters skip ranges and close streams without consuming them. They omit `Content-Length` for `1xx` and `204`, set it to `0` for `205` and retain a single valid value for `304` if supplied. For `304` use the length of the matching `200` representation.
 
 HEAD uses the GET route and executes its handler, but adapters send an empty body. When Content-Length is absent, they calculate it for materialized bodies or files; they do not invent a length for a stream.
 

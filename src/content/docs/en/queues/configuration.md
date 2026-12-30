@@ -42,7 +42,7 @@ Connection and queue names accept 1–128 ASCII characters: a letter or digit fi
 
 Two `database` connections with the same `connection` value must use different tables. Two Redis connections using the same host, port, and database must use distinct prefixes. Changing only `queue` does not create independent storage and configuration rejects that overlap.
 
-Starting in 1.16.2, each SQL queue also reserves the name `<table>_unique`. For example, with `QUEUE_TABLE=report_jobs`, Orionis uses `report_jobs_unique` for [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs). Check that both names, including the SQL prefix, fit the database identifier length limit and do not collide with other tables.
+Each SQL queue also reserves the name `<table>_unique`. For example, with `QUEUE_TABLE=report_jobs`, Orionis uses `report_jobs_unique` for [unique jobs](/en/queues/jobs-and-dispatch#unique-jobs). Check that both names, including the SQL prefix, fit the database identifier length limit and do not collide with other tables.
 
 Redis comparison includes `endpoint`, `port`, `db`, and `prefix`; credentials do not create a different namespace. SQL validation compares configured connection names and tables. If two SQL names actually point to the same storage, preserve physical separation yourself: validation does not discover infrastructure aliases.
 

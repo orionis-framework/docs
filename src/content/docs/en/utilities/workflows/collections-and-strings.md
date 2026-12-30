@@ -173,4 +173,4 @@ Cases extend `orionis.test.TestCase`; run the command from the same root. Select
 
 ## Reference and next steps
 
-[Collection](/en/utilities/helpers/collection) · [Stringable](/en/utilities/helpers/stringable) · [collection.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/v1.21.0/orionis/support/types/stringable.py)
+[Collection](/en/utilities/helpers/collection) · [Stringable](/en/utilities/helpers/stringable) · [collection.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/support/types/collection.py) · [stringable.py](https://github.com/orionis-framework/framework/blob/1.x/orionis/support/types/stringable.py)

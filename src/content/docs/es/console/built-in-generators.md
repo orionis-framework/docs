@@ -251,7 +251,7 @@ Crea un job asíncrono de colas.
 |---|---|---|---|
 | `name` | str, obligatorio | — | Nombre del archivo/clase; admite subdirectorios cuando se usa el generador. |
 
-La [plantilla `job.stub`](/es/queues/jobs-and-dispatch#generator) de Orionis 1.21.0 genera una clase con sufijo `Job` y acepta `record_id: int | str | None`. Su método `uniqueId()` devuelve ese identificador. Tanto `unique` como `unique_until_processing` vienen en `False`. Activa una de las dos opciones para [evitar duplicados](/es/queues/jobs-and-dispatch#jobs-unicos). Completa el estado serializable y `handle()` antes de enviar el job. El comando solo crea el archivo.
+La [plantilla `job.stub`](/es/queues/jobs-and-dispatch#generator) de Orionis genera una clase con sufijo `Job` y acepta `record_id: int | str | None`. Su método `uniqueId()` devuelve ese identificador. Tanto `unique` como `unique_until_processing` vienen en `False`. Activa una de las dos opciones para [evitar duplicados](/es/queues/jobs-and-dispatch#jobs-unicos). Completa el estado serializable y `handle()` antes de enviar el job. El comando solo crea el archivo.
 
 **Destino predeterminado:** `app/jobs`. Sufijo de clase/archivo: `Job`.
 

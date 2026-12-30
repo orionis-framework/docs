@@ -5,22 +5,27 @@ editUrl: true
 lastUpdated: false
 ---
 
-**Orionis 1.21.0.** Las páginas nativas están disponibles desde la versión 1.18.0. La vista raíz opcional de Jinja, la integración con el servidor de desarrollo y los comandos SSR de esta guía requieren la versión 1.19.0.
-
 Una ruta de Orionis escoge el componente y sus datos. Al abrir el enlace directamente recibes HTML. Después, `Link` solicita JSON y el adaptador actualiza la página. La sesión y los permisos siguen en el servidor.
 
 <a id="manual-client"></a>
 
 ## Añade Inertia a una aplicación
 
-Empieza con un [proyecto Blank](/es/getting-started/installation) con Orionis 1.21.0, Python 3.14, uv y Node 24 con npm. En esta guía crearás un catálogo en Vue 3 con TypeScript y el plugin de Vite de Orionis 1.0.0. Si tu aplicación aún no tiene frontend, empieza por [las rutas de página](#catalog-routes).
+Empieza con un [proyecto Blank](/es/getting-started/installation) con Python 3.14, uv y Node 24 con npm. En esta guía crearás un catálogo en Vue 3 con TypeScript y el plugin de Vite de Orionis. Si tu aplicación aún no tiene frontend, empieza por [las rutas de página](#catalog-routes).
 
-### Si ya tienes un esqueleto de Inertia
+### Usa un esqueleto de Inertia
 
-El [instalador 1.3.0](/es/getting-started/installation#inertia-starter) no ofrece `--stack inertia` ni `--frontend`. Si tu proyecto ya incluye un cliente de Vue, React o Svelte, conserva el adaptador y las páginas. Para actualizar el plugin, ejecuta este comando en el directorio que contiene `package.json`.
+Para empezar con una aplicación completa, elige Vue en el [instalador](/es/getting-started/installation#inertia-starter). Ejecuta estos comandos desde el directorio padre. Sustituye `vue` por `react` o `svelte` para usar otro adaptador.
 
 ```shell
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0
+orionis new shop --stack inertia --frontend vue --migrate --no-interaction
+cd shop
+```
+
+Si tu proyecto ya incluye un cliente de Vue, React o Svelte, conserva el adaptador y las páginas. Para actualizar el plugin, ejecuta este comando en el directorio que contiene `package.json`.
+
+```shell
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest @inertiajs/vite@latest
 ```
 
 Revisa la [configuración de Vite del adaptador](/es/inertia/rendering) e incluye `package.json` y `package-lock.json` en el mismo commit. En un proyecto de confianza, deja `INERTIA_DEV_ORIGIN` sin definir e inicia Orionis desde la raíz de la aplicación.
@@ -88,8 +93,8 @@ En las rutas de `inertia=`, el despachador inyecta `IInertia` para la petición 
 Si tu esqueleto de Vue ya usa el plugin de Orionis, pasa a [`Catalog.vue`](#catalog-component). En caso contrario, ejecuta `npm init -y` en la raíz de la aplicación si falta `package.json`. Instala desde npm el adaptador de Vue y las herramientas de compilación.
 
 ```shell
-npm install --save-exact @inertiajs/vue3@3.12.0 vue@3.5.48
-npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0 @vitejs/plugin-vue@6.1.2
+npm install @inertiajs/vue3@latest vue@latest
+npm install --save-dev vite@latest @orionis-framework/vite-plugin@latest @inertiajs/vite@latest @vitejs/plugin-vue@latest
 ```
 
 Incorpora estos campos en `package.json` y conserva `package-lock.json`. Si antes copiabas los recursos al disco público al terminar la compilación, elimina ese paso. El plugin de Orionis los escribe directamente.
@@ -118,7 +123,7 @@ export default defineConfig({
 })
 ```
 
-La versión 1.0.0 incluye declaraciones de TypeScript para proyectos con archivos `.ts` y `.tsx`. El tipo `InertiaOptions` permite que el editor compruebe la configuración. Vite transpila TypeScript durante la compilación. Si tu proyecto de Vue usa `vue-tsc`, ejecuta `npx vue-tsc --noEmit` por separado para comprobar los tipos.
+El plugin incluye declaraciones de TypeScript para proyectos con archivos `.ts` y `.tsx`. El tipo `InertiaOptions` permite que el editor compruebe la configuración. Vite transpila TypeScript durante la compilación. Si tu proyecto de Vue usa `vue-tsc`, ejecuta `npx vue-tsc@latest --noEmit` por separado para comprobar los tipos.
 
 El valor predeterminado de `entry` es `resources/js/app.ts`. Usa una ruta relativa al proyecto de Vite que coincida con `INERTIA_ENTRY` en Orionis.
 

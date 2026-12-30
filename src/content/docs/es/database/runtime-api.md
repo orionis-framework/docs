@@ -207,6 +207,16 @@ async def insert(self, plan: InsertPlan) -> InsertResult:
 Requiere InsertPlan con una o varias filas y devuelve InsertResult. Una fila puede devolver la primera clave primaria si el driver la proporciona; lotes no devuelven clave. PostgreSQL cuenta RETURNING del lote; SQL Server adapta OUTPUT cuando rowcount es negativo. Plan sin filas produce QueryException.
 
 
+### tryBatchUpsert()
+
+```text
+async tryBatchUpsert(plan: InsertPlan) -> bool
+```
+
+Intenta una escritura por lote en SQLite o PostgreSQL mediante el [compilador de upsert](#compile-batch-upsert). Un plan vacío devuelve `True` de inmediato. El método devuelve `False` si el driver o servidor no admite la operación, si hay una transacción abierta por el llamador o tras revertir un rechazo recuperable de filas. El llamador puede optar entonces por escrituras individuales. Los demás fallos se propagan. Evita reintentos automáticos si no sabes si se confirmó la operación.
+
+La [caché de base de datos](/es/cache/api-reference#backend-multiset) utiliza este método para reemplazar valores por lotes. Para una inserción normal que devuelva el número de filas afectadas, usa `insert()`.
+
 ### update()
 
 ```text
@@ -368,6 +378,16 @@ def compileInsert(self, plan: InsertPlan, *, parameterized: bool=False) -> Inser
 
 Requiere InsertPlan no vacío. parameterized=False incorpora valores al objeto de sentencia; True deja valores para bindings de ejecución. PostgreSQL parametrizado añade RETURNING 1 para contar filas reales de lotes. No hay ejecución ni identidad hasta ejecutar.
 
+
+<a id="compile-batch-upsert"></a>
+
+### compileBatchUpsert()
+
+```text
+compileBatchUpsert(plan: InsertPlan) -> Insert
+```
+
+Construye una sentencia `ON CONFLICT` sin ejecutarla. SQLite y PostgreSQL requieren una lista no vacía de filas uniformes, una clave primaria simple declarada y al menos otra columna declarada. Un conflicto actualiza los campos enviados que no forman parte de la clave. Los dialectos incompatibles o las filas con estructura inválida producen `QueryException`.
 
 ### compileUpdate()
 

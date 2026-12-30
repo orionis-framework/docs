@@ -138,7 +138,7 @@ class UtilitiesMetadataCommand(BaseCommand):
 uv run orionis docs:utilities-metadata
 ```
 
-El resultado diferencia `runtime_version`, `distribution_version` y `versions_match`, además del origen y las diez constantes. En una instalación coherente de Orionis 1.21.0, ambas versiones son `1.21.0`. En un checkout sin distribución, el segundo valor y la comparación son `null`.
+El resultado diferencia `runtime_version`, `distribution_version` y `versions_match`, además del origen y las diez constantes. En una instalación coherente, ambas versiones coinciden y `versions_match` es `true`. En un checkout sin distribución, el segundo valor y la comparación son `null`.
 
 ### Verificar el diagnóstico
 

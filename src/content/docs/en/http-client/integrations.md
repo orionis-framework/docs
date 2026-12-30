@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Use the client from a service and controller in your existing Orionis 1.21.0 application. `IHttpManager` is also injectable into its commands and queue workers; those are optional entry points shown after the HTTP example. Keep injectable annotations available at runtime. The `Http` facade in the [first request](/en/http-client) resolves the same manager. One service function gives every caller the same interpretation of a missing product.
+Use the client from a service and controller in your existing Orionis application. `IHttpManager` is also injectable into its commands and queue workers; those are optional entry points shown after the HTTP example. Keep injectable annotations available at runtime. The `Http` facade in the [first request](/en/http-client) resolves the same manager. One service function gives every caller the same interpretation of a missing product.
 
 If a booted application needs the manager object itself, use `await Http.resolve()` after `from orionis.support.facades import Http`. It returns the same instance as `await app.make(IHttpManager)`. Inside an injected handler you already have that object as `http`.
 

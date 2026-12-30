@@ -1,6 +1,6 @@
 ---
 title: "JWT access and refresh"
-description: "Configure optional JWT, select the guard, issue short access, and rotate or revoke refresh families in Orionis 1.21.0."
+description: "Configure optional JWT, select the guard, issue short access, and rotate or revoke refresh families in Orionis."
 editUrl: true
 lastUpdated: false
 ---
@@ -10,7 +10,7 @@ This guide starts from **your existing, configured and running Orionis applicati
 
 An access JWT is a signed credential that a client application sends to identify itself to an API. **Its signature proves who issued the credential; it does not automatically permit every operation.** Orionis resolves the current account, and you choose which permissions or policies each route requires.
 
-This guide integrates JWT into your existing application's controllers with Orionis **1.21.0**: issue access from an already authorized session, protect an operation, rotate refresh and revoke it. Reuse the project's existing keys and accounts; creating them is shown only when that capability is missing or when you choose to run the optional demonstration matrix.
+This guide integrates JWT into your existing application's controllers in Orionis: issue access from an already authorized session, protect an operation, rotate refresh and revoke it. Reuse the project's existing keys and accounts; creating them is shown only when that capability is missing or when you choose to run the optional demonstration matrix.
 
 <a id="what-you-will-build"></a>
 

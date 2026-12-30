@@ -180,7 +180,7 @@ REDIS_DB=int:0
 
 This example uses the Redis configuration from `config/cache.py` and needs an accessible Redis server at that address. If it requires authentication, also configure `REDIS_PASSWORD`.
 
-The session store does not encrypt its payload: files, the SQL column, and cache values contain serialized data. There is no `SESSION_ENCRYPT` setting in 1.21.0. `REDIS_PASSWORD` authenticates access to Redis; it does not itself encrypt stored data or transport. The integrated Redis entity exposes host, port, database and password, without its own TLS option. Configure service and storage protection in the deployment and keep only necessary session data. Cookie `Secure` and `HttpOnly` settings do not encrypt the server-side payload either.
+The session store does not encrypt its payload: files, the SQL column, and cache values contain serialized data. There is no `SESSION_ENCRYPT` setting. `REDIS_PASSWORD` authenticates access to Redis; it does not itself encrypt stored data or transport. The integrated Redis entity exposes host, port, database and password, without its own TLS option. Configure service and storage protection in the deployment and keep only necessary session data. Cookie `Secure` and `HttpOnly` settings do not encrypt the server-side payload either.
 
 The native repository names are `memory`, `file`, `redis`, `memcached` and `database`. Their configuration and requirements belong to the [cache system](/en/cache/stores-and-drivers/). If you do not define `SESSION_CACHE_STORE`, the default cache repository is used, selected through `CACHE_STORE` in the project configuration.
 
@@ -286,7 +286,7 @@ In the second:
 uv run orionis serve --host 127.0.0.1 --port 8002 --no-reload
 ```
 
-These are independent processes with the same configuration, like two workers for storage scope. `serve` has no `--workers` argument in 1.21.0; separate ports direct each call to a known process. A load balancer does not guarantee alternating workers. Keep `127.0.0.1` in both URLs: using `localhost` for one changes the cookie host.
+These are independent processes with the same configuration, like two workers for storage scope. `serve` has no `--workers` argument; separate ports direct each call to a known process. A load balancer does not guarantee alternating workers. Keep `127.0.0.1` in both URLs: using `localhost` for one changes the cookie host.
 
 Create `app/console/commands/docs_try_session_storage_command.py` and run it from a third terminal. It keeps cookies in memory, obtains CSRF from the first process, writes and reads there, then queries the second. It prints neither the cookie nor CSRF token.
 

@@ -664,6 +664,23 @@ for count in (-1, 4):
 
 `sum`, `avg`, `min` y `max` usan los elementos originales solo con `key=None`. Un atributo/clave textual directa (incluido `""`) o callback selecciona valores; no recorre rutas con puntos. Omite campos ausentes y devuelve `0` si no extrae valores, sin volver a los elementos originales. Los callbacks conservan el filtro de resultados truthy de la implementación. No convierte los valores a números.
 
+Un servicio de informes puede sumar el campo literal `items` aunque los diccionarios tengan un método con ese nombre. Lo mismo ocurre con `values` y `a.b`. Usa `pluck("a.b")` para leer un campo anidado. Se omiten los campos ausentes. Un `None` explícito participa en el cálculo y puede hacer que una operación numérica devuelva cero.
+
+```python title="app/services/order_report.py"
+from orionis.support.types import Collection
+
+
+class OrderReport:
+    def summarize(self, rows: list[dict]) -> dict:
+        orders = Collection(rows)
+        groups = orders.groupBy("store")
+        return {"total": orders.sum("items"), "firstPage": groups.forPage(1, 1).all()}
+```
+
+En el controlador, invoca `OrderReport().summarize([{"store": "B", "items": 4}, {"store": "A", "items": 2}])`. El total es `6` y la primera página contiene únicamente la tienda `A`.
+
+Después de agrupar, `first()`, `last()` e `implode()` leen claves. Usa `get(key)` para recuperar las filas. Los cortes, `take`, `forPage` y cada parte de `chunk` conservan los pares clave-valor.
+
 <a id="collection-method-sum"></a>
 
 ### `sum(key: str | None = None) -> float`
@@ -993,7 +1010,7 @@ assert indexed.all() == {"b": 2}
 
 ### `__hash__() -> int`
 
-`hash(collection)` devuelve `hash(tuple(backing_data))`. Los elementos no hashables de una lista producen `TypeError`; con respaldo de diccionario se calculan las claves. Como las colecciones son mutables y se comparan por sus datos, cambiarlos puede alterar el hash: no modifiques una colección mientras se use como clave de diccionario o miembro de set.
+`hash(collection)` calcula el hash de una tupla con los elementos de la lista. Un elemento sin hash provoca `TypeError`. Para un diccionario, el hash depende de las claves sin importar el orden de inserción. La igualdad también compara los valores. Evita modificar la colección o su contenido mientras sea clave de un diccionario o miembro de un conjunto.
 
 ```python
 # ruff: noqa: S101

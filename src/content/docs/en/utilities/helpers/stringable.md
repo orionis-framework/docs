@@ -217,6 +217,8 @@ assert bool(Stringable("false")) is True
 
 **`toDate(format_str: str | None='%Y-%m-%d') -> datetime`**
 
+A format containing a day without a year uses 1900. Include the year to parse leap days, for example `Stringable("29/02/2024").toDate("%d/%m/%Y")`.
+
 Parses with `datetime.strptime`, using `%Y-%m-%d` by default. Passing `None` uses `datetime.fromisoformat`. Naive values receive `DateTime.getZoneInfo()` without changing wall-clock fields; an explicit input offset is preserved. Returns a timezone-aware standard `datetime`. An invalid date or format raises `ValueError`.
 
 ```python

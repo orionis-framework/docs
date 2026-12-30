@@ -73,7 +73,7 @@ Expect a `200` response with this JSON.
 
 The `:int` converter supplies `folder_id` as an integer. To resolve `draft`, the container reads `await request.data()` and validates the object against `DraftInput` before calling the action. The `DraftPreview` constructor receives only the data you want to expose. Orionis also validates the output when you return a `Schema` directly. Constructing a model in Python by itself trusts the values you supply.
 
-The return annotation guides contract generation. A direct `dict`, `TypedDict` or `msgspec.Struct` result is described as JSON with status `200`. The `Schema` output check applies to the instance returned directly. If you construct a `JSONResponse` with a different status or format, [declare the response](/en/openapi/responses) and check what it serializes.
+The return annotation guides contract generation. A direct `dict`, `TypedDict` or `msgspec.Struct` result is described as JSON with status `200`. The `Schema` output check applies to the instance returned directly. For a [custom status with `response.schema()`](/en/openapi/responses#schema-status), declare every success code in `responses`. Orionis derives the JSON model from the return annotation. If you construct a `JSONResponse` with a different status or format, [declare the response](/en/openapi/responses) and check what it serializes.
 
 ## Required fields, nulls and aliases
 

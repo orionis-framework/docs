@@ -5,7 +5,7 @@ editUrl: true
 lastUpdated: false
 ---
 
-Orionis **1.21.0** supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official [JavaScript and TypeScript client](/en/realtime/javascript-client) **1.1.0** implements Realtime protocol v1 with JSON.
+Orionis supports persistent connections for chat messages, dashboard updates, and operation progress. Choose Realtime hubs, WebSocket handlers, or SSE responses according to the exchange your application needs. The official [JavaScript and TypeScript client](/en/realtime/javascript-client) implements Realtime protocol v1 with JSON.
 
 This section extends your existing Orionis application. Work from its root and preserve its configuration and bootstrap registrations. The examples explain which files to create, how to register their routes, what to run in Python, and how to connect from a browser.
 
@@ -102,6 +102,6 @@ uv run orionis route:list
 
 With `APP_ENV=development`, the development server uses one worker on Windows and Unix. Check `/up` to verify the HTTP response, and wait for `ready` before invoking Realtime methods. The official client waits for that handshake during `connect()`.
 
-Use the application's HTTP origin for the browser examples. For Node.js, check the [ASGI and RSGI integration results and shutdown guidance](/en/realtime/groups-and-deployment#node-rsgi-shutdown) for the client version you use.
+Use the application's HTTP origin for browser examples. For Node.js, see [connection shutdown with ASGI and RSGI](/en/realtime/groups-and-deployment#node-rsgi-shutdown).
 
 `RealtimeClient` reconnection restores the transport within its configured limits. After reconnecting, rejoin authorized groups and restore application subscriptions. Operations that need message persistence or recovery require their own storage and replay policy.

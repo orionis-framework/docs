@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["orionis==1.21.0"]
+# dependencies = ["orionis==1.24.0"]
 # ///
 """
 Check bilingual guides against an isolated Orionis installation and the built site.
@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter
 from html.parser import HTMLParser
 from importlib import import_module
@@ -114,6 +115,44 @@ def configuration_variables() -> set[str]:
     return keys
 
 
+def check_editorial(path: Path, text: str, title: str) -> None:
+    """Keep the public guides independent of historical release pins."""
+    header = text.split("---", 2)[1]
+    actual = re.search(r"^title: (.+)$", header, re.MULTILINE)
+    if not actual or actual[1].strip("'\u0022") != title:
+        raise ValueError(f"{path}: title must match {title!r} in the menu")
+    if not re.search(r"^description: \S", header, re.MULTILINE):
+        raise ValueError(f"{path}: missing description")
+    if re.search(
+        r"(?i)\b(?:Orionis[ *`v]+|(?:available since|introduced in|"
+        r"disponible desde|a partir de) (?:la )?(?:versi[oó]n )?v?)\d+\.\d+\.\d+",
+        text,
+    ):
+        raise ValueError(f"{path}: describe the current API without release history")
+    for number, line in enumerate(text.splitlines(), 1):
+        if "\t" in line or (line.endswith(" ") and not line.endswith("  ")):
+            raise ValueError(f"{path}:{number}: use spaces and remove stray whitespace")
+        for match in re.finditer(
+            r"(?:^|\x60)\s*(npm (?:install|i|add)|npx) ([^\x60;&|#]+)", line
+        ):
+            words = match[2].split()
+            if match[1] == "npx":
+                packages = [
+                    word.removeprefix("--package=")
+                    for word in words
+                    if word.startswith("--package=")
+                ]
+                if not packages:
+                    packages = [word for word in words if not word.startswith("-")][:1]
+            else:
+                packages = [word for word in words if not word.startswith("-")]
+            for package in packages:
+                if not re.fullmatch(
+                    r"(?:@[\w.-]+/)?[\w.-]+@latest", package.strip("'\u0022")
+                ):
+                    raise ValueError(f"{path}:{number}: request {package} with @latest")
+
+
 def check_guides(
     locale: str, commands: set[str], keys: set[str]
 ) -> dict[str, Counter[str]]:
@@ -121,12 +160,16 @@ def check_guides(
     Verify catalog coverage, translated routes and Python examples for one locale.
     """
     menu = json.loads((ROOT / "config/documentation-menu.json").read_text("utf-8"))
-    expected = {p["slug"][locale] for p in menu["pages"] if p["kind"] == "doc"}
+    titles = {
+        p["slug"][locale]: p["title"][locale]
+        for p in menu["pages"]
+        if p["kind"] == "doc"
+    }
     paths = {
         file.relative_to(GUIDES / locale).with_suffix("").as_posix(): file
         for file in (GUIDES / locale).rglob("*.md")
     }
-    compare(locale, expected, {f"/{locale}/{key}" for key in paths})
+    compare(locale, set(titles), {f"/{locale}/{key}" for key in paths})
     catalog = paths["console/built-in-commands"].read_text("utf-8")
     names = re.findall(r"^\| \[`([\w:-]+)`\]", catalog, re.MULTILINE)
     compare(f"{locale} commands", commands, set(names))
@@ -138,13 +181,11 @@ def check_guides(
     )[0]
     sections = set(re.findall(r"^\| `(\w+)` \| `\w+` \|", table, re.MULTILINE))
     compare(f"{locale} sections", set(get_core_config_mapping()), sections)
-    release = version("orionis")
-    if release not in paths["getting-started"].read_text("utf-8"):
-        raise ValueError(f"{locale}: missing Orionis {release} in the introduction")
     missing_keys = keys.copy()
     inventory = {}
     for name, path in paths.items():
         text = path.read_text("utf-8")
+        check_editorial(path, text, titles[f"/{locale}/{name}"])
         missing_keys.difference_update(re.findall(r"\b[A-Z][A-Z0-9_]{2,}\b", text))
         languages = Counter()
         for match in FENCES.finditer(text):
@@ -177,6 +218,9 @@ class Page(HTMLParser):
         self.path = path
         self.ids = set()
         self.links = set()
+        self.alternates = {}
+        self.canonical = None
+        self.lang = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         """
@@ -187,14 +231,30 @@ class Page(HTMLParser):
             if identifier in self.ids:
                 raise ValueError(f"{self.path}: duplicate id {identifier}")
             self.ids.add(identifier)
-        if tag == "a" and (href := values.get("href")):
-            self.links.add(href)
+        if tag == "html":
+            self.lang = values.get("lang")
+        if tag == "link" and values.get("rel") == "canonical":
+            self.canonical = values.get("href")
+            # The error document lives at /404.html but has a synthetic /404 canonical.
+            return
+        if tag == "link" and (language := values.get("hreflang")):
+            self.alternates[language] = values.get("href")
+        if tag in {"a", "link", "img", "script", "source"}:
+            if href := values.get("href") or values.get("src"):
+                self.links.add(href)
 
 
 def check_site(routes: set[str]) -> None:
     """
     Require emitted pages and validate internal links and fragments after Astro builds.
     """
+    sitemap = {
+        node.text
+        for file in SITE.glob("sitemap-*.xml")
+        if file.name != "sitemap-index.xml"
+        for node in ET.parse(file).iterfind(".//{*}loc")
+    }
+    compare("Sitemap", {ORIGIN + route for route in routes}, sitemap)
     pages = {}
     targets = {}
     for file in SITE.rglob("*.html"):
@@ -202,7 +262,22 @@ def check_site(routes: set[str]) -> None:
         page = Page(path)
         page.feed(file.read_text("utf-8"))
         page.close()
-        pages[path.rstrip("/") or "/"] = page.ids
+        route = path.rstrip("/") or "/"
+        pages[route] = page.ids
+        if route in routes:
+            locale, slug = route[1:].split("/", 1)
+            translations = {
+                language: f"{ORIGIN}/{language}/{slug}" for language in ("en", "es")
+            }
+            translations["x-default"] = translations["en"]
+            if (
+                page.lang != locale
+                or page.canonical != ORIGIN + route
+                or page.alternates != translations
+            ):
+                raise ValueError(
+                    f"{route}: invalid language, canonical URL or alternates"
+                )
         for href in page.links:
             url = urlsplit(urljoin(ORIGIN + path, href))
             if url.hostname != "docs.orionis-framework.com":
@@ -238,7 +313,8 @@ def main() -> None:
                 f"{name}: different code blocks, en={counts}, es={es[name]}"
             )
     if "--guides-only" not in sys.argv:
-        check_site({f"/{locale}/{name}" for name in en for locale in ("en", "es")})
+        menu = json.loads((ROOT / "config/documentation-menu.json").read_text("utf-8"))
+        check_site({slug for page in menu["pages"] for slug in page["slug"].values()})
 
 
 if __name__ == "__main__":
