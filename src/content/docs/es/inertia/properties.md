@@ -82,14 +82,16 @@ Para probar el idioma de respaldo, guarda `{"nav":{"skip":"Skip to content","hom
 
 Cuando se activa esta opción, Orionis reserva `page.props.i18n` y sus claves hijas. Contiene el idioma activo en `locale`, los idiomas con grupos públicos en `locales` y un mapa plano de claves y textos en `messages`. Las visitas HTML, SSR y parciales usan el mismo catálogo y sus bytes cuentan para `max_page_bytes`. Una página `Error` puede incluirlo incluso antes de autenticar al usuario. Si falla la carga, esa página prescinde del catálogo y conserva el estado HTTP. Tampoco expone propiedades compartidas de la aplicación.
 
-Si el proyecto incluye el [plugin de Orionis](/es/inertia/rendering), elige el ejemplo correspondiente a tu layout. Con un cliente manual puedes leer `page.props.i18n?.messages?.['ui.nav.skip']` desde el objeto de página del adaptador. Muestra cada traducción como texto.
+La [versión 1.0.0 del plugin de Vite para Orionis](/es/inertia/rendering) incluye declaraciones de TypeScript para cada adaptador. Pasa una unión de claves públicas a `useTranslations<NavigationKey>()` para comprobar las llamadas a `__`, `trans` y `choice`. Para claves dinámicas, usa `useTranslations()`. La comprobación de tipos no garantiza que el mensaje exista en el idioma activo, así que conserva un texto de respaldo y muestra las traducciones como texto.
 
 **Vue**
 
 ```vue
 <script setup lang="ts">
 import { useTranslations } from '@orionis-framework/vite-plugin/i18n/vue'
-const { __ } = useTranslations()
+
+type NavigationKey = 'ui.nav.skip' | 'ui.nav.home'
+const { __ } = useTranslations<NavigationKey>()
 </script>
 
 <template>
@@ -102,8 +104,10 @@ const { __ } = useTranslations()
 ```tsx
 import { useTranslations } from '@orionis-framework/vite-plugin/i18n/react'
 
+type NavigationKey = 'ui.nav.skip' | 'ui.nav.home'
+
 export default function SkipLink() {
-  const { __ } = useTranslations()
+  const { __ } = useTranslations<NavigationKey>()
   return <a href="#content">{__('ui.nav.skip', {}, 'Skip to content')}</a>
 }
 ```
@@ -113,12 +117,16 @@ export default function SkipLink() {
 ```svelte
 <script lang="ts">
   import { useTranslations } from '@orionis-framework/vite-plugin/i18n/svelte'
-  const { __ } = useTranslations()
+
+  type NavigationKey = 'ui.nav.skip' | 'ui.nav.home'
+  const { __ } = useTranslations<NavigationKey>()
   const label = $derived(__('ui.nav.skip', {}, 'Skip to content'))
 </script>
 
 <a href="#content">{label}</a>
 ```
+
+Fuera de un componente, importa `createTranslator` desde `@orionis-framework/vite-plugin/i18n`. Usa `createTranslator<NavigationKey>(() => page.props.i18n)` con una función que lea la página actual en cada llamada. También puedes leer `page.props.i18n?.messages?.['ui.nav.skip']` directamente.
 
 ## Combina páginas de una colección
 

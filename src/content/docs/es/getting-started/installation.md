@@ -115,7 +115,7 @@ cd reports
 uv run orionis about
 ```
 
-Si ya tienes un proyecto Inertia preparado, conserva su entrada, `config/inertia.py` y el archivo de bloqueo. Una dependencia `file:vendor/npm/` necesita el archivo correspondiente en tu copia. Consulta [compilación del cliente y SSR](/es/inertia/rendering). La ruta manual anterior funciona independientemente de la publicación del plugin de Orionis en npm.
+Si ya tienes un proyecto con Inertia, conserva la entrada del cliente y `config/inertia.py`. Sigue la [configuración de Vite para tu adaptador](/es/inertia/rendering) para instalar `@orionis-framework/vite-plugin@1.0.0` desde npm y actualizar `package-lock.json`. Los ejemplos de TypeScript usan `app.ts` para Vue y Svelte y `app.tsx` para React.
 
 ## Proceso de instalación paso a paso
 

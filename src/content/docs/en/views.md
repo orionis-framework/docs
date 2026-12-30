@@ -11,7 +11,7 @@ Application templates belong in `resources/views` by default. The core supplies 
 
 Starting in Orionis 1.19.0, the built-in [Vite integration for Jinja](/en/views/vite) loads JavaScript, styles and images from a development server or a production manifest.
 
-On Orionis 1.21.0 you can [build with plain Vite](/en/views/vite#standalone-build) for a Jinja view. When the document wraps an [Inertia page](/en/inertia), Orionis already inserts the client assets in the initial document.
+For a Jinja view, [install the Orionis Vite plugin 1.0.0 from npm](/en/views/vite#install-from-npm) and choose a JavaScript, [TypeScript](/en/views/vite#typescript) or [React TSX](/en/views/vite#react-tsx) entry. For an [Inertia page](/en/inertia), Orionis already inserts the client assets into the initial document.
 
 ## Your first page
 

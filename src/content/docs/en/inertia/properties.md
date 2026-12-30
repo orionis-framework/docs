@@ -82,14 +82,16 @@ To test fallback, put `{"nav":{"skip":"Skip to content","home":"Home"}}` in `res
 
 When enabled, Orionis reserves `page.props.i18n` and its child keys. It contains the active `locale`, the `locales` with public groups and the flat key-to-text map `messages`. HTML, SSR and partial visits use the same catalog, which counts toward `max_page_bytes`. A restricted `Error` page may include it even before authentication. If loading fails, that page omits the catalog and preserves the HTTP status. It also omits application shared props.
 
-If your project includes the [Orionis plugin](/en/inertia/rendering), choose the example for your layout. A manual client can read `page.props.i18n?.messages?.['ui.nav.skip']` from the adapter's page object. Render each translation as text.
+The [Orionis Vite plugin 1.0.0](/en/inertia/rendering) includes TypeScript declarations for each adapter. Pass a union of public keys to `useTranslations<NavigationKey>()` to check calls to `__`, `trans` and `choice`. Use `useTranslations()` for dynamic keys. Type checking cannot guarantee a message exists in the active language, so keep a fallback and render translations as text.
 
 **Vue**
 
 ```vue
 <script setup lang="ts">
 import { useTranslations } from '@orionis-framework/vite-plugin/i18n/vue'
-const { __ } = useTranslations()
+
+type NavigationKey = 'ui.nav.skip' | 'ui.nav.home'
+const { __ } = useTranslations<NavigationKey>()
 </script>
 
 <template>
@@ -102,8 +104,10 @@ const { __ } = useTranslations()
 ```tsx
 import { useTranslations } from '@orionis-framework/vite-plugin/i18n/react'
 
+type NavigationKey = 'ui.nav.skip' | 'ui.nav.home'
+
 export default function SkipLink() {
-  const { __ } = useTranslations()
+  const { __ } = useTranslations<NavigationKey>()
   return <a href="#content">{__('ui.nav.skip', {}, 'Skip to content')}</a>
 }
 ```
@@ -113,12 +117,16 @@ export default function SkipLink() {
 ```svelte
 <script lang="ts">
   import { useTranslations } from '@orionis-framework/vite-plugin/i18n/svelte'
-  const { __ } = useTranslations()
+
+  type NavigationKey = 'ui.nav.skip' | 'ui.nav.home'
+  const { __ } = useTranslations<NavigationKey>()
   const label = $derived(__('ui.nav.skip', {}, 'Skip to content'))
 </script>
 
 <a href="#content">{label}</a>
 ```
+
+Outside a component, import `createTranslator` from `@orionis-framework/vite-plugin/i18n`. Use `createTranslator<NavigationKey>(() => page.props.i18n)` with a callback that reads the latest page. You can also read `page.props.i18n?.messages?.['ui.nav.skip']` directly.
 
 ## Combine batches of collection data
 

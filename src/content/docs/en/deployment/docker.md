@@ -109,14 +109,15 @@ If your frontend generates assets, compile them before publishing and explicitly
 
 ### Ship Inertia assets and optional SSR
 
-For a prepared Vue, React or Svelte starter with the local plugin archive, insert this stage **after the Python build stage and before the runtime stage**. This example uses the default public disk and a frontend-only workspace. Without `reactor` the packaged plugin uses its default paths. With custom paths, use the [integrated build](/en/inertia/rendering) with Python and the matching application configuration. For a [manual client](/en/inertia#manual-client), copy its actual configuration and use its own scripts, omitting `vendor/npm` when the lockfile uses only public packages.
+Before building the image, [install `@orionis-framework/vite-plugin@1.0.0` from npm](/en/inertia/rendering) and commit `package.json` and `package-lock.json`. For a Vue, React or Svelte starter with TypeScript and SSR, insert this stage **after the Python build stage and before the runtime stage**.
+
+In this frontend-only stage, the Inertia plugin uses the default paths because `reactor` is absent. For custom paths, build with Python and the application configuration available. For a [minimal client](/en/inertia#manual-client), copy only the configuration files you use and run only the scripts defined in `package.json`.
 
 ```dockerfile
 FROM node:24-bookworm-slim AS client
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY vendor/npm/ ./vendor/npm/
-RUN npm ci
+RUN npm ci --include=dev
 COPY resources/ ./resources/
 COPY vite.config.ts tsconfig.json ./
 RUN npm run check && npm run build && npm run build:ssr

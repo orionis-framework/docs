@@ -1,6 +1,6 @@
 ---
 title: "Vite, adaptadores y renderizado en servidor"
-description: "Prepara Vue, React o Svelte, publica los assets de producción y habilita SSR con un servicio privado opcional."
+description: "Instala desde npm la versión 1.0.0 del plugin de Vite para Orionis, configura Vue, React o Svelte con TypeScript y despliega el cliente y el servidor SSR."
 editUrl: true
 lastUpdated: false
 ---
@@ -9,7 +9,7 @@ lastUpdated: false
 
 ## Elige el perfil del cliente
 
-Usa la [configuración de desarrollo](/es/inertia) como base. Los ejemplos usan Node 24, Vite 8.4.1, `@inertiajs/vite@3.12.0` y el adaptador oficial 3.12.0 que corresponda. Conserva una sola resolución de `@inertiajs/core` en el archivo de bloqueo.
+Parte de la [configuración de desarrollo](/es/inertia) y elige un adaptador. Los ejemplos usan Node 24, Vite 8.4.1, `@orionis-framework/vite-plugin@1.0.0` e Inertia 3.12.0. Mantén una sola versión de `@inertiajs/core` en el archivo de bloqueo.
 
 | Cliente | Dependencias de ejecución | Complemento de Vite | Entrada y componentes |
 | --- | --- | --- | --- |
@@ -21,13 +21,32 @@ Al cambiar de adaptador, importa `createInertiaApp` del paquete elegido y conser
 
 ## Configura el plugin de Vite para Orionis
 
-Esta sección se aplica a proyectos de confianza que incluyen `vendor/npm/orionis-framework-vite-plugin-0.4.0.tgz` y su `package-lock.json`. La dependencia local `file:vendor/npm/orionis-framework-vite-plugin-0.4.0.tgz` proporciona `@orionis-framework/vite-plugin` junto a `@inertiajs/vite@3.12.0`. Al preparar la guía de 1.21.0 el registro público de npm no ofrecía este paquete de Orionis. Si tu proyecto no incluye el archivo, sigue la [compilación de Vue con paquetes públicos](/es/inertia#manual-client).
+Desde el directorio que contiene `package.json`, instala las dependencias comunes de compilación desde npm. Después ejecuta los comandos de tu adaptador.
 
-La entrada `/inertia` registra el plugin oficial de Inertia, configura las compilaciones de cliente y SSR y comunica el origen de Vite en local. Regístrala una sola vez. La entrada principal del paquete sirve para [recursos de Jinja](/es/views/vite). El preset `/inertia-vue` admite la configuración anterior de Vue con renderizado en el navegador.
+```shell
+npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0
+npm install --save-dev typescript @types/node@24
+```
+
+La entrada `/inertia` registra `@inertiajs/vite`, configura las compilaciones de cliente y SSR y comunica el origen local de Vite. Llama a `orionis()` una sola vez. La entrada principal sirve para [recursos de Jinja](/es/views/vite). El preset `/inertia-vue` admite la configuración anterior de Vue con renderizado en el navegador.
+
+La versión 1.0.0 incluye las declaraciones de TypeScript. Si defines las opciones en un objeto aparte, usa `satisfies InertiaOptions` para comprobar sus tipos, como en el [ejemplo de React](#react). Indica solo los valores que quieras cambiar.
+
+| Opción | Tipo | Uso |
+| --- | --- | --- |
+| `entry` | `string` | Entrada de cliente y SSR relativa a la raíz de Vite. Por defecto se usa `resources/js/app.ts`. |
+| `appRoot` | `string` | Raíz de Orionis relativa a Vite. El valor predeterminado es `.`. Usa `'..'` si el cliente está en `frontend/`. |
+| `python` | `string` | Intérprete de Python para ejecutar `reactor vite:paths --json`. |
+| `languagePath` | `string` o `false` | Directorio de catálogos relativo a la raíz de Orionis. Por defecto se usa `resources/lang`. Con `false` se desactiva la recarga al modificar los catálogos. |
 
 ### Vue
 
-El esqueleto de Vue usa la entrada predeterminada `resources/js/app.ts`.
+Usa la entrada predeterminada `resources/js/app.ts` para Vue 3.
+
+```shell
+npm install --save-exact vue@3.5.48 @inertiajs/vue3@3.12.0
+npm install --save-dev --save-exact @vitejs/plugin-vue@6.1.2
+```
 
 ```ts
 import { defineConfig } from 'vite'
@@ -41,21 +60,36 @@ export default defineConfig({
 
 ### React
 
-Usa la misma entrada `resources/js/app.tsx` en el plugin, el script `build:ssr` y el archivo `config/inertia.py` de la aplicación. El esqueleto de React ya incluye estos ajustes. En desarrollo, la extensión `.tsx` activa en Orionis el preámbulo de React Refresh.
+Define `INERTIA_ENTRY=resources/js/app.tsx` en el archivo `.env` de la aplicación y usa la misma ruta en el plugin y el script `build:ssr`. Si configuras Orionis directamente en `config/inertia.py`, asigna esa ruta a `entry`. En desarrollo, la extensión `.tsx` activa en Orionis el preámbulo de React Refresh.
+
+```shell
+npm install --save-exact react@19.3.1 react-dom@19.3.1 @inertiajs/react@3.12.0
+npm install --save-dev --save-exact @vitejs/plugin-react@6.4.0
+npm install --save-dev @types/react@19 @types/react-dom@19
+```
 
 ```ts
 import { defineConfig } from 'vite'
-import orionis from '@orionis-framework/vite-plugin/inertia'
+import orionis, { type InertiaOptions } from '@orionis-framework/vite-plugin/inertia'
 import react from '@vitejs/plugin-react'
 
+const options = {
+  entry: 'resources/js/app.tsx',
+} satisfies InertiaOptions
+
 export default defineConfig({
-  plugins: [orionis({ entry: 'resources/js/app.tsx' }), react()],
+  plugins: [orionis(options), react()],
 })
 ```
 
 ### Svelte
 
 Usa la exportación nombrada `svelte` y la entrada predeterminada `resources/js/app.ts`.
+
+```shell
+npm install --save-exact svelte@5.63.1 @inertiajs/svelte@3.12.0
+npm install --save-dev --save-exact @sveltejs/vite-plugin-svelte@7.4.0
+```
 
 ```ts
 import { defineConfig } from 'vite'
@@ -67,7 +101,7 @@ export default defineConfig({
 })
 ```
 
-Consulta los [ejemplos de Vue, React y Svelte](/es/inertia/properties#page-translations) para acceder al catálogo público de traducciones en cada layout.
+Para tipar las claves de traducción de los layouts, consulta los [ejemplos de Vue, React y Svelte](/es/inertia/properties#page-translations).
 
 ## Personaliza el desarrollo local
 
@@ -121,11 +155,11 @@ La [detección automática](/es/inertia/configuration) requiere `APP_ENV=develop
 
 ## Compila desde la raíz del proyecto
 
-Para los tres esqueletos incluye `package.json`, `package-lock.json`, `vendor/npm/orionis-framework-vite-plugin-0.4.0.tgz`, `tsconfig.json`, `vite.config.ts`, la configuración del adaptador, `resources/js`, `resources/css` y los recursos importados. Conserva la ruta relativa de cada dependencia `file:`. Ejecuta estos comandos con Node 24 y las dependencias de desarrollo donde se encuentre `package.json`. El script `check` pertenece a los esqueletos. Tras la primera instalación, el ejemplo manual de Vue solo usa `npm ci` y `npm run build`.
+Guarda `package.json` y `package-lock.json` en el mismo commit. Incluye `tsconfig.json`, `vite.config.ts`, la configuración del adaptador, `resources/js`, `resources/css` y los recursos importados en la compilación. Ejecuta estos comandos con Node 24 y las dependencias de desarrollo en el directorio de `package.json`. Vite transpila TypeScript. Los esqueletos usan el script `check` para verificar los tipos por separado.
 
 ```shell
 npm ci
-npm run check
+npm run check --if-present
 npm run build
 ```
 

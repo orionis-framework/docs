@@ -13,11 +13,17 @@ An Orionis route chooses a component and its data. Opening a direct link returns
 
 ## Add Inertia to an application
 
-Start with a [blank project](/en/getting-started/installation) using Orionis 1.21.0, Python 3.14, uv and Node 24 with npm. The three steps below use Vue and packages available from the public npm registry. They work without the Orionis Vite plugin. Follow [step 1](#catalog-routes) if your application has no frontend yet.
+Start with a [blank project](/en/getting-started/installation) using Orionis 1.21.0, Python 3.14, uv and Node 24 with npm. This guide builds a Vue 3 catalog with TypeScript and the Orionis Vite plugin 1.0.0. If your application has no frontend yet, start with [the page routes](#catalog-routes).
 
 ### If you already have an Inertia starter
 
-The [installer 1.3.0](/en/getting-started/installation#inertia-starter) does not offer `--stack inertia` or `--frontend`. The following starter-specific instructions apply to a trusted project that already includes one of the Vue, React or Svelte clients and its local plugin archive. Keep `INERTIA_DEV_ORIGIN` unset and run this command at the application root.
+The [installer 1.3.0](/en/getting-started/installation#inertia-starter) does not offer `--stack inertia` or `--frontend`. If your project already includes a Vue, React or Svelte client, keep its adapter and pages. To upgrade the plugin, run this command in the directory containing `package.json`.
+
+```shell
+npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0
+```
+
+Check [your adapter’s Vite configuration](/en/inertia/rendering) and commit both `package.json` and `package-lock.json`. In a trusted project, leave `INERTIA_DEV_ORIGIN` unset and start Orionis from the application root.
 
 ```shell
 uv run orionis serve
@@ -26,8 +32,6 @@ uv run orionis serve
 Open [the home page](http://127.0.0.1:8000/) at the address printed by Orionis. As a guest, follow the link to `/login` or `/sign-up`. Signed-in users can open `/home` or `/profile`. The [form exercise](/en/inertia/forms) adds `/reports` separately. The first development start can install dependencies and build the client. Later starts reuse unchanged assets.
 
 For hot module replacement in Vue, React or Svelte, restart the application with `uv run orionis serve --hot`. Save `APP_HOST`, `APP_PORT` and `VITE_PORT` in the project's `.env` to reuse the same settings on each start. See [local development](/en/inertia/rendering) for an example with multiple projects.
-
-The starter resolves `@orionis-framework/vite-plugin` from `vendor/npm/orionis-framework-vite-plugin-0.4.0.tgz`. Keep that file with `package.json` and `package-lock.json`. Use [the matching adapter configuration](/en/inertia/rendering) for the bundled client.
 
 | What you want to change | Where to edit |
 | --- | --- |
@@ -40,7 +44,7 @@ The starter resolves `@orionis-framework/vite-plugin` from `vendor/npm/orionis-f
 
 Orionis renders the Jinja view for the initial document. The client renders the shared layout and page component on each visit. Put a navigation bar that responds to page properties in `AppLayout` so that it stays up to date during JSON navigation.
 
-The rest of this guide adds a catalog to an existing Vue 3 application. In an existing starter keep the installed [client adapter](/en/inertia/rendering), Vite configuration and existing pages. Add only the missing routes and components.
+To follow the catalog example in an existing Vue 3 starter, add only the missing routes and components.
 
 <a id="catalog-routes"></a>
 
@@ -77,56 +81,50 @@ Route.get("/archive", archive)
 
 The `inertia=` route dispatcher injects the active request's `IInertia`. The concrete `orionis.inertia.Inertia` annotation and the `from orionis.support.facades import Inertia` facade resolve the same visit. In a controller using that facade you can write `return await Inertia.render("Catalog", {"title": "Catalog"})`. Await `render`. The `flash` and `redirect` methods are synchronous. Never cache the request instance across visits.
 
+<a id="vite-plugin-install"></a>
+
 ## 2. Prepare Vue and Vite
 
-These steps assume a project without an existing frontend and the default public disk. Keep an existing starter's dependencies, build scripts and layout, and skip to the `Catalog.vue` component. For the manual setup, run `npm init -y` if the application root lacks `package.json`. Install the public dependencies there.
+If your Vue starter already uses the Orionis plugin, skip to [`Catalog.vue`](#catalog-component). Otherwise, run `npm init -y` at the application root if `package.json` is missing. Install the Vue adapter and the build tools from npm.
 
 ```shell
-npm install --save-exact @inertiajs/vue3@3.12.0 vue@3.5.46
-npm install -D --save-exact @inertiajs/vite@3.12.0 @vitejs/plugin-vue@6.1.0 vite@8.4.1
+npm install --save-exact @inertiajs/vue3@3.12.0 vue@3.5.48
+npm install --save-dev --save-exact vite@8.4.1 @orionis-framework/vite-plugin@1.0.0 @inertiajs/vite@3.12.0 @vitejs/plugin-vue@6.1.2
 ```
 
-Merge these fields into `package.json` and keep `package-lock.json`. This browser-only example uses `npm run build`. The starter adds its own type checks, hot reload integration and SSR scripts.
+Merge these fields into `package.json` and keep `package-lock.json`. If your previous build copied assets into the public disk manually, remove that step. The Orionis plugin writes them directly.
 
 ```json
 {
   "type": "module",
   "scripts": {
-    "build": "vite build && node publish-assets.mjs"
+    "dev": "vite",
+    "build": "vite build"
   }
 }
 ```
 
-Create `vite.config.ts`. The upstream plugin resolves the page components. Vite writes into a dedicated private directory that it can clear on the next build. Keep the SSR bundle outside this directory.
+Create `vite.config.ts`. The `/inertia` entry point registers `@inertiajs/vite` for you. Keep it installed as a direct dependency and call only `orionis()` and `vue()` in `plugins` to avoid applying the Inertia transform twice.
 
 ```ts
 import { defineConfig } from 'vite'
-import inertia from '@inertiajs/vite'
+import orionis, { type InertiaOptions } from '@orionis-framework/vite-plugin/inertia'
 import vue from '@vitejs/plugin-vue'
 
+const options: InertiaOptions = { entry: 'resources/js/app.ts' }
+
 export default defineConfig({
-  plugins: [inertia({ ssr: false }), vue()],
-  publicDir: false,
-  base: '/build/',
-  build: {
-    outDir: 'storage/inertia/client',
-    manifest: 'manifest.json',
-    rolldownOptions: { input: 'resources/js/app.ts' },
-  },
+  plugins: [orionis(options), vue()],
 })
 ```
 
-Create `publish-assets.mjs` next to `package.json`. Copy only the hashed browser files to the public disk. Orionis reads `storage/inertia/client/manifest.json` privately and uses `/build/assets/` for browser URLs. For a custom disk, change the destination to the build directory reported by `uv run orionis vite:paths --json`, followed by `assets`.
+Version 1.0.0 includes TypeScript declarations for `.ts` and `.tsx` projects. The `InertiaOptions` type lets your editor check the configuration. Vite transpiles TypeScript during the build. If your Vue project uses `vue-tsc`, run `npx vue-tsc --noEmit` separately to check types.
 
-```js
-import { cp, mkdir } from 'node:fs/promises'
+`entry` defaults to `resources/js/app.ts`. Keep the path relative to the Vite project and match `INERTIA_ENTRY` in Orionis.
 
-const output = 'storage/app/public/build/assets'
-await mkdir(output, { recursive: true })
-await cp('storage/inertia/client/assets', output, { recursive: true })
-```
+With the default public disk, `npm run build` writes the browser files to `storage/app/public/build/assets/`. Orionis reads `storage/inertia/client/manifest.json` privately and serves the files under `/build/assets/`. To inspect custom paths, run `uv run orionis vite:paths --json`.
 
-In a manual installation, create `resources/js/Layouts/AppLayout.vue` for the shared structure. Keep the existing layout in the starter.
+Create `resources/js/Layouts/AppLayout.vue` for the shared layout.
 
 ```vue
 <template>
@@ -149,6 +147,8 @@ createInertiaApp({
   layout: () => AppLayout,
 })
 ```
+
+<a id="catalog-component"></a>
 
 Create `resources/js/Pages/Catalog.vue`. The component name `Catalog` chosen by Python must match the case of the filename.
 
@@ -189,7 +189,7 @@ npm run build
 uv run orionis serve
 ```
 
-When working with a starter that includes the Orionis plugin and its lockfile, you can instead let the [development server prepare the client](/en/inertia/configuration#when-orionis-builds-automatically) with `INERTIA_AUTO_BUILD=True`.
+With the build script and lockfile above, you can set `INERTIA_AUTO_BUILD=True` to let the [development server prepare the client](/en/inertia/configuration#when-orionis-builds-automatically) at startup.
 
 Open [the catalog](http://127.0.0.1:8000/catalog) and inspect the Network tab. The first response includes a `<div id="app">` root and an `application/json` script with `data-page="app"`. Click **Archive**. The title should change without another document download. The visit sends `X-Inertia: true`. The JSON response contains `component: "Catalog"`, `props.title: "Archive"` and `url: "/archive"`.
 

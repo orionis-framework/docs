@@ -74,7 +74,7 @@ With Live and shared sessions, a browser can request the favicon while opening t
 
 ## Move the client into a subdirectory
 
-To move the client to `frontend/`, set `INERTIA_CLIENT_PATH=frontend` in Orionis. Put `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts` and the JavaScript and CSS sources there. Keep `resources/views/app.html` with the Python application. In `frontend/vite.config.ts`, point `appRoot` to the Orionis root.
+Start with [the npm installation for Vue and the Orionis Vite plugin 1.0.0](/en/inertia#vite-plugin-install). Set `INERTIA_CLIENT_PATH=frontend` in Orionis. Move `package.json`, `package-lock.json`, `vite.config.ts`, your TypeScript configuration and your client sources into `frontend/`. Keep `resources/views/app.html` with the Python application. In `frontend/vite.config.ts`, point `appRoot` to the Orionis root.
 
 ```ts
 import { defineConfig } from 'vite'
@@ -86,9 +86,9 @@ export default defineConfig({
 })
 ```
 
-`appRoot` is relative to the Vite root and must point to the same directory or an ancestor. Move `vendor/npm/` with the lockfile if it refers to a local plugin. The plugin writes browser assets under `storage/app/public/build/assets/` by default, the private manifest at `storage/inertia/client/manifest.json` and the development marker at `storage/framework/vite.hot`, all relative to the application. The renderer goes to `frontend/storage/inertia/ssr/server.mjs` inside the Node project that supplies its dependencies.
+`appRoot` is relative to the Vite root and must point to the same directory or an ancestor. The entry stays relative to `frontend/`, so `frontend/resources/js/app.ts` still uses `INERTIA_ENTRY=resources/js/app.ts`. For [React](/en/inertia/rendering#react), use `orionis({ appRoot: '..', entry: 'resources/js/app.tsx' })` and set `INERTIA_ENTRY=resources/js/app.tsx`.
 
-The manifest entry stays relative to the client, for example `resources/js/app.ts`. For React, use `orionis({ appRoot: '..', entry: 'resources/js/app.tsx' })` and set the same entry in Orionis. Run npm in `frontend/` and `uv run orionis serve` at the application root.
+Run `npm ci` and `npm run build` in `frontend/`, then `uv run orionis serve` at the application root. By default, browser assets, the private manifest and the development marker stay under the application root at `storage/app/public/build/assets/`, `storage/inertia/client/manifest.json` and `storage/framework/vite.hot`. If you build an SSR renderer, it goes to `frontend/storage/inertia/ssr/server.mjs` alongside the Node project that supplies its dependencies.
 
 ## Customize the HTML document
 
@@ -129,7 +129,7 @@ Run `uv run orionis serve` from a trusted project. Vite loads and executes the p
 
 1. **Explicit origin.** If you set `INERTIA_DEV_ORIGIN`, start Vite yourself at that exact loopback address. For example, use `INERTIA_DEV_ORIGIN="http://127.0.0.1:5173"` for a custom Vite setup without a marker. Include the port and match Vite's CORS policy to the browser origin. A configured origin takes priority even if its server is down.
 2. **Detected Vite server.** Leave `INERTIA_DEV_ORIGIN` unset. Start both servers with `uv run orionis serve --hot` from the application root. To pin the Vite port, set `VITE_PORT=5174` in `.env`. Override it with `--vite-port=5175` for a single run. To manage Vite separately, use `uv run orionis serve` and run `npm run dev` from the client directory after installing dependencies. The [Orionis plugin](/en/inertia/rendering) publishes `storage/framework/vite.hot` as a JSON object with `schema`, `instance`, `baseUrl` and `entries`. Native Inertia expects `http://127.0.0.1:<port>/` and a single `entries` value matching `INERTIA_ENTRY`. It checks that `/@vite/client` returns JavaScript. It can also read a legacy plain-text loopback origin. With a separately managed server, a missing, invalid or stale marker falls through to compiled assets. With `--hot`, Orionis waits for a valid marker and a working client before serving pages. The [Jinja integration](/en/views/vite) uses the same JSON format with its own origin policy.
-3. **Compiled client.** Orionis validates the configured manifest, entry and browser assets. The native starter can prepare a missing or outdated build before starting the HTTP workers.
+3. **Compiled client.** Orionis validates the configured manifest, entry and browser assets. It can prepare a missing or outdated build before starting the HTTP workers.
 
 An explicit development origin is valid only in development with debugging enabled. Remove it in all other environments. A detected Vite origin selects browser assets only. [Server-side rendering](/en/inertia/rendering) requires a separately configured renderer origin and explicit HTTP client permission.
 

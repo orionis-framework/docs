@@ -11,7 +11,7 @@ Las plantillas de tu aplicación se crean por defecto en `resources/views`. El c
 
 Desde Orionis 1.19.0, la [integración nativa de Vite con Jinja](/es/views/vite) carga JavaScript, estilos e imágenes desde el servidor de desarrollo o el manifiesto de producción.
 
-En Orionis 1.21.0 puedes [compilar con Vite sin plugin](/es/views/vite#standalone-build) para una vista de Jinja. Si el documento es la raíz de una [página de Inertia](/es/inertia), Orionis ya inserta los recursos del cliente en el documento inicial.
+Para una vista de Jinja, [instala desde npm la versión 1.0.0 del plugin de Vite para Orionis](/es/views/vite#instalar-desde-npm) y elige una entrada de JavaScript, [TypeScript](/es/views/vite#typescript) o [React con TSX](/es/views/vite#react-tsx). En una [página de Inertia](/es/inertia), Orionis ya inserta los recursos del cliente en el documento inicial.
 
 ## Tu primera página
 

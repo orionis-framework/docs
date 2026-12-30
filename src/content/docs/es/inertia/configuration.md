@@ -74,7 +74,7 @@ Si usas Live con sesiones compartidas, el navegador puede pedir el favicon y abr
 
 ## Coloca el cliente en un subdirectorio
 
-Para mover el cliente a `frontend/`, define `INERTIA_CLIENT_PATH=frontend` en Orionis. Coloca allí `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts` y los archivos de JavaScript y CSS. Conserva `resources/views/app.html` con la aplicación Python. En `frontend/vite.config.ts` señala la raíz de Orionis con `appRoot`.
+Parte de la [instalación desde npm de Vue y el plugin de Vite de Orionis 1.0.0](/es/inertia#vite-plugin-install). Define `INERTIA_CLIENT_PATH=frontend` en Orionis. Mueve `package.json`, `package-lock.json`, `vite.config.ts`, la configuración de TypeScript y el código del cliente a `frontend/`. Conserva `resources/views/app.html` con la aplicación Python. En `frontend/vite.config.ts` señala la raíz de Orionis con `appRoot`.
 
 ```ts
 import { defineConfig } from 'vite'
@@ -86,9 +86,9 @@ export default defineConfig({
 })
 ```
 
-`appRoot` es relativo a la raíz de Vite y debe apuntar al mismo directorio o a un antecesor. Mueve `vendor/npm/` con el archivo de bloqueo si hace referencia a un plugin local. El plugin escribe los recursos del navegador en `storage/app/public/build/assets/` por defecto, el manifiesto privado en `storage/inertia/client/manifest.json` y el marcador de desarrollo en `storage/framework/vite.hot`, todo ello relativo a la aplicación. El renderizador se guarda en `frontend/storage/inertia/ssr/server.mjs` dentro del proyecto de Node que aporta sus dependencias.
+`appRoot` se interpreta desde la raíz de Vite y debe apuntar al mismo directorio o a un antecesor. La entrada sigue siendo relativa a `frontend/`, por lo que `frontend/resources/js/app.ts` conserva `INERTIA_ENTRY=resources/js/app.ts`. Para [React](/es/inertia/rendering#react), usa `orionis({ appRoot: '..', entry: 'resources/js/app.tsx' })` y define `INERTIA_ENTRY=resources/js/app.tsx`.
 
-La entrada del manifiesto sigue siendo relativa al cliente, por ejemplo `resources/js/app.ts`. Para React usa `orionis({ appRoot: '..', entry: 'resources/js/app.tsx' })` y configura la misma entrada en Orionis. Ejecuta npm en `frontend/` y `uv run orionis serve` en la raíz de la aplicación.
+Ejecuta `npm ci` y `npm run build` en `frontend/` y después `uv run orionis serve` en la raíz de la aplicación. Por defecto, los recursos del navegador, el manifiesto privado y el marcador de desarrollo siguen en `storage/app/public/build/assets/`, `storage/inertia/client/manifest.json` y `storage/framework/vite.hot` bajo la raíz de la aplicación. Si compilas el renderizador SSR, se guarda en `frontend/storage/inertia/ssr/server.mjs`, dentro del proyecto de Node que aporta sus dependencias.
 
 ## Personaliza el documento HTML
 
@@ -129,7 +129,7 @@ Ejecuta `uv run orionis serve` desde un proyecto de confianza. Vite carga y ejec
 
 1. **Origen explícito.** Si defines `INERTIA_DEV_ORIGIN`, inicia Vite en esa dirección local exacta. Por ejemplo, usa `INERTIA_DEV_ORIGIN="http://127.0.0.1:5173"` en una integración personalizada sin archivo de detección. Incluye el puerto y ajusta la política CORS de Vite al origen del navegador. El origen configurado tiene prioridad aunque su servidor esté inactivo.
 2. **Servidor Vite detectado.** Deja `INERTIA_DEV_ORIGIN` sin definir. Inicia ambos servidores con `uv run orionis serve --hot` desde la raíz de la aplicación. Para fijar el puerto de Vite, define `VITE_PORT=5174` en `.env`. Cámbialo con `--vite-port=5175` para una ejecución. Para gestionar Vite por separado, usa `uv run orionis serve` y ejecuta `npm run dev` en el directorio del cliente tras instalar las dependencias. El [plugin de Orionis](/es/inertia/rendering) escribe `storage/framework/vite.hot` como un objeto JSON con `schema`, `instance`, `baseUrl` y `entries`. Inertia nativo espera `http://127.0.0.1:<puerto>/` y un único valor en `entries` que coincida con `INERTIA_ENTRY`. Comprueba que `/@vite/client` devuelva JavaScript. También admite el origen local en texto plano de versiones anteriores. Si gestionas Vite por separado y el marcador falta, es inválido o ha caducado, se usan los recursos compilados. Con `--hot`, Orionis espera un marcador válido y un cliente que responda antes de servir páginas. La [integración con Jinja](/es/views/vite) comparte el formato JSON y tiene su propia política de orígenes.
-3. **Cliente compilado.** Orionis valida el manifiesto configurado, su entrada y los recursos del navegador. El esqueleto nativo permite preparar una compilación faltante o desactualizada antes de iniciar los procesos HTTP.
+3. **Cliente compilado.** Orionis valida el manifiesto configurado, su entrada y los recursos del navegador. Puede preparar una compilación faltante o desactualizada antes de iniciar los procesos HTTP.
 
 El origen explícito solo es válido en desarrollo con la depuración activada. Elimina esa variable en los demás entornos. El origen detectado de Vite solo selecciona los recursos del navegador. Para [renderizar en el servidor](/es/inertia/rendering) debes configurar por separado el origen del renderizador y autorizarlo en el cliente HTTP.
 
